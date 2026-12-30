@@ -77,12 +77,12 @@ docker login ghcr.io -u YOUR_GITHUB_USERNAME
 
 所有角色镜像采用统一的标签体系（以根目录 `package.json` 版本号为准，当前为 `0.9.6`）：
 
-| 标签                | 含义                                         |
-| ------------------- | -------------------------------------------- |
-| `latest`            | `main` 分支的最新构建                        |
-| `v0.9.6`            | 与根目录 `package.json` 一致的正式发布标签   |
-| `0.9.6`、`0.9`、`0` | 由同一 `v0.9.6` 正式版本派生的便捷语义化标签 |
-| `sha-<短提交哈希>`  | 指定提交的构建（如 `sha-abc1234`）           |
+| 标签                | 含义                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `latest`            | 通过路径感知 fail-closed CI 晋升校验（`scripts/check-docker-latest-eligibility.cjs`）的 `main` 分支最新构建 |
+| `v0.9.6`            | 与根目录 `package.json` 一致的正式发布标签                                                                  |
+| `0.9.6`、`0.9`、`0` | 由同一 `v0.9.6` 正式版本派生的便捷语义化标签                                                                |
+| `sha-<短提交哈希>`  | 指定提交的构建（如 `sha-abc1234`）                                                                          |
 
 > [!NOTE]
 > 根目录 `package.json` 是桌面客户端与 Docker 正式镜像的唯一版本来源。发布工作流会校验 Git 标签必须严格等于 `v<version>`，确保客户端版本与 Docker 镜像标签始终一致。
@@ -369,7 +369,7 @@ GithubStarsManager 支持在多个 GitHub 账号间切换，并在服务端提�
 
 ### 后台 Fork 只读定时巡检
 
-除 Release 监控外，服务端还内置独立于浏览器的 `forkMonitorScheduler` 只读定时对比调度器，按配置定时对比 Fork 与上游仓库差异（仅检查不写远端分支），支持 `30`–`1440` 分钟轮询间隔、最大并发 `3`、免打扰时段、按账号 Profile SQLite `settings` 表隔离存储（Token 加密持久化），以及遇 HTTP `403`/`429` 限流立即中止本轮保护：
+除 Release 监控外，服务端还内置独立于浏览器的 `forkMonitorScheduler` 只读定时对比调度器，按配置定时对比 Fork 与上游仓库差异（仅检查不写远端分支），支持默认分支及每仓库最多 **5 个钉选非默认分支**（`tracked_branches`）的多分支巡检、上游父仓库不可访问时的 `upstream_missing` 检测、SQLite 分支状态持久化（`fork_monitor_branch_statuses`）、`30`–`1440` 分钟轮询间隔、最大并发 `3`、免打扰时段、按账号 Profile SQLite `settings` 表隔离存储（Token 加密持久化），以及遇 HTTP `403`/`429` 限流立即中止本轮保护：
 
 - `GET /api/fork-monitor/config` / `PUT /api/fork-monitor/config` — 读取脱敏 Fork 巡检配置，或保存配置并自动重启调度器
 - `GET /api/fork-monitor/status` — 查询 Fork 巡检调度器运行状态与最近巡检摘要

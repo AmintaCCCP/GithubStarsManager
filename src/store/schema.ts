@@ -4,6 +4,9 @@ import type {
   Category,
   DiscoveryChannel,
   GistSearchFilters,
+  GistSyncConfig,
+  GistSyncModuleKey,
+  GistSyncModuleMeta,
   HeaderMenuId,
   ProxyConfig,
   RpcDownloadConfig,
@@ -86,6 +89,7 @@ export type PersistedAppState = Partial<
       | 'webdavConfigs'
       | 'activeWebDAVConfig'
       | 'lastBackup'
+      | 'gistSyncConfig'
       | 'releases'
       | 'releaseSourceSettings'
       | 'customCategories'
@@ -336,6 +340,87 @@ export const defaultMcpConfig: McpServiceConfig = {
   host: MCP_DEFAULT_HOST,
   port: MCP_DEFAULT_PORT,
   token: '',
+};
+
+const createEmptyGistSyncModuleMeta = (): GistSyncModuleMeta => ({
+  gistId: null,
+  hash: null,
+  updatedAt: null,
+  lastSyncedAt: null,
+  fileNames: [],
+  encrypted: false,
+  compressed: false,
+  itemCount: 0,
+});
+
+export const createDefaultGistSyncConfig = (): GistSyncConfig => ({
+  manifestGistId: null,
+  ownerLogin: null,
+  requiresInitialPull: false,
+  encryptionEnabled: false,
+  lastSyncedAt: null,
+  lastManifestUpdatedAt: null,
+  modules: {
+    settings: createEmptyGistSyncModuleMeta(),
+    annotations: createEmptyGistSyncModuleMeta(),
+    aiAnalysis: createEmptyGistSyncModuleMeta(),
+  },
+});
+
+const normalizeGistSyncModuleMeta = (raw: unknown): GistSyncModuleMeta => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return createEmptyGistSyncModuleMeta();
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    gistId: typeof obj.gistId === 'string' && obj.gistId.trim() ? obj.gistId.trim() : null,
+    hash: typeof obj.hash === 'string' && obj.hash.trim() ? obj.hash.trim() : null,
+    updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt.trim() ? obj.updatedAt : null,
+    lastSyncedAt:
+      typeof obj.lastSyncedAt === 'string' && obj.lastSyncedAt.trim() ? obj.lastSyncedAt : null,
+    fileNames: Array.isArray(obj.fileNames)
+      ? obj.fileNames.filter((item): item is string => typeof item === 'string' && item.length > 0)
+      : [],
+    encrypted: obj.encrypted === true,
+    compressed: obj.compressed === true,
+    itemCount:
+      typeof obj.itemCount === 'number' && Number.isFinite(obj.itemCount) && obj.itemCount >= 0
+        ? Math.floor(obj.itemCount)
+        : 0,
+  };
+};
+
+export const normalizeGistSyncConfig = (raw: unknown): GistSyncConfig => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return createDefaultGistSyncConfig();
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawModules =
+    obj.modules && typeof obj.modules === 'object' && !Array.isArray(obj.modules)
+      ? (obj.modules as Record<string, unknown>)
+      : {};
+  const moduleKeys: GistSyncModuleKey[] = ['settings', 'annotations', 'aiAnalysis'];
+  const modules = {} as Record<GistSyncModuleKey, GistSyncModuleMeta>;
+  for (const key of moduleKeys) {
+    modules[key] = normalizeGistSyncModuleMeta(rawModules[key]);
+  }
+  return {
+    manifestGistId:
+      typeof obj.manifestGistId === 'string' && obj.manifestGistId.trim()
+        ? obj.manifestGistId.trim()
+        : null,
+    ownerLogin:
+      typeof obj.ownerLogin === 'string' && obj.ownerLogin.trim() ? obj.ownerLogin.trim() : null,
+    requiresInitialPull: obj.requiresInitialPull === true,
+    encryptionEnabled: obj.encryptionEnabled === true,
+    lastSyncedAt:
+      typeof obj.lastSyncedAt === 'string' && obj.lastSyncedAt.trim() ? obj.lastSyncedAt : null,
+    lastManifestUpdatedAt:
+      typeof obj.lastManifestUpdatedAt === 'string' && obj.lastManifestUpdatedAt.trim()
+        ? obj.lastManifestUpdatedAt
+        : null,
+    modules,
+  };
 };
 
 export const normalizeMcpConfig = (raw: unknown): McpServiceConfig => {

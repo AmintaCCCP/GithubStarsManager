@@ -382,7 +382,11 @@
     "show-all-advisories_one": "Show {{count}} advisory",
     "show-all-advisories_other": "Show all {{count}} advisories",
     "commit-week-tooltip_one": "Week of {{date}}: {{count}} commit",
-    "commit-week-tooltip_other": "Week of {{date}}: {{count}} commits"
+    "commit-week-tooltip_other": "Week of {{date}}: {{count}} commits",
+    "enrichment-failed": "Failed to refresh health facts",
+    "enrichment-refresh-failed-with-time": "Refresh failed · Showing cached snapshot ({{time}})",
+    "open-settings": "Open Settings",
+    "retry-enrichment": "Retry"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "All selected repositories are archived and cannot be unstarred (GitHub restriction)",
@@ -400,7 +404,10 @@
     "dismiss-notice": "Dismiss notice",
     "compare-selected": "Compare",
     "compare-selected-tooltip": "Compare selected repositories side by side with metrics, notes, and AI recommendation",
-    "compare-limit-tooltip": "Select between 2 and 5 repositories to compare side by side"
+    "compare-limit-tooltip": "Select between 2 and 5 repositories to compare side by side",
+    "confirm-unstar-irrevocable": "This action removes these repositories from your GitHub Stars and cannot be undone.",
+    "confirm-unstar-skip-archived_one": "{{count}} archived repository will be skipped automatically (GitHub restricts unstarring archived repositories).",
+    "confirm-unstar-skip-archived_other": "{{count}} archived repositories will be skipped automatically (GitHub restricts unstarring archived repositories)."
   },
   "deepLink": {
     "sign-in-required": "Please sign in to GitHub first to handle this link.",
@@ -565,7 +572,13 @@
     "icon-layers": "Layers icon",
     "icon-shield": "Shield icon",
     "icon-clock": "Clock icon",
-    "icon-tag": "Tag icon"
+    "icon-tag": "Tag icon",
+    "category-fallback-toast_one": "{{count}} smart view referenced this category and was reset to All Repositories.",
+    "category-fallback-toast_other": "{{count}} smart views referenced this category and were reset to All Repositories.",
+    "category-fallback-banner_one": "The category bound to this smart view no longer exists; showing {{count}} matching repository across All Repositories.",
+    "category-fallback-banner_other": "The category bound to this smart view no longer exists; showing {{count}} matching repositories across All Repositories.",
+    "update-current-view": "Update current view",
+    "fallback-updated-toast": "Updated smart view “{{name}}” to All Repositories."
   },
   "starAnalytics": {
     "header-button": "Star Overview & Hygiene",
@@ -980,6 +993,21 @@
     "unknown-time": "Unknown time",
     "unknown-date": "Unknown date",
     "rate-limit-paused": "GitHub API rate limit reached. Remaining comparisons paused ({{done}} / {{total}} completed). Please try again later.",
-    "rate-limit-paused-with-reset": "GitHub API rate limit reached. Remaining comparisons paused ({{done}} / {{total}} completed). Quota resets at {{resetTime}}."
+    "rate-limit-paused-with-reset": "GitHub API rate limit reached. Remaining comparisons paused ({{done}} / {{total}} completed). Quota resets at {{resetTime}}.",
+    "sampling-label": "Sample:",
+    "sampling-stargazers": "Top Stars",
+    "sampling-newest": "Newest",
+    "sampling-strategy-stargazers": "top stars",
+    "sampling-strategy-newest": "newest",
+    "sampled-range": "Sampled {{strategy}} {{sampled}} / {{total}} forks",
+    "pushed-stargazers-hint": "Currently sampled by stars; newly active forks with fewer stars may not be included.",
+    "switch-to-newest-sampling": "Switch to Newest",
+    "empty-switch-to-newest": "Try sampling Newest forks",
+    "empty-switch-to-stargazers": "Try sampling Top Stars forks",
+    "resume-remaining": "Resume remaining ({{count}})",
+    "paused-badge": "Paused",
+    "paused-detail-hint": "Comparison was paused due to GitHub API rate limiting.",
+    "retry-compare": "Retry this compare",
+    "cancel-batch-ai": "Cancel summary"
   }
 }

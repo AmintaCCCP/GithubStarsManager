@@ -71,6 +71,7 @@ const currentPersistedKeys = [
   'webdavConfigs',
   'activeWebDAVConfig',
   'lastBackup',
+  'gistSyncConfig',
   'releaseSubscriptions',
   'releaseSourceSettings',
   'readReleases',

@@ -258,6 +258,9 @@
     "stargazers-badge": "{{count}} 位关注者近期 Star",
     "stargazers-tooltip": "近期 Star 的关注者：{{users}}",
     "tooltip-highlight": "聚合你关注的开发者近期 Star 行为",
-    "tooltip-description": "支持 30 / 60 / 90 天时间窗切换，并可按关注者共鸣人数或最近星标时间排序，优先命中按账号隔离的本地增量缓存。"
+    "tooltip-description": "支持 30 / 60 / 90 天时间窗切换，并可按关注者共鸣人数或最近星标时间排序，优先命中按账号隔离的本地增量缓存。",
+    "partial-scan-budget": "部分扫描：已扫描 {{covered}} / {{total}} 位关注者（已达单轮 25 次请求预算上限），继续扫描将从断点继续。",
+    "partial-scan-low-quota": "部分扫描：已扫描 {{covered}} / {{total}} 位关注者（GitHub API 剩余配额较低，已自动暂停），继续扫描将从断点继续。",
+    "continue-scan": "继续扫描下一批"
   }
 }

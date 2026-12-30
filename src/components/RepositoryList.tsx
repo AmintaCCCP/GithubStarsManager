@@ -3,7 +3,7 @@ import { useT } from '../i18n/useT';
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { Link2, ListChecks, RefreshCw, SearchX, Star, X } from 'lucide-react';
+import { Info, Link2, ListChecks, RefreshCw, SearchX, Star, X } from 'lucide-react';
 import { AIAnalysisInlineProgressBar } from './AIAnalysisInlineProgressBar';
 import { RepositoryCard } from './RepositoryCard';
 import { SimilarViewBanner } from './SimilarViewBanner';
@@ -18,6 +18,7 @@ import { useAppStore, getOrderedCategories } from '../store/useAppStore';
 import { filterRepositoriesByCategory } from '../utils/categoryUtils';
 import { isArchivedRepository } from '../utils/repositoryHealth';
 import { isActiveStarredRepository } from '../features/repositories/application/starAnalytics';
+import { resolveSmartViewCategoryId } from '../features/repositories/application/smartViews';
 import {
   buildCommandSessionIdentity,
   consumePendingCommandAction,
@@ -177,7 +178,10 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     searchFilters,
     setSearchFilters,
     setSearchResults,
+    smartViews,
+    activeSmartViewId,
     setActiveSmartViewId,
+    updateSmartView,
     resetSearchFiltersAndSmartView,
     similarView,
     resetSimilarView,
@@ -204,7 +208,10 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       searchFilters: state.searchFilters,
       setSearchFilters: state.setSearchFilters,
       setSearchResults: state.setSearchResults,
+      smartViews: state.smartViews,
+      activeSmartViewId: state.activeSmartViewId,
       setActiveSmartViewId: state.setActiveSmartViewId,
+      updateSmartView: state.updateSmartView,
       resetSearchFiltersAndSmartView: state.resetSearchFiltersAndSmartView,
       similarView: state.similarView,
       resetSimilarView: state.resetSimilarView,
@@ -314,7 +321,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
             const selectedCategoryObj = allCategories.find((cat) => cat.id === selectedCategory);
             return selectedCategoryObj
               ? filterRepositoriesByCategory(activeRepos, selectedCategoryObj, categoryMatchMode)
-              : [];
+              : activeRepos;
           })();
     // Similar results arrive pre-ranked by the vector worker's cosine score.
     // Do not let the normal list preference (stars/updated/name) overwrite that
@@ -606,6 +613,69 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
   }, [isViewActive]);
 
   const t = useT('repositories');
+
+  const [dismissedFallbackSmartViewId, setDismissedFallbackSmartViewId] = useState<string | null>(
+    null,
+  );
+  const activeSmartView = useMemo(
+    () =>
+      activeSmartViewId ? (smartViews ?? []).find((v) => v.id === activeSmartViewId) : undefined,
+    [activeSmartViewId, smartViews],
+  );
+  const showSmartViewCategoryFallbackBanner = Boolean(
+    activeSmartView &&
+    dismissedFallbackSmartViewId !== activeSmartView.id &&
+    resolveSmartViewCategoryId(activeSmartView.categoryId, allCategories).isFallback,
+  );
+  const handlePersistSmartViewCategoryFallback = useCallback(() => {
+    if (!activeSmartView) return;
+    updateSmartView?.(activeSmartView.id, { categoryId: 'all' });
+    setSelectedCategory?.('all');
+    setDismissedFallbackSmartViewId(activeSmartView.id);
+    toast(t('smartViews.fallback-updated-toast', { name: activeSmartView.name }), 'success');
+  }, [activeSmartView, setSelectedCategory, t, toast, updateSmartView]);
+
+  const fallbackBannerText = t('smartViews.category-fallback-banner', {
+    count: filteredRepositories.length,
+  });
+  const smartViewFallbackBanner =
+    showSmartViewCategoryFallbackBanner && activeSmartView ? (
+      <div
+        role="status"
+        data-testid="smart-view-category-fallback-banner"
+        className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent-solid/20 bg-accent-tint/50 px-3.5 py-2 text-label-sm text-accent-text"
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
+          <Info className="mt-0.5 size-4 shrink-0 sm:mt-0" aria-hidden="true" />
+          <span className="min-w-0 wrap-break-word" title={fallbackBannerText}>
+            {fallbackBannerText}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handlePersistSmartViewCategoryFallback}
+            data-testid="smart-view-fallback-update-btn"
+            className="h-7 border-accent-solid/30 bg-raised px-2.5 text-caption font-medium text-accent-text hover:bg-fill-hover"
+          >
+            {t('smartViews.update-current-view')}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setDismissedFallbackSmartViewId(activeSmartView.id)}
+            aria-label={t('bulkActionToolbar.dismiss-notice')}
+            data-testid="smart-view-fallback-dismiss-btn"
+            className="size-7 text-accent-text hover:bg-accent-tint hover:text-foreground"
+          >
+            <X className="size-3.5" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+    ) : null;
 
   const analysisProgressAnnouncement = useProgressMilestoneAnnouncement({
     active: isLoading && analysisProgress.total > 0,
@@ -936,7 +1006,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
       let completed = false;
       switch (action) {
         case 'unstar':
-          completed = await bulkActions.unstar(batchSnapshot);
+          completed = await bulkActions.unstar(batchSnapshot, { skipConfirm: true });
           break;
         case 'ai-summary':
           completed = await analysisJob.run({
@@ -1244,6 +1314,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
 
     return (
       <>
+        {smartViewFallbackBanner}
         {similarView?.active && (
           <div className="mb-3">
             <SimilarViewBanner
@@ -1453,6 +1524,7 @@ export const RepositoryList: React.FC<RepositoryListProps> = ({
     <div
       className={`${isMobile ? 'space-y-3' : 'mt-3 space-y-3'}${showBulkToolbar ? ' pb-24 sm:pb-20' : ''}${disableCardAnimations ? ' repository-list-syncing' : ''}`}
     >
+      {smartViewFallbackBanner}
       {/* Similar repositories view banner */}
       {similarView?.active && (
         <div className="mb-3">

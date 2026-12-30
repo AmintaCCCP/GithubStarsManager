@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
+  AlertCircle,
   Bell,
   Check,
   CheckCheck,
@@ -14,6 +15,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Tag,
+  X,
 } from 'lucide-react';
 import type { GitHubNotificationThread } from '../types';
 import type { AppLanguage } from '../i18n/languages';
@@ -148,6 +150,7 @@ export const WatchInboxSheet: React.FC = () => {
     setReasonFilter,
     setRepoFilter,
     setHighlightedThreadId,
+    clearError,
     refresh,
     markThreadRead,
     markThreadDone,
@@ -156,20 +159,9 @@ export const WatchInboxSheet: React.FC = () => {
   } = useWatchInbox();
 
   const threadRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const lastScrolledThreadIdRef = useRef<string | null>(null);
   const unreadTabRef = useRef<HTMLButtonElement>(null);
   const allTabRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!isOpen || !highlightedThreadId) return undefined;
-    const node = threadRefs.current.get(highlightedThreadId);
-    if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-    const timer = setTimeout(() => {
-      setHighlightedThreadId(null);
-    }, 3500);
-    return () => clearTimeout(timer);
-  }, [isOpen, highlightedThreadId, setHighlightedThreadId]);
 
   const repoOptions = useMemo(() => listNotificationRepos(threads), [threads]);
 
@@ -185,6 +177,54 @@ export const WatchInboxSheet: React.FC = () => {
 
   const repoGroups = useMemo(() => groupNotificationsByRepo(filteredThreads), [filteredThreads]);
 
+  useEffect(() => {
+    if (!isOpen || !highlightedThreadId) {
+      lastScrolledThreadIdRef.current = null;
+      return;
+    }
+    if (lastScrolledThreadIdRef.current === highlightedThreadId) return;
+    const node = threadRefs.current.get(highlightedThreadId);
+    if (node && typeof node.scrollIntoView === 'function') {
+      lastScrolledThreadIdRef.current = highlightedThreadId;
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [isOpen, highlightedThreadId, repoGroups]);
+
+  useEffect(() => {
+    if (!isOpen || !highlightedThreadId) return undefined;
+    const timer = setTimeout(() => {
+      setHighlightedThreadId(null);
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [isOpen, highlightedThreadId, setHighlightedThreadId]);
+
+  const canonicalRepoFilter = useMemo(() => {
+    if (!repoFilter) return null;
+    return repoOptions.find((repo) => repo.toLowerCase() === repoFilter.toLowerCase()) ?? null;
+  }, [repoFilter, repoOptions]);
+
+  useEffect(() => {
+    if (!repoFilter || isLoading) return;
+    if (!canonicalRepoFilter) {
+      setRepoFilter(null);
+    }
+  }, [repoFilter, canonicalRepoFilter, isLoading, setRepoFilter]);
+
+  const selectRepoOptions = useMemo(() => {
+    if (!repoFilter || canonicalRepoFilter !== null) return repoOptions;
+    return [repoFilter, ...repoOptions];
+  }, [repoFilter, repoOptions, canonicalRepoFilter]);
+
+  const selectRepoValue = canonicalRepoFilter ?? repoFilter ?? ALL_REPOS_VALUE;
+
+  const isFilteredEmpty =
+    repoGroups.length === 0 && (reasonFilter !== 'all' || repoFilter !== null);
+
+  const handleResetFilters = () => {
+    setReasonFilter('all');
+    setRepoFilter(null);
+  };
+
   const handleOpenThread = (thread: GitHubNotificationThread) => {
     const url = getNotificationOpenUrl(thread);
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -197,8 +237,10 @@ export const WatchInboxSheet: React.FC = () => {
     if (permissionMissing) {
       return `${t('watchInbox.permission-missing-title')}. ${t('watchInbox.permission-missing-desc')}`;
     }
-    if (error && threads.length === 0) {
-      return `${t('watchInbox.load-failed')}: ${error}`;
+    if (error) {
+      return threads.length > 0
+        ? t('watchInbox.inline-error', { message: error })
+        : `${t('watchInbox.load-failed')}: ${error}`;
     }
     return '';
   }, [isOpen, permissionMissing, error, threads.length, t]);
@@ -209,10 +251,21 @@ export const WatchInboxSheet: React.FC = () => {
       return t('watchInbox.loading');
     }
     if (repoGroups.length === 0) {
-      return `${t('watchInbox.empty-title')}. ${t('watchInbox.empty-desc')}`;
+      return isFilteredEmpty
+        ? `${t('watchInbox.filtered-empty-title')}. ${t('watchInbox.filtered-empty-desc')}`
+        : `${t('watchInbox.empty-title')}. ${t('watchInbox.empty-desc')}`;
     }
     return '';
-  }, [isOpen, permissionMissing, error, threads.length, isLoading, repoGroups.length, t]);
+  }, [
+    isOpen,
+    permissionMissing,
+    error,
+    threads.length,
+    isLoading,
+    repoGroups.length,
+    isFilteredEmpty,
+    t,
+  ]);
 
   return (
     <Sheet open={isOpen} onOpenChange={setOpen}>
@@ -310,9 +363,9 @@ export const WatchInboxSheet: React.FC = () => {
                 </TabsTrigger>
               </TabsList>
 
-              {repoOptions.length > 1 ? (
+              {repoOptions.length > 1 || repoFilter !== null ? (
                 <Select
-                  value={repoFilter ?? ALL_REPOS_VALUE}
+                  value={selectRepoValue}
                   onValueChange={(val) => setRepoFilter(val === ALL_REPOS_VALUE ? null : val)}
                 >
                   <SelectTrigger
@@ -323,7 +376,7 @@ export const WatchInboxSheet: React.FC = () => {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={ALL_REPOS_VALUE}>{t('watchInbox.all-repos')}</SelectItem>
-                    {repoOptions.map((repoName) => (
+                    {selectRepoOptions.map((repoName) => (
                       <SelectItem key={repoName} value={repoName}>
                         {repoName}
                       </SelectItem>
@@ -358,6 +411,42 @@ export const WatchInboxSheet: React.FC = () => {
               })}
             </div>
           </div>
+
+          {/* Inline non-blocking error banner when list already has items */}
+          {!permissionMissing && error && threads.length > 0 && (
+            <div
+              data-testid="watch-inbox-inline-error"
+              className="mx-4 mt-3 flex shrink-0 items-center justify-between gap-2.5 rounded-lg border border-destructive/30 bg-destructive-tint px-3 py-2"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+                <span className="break-words text-caption leading-snug text-destructive">
+                  {t('watchInbox.inline-error', { message: error })}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refresh()}
+                  disabled={isLoading || isRefreshing}
+                  className="h-6 border-destructive/30 bg-floating px-2 text-caption text-destructive hover:bg-destructive-tint"
+                >
+                  {t('watchInbox.retry')}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => clearError()}
+                  aria-label={t('watchInbox.dismiss-error')}
+                  title={t('watchInbox.dismiss-error')}
+                  className="flex size-6 items-center justify-center rounded-md text-destructive hover:bg-destructive/10"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Body */}
           <TabsContent
@@ -427,9 +516,27 @@ export const WatchInboxSheet: React.FC = () => {
               <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
                 <Inbox className="size-9 stroke-[1.5] text-tertiary" aria-hidden="true" />
                 <p className="text-label font-medium text-foreground">
-                  {t('watchInbox.empty-title')}
+                  {isFilteredEmpty
+                    ? t('watchInbox.filtered-empty-title')
+                    : t('watchInbox.empty-title')}
                 </p>
-                <p className="text-caption text-secondary">{t('watchInbox.empty-desc')}</p>
+                <p className="text-caption text-secondary">
+                  {isFilteredEmpty
+                    ? t('watchInbox.filtered-empty-desc')
+                    : t('watchInbox.empty-desc')}
+                </p>
+                {isFilteredEmpty && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleResetFilters}
+                    data-testid="watch-inbox-reset-filters"
+                    className="mt-2 h-7 px-3 text-caption"
+                  >
+                    {t('watchInbox.reset-filters')}
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="divide-y divide-subtle">

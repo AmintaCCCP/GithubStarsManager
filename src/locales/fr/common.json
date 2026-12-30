@@ -122,7 +122,12 @@
     "just-now": "À l’instant",
     "minutes-ago": "il y a {{count}} min",
     "hours-ago": "il y a {{count}} h",
-    "days-ago": "il y a {{count}} j"
+    "days-ago": "il y a {{count}} j",
+    "inline-error": "Échec de l’action : {{message}}",
+    "dismiss-error": "Fermer l’alerte",
+    "filtered-empty-title": "Aucune notification ne correspond aux filtres actuels",
+    "filtered-empty-desc": "Réinitialisez les filtres pour afficher toutes les notifications chargées.",
+    "reset-filters": "Réinitialiser les filtres"
   },
   "landmarks": {
     "settings-nav": "Navigation des paramètres",

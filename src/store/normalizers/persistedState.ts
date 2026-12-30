@@ -34,6 +34,7 @@ import {
   initialGistSearchFilters,
   initialSearchFilters,
   normalizeAICacheSettings,
+  normalizeGistSyncConfig,
   normalizeMcpConfig,
   normalizeNumberSet,
   normalizeRepositoryChatSettings,
@@ -332,6 +333,9 @@ export const normalizePersistedState = (
     ),
     pluginCustomIcons: normalizePluginCustomIcons(
       (safePersisted as Record<string, unknown>).pluginCustomIcons,
+    ),
+    gistSyncConfig: normalizeGistSyncConfig(
+      (safePersisted as Record<string, unknown>).gistSyncConfig,
     ),
     language: isAppLanguage(safePersisted.language)
       ? safePersisted.language

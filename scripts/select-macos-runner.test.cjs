@@ -9,6 +9,8 @@ const { describe, test } = require('node:test');
 
 const {
   DEFAULT_MACOS_POOLS,
+  DEFAULT_LOOKBACK_MS,
+  DEFAULT_MAX_RUNS,
   POOL_ARCHITECTURES,
   getPoolArchitecture,
   normalizePoolLabel,
@@ -16,6 +18,7 @@ const {
   hasCompletedStep,
   isRunnerDisconnectFailure,
   rankMacosPools,
+  fetchRecentMacosJobs,
   selectMacosRunners,
 } = require('./select-macos-runner.cjs');
 
@@ -29,12 +32,14 @@ function iso(offsetMs) {
 
 test('normalizePoolLabel normalizes all 5 default pools, aliases, and whitespace/casing', () => {
   assert.deepEqual(DEFAULT_MACOS_POOLS, [
-    'macos-15',
     'macos-15-intel',
-    'macos-26',
     'macos-26-intel',
+    'macos-15',
+    'macos-26',
     'xcode-27',
   ]);
+  assert.equal(DEFAULT_LOOKBACK_MS, 24 * 60 * 60 * 1000);
+  assert.equal(DEFAULT_MAX_RUNS, 20);
   assert.equal(normalizePoolLabel('macos-15'), 'macos-15');
   assert.equal(normalizePoolLabel('macos-15-intel'), 'macos-15-intel');
   assert.equal(normalizePoolLabel('macos-26'), 'macos-26');
@@ -139,10 +144,15 @@ test('rankMacosPools routes to xcode-27 and macos-26-intel when earlier pools ar
     },
   ];
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
-  assert.equal(ranked[0].pool, 'xcode-27');
-  assert.equal(ranked[1].pool, 'macos-26-intel');
-  assert.equal(ranked[0].score, 0);
-  assert.ok(ranked[1].score < 0, 'x64 sibling should receive arch congestion soft penalty');
+  assert.equal(ranked[0].pool, 'macos-26-intel');
+  assert.equal(ranked[1].pool, 'xcode-27');
+  assert.ok(ranked[0].metrics.archCongestionPenalty > 0, 'x64 sibling should receive soft penalty');
+  assert.equal(
+    ranked[1].metrics.archCongestionPenalty,
+    25,
+    'arm64 sibling should receive bounded arch congestion penalty from queued arm64 pools',
+  );
+  assert.ok(ranked[0].score > ranked[1].score);
   assert.ok(ranked[2].score < ranked[1].score);
 });
 
@@ -178,7 +188,7 @@ test('rankMacosPools rewards recent fast healthy success on xcode-27 or macos-26
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
   assert.equal(ranked[0].pool, 'xcode-27');
   assert.ok(ranked[0].score > 0);
-  assert.equal(ranked[1].pool, 'macos-15');
+  assert.equal(ranked[1].pool, 'macos-15-intel');
 });
 
 test('rankMacosPools routes around actively queued and recently cancelled primary pool', () => {
@@ -228,9 +238,10 @@ test('rankMacosPools ignores mid-build PR concurrency cancellations with complet
     },
   ];
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
-  assert.equal(ranked[0].pool, 'macos-15');
-  assert.equal(ranked[0].score, 0);
-  assert.equal(ranked[0].metrics.capacityFailureCount, 0);
+  const macos15 = ranked.find((r) => r.pool === 'macos-15');
+  assert.equal(ranked[0].pool, 'macos-15-intel');
+  assert.equal(macos15.score, 0);
+  assert.equal(macos15.metrics.capacityFailureCount, 0);
 });
 
 test('rankMacosPools penalizes high queue latency even when job eventually succeeds', () => {
@@ -304,10 +315,70 @@ test('selectMacosRunners degrades safely when API returns 403 rate limit or fail
     logger: { warn: (msg) => warnings.push(msg) },
   });
 
-  assert.equal(selection.primary, 'macos-15');
-  assert.equal(selection.fallback, 'macos-15-intel');
+  assert.equal(selection.primary, 'macos-15-intel');
+  assert.equal(selection.fallback, 'macos-15');
   assert.equal(selection.degraded, true);
   assert.equal(warnings.length, 1);
+});
+
+test('fetchRecentMacosJobs bounds concurrent job-detail calls while covering 20 recent runs', async () => {
+  const workflowRuns = [
+    { id: 999, created_at: iso(-1 * MIN) },
+    ...Array.from({ length: 24 }, (_, i) => ({
+      id: 2000 + i,
+      created_at: iso(-(i + 1) * MIN),
+    })),
+    { id: 1999, created_at: iso(-25 * 60 * MIN) },
+  ];
+  const jobUrls = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+
+  const fetchImpl = async (url) => {
+    if (url.includes('/actions/workflows/')) {
+      return { ok: true, json: async () => ({ workflow_runs: workflowRuns }) };
+    }
+    if (url.includes('/actions/runs/')) {
+      jobUrls.push(url);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      inFlight -= 1;
+      return {
+        ok: true,
+        json: async () => ({
+          jobs: [
+            {
+              labels: ['macos-15-intel'],
+              status: 'completed',
+              conclusion: 'success',
+              created_at: iso(-2 * MIN),
+              started_at: iso(-1 * MIN),
+              completed_at: iso(0),
+              steps: [{ name: 'Build', conclusion: 'success' }],
+            },
+          ],
+        }),
+      };
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+
+  const result = await fetchRecentMacosJobs({
+    repo: 'AmintaCCCP/GithubStarsManager',
+    token: 'test-token',
+    currentRunId: '999',
+    nowMs: NOW,
+    fetchImpl,
+    logger: { warn: () => {} },
+  });
+
+  assert.equal(jobUrls.length, 20, 'should fetch jobs for at most 20 recent runs');
+  assert.ok(maxInFlight <= 5, `expected at most 5 concurrent job fetches, got ${maxInFlight}`);
+  assert.equal(result.jobs.length, 20);
+  assert.equal(result.degraded, false);
+  assert.ok(!jobUrls.some((url) => url.includes('/runs/999/jobs')));
+  assert.ok(!jobUrls.some((url) => url.includes('/runs/1999/jobs')));
 });
 
 test('selectMacosRunners fetches runs, skips currentRunId, and picks best primary + fallback', async () => {
@@ -449,11 +520,11 @@ test('CLI writes primary, fallback, and ranked outputs when token is absent', (t
   assert.equal(result.status, 0, result.stderr || result.stdout);
 
   const output = fs.readFileSync(outputFile, 'utf8');
-  assert.match(output, /^primary=macos-15$/m);
-  assert.match(output, /^fallback=macos-15-intel$/m);
+  assert.match(output, /^primary=macos-15-intel$/m);
+  assert.match(output, /^fallback=macos-15$/m);
   assert.match(
     output,
-    /^ranked=\["macos-15","macos-15-intel","macos-26","macos-26-intel","xcode-27"\]$/m,
+    /^ranked=\["macos-15-intel","macos-26-intel","macos-15","macos-26","xcode-27"\]$/m,
   );
 });
 
@@ -853,6 +924,88 @@ test('rankMacosPools applies zero penalty to normal code build failures with fai
   assert.equal(macos26Intel.score, 0);
 });
 
+test('rankMacosPools propagates bounded archCongestionPenalty from queued arm64 job to sibling arm64 pools', () => {
+  const jobs = [
+    {
+      labels: ['macos-15'],
+      status: 'queued',
+      conclusion: null,
+      created_at: iso(-8 * MIN),
+      started_at: null,
+      completed_at: null,
+      steps: [],
+    },
+  ];
+
+  const ranked = rankMacosPools(jobs, { nowMs: NOW });
+  const macos15Intel = ranked.find((r) => r.pool === 'macos-15-intel');
+  const macos26Intel = ranked.find((r) => r.pool === 'macos-26-intel');
+  const macos26 = ranked.find((r) => r.pool === 'macos-26');
+  const xcode27 = ranked.find((r) => r.pool === 'xcode-27');
+  const macos15 = ranked.find((r) => r.pool === 'macos-15');
+
+  assert.equal(ranked[0].pool, 'macos-15-intel');
+  assert.equal(ranked[1].pool, 'macos-26-intel');
+  assert.equal(macos15Intel.metrics.archCongestionPenalty, 0);
+  assert.equal(macos26Intel.metrics.archCongestionPenalty, 0);
+  assert.ok(
+    macos26.metrics.archCongestionPenalty > 0 && macos26.metrics.archCongestionPenalty <= 25,
+    'arm64 sibling macos-26 should receive bounded archCongestionPenalty from queued macos-15',
+  );
+  assert.ok(
+    xcode27.metrics.archCongestionPenalty > 0 && xcode27.metrics.archCongestionPenalty <= 25,
+    'arm64 sibling xcode-27 should receive bounded archCongestionPenalty from queued macos-15',
+  );
+  assert.ok(
+    macos26.score > macos15.score,
+    'sibling soft penalty must be smaller than direct queue',
+  );
+});
+
+test('rankMacosPools retains decayed capacity penalty for cancellations between 6h and 24h', () => {
+  const HOUR = 60 * MIN;
+  const jobs = [
+    {
+      labels: ['macos-15-intel'],
+      status: 'completed',
+      conclusion: 'cancelled',
+      created_at: iso(-12 * HOUR - 15 * MIN),
+      started_at: iso(-12 * HOUR),
+      completed_at: iso(-12 * HOUR),
+      steps: [],
+    },
+    {
+      labels: ['macos-26'],
+      status: 'completed',
+      conclusion: 'cancelled',
+      created_at: iso(-26 * HOUR - 15 * MIN),
+      started_at: iso(-26 * HOUR),
+      completed_at: iso(-26 * HOUR),
+      steps: [],
+    },
+  ];
+
+  const ranked = rankMacosPools(jobs, { nowMs: NOW });
+  const macos15Intel = ranked.find((r) => r.pool === 'macos-15-intel');
+  const macos26 = ranked.find((r) => r.pool === 'macos-26');
+
+  assert.equal(macos15Intel.metrics.capacityFailureCount, 1);
+  assert.ok(
+    macos15Intel.metrics.capacityPenalty > 0 && macos15Intel.metrics.capacityPenalty < 60,
+    'cancellation 12h ago should retain decayed penalty inside 24h lookback window',
+  );
+  assert.equal(
+    ranked[0].pool,
+    'macos-15',
+    'uncongested arm64 pool should outrank x64 pools while x64 has 12h-old capacity cancellation',
+  );
+  assert.equal(
+    macos26.metrics.capacityFailureCount,
+    0,
+    'cancellation older than 24h should fall outside lookback window',
+  );
+});
+
 describe('build-desktop.yml workflow static regression checks', () => {
   const WORKFLOW_PATH = path.resolve(__dirname, '..', '.github', 'workflows', 'build-desktop.yml');
   const workflowText = fs.readFileSync(WORKFLOW_PATH, 'utf8');
@@ -926,11 +1079,34 @@ describe('build-desktop.yml workflow static regression checks', () => {
     );
   });
 
-  test('build-macos and build-macos-fallback tighten job and step timeouts', () => {
+  test('build-macos and build-macos-fallback retain primary/fallback recovery and 60m/50m timeouts', () => {
+    const scopeBlock = extractJobBlock(workflowText, 'scope');
     const macosBlock = extractJobBlock(workflowText, 'build-macos');
     const fallbackBlock = extractJobBlock(workflowText, 'build-macos-fallback');
+    const statusBlock = extractJobBlock(workflowText, 'desktop-status');
+    const releaseBlock = extractJobBlock(workflowText, 'release');
 
-    assert.match(macosBlock, /^\s{4}timeout-minutes:\s*45$/m, 'build-macos timeout should be 45m');
+    assert.match(
+      scopeBlock,
+      /echo "primary=macos-15-intel"/,
+      'scope fallback defaults should prioritize Intel pool macos-15-intel',
+    );
+    assert.match(
+      scopeBlock,
+      /echo "fallback=macos-26-intel"/,
+      'scope fallback defaults should prioritize Intel fallback pool macos-26-intel',
+    );
+    assert.match(
+      macosBlock,
+      /^\s{4}continue-on-error:\s*true$/m,
+      'build-macos must run with continue-on-error: true',
+    );
+    assert.match(
+      macosBlock,
+      /^\s{4}outputs:\n\s+ succeeded:\s+\$\{\{\s*steps\.status\.outputs\.succeeded\s*\}\}$/m,
+      'build-macos must expose steps.status.outputs.succeeded',
+    );
+    assert.match(macosBlock, /^\s{4}timeout-minutes:\s*60$/m, 'build-macos timeout should be 60m');
     assert.match(
       macosBlock,
       /- name: Checkout code\n\s+timeout-minutes:\s*10\n/,
@@ -938,10 +1114,25 @@ describe('build-desktop.yml workflow static regression checks', () => {
     );
     assert.match(
       macosBlock,
-      /- name: Build and package macOS app\n\s+timeout-minutes:\s*35\n/,
-      'build-macos build step should have 35m timeout',
+      /- name: Build and package macOS app\n\s+timeout-minutes:\s*50\n/,
+      'build-macos build step should have 50m timeout',
+    );
+    assert.match(
+      macosBlock,
+      /- name: Mark macOS build succeeded\n\s+id: status\n\s+if: success\(\)\n[\s\S]*?succeeded=true/,
+      'build-macos must mark succeeded=true only when the primary build succeeds',
     );
 
+    assert.match(
+      fallbackBlock,
+      /^\s{4}needs:\s*\[scope,\s*web,\s*build-macos\]$/m,
+      'build-macos-fallback must wait for scope, web, and build-macos',
+    );
+    assert.match(
+      fallbackBlock,
+      /^\s{4}continue-on-error:\s*false$/m,
+      'build-macos-fallback must run with continue-on-error: false',
+    );
     assert.match(
       fallbackBlock,
       /^\s{4}timeout-minutes:\s*60$/m,
@@ -957,5 +1148,42 @@ describe('build-desktop.yml workflow static regression checks', () => {
       /- name: Build and package macOS app \(fallback pool\)\n\s+timeout-minutes:\s*50\n/,
       'build-macos-fallback build step should have 50m timeout',
     );
+    assert.match(
+      fallbackBlock,
+      /needs\.build-macos\.outputs\.succeeded != 'true'/,
+      'build-macos-fallback must only run when primary did not succeed',
+    );
+
+    const statusNeedsMatch = statusBlock.match(/^\s{4}needs:\s*\[([^\]]+)\]/m);
+    assert.ok(statusNeedsMatch, 'desktop-status must declare needs');
+    const statusNeeds = statusNeedsMatch[1].split(',').map((s) => s.trim());
+    assert.deepEqual(statusNeeds, ['scope', 'web', 'build', 'build-macos', 'build-macos-fallback']);
+    assert.match(
+      statusBlock,
+      /MACOS_PRIMARY_SUCCEEDED:\s*\$\{\{\s*needs\.build-macos\.outputs\.succeeded\s*\}\}/,
+      'desktop-status must read build-macos.outputs.succeeded',
+    );
+    assert.match(
+      statusBlock,
+      /MACOS_FALLBACK_RESULT:\s*\$\{\{\s*needs\.build-macos-fallback\.result\s*\}\}/,
+      'desktop-status must read build-macos-fallback.result',
+    );
+    assert.match(
+      statusBlock,
+      /\[ "\$MACOS_PRIMARY_SUCCEEDED" = "true" \] \|\| \[ "\$MACOS_FALLBACK_RESULT" = "success" \]/,
+      'desktop-status must pass when primary succeeded OR fallback succeeded',
+    );
+
+    const releaseNeedsMatch = releaseBlock.match(/^\s{4}needs:\s*\[([^\]]+)\]/m);
+    assert.ok(releaseNeedsMatch, 'release must declare needs');
+    const releaseNeeds = releaseNeedsMatch[1].split(',').map((s) => s.trim());
+    assert.deepEqual(releaseNeeds, [
+      'scope',
+      'web',
+      'build',
+      'build-macos',
+      'build-macos-fallback',
+      'desktop-status',
+    ]);
   });
 });

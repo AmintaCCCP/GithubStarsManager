@@ -6,11 +6,13 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { getRepositoryLicenseChange } from '../../../services/licenseHistoryStorage';
 import {
   getCachedHealthEnrichment,
-  invalidateCachedHealthEnrichment,
   setCachedHealthEnrichment,
 } from '../../../services/repositoryHealthEnrichmentCache';
 import { isAbortError } from '../../../utils/abortUtils';
-import { toUserFacingError } from '../../../utils/userFacingError';
+import {
+  toUserFacingErrorDetail,
+  type UserFacingErrorDetail,
+} from '../../../utils/userFacingError';
 import { logger } from '../../../services/logger';
 
 export interface UseRepositoryHealthEnrichmentResult {
@@ -18,7 +20,22 @@ export interface UseRepositoryHealthEnrichmentResult {
   licenseChange: RepositoryLicenseChange | null;
   isLoading: boolean;
   error: string | null;
+  errorDetail: UserFacingErrorDetail | null;
   refresh: () => void;
+}
+
+function hasBaseEnrichmentData(enrichment: RepositoryHealthEnrichment): boolean {
+  return (
+    enrichment.hasReadme !== undefined ||
+    enrichment.hasSecurityPolicy !== undefined ||
+    enrichment.hasDocs !== undefined ||
+    enrichment.latestCommitAt !== undefined ||
+    enrichment.recentCommitCount !== undefined ||
+    enrichment.contributors !== undefined ||
+    enrichment.hasCI !== undefined ||
+    enrichment.closedIssues !== undefined ||
+    enrichment.commitActivityStatus === 'ready'
+  );
 }
 
 export function useRepositoryHealthEnrichment(
@@ -26,13 +43,15 @@ export function useRepositoryHealthEnrichment(
   enabled: boolean,
 ): UseRepositoryHealthEnrichmentResult {
   const githubToken = useAppStore((state) => state.githubToken);
+  const language = useAppStore((state) => state.language);
   const [enrichment, setEnrichment] = useState<RepositoryHealthEnrichment | undefined>(() =>
     repository ? getCachedHealthEnrichment(repository.id)?.enrichment : undefined,
   );
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorDetail, setErrorDetail] = useState<UserFacingErrorDetail | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const forceRefreshRef = useRef<{ repoId: number; tick: number } | null>(null);
 
   const repoId = repository?.id;
   const fullName = repository?.full_name;
@@ -44,11 +63,10 @@ export function useRepositoryHealthEnrichment(
   }, [refreshTick, repoId]);
 
   useEffect(() => {
-    void refreshTick;
     if (!repoId || !fullName) {
       setEnrichment(undefined);
       setIsLoading(false);
-      setError(null);
+      setErrorDetail(null);
       return;
     }
 
@@ -64,12 +82,19 @@ export function useRepositoryHealthEnrichment(
       return;
     }
 
-    const needBase = !cached || cached.baseExpired;
-    const needAdvisories = !cached || cached.advisoriesExpired;
+    const isForcedRefresh =
+      forceRefreshRef.current !== null &&
+      forceRefreshRef.current.repoId === repoId &&
+      forceRefreshRef.current.tick === refreshTick;
+    if (isForcedRefresh) {
+      forceRefreshRef.current = null;
+    }
+    const needBase = isForcedRefresh || !cached || cached.baseExpired;
+    const needAdvisories = isForcedRefresh || !cached || cached.advisoriesExpired;
 
     if (!needBase && !needAdvisories) {
       setIsLoading(false);
-      setError(null);
+      setErrorDetail(null);
       return;
     }
 
@@ -81,7 +106,7 @@ export function useRepositoryHealthEnrichment(
     abortControllerRef.current = controller;
 
     setIsLoading(true);
-    setError(null);
+    setErrorDetail(null);
 
     const api = createGitHubApiService(githubToken || '');
     api
@@ -93,12 +118,17 @@ export function useRepositoryHealthEnrichment(
       })
       .then((fetched) => {
         if (controller.signal.aborted) return;
-        setCachedHealthEnrichment(repoId, fetched, Date.now(), {
-          baseUpdated: needBase,
-          advisoriesUpdated: needAdvisories,
-        });
-        const latest = getCachedHealthEnrichment(repoId);
-        setEnrichment(latest?.enrichment ?? fetched);
+        const baseUpdated = needBase && hasBaseEnrichmentData(fetched);
+        const advisoriesUpdated = needAdvisories && fetched.securityAdvisories !== undefined;
+        if (baseUpdated || advisoriesUpdated) {
+          setCachedHealthEnrichment(repoId, fetched, Date.now(), {
+            baseUpdated,
+            advisoriesUpdated,
+          });
+          const latest = getCachedHealthEnrichment(repoId);
+          setEnrichment(latest?.enrichment ?? fetched);
+        }
+        setErrorDetail(null);
       })
       .catch((err) => {
         if (controller.signal.aborted || isAbortError(err)) return;
@@ -107,7 +137,7 @@ export function useRepositoryHealthEnrichment(
           fullName,
           error: err,
         });
-        setError(toUserFacingError(err));
+        setErrorDetail(toUserFacingErrorDetail(err, language));
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -118,13 +148,23 @@ export function useRepositoryHealthEnrichment(
     return () => {
       controller.abort();
     };
-  }, [defaultBranch, enabled, fullName, githubToken, refreshTick, repoId]);
+  }, [defaultBranch, enabled, fullName, githubToken, language, refreshTick, repoId]);
 
   const refresh = useCallback(() => {
     if (!repoId) return;
-    invalidateCachedHealthEnrichment(repoId);
-    setRefreshTick((n) => n + 1);
+    setRefreshTick((n) => {
+      const next = n + 1;
+      forceRefreshRef.current = { repoId, tick: next };
+      return next;
+    });
   }, [repoId]);
 
-  return { enrichment, licenseChange, isLoading, error, refresh };
+  return {
+    enrichment,
+    licenseChange,
+    isLoading,
+    error: errorDetail?.message ?? null,
+    errorDetail,
+    refresh,
+  };
 }

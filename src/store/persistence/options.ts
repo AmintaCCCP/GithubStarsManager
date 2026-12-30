@@ -17,6 +17,7 @@ import type { AppStoreState } from '../types';
 import {
   defaultDiscoveryChannels,
   normalizeAICacheSettings,
+  normalizeGistSyncConfig,
   normalizeMcpConfig,
   normalizeRepositoryChatSettings,
   normalizeVectorSearchConfig,
@@ -88,6 +89,7 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
     webdavConfigs: state.webdavConfigs,
     activeWebDAVConfig: state.activeWebDAVConfig,
     lastBackup: state.lastBackup,
+    gistSyncConfig: state.gistSyncConfig,
 
     // 持久化Release订阅、来源和已读状态
     releaseSubscriptions: Array.from(state.releaseSubscriptions),
@@ -487,6 +489,12 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
     // v18 (additive): normalize persisted fork sync snapshots without bumping version
     if (state && Array.isArray(state.forks)) {
       state.forks = normalizePersistedForks(state.forks);
+    }
+
+    // v18 (additive): normalize Secret Gist sync metadata without bumping version
+    if (state) {
+      const stateRecord = state as Record<string, unknown>;
+      stateRecord.gistSyncConfig = normalizeGistSyncConfig(stateRecord.gistSyncConfig);
     }
 
     return state as PersistedAppState;

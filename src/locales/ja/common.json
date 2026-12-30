@@ -122,7 +122,12 @@
     "just-now": "たった今",
     "minutes-ago": "{{count}}分前",
     "hours-ago": "{{count}}時間前",
-    "days-ago": "{{count}}日前"
+    "days-ago": "{{count}}日前",
+    "inline-error": "操作に失敗しました: {{message}}",
+    "dismiss-error": "エラーを閉じる",
+    "filtered-empty-title": "現在のフィルター条件に一致する通知はありません",
+    "filtered-empty-desc": "フィルターをリセットしてすべての通知を表示できます。",
+    "reset-filters": "フィルターをリセット"
   },
   "landmarks": {
     "settings-nav": "設定ナビゲーション",

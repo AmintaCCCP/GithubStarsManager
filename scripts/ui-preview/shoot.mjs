@@ -179,6 +179,55 @@ const VARIANT_ACTIONS = {
     readySelector: '[role="tabpanel"][aria-labelledby$="-trigger-notes"]',
     fullPage: false,
   },
+  'repositories-release-sheet-health': {
+    steps: [
+      {
+        clickLocaleKey: 'repositories:repositoryCard.more-repository-actions',
+        withinRepoCard: { withReleases: true },
+      },
+      { clickLocaleKey: 'repositories:repositoryCard.view-releases', role: 'menuitem' },
+      { clickSelector: '[data-testid="repository-sheet-tab-overview"]' },
+    ],
+    readySelector: '[data-testid="repository-health-panel"]',
+    settleMs: 1000,
+    fullPage: false,
+  },
+  'repositories-watch-inbox': {
+    steps: [{ clickSelector: '[data-testid="header-watch-inbox-trigger"]' }],
+    readySelector: '[data-testid="watch-inbox-sheet"]',
+    settleMs: 900,
+    fullPage: false,
+  },
+  'repositories-ahead-fork-explorer': {
+    steps: [
+      {
+        clickLocaleKey: 'repositories:repositoryCard.more-repository-actions',
+        withinRepoCard: 0,
+      },
+      { clickLocaleKey: 'repositories:repositoryCard.explore-active-forks', role: 'menuitem' },
+    ],
+    readySelector: '[data-testid="ahead-fork-explorer-modal"]',
+    settleMs: 1200,
+    fullPage: false,
+  },
+  'repositories-filters': {
+    steps: [{ clickSelector: 'button[aria-controls="advanced-filters-panel"]' }],
+    readySelector: '#advanced-filters-panel',
+    settleMs: 600,
+    fullPage: false,
+  },
+  'repositories-graph': {
+    steps: [{ clickSelector: '[data-testid="repository-view-mode-graph"]' }],
+    readySelector: 'canvas',
+    settleMs: 1500,
+    fullPage: false,
+  },
+  'repositories-star-analytics': {
+    steps: [{ clickSelector: '[data-testid="star-analytics-trigger"]' }],
+    readySelector: '[role="dialog"]',
+    settleMs: 800,
+    fullPage: false,
+  },
   'repositories-chat-sheet': {
     steps: [{ clickLocaleKey: 'repositories:repositoryCard.ask-this-repository' }],
     readySelector: '[role="dialog"]',
@@ -320,14 +369,14 @@ async function runVariantStep(page, step, baseState, localeResolver) {
     if (!text)
       throw new Error(`locale text for ${step.clickLocaleKey} not found in the built bundle`);
     let scope = page;
-    if (step.withinRepoCard) {
+    if (step.withinRepoCard !== undefined) {
       // Cards render in list order (sorted by stars etc.), not fixture order —
-      // anchor on the card whose accessible name carries the full_name of the
-      // requested fixture repository. The card itself is role=button; scoping
-      // keeps per-card action buttons out of unrelated cards' matches.
+      // anchor on the <article> card carrying the target fixture repository's
+      // GitHub link so per-card action buttons stay scoped to that card.
       const repo = resolveFixtureRepo(baseState, step.withinRepoCard);
       scope = page
-        .getByRole('button', { name: new RegExp(`^${escapeRegExp(repo.full_name)}`) })
+        .locator('article')
+        .filter({ has: page.locator(`a[href="${repo.html_url}"]`) })
         .first();
     }
     // Per-card/per-row triggers repeat: the first match is the demo's first
@@ -515,8 +564,178 @@ function buildGitHubApiMock(baseState) {
     list.push(release);
     releasesByRepoId.set(release.repository.id, list);
   }
-  const json = (route, body, status = 200) =>
-    route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const json = (route, body, status = 200, extraHeaders = {}) =>
+    route.fulfill({
+      status,
+      contentType: 'application/json',
+      headers: {
+        'access-control-allow-origin': '*',
+        ...extraHeaders,
+      },
+      body: JSON.stringify(body),
+    });
+
+  const baseWeek = Math.floor(Date.UTC(2026, 0, 5) / 1000);
+  const commitActivity = Array.from({ length: 52 }, (_, i) => {
+    const days = Array.from({ length: 7 }, (_, d) => ((i * 11 + d * 5) % 8) + 1);
+    return { days, total: days.reduce((sum, n) => sum + n, 0), week: baseWeek + i * 604800 };
+  });
+
+  const notificationsMock = [
+    {
+      id: 'notif-9001',
+      unread: true,
+      reason: 'subscribed',
+      updated_at: '2026-10-31T08:45:00Z',
+      last_read_at: null,
+      url: 'https://api.github.com/notifications/threads/notif-9001',
+      subject: {
+        title: 'Release v0.14.2: Parallel GGUF loader & JSON ps output',
+        url: 'https://api.github.com/repos/ollama/ollama/releases/501001',
+        latest_comment_url: null,
+        type: 'Release',
+      },
+      repository: baseState.repositories[0],
+    },
+    {
+      id: 'notif-9002',
+      unread: true,
+      reason: 'mention',
+      updated_at: '2026-10-31T07:20:00Z',
+      last_read_at: null,
+      url: 'https://api.github.com/notifications/threads/notif-9002',
+      subject: {
+        title: 'feat(environment-api): stabilize module runner HMR bridge',
+        url: 'https://api.github.com/repos/vitejs/vite/pulls/19420',
+        latest_comment_url: null,
+        type: 'PullRequest',
+      },
+      repository: baseState.repositories[1],
+    },
+    {
+      id: 'notif-9003',
+      unread: true,
+      reason: 'review_requested',
+      updated_at: '2026-10-30T19:10:00Z',
+      last_read_at: null,
+      url: 'https://api.github.com/notifications/threads/notif-9003',
+      subject: {
+        title: 'Trace viewer keyboard navigation & ARIA live regions',
+        url: 'https://api.github.com/repos/microsoft/playwright/issues/34812',
+        latest_comment_url: null,
+        type: 'Issue',
+      },
+      repository: baseState.repositories[2],
+    },
+    {
+      id: 'notif-9004',
+      unread: false,
+      reason: 'subscribed',
+      updated_at: '2026-10-29T14:05:00Z',
+      last_read_at: '2026-10-29T16:00:00Z',
+      url: 'https://api.github.com/notifications/threads/notif-9004',
+      subject: {
+        title: 'RFC: Tailwind CSS v4.2 workspace source resolution',
+        url: 'https://api.github.com/repos/tailwindlabs/tailwindcss/discussions/15210',
+        latest_comment_url: null,
+        type: 'Discussion',
+      },
+      repository: baseState.repositories[4],
+    },
+  ];
+
+  const followedUsersMock = [
+    {
+      id: 800001,
+      login: 'antfu',
+      avatar_url:
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%2310b981'/%3E%3C/svg%3E",
+      html_url: 'https://github.com/antfu',
+    },
+    {
+      id: 800002,
+      login: 'yyx990803',
+      avatar_url:
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%233b82f6'/%3E%3C/svg%3E",
+      html_url: 'https://github.com/yyx990803',
+    },
+    {
+      id: 800003,
+      login: 'sindresorhus',
+      avatar_url:
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%23f59e0b'/%3E%3C/svg%3E",
+      html_url: 'https://github.com/sindresorhus',
+    },
+  ];
+
+  const buildActiveForksMock = (owner, repoName) => [
+    {
+      id: 905001,
+      name: repoName,
+      full_name: `rocm-community/${repoName}`,
+      description: `${repoName} fork with ROCm 6.3 flash-attention & multi-GPU scheduling patches`,
+      html_url: `https://github.com/rocm-community/${repoName}`,
+      stargazers_count: 642,
+      forks_count: 58,
+      open_issues_count: 14,
+      language: 'Go',
+      default_branch: 'main',
+      created_at: '2025-04-12T10:00:00Z',
+      updated_at: '2026-10-31T08:15:00Z',
+      pushed_at: '2026-10-31T08:15:00Z',
+      archived: false,
+      disabled: false,
+      owner: {
+        login: 'rocm-community',
+        avatar_url:
+          "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%23ef4444'/%3E%3C/svg%3E",
+      },
+    },
+    {
+      id: 905002,
+      name: repoName,
+      full_name: `edge-inference/${repoName}`,
+      description: `Quantized KV-cache & Apple Silicon MLX backend experimental fork of ${owner}/${repoName}`,
+      html_url: `https://github.com/edge-inference/${repoName}`,
+      stargazers_count: 389,
+      forks_count: 31,
+      open_issues_count: 9,
+      language: 'Go',
+      default_branch: 'main',
+      created_at: '2025-08-20T14:30:00Z',
+      updated_at: '2026-10-30T19:40:00Z',
+      pushed_at: '2026-10-30T19:40:00Z',
+      archived: false,
+      disabled: false,
+      owner: {
+        login: 'edge-inference',
+        avatar_url:
+          "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%238b5cf6'/%3E%3C/svg%3E",
+      },
+    },
+    {
+      id: 905003,
+      name: repoName,
+      full_name: `enterprise-mirror/${repoName}`,
+      description: `Air-gapped registry proxy, mTLS auth & audit logging enhancements`,
+      html_url: `https://github.com/enterprise-mirror/${repoName}`,
+      stargazers_count: 174,
+      forks_count: 19,
+      open_issues_count: 4,
+      language: 'Go',
+      default_branch: 'main',
+      created_at: '2026-01-11T09:00:00Z',
+      updated_at: '2026-10-28T11:20:00Z',
+      pushed_at: '2026-10-28T11:20:00Z',
+      archived: false,
+      disabled: false,
+      owner: {
+        login: 'enterprise-mirror',
+        avatar_url:
+          "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='64'%3E%3Crect%20width='64'%20height='64'%20rx='32'%20fill='%230ea5e9'/%3E%3C/svg%3E",
+      },
+    },
+  ];
 
   // The trending channel does not use the GitHub API: it fetches this RSS feed
   // and reads title/link plus the "⭐ n | 🍴 n" markers in the description,
@@ -547,12 +766,140 @@ function buildGitHubApiMock(baseState) {
       });
     }
     const { pathname } = new URL(requestUrl);
+    if (pathname === '/notifications') {
+      return json(route, notificationsMock, 200, {
+        'x-poll-interval': '60',
+        'x-oauth-scopes': 'repo, notifications',
+        'last-modified': 'Sat, 31 Oct 2026 09:00:00 GMT',
+      });
+    }
+    if (pathname.startsWith('/notifications/threads/')) {
+      return route.fulfill({ status: 205, body: '' });
+    }
+    if (pathname === '/user/following') {
+      return json(route, followedUsersMock);
+    }
+    const userStarredMatch = pathname.match(/^\/users\/([^/]+)\/starred$/);
+    if (userStarredMatch) {
+      const accept = route.request().headers()['accept'] ?? '';
+      const starredRepos = baseState.repositories.slice(0, 6);
+      if (accept.includes('star+json')) {
+        return json(
+          route,
+          starredRepos.map((repo, idx) => ({
+            starred_at: new Date(Date.UTC(2026, 9, 30 - idx * 2, 10, 0, 0)).toISOString(),
+            repo,
+          })),
+        );
+      }
+      return json(route, starredRepos);
+    }
     if (pathname === '/search/repositories') {
       return json(route, {
         total_count: baseState.repositories.length,
         incomplete_results: false,
         items: baseState.repositories,
       });
+    }
+    const commitActivityMatch = pathname.match(
+      /^\/repos\/([^/]+)\/([^/]+)\/stats\/commit_activity$/,
+    );
+    if (commitActivityMatch) {
+      return json(route, commitActivity);
+    }
+    const advisoriesMatch = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/security-advisories$/);
+    if (advisoriesMatch) {
+      const fullName = `${advisoriesMatch[1]}/${advisoriesMatch[2]}`;
+      if (fullName === 'ollama/ollama') {
+        return json(route, [
+          {
+            ghsa_id: 'GHSA-demo-9541-x8k2',
+            cve_id: 'CVE-2026-41205',
+            summary: 'Path traversal check hardened when importing archive manifests',
+            severity: 'medium',
+            html_url: 'https://github.com/ollama/ollama/security/advisories/GHSA-demo-9541-x8k2',
+            published_at: '2026-10-12T10:00:00Z',
+          },
+        ]);
+      }
+      return json(route, []);
+    }
+    const forksMatch = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/forks$/);
+    if (forksMatch) {
+      return json(route, buildActiveForksMock(forksMatch[1], forksMatch[2]));
+    }
+    const compareMatch = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/compare\/(.+)$/);
+    if (compareMatch) {
+      const spec = decodeURIComponent(compareMatch[3]);
+      const isRocm = spec.includes('rocm-community');
+      const isEdge = spec.includes('edge-inference');
+      const aheadBy = isRocm ? 18 : isEdge ? 11 : 6;
+      const behindBy = isRocm ? 2 : isEdge ? 4 : 1;
+      return json(route, {
+        status: behindBy > 0 ? 'diverged' : 'ahead',
+        ahead_by: aheadBy,
+        behind_by: behindBy,
+        total_commits: aheadBy,
+        html_url: `https://github.com/${compareMatch[1]}/${compareMatch[2]}/compare/${compareMatch[3]}`,
+        merge_base_commit: {
+          sha: '7f4e9a2c1d8b5f3a',
+          commit: {
+            author: {
+              name: 'Upstream Maintainer',
+              date: '2026-09-18T12:00:00Z',
+            },
+          },
+        },
+        commits: [
+          {
+            sha: 'a1b2c3d4e5f60001',
+            html_url: `https://github.com/${compareMatch[1]}/${compareMatch[2]}/commit/a1b2c3d4e5f60001`,
+            commit: {
+              message: isRocm
+                ? 'feat(rocm): enable flash-attention v2 kernel on RDNA3 GPUs'
+                : isEdge
+                  ? 'feat(mlx): add 4-bit quantized KV-cache paging'
+                  : 'feat(auth): support mTLS client certificates for air-gapped registries',
+              author: {
+                name: isRocm ? 'ROCm Maintainer' : isEdge ? 'Edge Perf' : 'Platform Sec',
+                date: '2026-10-31T07:45:00Z',
+              },
+            },
+          },
+          {
+            sha: 'b2c3d4e5f6000202',
+            html_url: `https://github.com/${compareMatch[1]}/${compareMatch[2]}/commit/b2c3d4e5f6000202`,
+            commit: {
+              message: isRocm
+                ? 'perf(sched): balance VRAM allocation across heterogeneous GPUs'
+                : isEdge
+                  ? 'perf(loader): zero-copy mmap warmup for GGUF shards'
+                  : 'fix(audit): emit structured JSONL logs for model pull requests',
+              author: {
+                name: isRocm ? 'ROCm Maintainer' : isEdge ? 'Edge Perf' : 'Platform Sec',
+                date: '2026-10-29T16:10:00Z',
+              },
+            },
+          },
+        ],
+        files: [
+          { filename: 'llm/server.go', status: 'modified', additions: 148, deletions: 32 },
+          { filename: 'ml/backend/ggml/ggml.go', status: 'modified', additions: 96, deletions: 14 },
+          { filename: 'docs/gpu.md', status: 'modified', additions: 42, deletions: 6 },
+        ],
+      });
+    }
+    const pullsMatch = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/pulls$/);
+    if (pullsMatch) {
+      return json(route, []);
+    }
+    const branchesMatch = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/branches$/);
+    if (branchesMatch) {
+      return json(route, [
+        { name: 'main', protected: true },
+        { name: 'feat/custom-preset', protected: false },
+        { name: 'release/v7', protected: false },
+      ]);
     }
     const releasesMatch = pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/releases$/);
     if (releasesMatch) {
@@ -578,11 +925,17 @@ function buildGitHubApiMock(baseState) {
  * @returns {{ url: string, out: string, only: string[] | null } | null}
  */
 function parseArgs(argv) {
-  const args = { url: 'http://127.0.0.1:4173', out: path.join(SCRIPT_DIR, '.shots'), only: null };
+  const args = {
+    url: 'http://127.0.0.1:4173',
+    out: path.join(SCRIPT_DIR, '.shots'),
+    only: null,
+    viewportOnly: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === '--url') args.url = argv[++i];
     else if (flag === '--out') args.out = argv[++i];
+    else if (flag === '--viewport-only') args.viewportOnly = true;
     else if (flag === '--only') {
       args.only = (argv[++i] ?? '')
         .split(',')
@@ -1217,7 +1570,7 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
 
     const baseResults = [];
     if (scene.captureBase !== false) {
-      await page.screenshot({ path: shotPath, fullPage: true });
+      await page.screenshot({ path: shotPath, fullPage: !scene.viewportOnly });
       console.log(`  ✓ ${scene.name} -> ${shotPath}`);
       baseResults.push({ scene: scene.name, path: shotPath });
     }
@@ -1315,7 +1668,11 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!args) return;
 
-  let staticScenes = SCENES.map((s) => ({ ...s, captureBase: true }));
+  let staticScenes = SCENES.map((s) => ({
+    ...s,
+    captureBase: true,
+    viewportOnly: args.viewportOnly,
+  }));
   let pluginSlugs = [];
   if (args.only && args.only.length > 0) {
     const split = splitOnlySpecs(args.only);
@@ -1335,6 +1692,7 @@ async function main() {
       staticScenes = SCENES.filter((s) => selected.has(s.name)).map((s) => ({
         ...s,
         captureBase: explicitBase.has(s.name),
+        viewportOnly: args.viewportOnly,
       }));
     }
     // Variants only run when explicitly requested: `all` and global-chrome
@@ -1413,7 +1771,8 @@ async function main() {
   await rm(args.out, { recursive: true, force: true });
   await mkdir(args.out, { recursive: true });
 
-  const browser = await chromium.launch();
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?.trim() || undefined;
+  const browser = await chromium.launch(executablePath ? { executablePath } : undefined);
   const results = [];
   try {
     for (const scene of [...staticScenes, ...pluginScenes]) {

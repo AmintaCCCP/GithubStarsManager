@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import * as dialogHook from '../hooks/useDialog';
 import { useScrollbarFlash } from '../hooks/useScrollbarFlash';
 import { useT } from '../i18n/useT';
@@ -35,15 +35,19 @@ export interface ModalUnsavedChangesConfirmOptions {
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  title: string;
+  title: React.ReactNode;
+  description?: React.ReactNode;
   children: ModalRenderable;
   maxWidth?: string;
   fullscreen?: boolean;
   footer?: ModalRenderable;
   scrollable?: boolean;
   contentClassName?: string;
+  headerClassName?: string;
+  footerClassName?: string;
   /** 追加到 DialogContent 的类名（如弹窗内页面自己滚动的 overflow-hidden）。 */
   dialogClassName?: string;
+  dialogTestId?: string;
   onPointerDownOutside?: (
     event: DialogContentPointerDownOutsideEvent,
     requestClose: () => void,
@@ -60,13 +64,17 @@ export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
   title,
+  description,
   children,
   maxWidth = 'max-w-md',
   fullscreen = false,
   footer,
   scrollable = false,
   contentClassName,
+  headerClassName,
+  footerClassName,
   dialogClassName,
+  dialogTestId,
   onPointerDownOutside,
   onOverlayPointerDown,
   onCloseAutoFocus,
@@ -228,8 +236,11 @@ export const Modal: React.FC<ModalProps> = ({
 
   const content = scrollable ? (
     <>
-      <DialogHeader className="shrink-0 border-b border-subtle px-5 py-4 pr-12">
+      <DialogHeader
+        className={cn('shrink-0 border-b border-subtle px-5 py-4 pr-12', headerClassName)}
+      >
         <DialogTitle>{title}</DialogTitle>
+        {description && <DialogDescription>{description}</DialogDescription>}
       </DialogHeader>
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
@@ -253,15 +264,19 @@ export const Modal: React.FC<ModalProps> = ({
         )}
       </div>
       {resolvedFooter && (
-        <div data-testid="modal-footer" className="shrink-0 border-t border-subtle px-5 py-3.5">
+        <div
+          data-testid="modal-footer"
+          className={cn('shrink-0 border-t border-subtle px-5 py-3.5', footerClassName)}
+        >
           {resolvedFooter}
         </div>
       )}
     </>
   ) : (
     <>
-      <DialogHeader>
+      <DialogHeader className={headerClassName}>
         <DialogTitle>{title}</DialogTitle>
+        {description && <DialogDescription>{description}</DialogDescription>}
       </DialogHeader>
       <div className={cn('min-w-0', contentClassName)}>{resolvedChildren}</div>
     </>
@@ -275,7 +290,8 @@ export const Modal: React.FC<ModalProps> = ({
       }}
     >
       <DialogContent
-        aria-describedby={undefined}
+        {...(description ? {} : { 'aria-describedby': undefined })}
+        data-testid={dialogTestId}
         fullscreen={fullscreen}
         className={cn(
           scrollable && 'flex flex-col gap-0 overflow-hidden p-0',

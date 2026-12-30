@@ -604,9 +604,38 @@ check(
   ['repositories-edit-modal'],
 );
 check(
-  'release sheet maps only to both sheet variants',
+  'release sheet maps only to its sheet variants',
   classifyPath('src/components/RepositoryReleaseSheet.tsx'),
-  ['repositories-release-sheet', 'repositories-release-sheet-notes'],
+  [
+    'repositories-release-sheet',
+    'repositories-release-sheet-notes',
+    'repositories-release-sheet-health',
+  ],
+);
+check(
+  'repository health panel maps only to the release sheet health variant',
+  classifyPath('src/components/RepositoryHealthPanel.tsx'),
+  ['repositories-release-sheet-health'],
+);
+check(
+  'repository commit sparkline maps only to the release sheet health variant',
+  classifyPath('src/components/RepositoryCommitSparkline.tsx'),
+  ['repositories-release-sheet-health'],
+);
+check(
+  'watch inbox sheet maps only to its sheet variant',
+  classifyPath('src/components/WatchInboxSheet.tsx'),
+  ['repositories-watch-inbox'],
+);
+check(
+  'ahead fork explorer modal maps only to its dialog variant',
+  classifyPath('src/components/AheadForkExplorerModal.tsx'),
+  ['repositories-ahead-fork-explorer'],
+);
+check(
+  'star hygiene cleanup modal maps only to the star analytics variant',
+  classifyPath('src/components/StarHygieneCleanupModal.tsx'),
+  ['repositories-star-analytics'],
 );
 check(
   'repository chat sheet maps only to its sheet variant',
@@ -666,7 +695,11 @@ check(
 check(
   'a modal-only diff emits only its variants without base views',
   mapPathsToScenes(['src/components/RepositoryReleaseSheet.tsx']),
-  ['repositories-release-sheet', 'repositories-release-sheet-notes'],
+  [
+    'repositories-release-sheet',
+    'repositories-release-sheet-health',
+    'repositories-release-sheet-notes',
+  ],
 );
 check(
   'app readme modal key maps only to its dialog variant',

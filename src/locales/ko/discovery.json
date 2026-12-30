@@ -258,6 +258,9 @@
     "stargazers-badge": "팔로잉 {{count}}명이 최근 스타",
     "stargazers-tooltip": "최근 스타한 사용자: {{users}}",
     "tooltip-highlight": "팔로우 중인 개발자의 최근 스타 활동을 집계합니다",
-    "tooltip-description": "30/60/90일 기간 전환과 공감수 또는 최근 스타 시각 정렬을 지원하며 프로필별 로컬 증분 캐시를 우선 사용합니다."
+    "tooltip-description": "30/60/90일 기간 전환과 공감수 또는 최근 스타 시각 정렬을 지원하며 프로필별 로컬 증분 캐시를 우선 사용합니다.",
+    "partial-scan-budget": "부분 스캔: 팔로우 중인 개발자 {{total}}명 중 {{covered}}명 스캔 완료(라운드당 25회 요청 한도 도달). 계속하면 중단된 지점부터 이어서 스캔합니다.",
+    "partial-scan-low-quota": "부분 스캔: 팔로우 중인 개발자 {{total}}명 중 {{covered}}명 스캔 완료(GitHub API 잔여 할당량 부족으로 자동 일시 중지). 계속하면 중단된 지점부터 이어서 스캔합니다.",
+    "continue-scan": "다음 배치 스캔"
   }
 }

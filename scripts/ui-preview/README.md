@@ -1,8 +1,9 @@
 # UI preview
 
 `.github/workflows/ui-preview-build.yml` and `.github/workflows/ui-preview.yml`
-show reviewers what a pull request does to the UI. When a commit touches UI code
-(or the PR carries the `ui-preview` label), the two-workflow pipeline:
+show reviewers what a pull request does to the UI. When a pull request touches
+UI-relevant paths (or is manually triggered via `ui-preview.yml`'s
+`workflow_dispatch`), the two-workflow pipeline:
 
 1. **detect** decides whether the commit has UI adjustments and maps them to
    the exact affected pages.
@@ -206,19 +207,29 @@ never leaves the browser.
 
 ## Manual runs
 
-Re-run for an existing PR (requires the `ui-preview.yml` workflow to exist on
-the default branch):
+To force or re-run a preview for an existing PR — including non-UI PRs filtered
+out by `ui-preview-build.yml`'s `paths-ignore` — use `ui-preview.yml`'s
+`workflow_dispatch` entry point (requires `ui-preview.yml` to exist on the
+default branch):
 
 ```sh
 gh workflow run ui-preview.yml -f pr=<number>
 ```
 
-Labeling a PR `ui-preview` also (re)triggers it even for non-UI changes.
-Create the label once with:
+For a non-UI PR, add the `ui-preview` label before running `workflow_dispatch`:
+`detect.mjs` otherwise returns `ui=false`, so `prepare.outputs.ready` is `false`
+and the manual build/shoot jobs are skipped. Create the label once with:
 
 ```sh
 gh label create ui-preview --description "Force the UI preview workflow" --color 0e8a16
 ```
+
+`ui-preview-build.yml` deliberately does not listen to `pull_request.labeled`
+events so routine metadata labels (such as Dependabot's `dependencies` or
+`javascript` labels) never trigger empty preview runs. The `ui-preview` label is
+only consulted by `detect.mjs` when a preview run is already executing (for
+example during a manual `workflow_dispatch`), where it expands non-UI diffs to
+all scenes.
 
 ## Run locally
 

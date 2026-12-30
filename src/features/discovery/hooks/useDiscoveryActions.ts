@@ -124,6 +124,12 @@ export const buildDiscoverySearchKey = (
 
 export const getLastSettledSearchKey = (): string | null => lastSettledSearchKey;
 
+const getAuthSessionIdentity = (current: {
+  githubToken?: string | null;
+  user?: { id?: number | string | null; login?: string | null } | null;
+}): string =>
+  `${current.githubToken ?? ''}\u0000${current.user?.id ?? ''}\u0000${current.user?.login ?? ''}`;
+
 /**
  * Owns network-backed Discovery loading and AI analysis. UI scrolling and view
  * composition remain in DiscoveryView, while stale topic response protection
@@ -141,10 +147,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     {},
   );
   const latestStateRef = useRef(state);
-  const authSessionIdentity = useAppStore(
-    (current) =>
-      `${current.githubToken ?? ''}\u0000${current.user?.id ?? ''}\u0000${current.user?.login ?? ''}`,
-  );
+  const authSessionIdentity = useAppStore((current) => getAuthSessionIdentity(current));
   const prevAuthSessionIdentityRef = useRef(authSessionIdentity);
   const { captureSession, isCurrentSession } = useAuthSessionGeneration(authSessionIdentity);
   useEffect(() => {
@@ -154,6 +157,21 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     if (prevAuthSessionIdentityRef.current !== authSessionIdentity) {
       prevAuthSessionIdentityRef.current = authSessionIdentity;
       aiAnalysisJobController.abortJobImmediately('discovery', true);
+    }
+    const radarPrefs = useFollowingRadarPrefs.getState();
+    if (radarPrefs.ownerSessionIdentity !== authSessionIdentity) {
+      if (
+        radarPrefs.ownerSessionIdentity !== null ||
+        radarPrefs.followedCount > 0 ||
+        radarPrefs.coveredCount > 0 ||
+        radarPrefs.syncedAt !== null ||
+        radarPrefs.budgetExhausted ||
+        radarPrefs.stopReason !== null
+      ) {
+        radarPrefs.resetMeta(authSessionIdentity);
+      } else {
+        useFollowingRadarPrefs.setState({ ownerSessionIdentity: authSessionIdentity });
+      }
     }
     const controllers = channelRequestControllersRef.current;
     const versions = channelRequestVersionRef.current;
@@ -426,6 +444,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
               const radarController = new AbortController();
               channelRequestControllersRef.current['following-radar'] = radarController;
               const radarPrefs = useFollowingRadarPrefs.getState();
+              const requestOwnerIdentity = getAuthSessionIdentity(useAppStore.getState());
               try {
                 const radarResult = await syncFollowingRadarChannel(api, {
                   windowDays: radarPrefs.windowDays,
@@ -437,8 +456,11 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
                 if (isCurrentRequest()) {
                   useFollowingRadarPrefs.getState().setSyncMeta({
                     followedCount: radarResult.followedCount,
+                    coveredCount: radarResult.coveredCount,
                     syncedAt: radarResult.syncedAt,
                     budgetExhausted: radarResult.budgetExhausted,
+                    stopReason: radarResult.stopReason,
+                    ownerSessionIdentity: requestOwnerIdentity,
                   });
                 }
                 result = radarResult;

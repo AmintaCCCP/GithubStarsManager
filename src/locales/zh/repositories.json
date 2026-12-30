@@ -382,7 +382,11 @@
     "show-all-advisories_one": "展开全部 {{count}} 条公告",
     "show-all-advisories_other": "展开全部 {{count}} 条公告",
     "commit-week-tooltip_one": "{{date}} 当周：{{count}} 次提交",
-    "commit-week-tooltip_other": "{{date}} 当周：{{count}} 次提交"
+    "commit-week-tooltip_other": "{{date}} 当周：{{count}} 次提交",
+    "enrichment-failed": "拉取最新健康数据失败",
+    "enrichment-refresh-failed-with-time": "刷新失败 · 当前展示上次缓存（{{time}}）",
+    "open-settings": "前往设置",
+    "retry-enrichment": "重试"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "所选仓库均已归档，无法取消 Star（GitHub 限制）",
@@ -400,7 +404,10 @@
     "dismiss-notice": "关闭提示",
     "compare-selected": "对比",
     "compare-selected-tooltip": "并排对比已选仓库的指标、笔记与 AI 选型结论",
-    "compare-limit-tooltip": "请选择 2 到 5 个仓库进行并排对比"
+    "compare-limit-tooltip": "请选择 2 到 5 个仓库进行并排对比",
+    "confirm-unstar-irrevocable": "该操作会从 GitHub 取消星标，且无法撤销。",
+    "confirm-unstar-skip-archived_one": "已自动排除 {{count}} 个已归档仓库（GitHub 限制对归档仓库取消星标）。",
+    "confirm-unstar-skip-archived_other": "已自动排除 {{count}} 个已归档仓库（GitHub 限制对归档仓库取消星标）。"
   },
   "deepLink": {
     "sign-in-required": "请先登录 GitHub 后再处理此链接。",
@@ -565,7 +572,13 @@
     "icon-layers": "分层图标",
     "icon-shield": "盾牌图标",
     "icon-clock": "时间图标",
-    "icon-tag": "标签图标"
+    "icon-tag": "标签图标",
+    "category-fallback-toast_one": "有 {{count}} 个智能视图引用了该分类，已自动回退到“全部仓库”。",
+    "category-fallback-toast_other": "有 {{count}} 个智能视图引用了该分类，已自动回退到“全部仓库”。",
+    "category-fallback-banner_one": "当前智能视图绑定的分类已不存在，已自动回退至“全部仓库”并显示 {{count}} 个匹配仓库。",
+    "category-fallback-banner_other": "当前智能视图绑定的分类已不存在，已自动回退至“全部仓库”并显示 {{count}} 个匹配仓库。",
+    "update-current-view": "更新当前视图",
+    "fallback-updated-toast": "已将智能视图“{{name}}”更新为“全部仓库”。"
   },
   "starAnalytics": {
     "header-button": "星标总览与治理",
@@ -980,6 +993,21 @@
     "unknown-time": "未知时间",
     "unknown-date": "未知日期",
     "rate-limit-paused": "触发 GitHub API 速率限制，已暂停剩余比对（已完成 {{done}} / {{total}}），请稍后重试。",
-    "rate-limit-paused-with-reset": "触发 GitHub API 速率限制，已暂停剩余比对（已完成 {{done}} / {{total}}），预计重置时间 {{resetTime}}。"
+    "rate-limit-paused-with-reset": "触发 GitHub API 速率限制，已暂停剩余比对（已完成 {{done}} / {{total}}），预计重置时间 {{resetTime}}。",
+    "sampling-label": "采样：",
+    "sampling-stargazers": "高星优先",
+    "sampling-newest": "最新创建",
+    "sampling-strategy-stargazers": "高星前",
+    "sampling-strategy-newest": "最新创建前",
+    "sampled-range": "已采样{{strategy}} {{sampled}} / {{total}} 个 Fork",
+    "pushed-stargazers-hint": "当前按高星采样，部分低星但近期活跃的 Fork 可能未纳入范围。",
+    "switch-to-newest-sampling": "切换为最新创建",
+    "empty-switch-to-newest": "尝试切换为“最新创建”采样",
+    "empty-switch-to-stargazers": "尝试切换为“高星优先”采样",
+    "resume-remaining": "继续扫描剩余 ({{count}})",
+    "paused-badge": "已暂停",
+    "paused-detail-hint": "因触发 GitHub API 速率限制，该项比对已暂停。",
+    "retry-compare": "重试此项比对",
+    "cancel-batch-ai": "取消总结"
   }
 }

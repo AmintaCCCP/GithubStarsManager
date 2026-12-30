@@ -136,8 +136,14 @@ export const SCENE_VARIANTS = [
   // Repositories-view dialogs and sheets (per-card buttons, toolbar buttons).
   { spec: 'repositories-edit-modal', baseScene: 'repositories-light' },
   { spec: 'repositories-release-sheet', baseScene: 'repositories-light' },
-  // Release sheet's notes tab (assets tab is the default sheet render).
+  // Release sheet's notes and health tabs (assets tab is the default sheet render).
   { spec: 'repositories-release-sheet-notes', baseScene: 'repositories-light' },
+  { spec: 'repositories-release-sheet-health', baseScene: 'repositories-light' },
+  { spec: 'repositories-watch-inbox', baseScene: 'repositories-light' },
+  { spec: 'repositories-ahead-fork-explorer', baseScene: 'repositories-light' },
+  { spec: 'repositories-filters', baseScene: 'repositories-light' },
+  { spec: 'repositories-graph', baseScene: 'repositories-light' },
+  { spec: 'repositories-star-analytics', baseScene: 'repositories-light' },
   { spec: 'repositories-chat-sheet', baseScene: 'repositories-light' },
   { spec: 'repositories-chat-history-sheet', baseScene: 'repositories-light' },
   { spec: 'repositories-readme-modal', baseScene: 'repositories-light' },
@@ -172,8 +178,14 @@ export const MODAL_COMPONENT_VARIANTS = {
   'PluginIconPickerDialog.tsx': 'settings-plugins-icon-picker',
   'PushCategoriesModal.tsx': 'settings-star-sync-push-modal',
   'RepositoryEditModal.tsx': 'repositories-edit-modal',
-  // The release sheet's notes tab is its non-default content state.
-  'RepositoryReleaseSheet.tsx': 'repositories-release-sheet repositories-release-sheet-notes',
+  // The release sheet's notes and health overview tabs are non-default content states.
+  'RepositoryReleaseSheet.tsx':
+    'repositories-release-sheet repositories-release-sheet-notes repositories-release-sheet-health',
+  'RepositoryHealthPanel.tsx': 'repositories-release-sheet-health',
+  'RepositoryCommitSparkline.tsx': 'repositories-release-sheet-health',
+  'WatchInboxSheet.tsx': 'repositories-watch-inbox',
+  'AheadForkExplorerModal.tsx': 'repositories-ahead-fork-explorer',
+  'StarHygieneCleanupModal.tsx': 'repositories-star-analytics',
   'RepositoryChatSheet.tsx': 'repositories-chat-sheet',
   'GlobalChatHistorySheet.tsx': 'repositories-chat-history-sheet',
   // The readme modal opens from the repository card body click.
@@ -205,6 +217,7 @@ export const COMPONENT_VARIANTS = {
   'WebDAVPanel.tsx': 'settings-webdav-config-form',
   // The deploy-guide collapsible hosts the deployment Tabs.
   'VectorSearchSettings.tsx': 'settings-vector-search-deploy-guide',
+  'RepositoryGraphView.tsx': 'repositories-graph',
 };
 
 const SETTINGS_SCENE_NAMES = new Set(SETTINGS_TABS.map((t) => t.scene));
@@ -1345,7 +1358,7 @@ function requireEnv(name) {
  * - When action is 'synchronize', inspects the commit/push range (BEFORE_SHA...HEAD_SHA).
  *   If the range diverged or is truncated, conservatively returns ['*'] for all scenes.
  *   If the compare query fails, falls back directly to PR changed files.
- * - Otherwise (opened, reopened, labeled, dispatch), inspects all changed files of the pull request.
+ * - Otherwise (opened, reopened, dispatch), inspects all changed files of the pull request.
  * @param {object} params
  * @param {string} params.repo - Repository in "owner/repo" format.
  * @param {number} params.pr - Pull request number.

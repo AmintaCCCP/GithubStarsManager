@@ -5,6 +5,7 @@ import type {
   Gist,
   GistCategoryId,
   GistSearchFilters,
+  GistSyncConfig,
   ThemeMode,
   Repository,
   Release,
@@ -112,6 +113,10 @@ export interface AppActions {
   setWebDAVConfigs: (configs: WebDAVConfig[]) => void;
   setLastBackup: (timestamp: string) => void;
 
+  // Secret Gist Cloud Sync actions
+  setGistSyncConfig: (patch: Partial<GistSyncConfig>) => void;
+  resetGistSyncConfig: () => void;
+
   // Embedding actions
   addEmbeddingConfig: (config: EmbeddingConfig) => void;
   updateEmbeddingConfig: (id: string, updates: Partial<EmbeddingConfig>) => void;
@@ -136,6 +141,8 @@ export interface AppActions {
 
   // Search actions
   setSearchFilters: (filters: Partial<SearchFilters>) => void;
+  replaceSearchFilters: (filters: SearchFilters) => void;
+  applySmartView: (view: SmartView, resolvedCategoryId?: string) => void;
   setSearchResults: (results: Repository[]) => void;
   setSearchMatchReasons: (reasons: Record<number, string>) => void;
   setShowSearchMatchReasons: (show: boolean) => void;
