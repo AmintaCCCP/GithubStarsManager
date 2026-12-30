@@ -4,6 +4,7 @@ import type {
   AppState,
   Gist,
   GistCategoryId,
+  GistFolder,
   GistSearchFilters,
   GistSyncConfig,
   ThemeMode,
@@ -86,6 +87,12 @@ export interface AppActions {
   // Gist actions
   setGists: (gists: Gist[], options?: { allowEmpty?: boolean }) => void;
   setStarredGists: (gists: Gist[], options?: { allowEmpty?: boolean }) => void;
+  setLocalSnippets: (snippets: Gist[]) => void;
+  upsertLocalSnippet: (snippet: Gist) => void;
+  deleteLocalSnippet: (snippetId: string) => void;
+  setGistFolders: (folders: GistFolder[]) => void;
+  setSnippetFolderMap: (map: Record<string, string>) => void;
+  assignSnippetFolder: (snippetIds: string[], folderId: string | null) => void;
   updateGist: (gist: Gist) => void;
   deleteGist: (gistId: string) => void;
   setGistSearchFilters: (filters: Partial<GistSearchFilters>) => void;

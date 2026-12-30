@@ -143,3 +143,22 @@ export const togglePinnedGistTagInStorage = (
   saveGistTagSnapshot(accountKey, next);
   return next;
 };
+
+export const migrateCustomTagsForGist = (
+  accountKey: string | null | undefined,
+  fromGistId: string,
+  toGistId: string,
+): GistTagStorageSnapshot => {
+  const current = loadGistTagSnapshot(accountKey);
+  const sourceTags = current.customTagsMap[fromGistId];
+  if (!sourceTags || sourceTags.length === 0 || fromGistId === toGistId) {
+    return current;
+  }
+  const nextMap = { ...current.customTagsMap };
+  const targetExisting = nextMap[toGistId] ?? [];
+  nextMap[toGistId] = deduplicateTags([...targetExisting, ...sourceTags]);
+  delete nextMap[fromGistId];
+  const next: GistTagStorageSnapshot = { ...current, customTagsMap: nextMap };
+  saveGistTagSnapshot(accountKey, next);
+  return next;
+};

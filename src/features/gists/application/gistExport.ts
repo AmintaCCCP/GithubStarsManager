@@ -1,5 +1,5 @@
 import type { Gist, GistFile } from '../../../types';
-import { getGistTitle } from '../../../utils/gistUtils';
+import { getGistTitle, isLocalGist } from '../../../utils/gistUtils';
 
 export type GistExportFormat = 'markdown' | 'json';
 
@@ -11,6 +11,7 @@ export interface GistExportPayload {
 
 export interface BuildGistsExportOptions {
   customTagsMap: Record<string, string[]>;
+  folderPathsByGistId?: Record<string, string>;
   failedFilesByGistId?: Record<string, string[]>;
   formatMissingNotice: (rawUrl: string) => string;
   timestamp?: string;
@@ -84,10 +85,13 @@ export function buildGistsExportPayload(
         ),
       );
 
+      const folderPath = options.folderPathsByGistId?.[g.id];
       return {
         id: g.id,
         title: getGistTitle(g),
         description: g.description,
+        storage_scope: isLocalGist(g) ? 'local' : 'github',
+        ...(folderPath ? { folder_path: folderPath } : {}),
         html_url: g.html_url,
         public: g.public,
         owner: g.owner?.login ?? null,
@@ -127,7 +131,13 @@ export function buildGistsExportPayload(
         return `### ${file.filename}\n\n${fence}${lang}\n${body}\n${fence}`;
       })
       .join('\n\n');
-    return `## ${title}\n\n- URL: ${g.html_url}\n- Updated: ${g.updated_at}\n\n${filesMd}`;
+    const folderPath = options.folderPathsByGistId?.[g.id];
+    const metaLines = [
+      ...(isLocalGist(g) ? ['- Scope: Local Offline'] : [`- URL: ${g.html_url}`]),
+      ...(folderPath ? [`- Folder: ${folderPath}`] : []),
+      `- Updated: ${g.updated_at}`,
+    ];
+    return `## ${title}\n\n${metaLines.join('\n')}\n\n${filesMd}`;
   });
 
   return {

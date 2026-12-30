@@ -18,7 +18,11 @@
     "copy-content": "Inhalt kopieren",
     "content-copied": "Inhalt kopiert",
     "content-copy-failed": "Dateiinhalt konnte nicht geladen werden",
-    "no-file-to-copy": "Keine Datei zum Kopieren vorhanden"
+    "no-file-to-copy": "Keine Datei zum Kopieren vorhanden",
+    "local-only": "Nur lokal",
+    "publish-to-gist": "Auf GitHub Gist veröffentlichen",
+    "publish-as-secret": "Als geheimes Gist veröffentlichen",
+    "publish-as-public": "Als öffentliches Gist veröffentlichen"
   },
   "gistDetailModal": {
     "loading-cancelled": "Laden abgebrochen",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "Aktueller Gist-Inhalt konnte nicht geladen werden",
     "synced-latest-notice": "Mit der neuesten GitHub-Version synchronisiert. Nur geänderte Dateien werden gespeichert.",
     "file-too-large-readonly": "Diese Datei ({{size}}) überschreitet das Editor-Limit von 2 MB und ist schreibgeschützt gesperrt. Sie bleibt beim Speichern unverändert.",
-    "file-load-failed-readonly": "Der vollständige Inhalt dieser Datei ({{size}}) konnte nicht geladen werden. Sie ist schreibgeschützt gesperrt, damit sie beim Speichern nicht überschrieben wird."
+    "file-load-failed-readonly": "Der vollständige Inhalt dieser Datei ({{size}}) konnte nicht geladen werden. Sie ist schreibgeschützt gesperrt, damit sie beim Speichern nicht überschrieben wird.",
+    "storage-location": "Speicherort",
+    "scope-local": "Lokal offline",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "Wird nur lokal im Browser gespeichert und ist offline verfügbar. Kann jederzeit als GitHub Gist veröffentlicht werden."
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Für den Zugriff auf Gist sind Gist-Berechtigungen erforderlich",
@@ -106,7 +114,8 @@
     "create-new-gist": "Neues Gist erstellen",
     "clear-all-filters": "Alle Filter zurücksetzen",
     "ai-search-active": "KI-Suche angewendet",
-    "cancel-ai-search": "Suche abbrechen"
+    "cancel-ai-search": "Suche abbrechen",
+    "category-local": "Lokale Snippets"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub-Token nicht gefunden, bitte melden Sie sich erneut an.",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "Gist konnte nicht gelöscht werden{{permissionNote}}",
     "github-token-not-configured": "GitHub-Token nicht konfiguriert, Dateiinhalt kann nicht geladen werden",
     "ai-analysis-stopped": "KI-Analyse gestoppt: {{success}} erfolgreich, {{failed}} fehlgeschlagen, {{remaining}} verbleibend",
-    "ai-search-fallback-warning": "KI-Suche fehlgeschlagen; stattdessen werden Stichwortfilter-Ergebnisse angezeigt."
+    "ai-search-fallback-warning": "KI-Suche fehlgeschlagen; stattdessen werden Stichwortfilter-Ergebnisse angezeigt.",
+    "local-snippet-created": "Lokales Snippet erstellt",
+    "local-snippet-updated": "Lokales Snippet aktualisiert",
+    "local-snippet-deleted": "Lokales Snippet gelöscht",
+    "delete-local-snippet": "Lokales Snippet löschen",
+    "delete-local-snippet-confirm": "Möchtest du dieses lokale Snippet wirklich löschen? Dies kann nicht rückgängig gemacht werden.",
+    "published-to-gist-success": "Auf GitHub Gist veröffentlicht"
   },
   "gistHistory": {
     "tab-files": "Dateien",
@@ -242,5 +257,30 @@
     "svg-frame-title": "Isolierte SVG-Vorschau für {{filename}}",
     "mode-raw-source": "Originalquelltext",
     "mode-filled": "Ausgefüllte Vorschau"
+  },
+  "gistFolders": {
+    "sidebar-title": "Ordner",
+    "all-folders": "Alle Ordner",
+    "uncategorized": "Nicht zugeordnet",
+    "new-folder": "Neuer Ordner",
+    "new-subfolder": "Neuer Unterordner",
+    "rename-folder": "Ordner umbenennen",
+    "delete-folder-title": "Ordner löschen",
+    "delete-folder-confirm": "Ordner „{{name}}“ löschen? Unterordner und Snippets werden sicher in den übergeordneten Ordner oder unter „Nicht zugeordnet“ verschoben.",
+    "folder-name-placeholder": "Ordnername eingeben…",
+    "folder-name-required": "Ordnername darf nicht leer sein",
+    "max-depth-exceeded": "Die Verschachtelungstiefe darf {{max}} Ebenen nicht überschreiten",
+    "folder-created": "Ordner erstellt",
+    "folder-renamed": "Ordner umbenannt",
+    "folder-deleted": "Ordner gelöscht",
+    "move-to-folder": "In Ordner verschieben",
+    "folder-label": "Ordner",
+    "breadcrumb-aria-label": "Aktueller Ordnerpfad",
+    "expand-folder": "Unterordner ausklappen",
+    "collapse-folder": "Unterordner einklappen",
+    "moved-to-folder-toast_one": "{{count}} Snippet in den Ordner verschoben",
+    "moved-to-folder-toast_other": "{{count}} Snippets in den Ordner verschoben",
+    "moved-to-uncategorized-toast_one": "{{count}} Snippet zu „Nicht zugeordnet“ verschoben",
+    "moved-to-uncategorized-toast_other": "{{count}} Snippets zu „Nicht zugeordnet“ verschoben"
   }
 }

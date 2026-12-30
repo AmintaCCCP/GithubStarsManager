@@ -19,6 +19,10 @@ import {
   dispatchGistFiltersReset,
   dispatchOpenStarHygieneDrawer,
 } from '../application/gistFilterReset';
+import { isLocalGist } from '../../../utils/gistUtils';
+import { formatFolderPath } from '../../../utils/gistFolderUtils';
+import { localSnippetStorage } from '../../../services/localSnippetStorage';
+import { gistFolderStorage } from '../../../services/gistFolderStorage';
 import {
   resolveSavedVectorIndexReadiness,
   vectorIndexingJobController,
@@ -174,6 +178,9 @@ export function useGlobalCommandPalette(
     repositories,
     gists,
     starredGists,
+    localSnippets,
+    gistFolders,
+    snippetFolderMap,
     smartViews,
     currentView,
     themeMode,
@@ -203,6 +210,9 @@ export function useGlobalCommandPalette(
       repositories: state.repositories,
       gists: state.gists,
       starredGists: state.starredGists,
+      localSnippets: state.localSnippets,
+      gistFolders: state.gistFolders,
+      snippetFolderMap: state.snippetFolderMap,
       smartViews: state.smartViews,
       currentView: state.currentView,
       themeMode: state.themeMode,
@@ -587,10 +597,40 @@ export function useGlobalCommandPalette(
     });
   }, [isOpen, localWorkspace?.repoPathMap, repositories, t]);
 
+  const safeLocalSnippets = useMemo(() => localSnippets ?? [], [localSnippets]);
+  const safeGistFolders = useMemo(() => gistFolders ?? [], [gistFolders]);
+  const safeSnippetFolderMap = useMemo(() => snippetFolderMap ?? {}, [snippetFolderMap]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    void Promise.all([localSnippetStorage.loadAll(), gistFolderStorage.loadSnapshot()])
+      .then(([snippets, folderSnapshot]) => {
+        if (cancelled) return;
+        const store = useAppStore.getState();
+        if (snippets.length > 0 && (store.localSnippets?.length ?? 0) === 0) {
+          store.setLocalSnippets?.(snippets);
+        }
+        if (folderSnapshot.folders.length > 0 && (store.gistFolders?.length ?? 0) === 0) {
+          store.setGistFolders?.(folderSnapshot.folders);
+        }
+        if (
+          Object.keys(folderSnapshot.snippetFolderMap).length > 0 &&
+          Object.keys(store.snippetFolderMap ?? {}).length === 0
+        ) {
+          store.setSnippetFolderMap?.(folderSnapshot.snippetFolderMap);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   const gistItems = useMemo<IndexedCommandPaletteItem[]>(() => {
     if (!isOpen) return [];
     const items: IndexedCommandPaletteItem[] = [];
-    const allGists = [...gists, ...starredGists];
+    const allGists = [...safeLocalSnippets, ...gists, ...starredGists];
     const seenGistIds = new Set<string>();
     for (const gist of allGists) {
       if (seenGistIds.has(gist.id)) continue;
@@ -598,7 +638,19 @@ export function useGlobalCommandPalette(
       const fileEntries = Object.entries(gist.files || {});
       const firstFileName = fileEntries[0]?.[0] || gist.id;
       const firstFile = fileEntries[0]?.[1];
-      const subtitleParts = [firstFileName];
+      const local = isLocalGist(gist);
+      const assignedFolderId = safeSnippetFolderMap[gist.id] ?? gist.folderId ?? null;
+      const folderPath = assignedFolderId
+        ? formatFolderPath(assignedFolderId, safeGistFolders)
+        : '';
+      const subtitleParts: string[] = [];
+      if (local) {
+        subtitleParts.push(t('gists:gistCard.local-only'));
+      }
+      if (folderPath) {
+        subtitleParts.push(folderPath);
+      }
+      subtitleParts.push(firstFileName);
       if (firstFile?.language) {
         subtitleParts.push(firstFile.language);
       }
@@ -621,12 +673,14 @@ export function useGlobalCommandPalette(
             ...fileEntries.map(([name]) => name),
             gist.description || '',
             ...fileEntries.map(([, f]) => f.language || ''),
+            ...(folderPath ? [folderPath, ...folderPath.split(' / ')] : []),
+            ...(local ? ['local', 'offline', '本地', '离线'] : []),
           ],
         }),
       );
     }
     return items;
-  }, [gists, isOpen, starredGists, t]);
+  }, [gists, isOpen, safeGistFolders, safeLocalSnippets, safeSnippetFolderMap, starredGists, t]);
 
   const allItems = useMemo<IndexedCommandPaletteItem[]>(
     () => [...actionAndNavItems, ...smartViewItems, ...repositoryItems, ...gistItems],
@@ -928,14 +982,14 @@ export function useGlobalCommandPalette(
 
       if (item.id.startsWith('gist:')) {
         const gistId = item.id.slice('gist:'.length);
-        const gist = [...gists, ...starredGists].find((g) => g.id === gistId);
+        const gist = [...safeLocalSnippets, ...gists, ...starredGists].find((g) => g.id === gistId);
         if (gist) {
           const firstFile = Object.keys(gist.files || {})[0] || '';
           const targetQuery = gist.description?.trim() || firstFile;
           void navigateToView('gists').then((allowed) => {
             if (!allowed) return;
             dispatchGistFiltersReset();
-            setSelectedGistCategory?.('all');
+            setSelectedGistCategory?.(isLocalGist(gist) ? 'local' : 'all');
             setGistSearchFilters({
               query: targetQuery,
               isAnalyzed: undefined,
@@ -956,6 +1010,7 @@ export function useGlobalCommandPalette(
       navigateToView,
       replaceSearchFilters,
       repositories,
+      safeLocalSnippets,
       setActiveSmartViewId,
       setGistSearchFilters,
       setIsOpen,
@@ -990,7 +1045,7 @@ export function useGlobalCommandPalette(
 
       if (item.id.startsWith('gist:')) {
         const gistId = item.id.slice('gist:'.length);
-        const gist = [...gists, ...starredGists].find((g) => g.id === gistId);
+        const gist = [...safeLocalSnippets, ...gists, ...starredGists].find((g) => g.id === gistId);
         if (!gist) return;
 
         const firstEntry = Object.entries(gist.files || {})[0];
@@ -1005,7 +1060,7 @@ export function useGlobalCommandPalette(
 
         setCopyingItemId(item.id);
         try {
-          if (codeContent === null) {
+          if (codeContent === null && !isLocalGist(gist)) {
             const api = createGitHubApiService(githubToken || '');
             let hydratedGist = gist;
             try {
@@ -1067,6 +1122,7 @@ export function useGlobalCommandPalette(
       gists,
       githubToken,
       repositories,
+      safeLocalSnippets,
       setIsOpen,
       starredGists,
       t,
