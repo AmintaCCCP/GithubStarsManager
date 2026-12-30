@@ -404,7 +404,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
             </div>
 
             <div className="flex items-center gap-4 shrink-0 self-stretch">
-              <div className="hidden md:flex md:w-[152px] shrink-0 flex-col justify-center gap-1.5 text-label-sm text-tertiary tabular-nums">
+              <div className="hidden md:flex md:w-[168px] shrink-0 flex-col justify-center gap-1.5 text-label-sm text-tertiary tabular-nums">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <RefreshCw className="size-3.5 shrink-0" />
                   <span className="truncate">
@@ -428,7 +428,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   </div>
                 )}
               </div>
-              <div className="app-row-actions relative z-10 flex items-center shrink-0 md:grid md:w-[388px] md:min-w-[388px] md:grid-cols-[2rem_6.25rem_6.5rem_7.5rem_2rem] md:items-center md:justify-items-end md:gap-1">
+              <div className="app-row-actions relative z-10 flex items-center shrink-0 md:grid md:w-auto md:grid-cols-[2rem_7.75rem_9.5rem_8.75rem_2rem] md:items-center md:justify-items-end">
                 <div className="flex items-center justify-center md:w-8">
                   {(status === 'check_failed' || status === 'unchecked') && onRetryCheck && (
                     <Button

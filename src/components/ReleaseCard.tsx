@@ -481,7 +481,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
             {/* 固定时间列与 5 列操作区栅格：保证不同行（有无资源/日志/AI 总结/资产更新徽标）
               的时间与各个按钮在纵向上严格对齐。 */}
             <div className="flex items-center gap-4 shrink-0 self-center md:justify-end">
-              <div className="hidden md:flex md:w-[160px] shrink-0 flex-col justify-center gap-1 text-label-sm text-tertiary tabular-nums">
+              <div className="hidden md:flex md:w-[168px] shrink-0 flex-col justify-center gap-1 text-label-sm text-tertiary tabular-nums">
                 <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
                   <Calendar className="size-3.5 shrink-0" />
                   <span className="truncate">
@@ -508,7 +508,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                 )}
               </div>
               {/* 固定 5 列栅格：资源 / 日志 / AI 总结 / 取消订阅 / GitHub 外链，缺项时保留占位 */}
-              <div className="app-row-actions relative z-10 flex items-center justify-end shrink-0 md:grid md:w-[360px] md:min-w-[360px] md:grid-cols-[5.75rem_5.75rem_5.75rem_2rem_2rem] md:items-center md:justify-items-end md:gap-1">
+              <div className="app-row-actions relative z-10 flex items-center justify-end shrink-0 md:grid md:w-auto md:grid-cols-[6.5rem_6.25rem_7.25rem_2rem_2rem] md:items-center md:justify-items-end">
                 <div className="flex items-center justify-end md:w-full">
                   {downloadLinks.length > 0 && (
                     <Button
