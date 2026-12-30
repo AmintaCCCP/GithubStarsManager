@@ -74,14 +74,14 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
       title={t('releaseMonitor.repo-rule-title', { repo: repoFullName ?? '' })}
       maxWidth="max-w-xl"
       scrollable
-      footer={() => (
+      footer={({ requestClose }) => (
         <div className="flex items-center justify-between gap-2">
           <Button type="button" variant="ghost" onClick={handleReset} className="gap-1.5">
             <RotateCcw className="size-3.5" />
             {t('releaseMonitor.reset-rule')}
           </Button>
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={requestClose}>
               {t('releaseMonitor.cancel')}
             </Button>
             <Button

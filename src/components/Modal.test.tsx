@@ -365,4 +365,38 @@ describe('Modal unsaved-changes guard', () => {
     expect(screen.getByRole('dialog', { name: 'Dirty Keep-Alive Modal' })).toBeInTheDocument();
     expect(screen.getByText('Unsaved draft body')).toBeInTheDocument();
   });
+
+  it('supports ReactNode title, description, headerClassName, footerClassName, and dialogTestId', () => {
+    render(
+      <DialogProvider>
+        <Modal
+          isOpen
+          onClose={vi.fn()}
+          title={
+            <span data-testid="custom-modal-title">
+              <span>Icon</span>
+              <span>Rich Title</span>
+            </span>
+          }
+          description="Detailed subtitle for the modal"
+          headerClassName="custom-header-class"
+          footerClassName="custom-footer-class"
+          dialogTestId="custom-dialog-testid"
+          scrollable
+          footer={<div>Custom Footer</div>}
+        >
+          <div>Body Content</div>
+        </Modal>
+      </DialogProvider>,
+    );
+
+    const dialog = screen.getByTestId('custom-dialog-testid');
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByTestId('custom-modal-title')).toHaveTextContent('Rich Title');
+    const description = screen.getByText('Detailed subtitle for the modal');
+    expect(description).toBeInTheDocument();
+    expect(dialog).toHaveAttribute('aria-describedby', description.id);
+    expect(description.closest('.app-dialog-header')).toHaveClass('custom-header-class');
+    expect(screen.getByTestId('modal-footer')).toHaveClass('custom-footer-class');
+  });
 });
