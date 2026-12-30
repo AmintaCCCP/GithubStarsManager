@@ -258,6 +258,9 @@
     "stargazers-badge": "Starred by {{count}} followed",
     "stargazers-tooltip": "Recently starred by: {{users}}",
     "tooltip-highlight": "Aggregates recent stars from developers you follow",
-    "tooltip-description": "Switch between 30 / 60 / 90-day windows and sort by followed-developer resonance or latest star timestamp using profile-isolated incremental cache."
+    "tooltip-description": "Switch between 30 / 60 / 90-day windows and sort by followed-developer resonance or latest star timestamp using profile-isolated incremental cache.",
+    "partial-scan-budget": "Partial scan: covered {{covered}} of {{total}} followed developers (reached the 25-request per-round budget). Continuing resumes from where it paused.",
+    "partial-scan-low-quota": "Partial scan: covered {{covered}} of {{total}} followed developers (paused due to low GitHub API quota). Continuing resumes from where it paused.",
+    "continue-scan": "Scan next batch"
   }
 }

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   setReasonFilter: vi.fn(),
   setRepoFilter: vi.fn(),
   setHighlightedThreadId: vi.fn(),
+  clearError: vi.fn(),
   refresh: vi.fn(),
   markThreadRead: vi.fn(),
   markThreadDone: vi.fn(),
@@ -92,6 +93,7 @@ function buildHookState(overrides: Record<string, unknown> = {}) {
     setReasonFilter: mocks.setReasonFilter,
     setRepoFilter: mocks.setRepoFilter,
     setHighlightedThreadId: mocks.setHighlightedThreadId,
+    clearError: mocks.clearError,
     refresh: mocks.refresh,
     markThreadRead: mocks.markThreadRead,
     markThreadDone: mocks.markThreadDone,
@@ -241,5 +243,80 @@ describe('WatchInboxSheet', () => {
     );
 
     expect(screen.getByTestId('watch-inbox-permission-guide')).toBeInTheDocument();
+  });
+
+  it('shows non-blocking inline error banner with retry & dismiss and announces assertively when threads are non-empty', async () => {
+    const user = userEvent.setup();
+    mocks.useWatchInbox.mockReturnValue(
+      buildHookState({
+        error: 'Network timeout while marking read',
+      }),
+    );
+
+    render(
+      <TooltipProvider>
+        <WatchInboxSheet />
+      </TooltipProvider>,
+    );
+
+    // Existing list remains visible
+    expect(screen.getByText('vercel/next.js')).toBeInTheDocument();
+
+    // Inline error banner is rendered with retry and dismiss controls
+    const banner = screen.getByTestId('watch-inbox-inline-error');
+    expect(banner).toHaveTextContent('Network timeout while marking read');
+
+    // Assertive live region announces the error even when list is non-empty
+    const assertiveRegion = document.querySelector<HTMLElement>('[aria-live="assertive"]')!;
+    expect(assertiveRegion.textContent).toContain('Network timeout while marking read');
+
+    await user.click(screen.getByRole('button', { name: '重试' }));
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: '关闭提示' }));
+    expect(mocks.clearError).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps repo selector visible when repoFilter is active and auto-clears stale repoFilter', () => {
+    mocks.useWatchInbox.mockReturnValue(
+      buildHookState({
+        threads: [makeThread({ id: '101' })], // only 1 repo: vercel/next.js
+        repoFilter: 'facebook/react', // stale repo no longer in threads
+      }),
+    );
+
+    render(
+      <TooltipProvider>
+        <WatchInboxSheet />
+      </TooltipProvider>,
+    );
+
+    // Repo selector stays visible rather than collapsing to static text
+    expect(screen.getByRole('combobox', { name: '按仓库筛选' })).toBeInTheDocument();
+    // Stale repoFilter is automatically reset to null
+    expect(mocks.setRepoFilter).toHaveBeenCalledWith(null);
+  });
+
+  it('distinguishes filtered-empty state and provides one-click reset filters button', async () => {
+    const user = userEvent.setup();
+    mocks.useWatchInbox.mockReturnValue(
+      buildHookState({
+        threads: [makeThread({ id: '101', reason: 'review_requested', unread: true })],
+        reasonFilter: 'assign',
+      }),
+    );
+
+    render(
+      <TooltipProvider>
+        <WatchInboxSheet />
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByText('当前筛选条件下暂无通知')).toBeInTheDocument();
+    const resetBtn = screen.getByTestId('watch-inbox-reset-filters');
+    await user.click(resetBtn);
+
+    expect(mocks.setReasonFilter).toHaveBeenCalledWith('all');
+    expect(mocks.setRepoFilter).toHaveBeenCalledWith(null);
   });
 });

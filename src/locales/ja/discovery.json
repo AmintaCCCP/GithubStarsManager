@@ -258,6 +258,9 @@
     "stargazers-badge": "フォロー中 {{count}}人がスター",
     "stargazers-tooltip": "最近スターしたユーザー：{{users}}",
     "tooltip-highlight": "フォロー中の開発者の最近のスターを集約",
-    "tooltip-description": "30/60/90日の期間切替と共鳴数・最新スター順の並び替えに対応し、プロファイル別のローカル増分キャッシュを優先利用します。"
+    "tooltip-description": "30/60/90日の期間切替と共鳴数・最新スター順の並び替えに対応し、プロファイル別のローカル増分キャッシュを優先利用します。",
+    "partial-scan-budget": "部分スキャン: {{total}} 人中 {{covered}} 人のフォロー対象をスキャン済み（1ラウンド25リクエストの上限に到達）。続行すると中断箇所から再開します。",
+    "partial-scan-low-quota": "部分スキャン: {{total}} 人中 {{covered}} 人のフォロー対象をスキャン済み（GitHub API の残り枠が少ないため自動一時停止）。続行すると中断箇所から再開します。",
+    "continue-scan": "次のバッチをスキャン"
   }
 }

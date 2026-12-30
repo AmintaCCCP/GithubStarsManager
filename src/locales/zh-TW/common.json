@@ -122,7 +122,12 @@
     "just-now": "剛剛",
     "minutes-ago": "{{count}} 分鐘前",
     "hours-ago": "{{count}} 小時前",
-    "days-ago": "{{count}} 日前"
+    "days-ago": "{{count}} 日前",
+    "inline-error": "操作失敗：{{message}}",
+    "dismiss-error": "關閉提示",
+    "filtered-empty-title": "目前篩選條件下沒有符合的通知",
+    "filtered-empty-desc": "可以重設篩選條件以檢視全部通知。",
+    "reset-filters": "重設篩選"
   },
   "landmarks": {
     "settings-nav": "設定導覽",

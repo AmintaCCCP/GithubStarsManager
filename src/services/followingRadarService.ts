@@ -61,12 +61,16 @@ export interface FollowingRadarSyncOptions {
   signal?: AbortSignal;
 }
 
+export type FollowingRadarStopReason = 'request-budget' | 'low-quota' | null;
+
 export interface FollowingRadarSyncResult extends PaginatedDiscoveryRepositories {
   followedCount: number;
+  coveredCount: number;
   syncedAt: string | null;
   usedCacheOnly: boolean;
   requestsUsed: number;
   budgetExhausted: boolean;
+  stopReason: FollowingRadarStopReason;
 }
 
 export function createEmptyFollowingRadarCache(): FollowingRadarCache {
@@ -304,6 +308,7 @@ export async function syncFollowingRadarChannel(
 
   let requestsUsed = 0;
   let budgetExhausted = false;
+  let stopReason: FollowingRadarStopReason = null;
   let usedCacheOnly = true;
 
   const isFollowingFresh =
@@ -331,7 +336,7 @@ export async function syncFollowingRadarChannel(
   }
 
   const followingList = cache.following;
-  if (followingList.length > 0 && requestsUsed < requestBudget) {
+  if (followingList.length > 0) {
     const startCursor = cache.syncCursor % followingList.length;
     const orderedUsers: Array<{ user: GitHubFollowingUser; index: number; offset: number }> = [];
     for (let offset = 0; offset < followingList.length; offset++) {
@@ -352,6 +357,7 @@ export async function syncFollowingRadarChannel(
     const batch = orderedUsers.slice(0, remainingBudget);
     if (orderedUsers.length > batch.length) {
       budgetExhausted = true;
+      stopReason = 'request-budget';
     }
 
     if (batch.length > 0) {
@@ -359,6 +365,9 @@ export async function syncFollowingRadarChannel(
       let cursor = 0;
       let stopForLowQuota = false;
       let maxAdvancedOffset = 0;
+      let succeededCount = 0;
+      let failedCount = 0;
+      let lastError: unknown = null;
 
       const worker = async () => {
         while (cursor < batch.length && !stopForLowQuota && !options.signal?.aborted) {
@@ -371,6 +380,7 @@ export async function syncFollowingRadarChannel(
               signal: options.signal,
             });
             requestsUsed += 1;
+            succeededCount += 1;
             const key = item.user.login.toLowerCase();
             cache.users[key] = mergeUserStarsIncremental(cache.users[key], item.user, items, nowMs);
             maxAdvancedOffset = Math.max(maxAdvancedOffset, item.offset + 1);
@@ -381,9 +391,12 @@ export async function syncFollowingRadarChannel(
             ) {
               stopForLowQuota = true;
               budgetExhausted = true;
+              stopReason = 'low-quota';
             }
           } catch (err) {
             if (options.signal?.aborted) break;
+            failedCount += 1;
+            lastError = err;
             logger.warn('followingRadar', 'Failed to fetch starred repos for followed user', {
               login: item.user.login,
               error: err instanceof Error ? err.message : String(err),
@@ -396,6 +409,10 @@ export async function syncFollowingRadarChannel(
         Array.from({ length: Math.min(concurrency, batch.length) }, () => worker()),
       );
 
+      if (!options.signal?.aborted && succeededCount === 0 && failedCount > 0) {
+        throw lastError instanceof Error ? lastError : new Error(String(lastError));
+      }
+
       cache.syncCursor = (startCursor + maxAdvancedOffset) % followingList.length;
       if (!budgetExhausted) {
         cache.lastFullSyncedAt = new Date(nowMs).toISOString();
@@ -404,6 +421,19 @@ export async function syncFollowingRadarChannel(
   }
 
   writeFollowingRadarCache(cache, profileId);
+
+  let coveredCount = 0;
+  for (const user of cache.following) {
+    const entry = cache.users[user.login.toLowerCase()];
+    const lastSyncedMs = entry?.lastSyncedAt ? Date.parse(entry.lastSyncedAt) : 0;
+    if (
+      Number.isFinite(lastSyncedMs) &&
+      lastSyncedMs > 0 &&
+      nowMs - lastSyncedMs < USER_STARS_TTL_MS
+    ) {
+      coveredCount += 1;
+    }
+  }
 
   const allRepos = buildFollowingRadarRepos(cache, {
     windowDays: options.windowDays,
@@ -421,9 +451,11 @@ export async function syncFollowingRadarChannel(
     nextPageIndex: page + 1,
     totalCount: allRepos.length,
     followedCount: cache.following.length,
+    coveredCount,
     syncedAt: cache.lastFullSyncedAt ?? cache.followingSyncedAt,
     usedCacheOnly,
     requestsUsed,
     budgetExhausted,
+    stopReason,
   };
 }

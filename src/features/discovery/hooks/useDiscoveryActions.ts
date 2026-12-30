@@ -154,6 +154,7 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
     if (prevAuthSessionIdentityRef.current !== authSessionIdentity) {
       prevAuthSessionIdentityRef.current = authSessionIdentity;
       aiAnalysisJobController.abortJobImmediately('discovery', true);
+      useFollowingRadarPrefs.getState().resetMeta();
     }
     const controllers = channelRequestControllersRef.current;
     const versions = channelRequestVersionRef.current;
@@ -437,8 +438,10 @@ export const useDiscoveryActions = (scrollContainerRef: RefObject<HTMLDivElement
                 if (isCurrentRequest()) {
                   useFollowingRadarPrefs.getState().setSyncMeta({
                     followedCount: radarResult.followedCount,
+                    coveredCount: radarResult.coveredCount,
                     syncedAt: radarResult.syncedAt,
                     budgetExhausted: radarResult.budgetExhausted,
+                    stopReason: radarResult.stopReason,
                   });
                 }
                 result = radarResult;
