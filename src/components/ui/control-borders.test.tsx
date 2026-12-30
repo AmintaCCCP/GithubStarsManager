@@ -14,6 +14,11 @@ const dropdownTsx = readFileSync(
   resolve(process.cwd(), 'src/components/ui/dropdown-menu.tsx'),
   'utf8',
 );
+const forkCardTsx = readFileSync(resolve(process.cwd(), 'src/components/ForkCard.tsx'), 'utf8');
+const releaseCardTsx = readFileSync(
+  resolve(process.cwd(), 'src/components/ReleaseCard.tsx'),
+  'utf8',
+);
 
 describe('UI control soft borders and sticky header layering', () => {
   it('uses soft default/alpha-strong borders on .field-surface and .ui-field without border-control', () => {
@@ -73,5 +78,15 @@ describe('UI control soft borders and sticky header layering', () => {
 
     expect(header).toBeGreaterThan(toolbar);
     expect(header).toBeLessThan(modal);
+  });
+
+  it('keeps ForkCard and ReleaseCard action grids constrained at desktop widths', () => {
+    expect(forkCardTsx).toContain('xl:grid-cols-[2rem_7.75rem_9.5rem_8.75rem_2rem]');
+    expect(forkCardTsx).toContain('data-fork-action-label');
+    expect(forkCardTsx).toContain('min-w-0 truncate text-label-sm font-medium');
+
+    expect(releaseCardTsx).toContain('xl:grid-cols-[6.5rem_6.25rem_7.25rem_2rem_2rem]');
+    expect(releaseCardTsx).toContain('data-release-action-label');
+    expect(releaseCardTsx).toContain('min-w-0 truncate text-label-sm font-medium');
   });
 });

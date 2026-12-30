@@ -98,6 +98,7 @@ function abortActiveFetch(): void {
     activeFetchController.abort();
     activeFetchController = null;
   }
+  inFlightFetch = null;
 }
 
 function clearPollTimer(): void {
@@ -313,8 +314,8 @@ export function useWatchInbox(options: { enablePolling?: boolean } = {}) {
     let cancelled = false;
 
     const scheduleNext = () => {
-      clearPollTimer();
       if (cancelled) return;
+      clearPollTimer();
       const baseIntervalSec = Math.max(
         MIN_NOTIFICATION_POLL_INTERVAL_SECONDS,
         useWatchInboxStore.getState().pollIntervalSeconds,

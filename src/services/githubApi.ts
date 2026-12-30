@@ -33,7 +33,7 @@ import {
   createUpstreamMissingForkResult,
   type CompareApiPayload,
 } from '../features/forks/application/forkSyncClassification';
-import { compactReleaseAsset, MAX_PERSISTED_RELEASE_BODY_LENGTH } from '../utils/releaseCompaction';
+import { compactReleaseAsset, truncateReleaseBody } from '../utils/releaseCompaction';
 import type {
   AheadForkCommitItem,
   AheadForkRateLimitInfo,
@@ -2674,16 +2674,11 @@ export class GitHubApiService {
       releases: list
         .filter((release) => release.draft !== true && typeof release.published_at === 'string')
         .map((release) => {
-          const rawBody = release.body || '';
-          const body =
-            rawBody.length > MAX_PERSISTED_RELEASE_BODY_LENGTH
-              ? `${rawBody.slice(0, MAX_PERSISTED_RELEASE_BODY_LENGTH)}\n\n…`
-              : rawBody;
           return {
             id: release.id,
             tag_name: release.tag_name,
             name: release.name || release.tag_name,
-            body,
+            body: truncateReleaseBody(release.body || ''),
             published_at: release.published_at as string,
             html_url: release.html_url,
             assets: Array.isArray(release.assets)

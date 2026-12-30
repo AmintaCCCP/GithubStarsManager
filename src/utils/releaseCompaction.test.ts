@@ -78,8 +78,28 @@ describe('releaseCompaction', () => {
     const release = { ...makeCompactRelease(1), body: hugeBody };
     const compacted = compactRelease(release);
 
-    expect(compacted.body!.length).toBeLessThan(hugeBody.length);
+    expect(compacted.body!.length).toBeLessThanOrEqual(MAX_PERSISTED_RELEASE_BODY_LENGTH);
     expect(compacted.body!.endsWith('…')).toBe(true);
+
+    const list = [compacted];
+    expect(compactReleasesIfNeeded(list)).toBe(list);
+    expect(compactRelease(compacted)).toBe(compacted);
+  });
+
+  it('preserves GitHub asset digest for checksum verification', () => {
+    const rawAsset = {
+      ...makeCompactRelease(1).assets[0],
+      digest: 'sha256:0123456789abcdef',
+      uploader: { login: 'bot' },
+    };
+    const compactedAsset = compactReleaseAsset(rawAsset);
+    expect(compactedAsset.digest).toBe('sha256:0123456789abcdef');
+
+    const release = {
+      ...makeCompactRelease(1),
+      assets: [compactedAsset],
+    };
+    expect(compactRelease(release)).toBe(release);
   });
 
   it('preserves exact array reference when releases are already compact and unique', () => {

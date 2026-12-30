@@ -428,8 +428,8 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   </div>
                 )}
               </div>
-              <div className="app-row-actions relative z-10 flex items-center shrink-0 md:grid md:w-auto md:grid-cols-[2rem_7.75rem_9.5rem_8.75rem_2rem] md:items-center md:justify-items-end">
-                <div className="flex items-center justify-center md:w-8">
+              <div className="app-row-actions relative z-10 flex items-center shrink-0 xl:grid xl:w-auto xl:grid-cols-[2rem_7.75rem_9.5rem_8.75rem_2rem] xl:items-center xl:justify-items-end">
+                <div className="flex items-center justify-center xl:w-8">
                   {(status === 'check_failed' || status === 'unchecked') && onRetryCheck && (
                     <Button
                       variant="ghost"
@@ -463,7 +463,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                 </div>
 
                 {/* Workflows dropdown */}
-                <div className="flex items-center justify-end md:w-full">
+                <div className="flex items-center justify-end xl:w-full">
                   <Button
                     variant={isWorkflowsExpanded ? 'secondary' : 'ghost'}
                     onClick={(e) => {
@@ -471,7 +471,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                       onToggleWorkflows();
                       onMarkAsRead();
                     }}
-                    className="app-row-action app-row-action--label shrink-0 whitespace-nowrap"
+                    className="app-row-action app-row-action--label min-w-0 max-w-full shrink-0 whitespace-nowrap"
                     title={
                       isWorkflowsExpanded
                         ? t('forkCard.hide-workflows')
@@ -482,24 +482,27 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                         ? t('forkCard.hide-workflows')
                         : t('forkCard.show-workflows')
                     }
+                    data-fork-action-label
                     aria-expanded={isWorkflowsExpanded}
                   >
                     {isWorkflowsExpanded ? (
-                      <FolderOpen className="size-3.5" />
+                      <FolderOpen className="size-3.5 shrink-0" />
                     ) : (
-                      <Folder className="size-3.5" />
+                      <Folder className="size-3.5 shrink-0" />
                     )}
-                    <span className="text-label-sm font-medium">{t('forkCard.workflows')}</span>
+                    <span className="min-w-0 truncate text-label-sm font-medium">
+                      {t('forkCard.workflows')}
+                    </span>
                     {isWorkflowsExpanded ? (
-                      <ChevronUp className="size-3" />
+                      <ChevronUp className="size-3 shrink-0" />
                     ) : (
-                      <ChevronDown className="size-3" />
+                      <ChevronDown className="size-3 shrink-0" />
                     )}
                   </Button>
                 </div>
 
                 {/* Standalone Manage Branches button — always enabled when not archived or syncing */}
-                <div className="flex items-center justify-end md:w-full">
+                <div className="flex items-center justify-end xl:w-full">
                   <Button
                     type="button"
                     variant="ghost"
@@ -513,7 +516,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                       onMarkAsRead();
                     }}
                     disabled={isSyncing || isArchived}
-                    className="app-row-action app-row-action--label whitespace-nowrap disabled:cursor-not-allowed"
+                    className="app-row-action app-row-action--label min-w-0 max-w-full whitespace-nowrap disabled:cursor-not-allowed"
                     title={
                       isArchived
                         ? fork.archived
@@ -522,16 +525,17 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                         : t('forkCard.manage-branches')
                     }
                     aria-label={t('forkCard.manage-branches')}
+                    data-fork-action-label
                   >
-                    <GitBranch className="size-3.5" aria-hidden="true" />
-                    <span className="text-label-sm font-medium">
+                    <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 truncate text-label-sm font-medium">
                       {t('forkCard.manage-branches')}
                     </span>
                   </Button>
                 </div>
 
                 {/* Sync Upstream / Create Sync PR button */}
-                <div className="flex items-center justify-end md:w-full">
+                <div className="flex items-center justify-end xl:w-full">
                   <Button
                     variant={canSync && isDiverged ? 'secondary' : 'ghost'}
                     onClick={(e) => {
@@ -540,18 +544,19 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                       onMarkAsRead();
                     }}
                     disabled={isSyncing || !canSync}
-                    className={`app-row-action ${canSync && isDiverged ? 'app-row-action--label whitespace-nowrap' : ''} disabled:cursor-not-allowed ${
+                    className={`app-row-action ${canSync && isDiverged ? 'app-row-action--label min-w-0 max-w-full whitespace-nowrap' : ''} disabled:cursor-not-allowed ${
                       canSync ? '' : 'opacity-45'
                     } ${isSyncing ? 'opacity-50' : ''}`}
                     title={syncButtonLabel}
                     aria-label={syncButtonLabel}
+                    data-fork-action-label
                   >
                     {isSyncing ? (
-                      <LoaderCircle className="size-3.5 animate-spin" />
+                      <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
                     ) : isDiverged && canSync ? (
                       <>
-                        <GitPullRequest className="size-3.5" />
-                        <span className="text-label-sm font-medium">
+                        <GitPullRequest className="size-3.5 shrink-0" />
+                        <span className="min-w-0 truncate text-label-sm font-medium">
                           {t('forkSyncPr.create-sync-pr')}
                         </span>
                       </>
@@ -562,7 +567,7 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                 </div>
 
                 {/* View on GitHub link */}
-                <div className="flex items-center justify-center md:w-8">
+                <div className="flex items-center justify-center xl:w-8">
                   <a
                     href={fork.html_url}
                     target="_blank"

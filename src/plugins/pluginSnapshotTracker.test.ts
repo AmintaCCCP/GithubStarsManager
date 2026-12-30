@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Release } from '../types';
-import { enforcePluginSnapshotBudget, projectPluginRelease } from './pluginSnapshotTracker';
+import {
+  createPluginSnapshotTracker,
+  enforcePluginSnapshotBudget,
+  projectPluginRelease,
+} from './pluginSnapshotTracker';
 
 function makeRelease(id: number, overrides: Partial<Release> = {}): Release {
   return {
@@ -72,5 +76,69 @@ describe('pluginSnapshotTracker budgeting', () => {
     expect(tightResult.releases.length).toBeGreaterThan(0);
     expect(tightResult.releases.length).toBeLessThan(12);
     expect(tightResult.releases[0].id).toBe(12);
+  });
+
+  it('keeps budgeted snapshots stable across patch and full-sync plans after trimming bodies', () => {
+    const releases = Array.from({ length: 12 }, (_, idx) =>
+      makeRelease(idx + 1, { body: 'b'.repeat(4096) }),
+    );
+    const needs = { repositories: false, releases: true };
+    const tracker = createPluginSnapshotTracker(8192);
+
+    const full = tracker.buildFullSync({ repositories: [], releases, needs });
+    expect(full.snapshot.releases).toHaveLength(12);
+    expect(full.snapshot.releases.every((release) => release.body === null)).toBe(true);
+    full.commit();
+
+    expect(tracker.planSync({ repositories: [], releases, needs, allowPatch: true }).kind).toBe(
+      'noop',
+    );
+    expect(tracker.planSync({ repositories: [], releases, needs, allowPatch: false }).kind).toBe(
+      'noop',
+    );
+
+    const nextReleases = [...releases, makeRelease(13, { body: 'fresh notes' })];
+    const patch = tracker.planSync({
+      repositories: [],
+      releases: nextReleases,
+      needs,
+      allowPatch: true,
+    });
+    expect(patch.kind).toBe('patch');
+    if (patch.kind === 'patch') {
+      expect(patch.patch.upsertReleases?.map((release) => release.id)).toEqual([13]);
+      expect(patch.patch.upsertReleases?.[0].body).toBeNull();
+      expect(patch.patch.removeReleaseIds).toBeUndefined();
+      patch.commit();
+    }
+
+    expect(
+      tracker.planSync({
+        repositories: [],
+        releases: nextReleases,
+        needs,
+        allowPatch: true,
+      }).kind,
+    ).toBe('noop');
+  });
+
+  it('keeps budgeted snapshots stable when oldest releases were dropped', () => {
+    const releases = Array.from({ length: 12 }, (_, idx) =>
+      makeRelease(idx + 1, { body: 'b'.repeat(4096) }),
+    );
+    const needs = { repositories: false, releases: true };
+    const tracker = createPluginSnapshotTracker(900);
+
+    const full = tracker.buildFullSync({ repositories: [], releases, needs });
+    expect(full.snapshot.releases.length).toBeGreaterThan(0);
+    expect(full.snapshot.releases.length).toBeLessThan(12);
+    full.commit();
+
+    expect(tracker.planSync({ repositories: [], releases, needs, allowPatch: true }).kind).toBe(
+      'noop',
+    );
+    expect(tracker.planSync({ repositories: [], releases, needs, allowPatch: false }).kind).toBe(
+      'noop',
+    );
   });
 });

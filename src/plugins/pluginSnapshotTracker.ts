@@ -284,26 +284,22 @@ function projectReleasesShard(
   return { items, hashes };
 }
 
-function diffShard<TRaw, TProjected extends { id: number }>(
+function diffProjectedShard<TProjected extends { id: number }>(
   prevHashes: Map<number, string>,
-  items: readonly TRaw[],
-  projectFn: (item: TRaw) => CachedProjection<TProjected>,
+  items: readonly TProjected[],
+  hashes: Map<number, string>,
 ): {
   upserts: TProjected[];
   removeIds: number[];
   nextHashes: Map<number, string>;
 } {
-  const nextHashes = new Map<number, string>();
   const latestProjected = new Map<number, TProjected>();
-
   for (const item of items) {
-    const cached = projectFn(item);
-    nextHashes.set(cached.projected.id, cached.hash);
-    latestProjected.set(cached.projected.id, cached.projected);
+    latestProjected.set(item.id, item);
   }
 
   const upserts: TProjected[] = [];
-  for (const [id, hash] of nextHashes.entries()) {
+  for (const [id, hash] of hashes.entries()) {
     if (prevHashes.get(id) !== hash) {
       const projected = latestProjected.get(id);
       if (projected) upserts.push(projected);
@@ -312,25 +308,38 @@ function diffShard<TRaw, TProjected extends { id: number }>(
 
   const removeIds: number[] = [];
   for (const id of prevHashes.keys()) {
-    if (!nextHashes.has(id)) {
+    if (!hashes.has(id)) {
       removeIds.push(id);
     }
   }
 
-  return { upserts, removeIds, nextHashes };
+  return { upserts, removeIds, nextHashes: hashes };
 }
 
-export function createPluginSnapshotTracker(): PluginSnapshotTracker {
+function hashesEqual(first: Map<number, string>, second: Map<number, string>): boolean {
+  if (first.size !== second.size) return false;
+  for (const [id, hash] of first) {
+    if (second.get(id) !== hash) return false;
+  }
+  return true;
+}
+
+export function createPluginSnapshotTracker(
+  maxSnapshotBytes: number = MAX_PLUGIN_SNAPSHOT_BYTES,
+): PluginSnapshotTracker {
   let initialized = false;
   let trackedRepoHashes = new Map<number, string>();
   let trackedReleaseHashes = new Map<number, string>();
   let trackedNeeds: PluginSnapshotNeeds = { repositories: false, releases: false };
 
-  function buildFullSync(input: {
+  function computeShards(input: {
     repositories: readonly Repository[];
     releases: readonly Release[];
     needs: PluginSnapshotNeeds;
-  }): { snapshot: PluginDataSnapshot; commit: () => void } {
+  }): {
+    repoShard: ShardProjection<PluginSnapshotRepository>;
+    releaseShard: ShardProjection<PluginSnapshotRelease>;
+  } {
     const repoShard = input.needs.repositories
       ? projectRepositoriesShard(input.repositories)
       : { items: [] as PluginSnapshotRepository[], hashes: new Map<number, string>() };
@@ -338,13 +347,31 @@ export function createPluginSnapshotTracker(): PluginSnapshotTracker {
       ? projectReleasesShard(input.releases)
       : { items: [] as PluginSnapshotRelease[], hashes: new Map<number, string>() };
 
-    const budgeted = enforcePluginSnapshotBudget(repoShard.items, releaseShard.items);
-    const finalReleaseHashes = budgeted.trimmed
-      ? new Map(
-          budgeted.releases.map((release) => [release.id, hashString(JSON.stringify(release))]),
-        )
-      : releaseShard.hashes;
+    const budgeted = enforcePluginSnapshotBudget(
+      repoShard.items,
+      releaseShard.items,
+      maxSnapshotBytes,
+    );
+    if (budgeted.trimmed) {
+      return {
+        repoShard,
+        releaseShard: {
+          items: budgeted.releases,
+          hashes: new Map(
+            budgeted.releases.map((release) => [release.id, hashString(JSON.stringify(release))]),
+          ),
+        },
+      };
+    }
+    return { repoShard, releaseShard };
+  }
 
+  function buildFullSync(input: {
+    repositories: readonly Repository[];
+    releases: readonly Release[];
+    needs: PluginSnapshotNeeds;
+  }): { snapshot: PluginDataSnapshot; commit: () => void } {
+    const { repoShard, releaseShard } = computeShards(input);
     const nextNeeds = {
       repositories: input.needs.repositories,
       releases: input.needs.releases,
@@ -352,14 +379,14 @@ export function createPluginSnapshotTracker(): PluginSnapshotTracker {
 
     return {
       snapshot: {
-        repositories: budgeted.repositories,
-        releases: budgeted.releases,
+        repositories: repoShard.items,
+        releases: releaseShard.items,
       },
       commit: () => {
         initialized = nextNeeds.repositories || nextNeeds.releases;
         trackedNeeds = nextNeeds;
         trackedRepoHashes = repoShard.hashes;
-        trackedReleaseHashes = finalReleaseHashes;
+        trackedReleaseHashes = releaseShard.hashes;
       },
     };
   }
@@ -389,22 +416,13 @@ export function createPluginSnapshotTracker(): PluginSnapshotTracker {
         if (initialized && !input.allowPatch) {
           // Even when falling back to pushSnapshot, skip IPC if projected hashes are unchanged
           // and needs did not change.
+          const { repoShard, releaseShard } = computeShards(input);
           const repoSame =
             trackedNeeds.repositories === input.needs.repositories &&
-            (!input.needs.repositories ||
-              (trackedRepoHashes.size ===
-                projectRepositoriesShard(input.repositories).hashes.size &&
-                diffShard(
-                  trackedRepoHashes,
-                  input.repositories,
-                  getCachedPluginRepositoryProjection,
-                ).upserts.length === 0));
+            hashesEqual(trackedRepoHashes, repoShard.hashes);
           const releaseSame =
             trackedNeeds.releases === input.needs.releases &&
-            (!input.needs.releases ||
-              (trackedReleaseHashes.size === projectReleasesShard(input.releases).hashes.size &&
-                diffShard(trackedReleaseHashes, input.releases, getCachedPluginReleaseProjection)
-                  .upserts.length === 0));
+            hashesEqual(trackedReleaseHashes, releaseShard.hashes);
           if (repoSame && releaseSame) {
             return { kind: 'noop' };
           }
@@ -416,13 +434,10 @@ export function createPluginSnapshotTracker(): PluginSnapshotTracker {
       let hasChanges = false;
       let nextRepoHashes = trackedRepoHashes;
       let nextReleaseHashes = trackedReleaseHashes;
+      const { repoShard, releaseShard } = computeShards(input);
 
       if (input.needs.repositories) {
-        const diff = diffShard(
-          trackedRepoHashes,
-          input.repositories,
-          getCachedPluginRepositoryProjection,
-        );
+        const diff = diffProjectedShard(trackedRepoHashes, repoShard.items, repoShard.hashes);
         nextRepoHashes = diff.nextHashes;
         if (diff.upserts.length > 0) {
           patch.upsertRepositories = diff.upserts;
@@ -439,10 +454,10 @@ export function createPluginSnapshotTracker(): PluginSnapshotTracker {
       }
 
       if (input.needs.releases) {
-        const diff = diffShard(
+        const diff = diffProjectedShard(
           trackedReleaseHashes,
-          input.releases,
-          getCachedPluginReleaseProjection,
+          releaseShard.items,
+          releaseShard.hashes,
         );
         nextReleaseHashes = diff.nextHashes;
         if (diff.upserts.length > 0) {

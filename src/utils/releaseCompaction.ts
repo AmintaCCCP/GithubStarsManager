@@ -5,6 +5,7 @@ import type { Release, ReleaseAsset } from '../types';
  * cannot blow up the `releases` persistence shard or IndexedDB writes.
  */
 export const MAX_PERSISTED_RELEASE_BODY_LENGTH = 64 * 1024;
+const RELEASE_BODY_TRUNCATION_SUFFIX = '\n\n…';
 
 const RELEASE_ASSET_ALLOWED_KEYS = new Set<string>([
   'id',
@@ -15,6 +16,7 @@ const RELEASE_ASSET_ALLOWED_KEYS = new Set<string>([
   'content_type',
   'created_at',
   'updated_at',
+  'digest',
 ]);
 
 const RELEASE_ALLOWED_KEYS = new Set<string>([
@@ -43,13 +45,13 @@ function hasUnexpectedKeys(obj: Record<string, unknown>, allowed: ReadonlySet<st
 }
 
 /**
- * Project a raw GitHub ReleaseAsset down to the 8 fields the app actually uses.
+ * Project a raw GitHub ReleaseAsset down to the fields the app actually uses.
  * Strips GitHub REST API bloat such as the nested `uploader` object (20+ URLs),
- * `node_id`, `url`, `label`, `state`, and `digest`, which otherwise account for
- * ~85% of the `releases` persistence shard size.
+ * `node_id`, `url`, `label`, and `state`, which otherwise account for ~85% of
+ * the `releases` persistence shard size.
  */
 export function compactReleaseAsset(raw: ReleaseAsset): ReleaseAsset {
-  return {
+  const compacted: ReleaseAsset = {
     id: raw.id,
     name: raw.name,
     size: Number.isFinite(raw.size) ? raw.size : 0,
@@ -59,6 +61,19 @@ export function compactReleaseAsset(raw: ReleaseAsset): ReleaseAsset {
     created_at: raw.created_at ?? '',
     updated_at: raw.updated_at ?? '',
   };
+  if (typeof raw.digest === 'string' && raw.digest.length > 0) {
+    compacted.digest = raw.digest;
+  }
+  return compacted;
+}
+
+export function truncateReleaseBody(body: string | null | undefined): string {
+  const value = body ?? '';
+  if (value.length <= MAX_PERSISTED_RELEASE_BODY_LENGTH) return value;
+  return `${value.slice(
+    0,
+    MAX_PERSISTED_RELEASE_BODY_LENGTH - RELEASE_BODY_TRUNCATION_SUFFIX.length,
+  )}${RELEASE_BODY_TRUNCATION_SUFFIX}`;
 }
 
 function isAssetAlreadyCompact(asset: unknown): boolean {
@@ -101,10 +116,7 @@ export function compactRelease(release: Release): Release {
         .map((asset) => (isAssetAlreadyCompact(asset) ? asset : compactReleaseAsset(asset)))
     : [];
 
-  const body =
-    typeof release.body === 'string' && release.body.length > MAX_PERSISTED_RELEASE_BODY_LENGTH
-      ? `${release.body.slice(0, MAX_PERSISTED_RELEASE_BODY_LENGTH)}\n\n…`
-      : (release.body ?? '');
+  const body = truncateReleaseBody(release.body);
 
   const compacted: Release = {
     id: release.id,
