@@ -67,6 +67,7 @@ export interface UseAheadForkExplorerResult {
   setForkFetchSort: (next: 'stargazers' | 'newest') => void;
   items: AheadForkItem[];
   allItemsCount: number;
+  pausedCount: number;
   selectedForkId: number | null;
   setSelectedForkId: (id: number | null) => void;
   selectedItem: AheadForkItem | null;
@@ -83,9 +84,12 @@ export interface UseAheadForkExplorerResult {
   starringForkIds: Set<number>;
   isForkStarred: (repo: AheadForkRepoSummary) => boolean;
   refresh: () => void;
+  resumeRemainingCompares: () => Promise<void>;
+  retryCompareFork: (item: AheadForkItem) => Promise<void>;
   starFork: (item: AheadForkItem) => Promise<void>;
   generateSummaryForFork: (item: AheadForkItem, force?: boolean) => Promise<void>;
   batchSummarizeTopForks: () => Promise<void>;
+  cancelBatchSummarize: () => void;
   copyForkUrl: (item: AheadForkItem) => Promise<boolean>;
   copyGitRemoteCommand: (item: AheadForkItem) => Promise<boolean>;
 }
@@ -215,16 +219,31 @@ export function useAheadForkExplorer({
 
   const requestGenRef = useRef(0);
   const scanAbortRef = useRef<AbortController | null>(null);
+  const retryControllersRef = useRef<Set<AbortController>>(new Set());
   const aiAbortRef = useRef<AbortController | null>(null);
+  const batchActiveForkIdRef = useRef<number | null>(null);
   const singleAiControllersRef = useRef<Set<AbortController>>(new Set());
   const summaryLanguageRef = useRef(language);
+  const rawItemsRef = useRef<AheadForkItem[]>(rawItems);
+  rawItemsRef.current = rawItems;
+  const scanContextRef = useRef<{
+    effectiveBase: AheadForkRepoSummary;
+    baseOwner: string;
+    baseName: string;
+    tagsBySha: Map<string, string>;
+  } | null>(null);
 
   const abortActiveWork = useCallback(() => {
     requestGenRef.current += 1;
     scanAbortRef.current?.abort();
     scanAbortRef.current = null;
+    for (const controller of retryControllersRef.current) {
+      controller.abort();
+    }
+    retryControllersRef.current.clear();
     aiAbortRef.current?.abort();
     aiAbortRef.current = null;
+    batchActiveForkIdRef.current = null;
     for (const controller of singleAiControllersRef.current) {
       controller.abort();
     }
@@ -251,6 +270,8 @@ export function useAheadForkExplorer({
     setSummaryErrorsByForkId({});
     setRawItems([]);
     setUpstreamContext(null);
+    setForkFetchSort('stargazers');
+    scanContextRef.current = null;
   }, [repositoryId]);
 
   const isCurrentRepoFork = useMemo(() => {
@@ -513,6 +534,12 @@ export function useAheadForkExplorer({
         ]);
         if (!isCurrent()) return;
         setRateLimit(forksRate);
+        scanContextRef.current = {
+          effectiveBase,
+          baseOwner,
+          baseName,
+          tagsBySha,
+        };
 
         // Exclude self when exploring sibling forks of upstream
         const eligibleForks = repoIsFork
@@ -684,6 +711,14 @@ export function useAheadForkExplorer({
 
         await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
         if (!isCurrent()) return;
+
+        if (rateLimited) {
+          setRawItems((prev) =>
+            prev.map((entry) =>
+              entry.compareStatus === 'pending' ? { ...entry, compareStatus: 'paused' } : entry,
+            ),
+          );
+        }
 
         setScanStats((prev) => ({
           ...prev,
@@ -975,11 +1010,14 @@ export function useAheadForkExplorer({
     try {
       for (let i = 0; i < targets.length; i += 1) {
         if (controller.signal.aborted || requestGenRef.current !== generation) break;
+        batchActiveForkIdRef.current = targets[i].id;
         await generateSummaryInternal(targets[i], false, controller.signal);
+        batchActiveForkIdRef.current = null;
         if (controller.signal.aborted || requestGenRef.current !== generation) break;
         setBatchProgress({ current: i + 1, total: targets.length });
       }
     } finally {
+      batchActiveForkIdRef.current = null;
       if (aiAbortRef.current === controller) {
         aiAbortRef.current = null;
       }
@@ -996,6 +1034,312 @@ export function useAheadForkExplorer({
     summariesByForkId,
     t,
   ]);
+
+  const cancelBatchSummarize = useCallback(() => {
+    const activeForkId = batchActiveForkIdRef.current;
+    batchActiveForkIdRef.current = null;
+    aiAbortRef.current?.abort();
+    aiAbortRef.current = null;
+    setIsBatchSummarizing(false);
+    setBatchProgress({ current: 0, total: 0 });
+    if (activeForkId !== null) {
+      setSummarizingForkIds((prev) => {
+        if (!prev.has(activeForkId)) return prev;
+        const next = new Set(prev);
+        next.delete(activeForkId);
+        return next;
+      });
+    }
+  }, []);
+
+  const resumeRemainingCompares = useCallback(async () => {
+    const ctx = scanContextRef.current;
+    if (!ctx || !githubToken) return;
+    const pausedItems = rawItemsRef.current.filter((entry) => entry.compareStatus === 'paused');
+    if (pausedItems.length === 0) return;
+
+    scanAbortRef.current?.abort();
+    const generation = requestGenRef.current;
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+    const isCurrent = () => !controller.signal.aborted && requestGenRef.current === generation;
+
+    const api = createGitHubApiService(githubToken);
+    setScanStats((prev) => ({
+      ...prev,
+      stage: 'comparing',
+      rateLimited: false,
+      rateLimitResetAt: null,
+    }));
+
+    let nextIndex = 0;
+    let rateLimited = false;
+    let rateLimitResetAt: number | null = null;
+    const workerCount = Math.min(COMPARE_CONCURRENCY, pausedItems.length);
+
+    const runWorker = async () => {
+      while (isCurrent() && !rateLimited) {
+        const idx = nextIndex;
+        nextIndex += 1;
+        if (idx >= pausedItems.length) break;
+
+        const target = pausedItems[idx];
+        setRawItems((prev) =>
+          prev.map((entry) =>
+            entry.id === target.id
+              ? { ...entry, compareStatus: 'loading', compareError: undefined }
+              : entry,
+          ),
+        );
+
+        try {
+          const compare = await api.compareRepositoryRefs(
+            ctx.baseOwner,
+            ctx.baseName,
+            ctx.effectiveBase.default_branch,
+            `${target.repo.owner.login}:${target.repo.default_branch}`,
+            controller.signal,
+          );
+          if (!isCurrent()) return;
+
+          setRateLimit(compare.rateLimit);
+          if (compare.rateLimit.remaining === 0) {
+            rateLimited = true;
+            rateLimitResetAt = compare.rateLimit.resetAt;
+          }
+          const baseline = buildBaselineInfo(
+            compare.mergeBaseCommit,
+            compare.behindBy,
+            ctx.tagsBySha,
+          );
+          const relay = assessCommunityRelay(ctx.effectiveBase, {
+            archived: target.repo.archived,
+            pushed_at: target.repo.pushed_at,
+            stargazers_count: target.repo.stargazers_count,
+            aheadBy: compare.aheadBy,
+          });
+          const cacheHeadKey = resolveAheadForkCacheHeadKey({
+            headSha: compare.headSha,
+            aheadBy: compare.aheadBy,
+            commitsCount: compare.commits.length,
+            pushedAt: target.repo.pushed_at,
+            commitsTruncated: compare.commitsTruncated,
+          });
+
+          setRawItems((prev) =>
+            prev.map((entry) =>
+              entry.id === target.id
+                ? {
+                    ...entry,
+                    compareStatus: 'ready',
+                    compareError: undefined,
+                    aheadBy: compare.aheadBy,
+                    behindBy: compare.behindBy,
+                    totalCommits: compare.totalCommits,
+                    headSha: cacheHeadKey,
+                    baseSha: compare.baseSha,
+                    compareHtmlUrl: compare.htmlUrl || entry.compareHtmlUrl,
+                    baseline,
+                    commits: compare.commits,
+                    relay,
+                  }
+                : entry,
+            ),
+          );
+        } catch (error) {
+          if (!isCurrent()) return;
+          const snapshot =
+            typeof api.getRateLimitSnapshot === 'function' ? api.getRateLimitSnapshot() : null;
+          if (snapshot) {
+            setRateLimit(snapshot);
+          }
+          if (isAbortError(error)) {
+            rateLimited = true;
+            rateLimitResetAt = snapshot?.resetAt ?? rateLimitResetAt;
+            setRawItems((prev) =>
+              prev.map((entry) =>
+                entry.id === target.id ? { ...entry, compareStatus: 'paused' } : entry,
+              ),
+            );
+            return;
+          }
+          if (isCompareRateLimitError(error, snapshot)) {
+            rateLimited = true;
+            if (snapshot?.resetAt) {
+              rateLimitResetAt = snapshot.resetAt;
+            }
+          }
+          const message = error instanceof Error ? error.message : String(error);
+          setRawItems((prev) =>
+            prev.map((entry) =>
+              entry.id === target.id
+                ? { ...entry, compareStatus: 'error', compareError: message }
+                : entry,
+            ),
+          );
+        } finally {
+          if (isCurrent()) {
+            setScanStats((prev) => ({
+              ...prev,
+              comparedCount: Math.min(prev.candidateCount, prev.comparedCount + 1),
+            }));
+          }
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+    if (!isCurrent()) return;
+
+    if (rateLimited) {
+      setRawItems((prev) =>
+        prev.map((entry) =>
+          entry.compareStatus === 'pending' ? { ...entry, compareStatus: 'paused' } : entry,
+        ),
+      );
+    }
+
+    setScanStats((prev) => ({
+      ...prev,
+      stage: 'done',
+      rateLimited,
+      rateLimitResetAt,
+    }));
+  }, [githubToken]);
+
+  const retryCompareFork = useCallback(
+    async (item: AheadForkItem) => {
+      if (item.compareStatus !== 'paused' && item.compareStatus !== 'error') return;
+      const ctx = scanContextRef.current;
+      if (!ctx || !githubToken) return;
+
+      const wasPaused = item.compareStatus === 'paused';
+      const generation = requestGenRef.current;
+      const controller = new AbortController();
+      retryControllersRef.current.add(controller);
+      const isCurrent = () => !controller.signal.aborted && requestGenRef.current === generation;
+
+      setRawItems((prev) =>
+        prev.map((entry) =>
+          entry.id === item.id
+            ? { ...entry, compareStatus: 'loading', compareError: undefined }
+            : entry,
+        ),
+      );
+
+      const api = createGitHubApiService(githubToken);
+      try {
+        const compare = await api.compareRepositoryRefs(
+          ctx.baseOwner,
+          ctx.baseName,
+          ctx.effectiveBase.default_branch,
+          `${item.repo.owner.login}:${item.repo.default_branch}`,
+          controller.signal,
+        );
+        if (!isCurrent()) return;
+
+        setRateLimit(compare.rateLimit);
+        const baseline = buildBaselineInfo(
+          compare.mergeBaseCommit,
+          compare.behindBy,
+          ctx.tagsBySha,
+        );
+        const relay = assessCommunityRelay(ctx.effectiveBase, {
+          archived: item.repo.archived,
+          pushed_at: item.repo.pushed_at,
+          stargazers_count: item.repo.stargazers_count,
+          aheadBy: compare.aheadBy,
+        });
+        const cacheHeadKey = resolveAheadForkCacheHeadKey({
+          headSha: compare.headSha,
+          aheadBy: compare.aheadBy,
+          commitsCount: compare.commits.length,
+          pushedAt: item.repo.pushed_at,
+          commitsTruncated: compare.commitsTruncated,
+        });
+
+        setRawItems((prev) =>
+          prev.map((entry) =>
+            entry.id === item.id
+              ? {
+                  ...entry,
+                  compareStatus: 'ready',
+                  compareError: undefined,
+                  aheadBy: compare.aheadBy,
+                  behindBy: compare.behindBy,
+                  totalCommits: compare.totalCommits,
+                  headSha: cacheHeadKey,
+                  baseSha: compare.baseSha,
+                  compareHtmlUrl: compare.htmlUrl || entry.compareHtmlUrl,
+                  baseline,
+                  commits: compare.commits,
+                  relay,
+                }
+              : entry,
+          ),
+        );
+
+        const hitZeroRemaining = compare.rateLimit.remaining === 0;
+        setScanStats((prev) => ({
+          ...prev,
+          comparedCount: wasPaused
+            ? Math.min(prev.candidateCount, prev.comparedCount + 1)
+            : prev.comparedCount,
+          ...(hitZeroRemaining
+            ? { rateLimited: true, rateLimitResetAt: compare.rateLimit.resetAt }
+            : {}),
+        }));
+      } catch (error) {
+        if (!isCurrent()) return;
+        const snapshot =
+          typeof api.getRateLimitSnapshot === 'function' ? api.getRateLimitSnapshot() : null;
+        if (snapshot) {
+          setRateLimit(snapshot);
+        }
+        if (isAbortError(error) || isCompareRateLimitError(error, snapshot)) {
+          setScanStats((prev) => ({
+            ...prev,
+            rateLimited: true,
+            rateLimitResetAt: snapshot?.resetAt ?? prev.rateLimitResetAt,
+          }));
+          setRawItems((prev) =>
+            prev.map((entry) =>
+              entry.id === item.id
+                ? {
+                    ...entry,
+                    compareStatus: wasPaused ? 'paused' : 'error',
+                    compareError: error instanceof Error ? error.message : String(error),
+                  }
+                : entry,
+            ),
+          );
+          return;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        setRawItems((prev) =>
+          prev.map((entry) =>
+            entry.id === item.id
+              ? { ...entry, compareStatus: 'error', compareError: message }
+              : entry,
+          ),
+        );
+        if (wasPaused) {
+          setScanStats((prev) => ({
+            ...prev,
+            comparedCount: Math.min(prev.candidateCount, prev.comparedCount + 1),
+          }));
+        }
+      } finally {
+        retryControllersRef.current.delete(controller);
+      }
+    },
+    [githubToken],
+  );
+
+  const pausedCount = useMemo(
+    () => rawItems.filter((entry) => entry.compareStatus === 'paused').length,
+    [rawItems],
+  );
 
   const copyForkUrl = useCallback(
     async (item: AheadForkItem): Promise<boolean> => {
@@ -1034,6 +1378,7 @@ export function useAheadForkExplorer({
     setForkFetchSort,
     items,
     allItemsCount: rawItems.length,
+    pausedCount,
     selectedForkId,
     setSelectedForkId,
     selectedItem,
@@ -1050,9 +1395,12 @@ export function useAheadForkExplorer({
     starringForkIds,
     isForkStarred,
     refresh,
+    resumeRemainingCompares,
+    retryCompareFork,
     starFork,
     generateSummaryForFork,
     batchSummarizeTopForks,
+    cancelBatchSummarize,
     copyForkUrl,
     copyGitRemoteCommand,
   };

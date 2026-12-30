@@ -21,7 +21,11 @@ import { useRepositoryDragStore } from '../store/useRepositoryDragStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useCategoryMutationActions } from '../features/categories/hooks/useCategoryMutationActions';
 import { cancelActiveAiSearch } from '../features/repositories/hooks/useSearchActions';
-import { countAllSmartViewMatches } from '../features/repositories/application/smartViews';
+import {
+  cloneSearchFilters,
+  countAllSmartViewMatches,
+  resolveSmartViewCategoryId,
+} from '../features/repositories/application/smartViews';
 import { isActiveStarredRepository } from '../features/repositories/application/starAnalytics';
 import {
   getAICategory,
@@ -89,6 +93,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     releaseSourceSettings,
     searchFilters,
     setSearchFilters,
+    replaceSearchFilters,
+    applySmartView,
     lastSync,
     isSyncingStars,
     smartViews,
@@ -109,6 +115,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       releaseSourceSettings: state.releaseSourceSettings,
       searchFilters: state.searchFilters,
       setSearchFilters: state.setSearchFilters,
+      replaceSearchFilters: state.replaceSearchFilters,
+      applySmartView: state.applySmartView,
       lastSync: state.lastSync,
       isSyncingStars: state.isSyncingStars,
       smartViews: state.smartViews ?? [],
@@ -259,15 +267,19 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
 
   const handleSelectSmartView = (view: SmartView) => {
     cancelActiveAiSearch();
-    setActiveSmartViewId?.(view.id);
-    setSearchFilters?.({
-      ...view.filters,
-      tags: [...view.filters.tags],
-      languages: [...view.filters.languages],
-      platforms: [...view.filters.platforms],
-      licenses: [...(view.filters.licenses ?? [])],
-    });
-    onCategorySelect(view.categoryId || 'all');
+    const { effectiveCategoryId } = resolveSmartViewCategoryId(view.categoryId, allCategories);
+    if (typeof applySmartView === 'function') {
+      applySmartView(view, effectiveCategoryId);
+    } else {
+      const normalizedFilters = cloneSearchFilters(view.filters);
+      setActiveSmartViewId?.(view.id);
+      if (typeof replaceSearchFilters === 'function') {
+        replaceSearchFilters(normalizedFilters);
+      } else {
+        setSearchFilters?.(normalizedFilters);
+      }
+    }
+    onCategorySelect(effectiveCategoryId);
     if (isMobile) {
       setMobileDrawerOpen(false);
     }
@@ -295,13 +307,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
 
   const handleUpdateSmartViewFilters = (view: SmartView) => {
     updateSmartView(view.id, {
-      filters: {
-        ...searchFilters,
-        tags: [...searchFilters.tags],
-        languages: [...searchFilters.languages],
-        platforms: [...searchFilters.platforms],
-        licenses: [...(searchFilters.licenses ?? [])],
-      },
+      filters: cloneSearchFilters(searchFilters),
       categoryId: selectedCategory,
     });
     toast(t('smartViews.updated-toast', { name: view.name }), 'success');

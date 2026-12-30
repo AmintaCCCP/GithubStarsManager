@@ -14,8 +14,10 @@ import {
   GitCommitHorizontal,
   GitCompare,
   GitFork,
+  Info,
   Link2,
   LoaderCircle,
+  Pause,
   RefreshCw,
   ShieldAlert,
   Sparkles,
@@ -24,6 +26,7 @@ import {
   Terminal,
   Wrench,
   Boxes,
+  X,
   Zap,
 } from 'lucide-react';
 import type { Repository } from '../types';
@@ -145,6 +148,20 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
   const modalTitle = explorer.baseRepo
     ? t('aheadForkExplorer.modal-title-with-repo', { repo: explorer.baseRepo.full_name })
     : t('aheadForkExplorer.modal-title');
+
+  const isVsUpstream = explorer.isCurrentRepoFork && explorer.perspective === 'vs-upstream';
+  const showSamplingControls = !isVsUpstream;
+  const isSampledRepository = Boolean(
+    showSamplingControls && explorer.baseRepo && explorer.baseRepo.forks_count > 50,
+  );
+  const samplingStrategyLabel =
+    explorer.forkFetchSort === 'newest'
+      ? t('aheadForkExplorer.sampling-strategy-newest')
+      : t('aheadForkExplorer.sampling-strategy-stargazers');
+  const sampledCountDisplay =
+    explorer.scanStats.rawForkCount > 0
+      ? explorer.scanStats.rawForkCount
+      : Math.min(50, explorer.baseRepo?.forks_count ?? 50);
 
   const selected = explorer.selectedItem;
   const selectedSummary = selected ? explorer.summariesByForkId[selected.id] : undefined;
@@ -268,34 +285,91 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
             <div
               role="alert"
               data-testid="ahead-fork-rate-limit-banner"
-              className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-caption text-destructive"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-caption text-destructive"
             >
-              <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {(() => {
-                  const resetTime = formatResetTime(
-                    explorer.scanStats.rateLimitResetAt ?? explorer.rateLimit.resetAt,
-                  );
-                  return resetTime
-                    ? t('aheadForkExplorer.rate-limit-paused-with-reset', {
-                        done: explorer.scanStats.comparedCount,
-                        total: explorer.scanStats.candidateCount,
-                        resetTime,
-                      })
-                    : t('aheadForkExplorer.rate-limit-paused', {
-                        done: explorer.scanStats.comparedCount,
-                        total: explorer.scanStats.candidateCount,
-                      });
-                })()}
-              </span>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {(() => {
+                    const resetTime = formatResetTime(
+                      explorer.scanStats.rateLimitResetAt ?? explorer.rateLimit.resetAt,
+                    );
+                    return resetTime
+                      ? t('aheadForkExplorer.rate-limit-paused-with-reset', {
+                          done: explorer.scanStats.comparedCount,
+                          total: explorer.scanStats.candidateCount,
+                          resetTime,
+                        })
+                      : t('aheadForkExplorer.rate-limit-paused', {
+                          done: explorer.scanStats.comparedCount,
+                          total: explorer.scanStats.candidateCount,
+                        });
+                  })()}
+                </span>
+              </div>
+              {explorer.pausedCount > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isScanning}
+                  onClick={() => void explorer.resumeRemainingCompares()}
+                  className="h-6 shrink-0 border-destructive/40 bg-raised px-2 text-caption text-foreground hover:bg-fill-hover"
+                  data-testid="ahead-fork-resume-btn"
+                >
+                  <RefreshCw className="mr-1 size-3" aria-hidden="true" />
+                  <span>
+                    {t('aheadForkExplorer.resume-remaining', { count: explorer.pausedCount })}
+                  </span>
+                </Button>
+              )}
             </div>
           )}
 
           {/* Filter, Sort, Progress & Batch AI Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              {!(explorer.isCurrentRepoFork && explorer.perspective === 'vs-upstream') && (
+              {showSamplingControls && (
                 <>
+                  <div
+                    className="flex items-center gap-1 rounded-md border border-subtle bg-sunken/70 p-0.5 text-caption"
+                    role="group"
+                    aria-label={t('aheadForkExplorer.sampling-label')}
+                    data-testid="ahead-fork-sampling-switcher"
+                  >
+                    <span className="pl-1.5 pr-0.5 text-tertiary">
+                      {t('aheadForkExplorer.sampling-label')}
+                    </span>
+                    <button
+                      type="button"
+                      aria-pressed={explorer.forkFetchSort === 'stargazers'}
+                      disabled={isScanning}
+                      onClick={() => explorer.setForkFetchSort('stargazers')}
+                      data-testid="ahead-fork-sampling-stargazers"
+                      className={`rounded-xs px-2 py-0.5 transition-colors disabled:opacity-60 ${
+                        explorer.forkFetchSort === 'stargazers'
+                          ? 'bg-raised font-medium text-foreground shadow-2xs'
+                          : 'text-secondary hover:text-foreground'
+                      }`}
+                    >
+                      {t('aheadForkExplorer.sampling-stargazers')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={explorer.forkFetchSort === 'newest'}
+                      disabled={isScanning}
+                      onClick={() => explorer.setForkFetchSort('newest')}
+                      data-testid="ahead-fork-sampling-newest"
+                      className={`rounded-xs px-2 py-0.5 transition-colors disabled:opacity-60 ${
+                        explorer.forkFetchSort === 'newest'
+                          ? 'bg-raised font-medium text-foreground shadow-2xs'
+                          : 'text-secondary hover:text-foreground'
+                      }`}
+                    >
+                      {t('aheadForkExplorer.sampling-newest')}
+                    </button>
+                  </div>
+
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-subtle bg-sunken/70 px-2.5 py-1 text-caption text-foreground select-none">
                     <input
                       type="checkbox"
@@ -367,29 +441,50 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={explorer.isBatchSummarizing || explorer.items.length === 0}
-                onClick={() => void explorer.batchSummarizeTopForks()}
-                className="gap-1.5"
-                data-testid="ahead-fork-batch-ai-btn"
-              >
-                {explorer.isBatchSummarizing ? (
-                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+              {!isVsUpstream &&
+                (explorer.isBatchSummarizing ? (
+                  <div className="inline-flex items-center gap-1.5">
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-md border border-subtle bg-sunken px-2.5 py-1 text-caption text-secondary tabular-nums"
+                      data-testid="ahead-fork-batch-ai-progress"
+                    >
+                      <LoaderCircle
+                        className="size-3.5 animate-spin text-accent-text"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {t('aheadForkExplorer.batch-ai-running', {
+                          current: explorer.batchProgress.current,
+                          total: explorer.batchProgress.total,
+                        })}
+                      </span>
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={explorer.cancelBatchSummarize}
+                      className="gap-1 border-destructive/40 text-destructive hover:bg-destructive/10"
+                      data-testid="ahead-fork-cancel-batch-ai-btn"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                      <span>{t('aheadForkExplorer.cancel-batch-ai')}</span>
+                    </Button>
+                  </div>
                 ) : (
-                  <Sparkles className="size-3.5 text-accent-text" aria-hidden="true" />
-                )}
-                <span>
-                  {explorer.isBatchSummarizing
-                    ? t('aheadForkExplorer.batch-ai-running', {
-                        current: explorer.batchProgress.current,
-                        total: explorer.batchProgress.total,
-                      })
-                    : t('aheadForkExplorer.batch-ai-top5')}
-                </span>
-              </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={explorer.items.length === 0}
+                    onClick={() => void explorer.batchSummarizeTopForks()}
+                    className="gap-1.5"
+                    data-testid="ahead-fork-batch-ai-btn"
+                  >
+                    <Sparkles className="size-3.5 text-accent-text" aria-hidden="true" />
+                    <span>{t('aheadForkExplorer.batch-ai-top5')}</span>
+                  </Button>
+                ))}
 
               <Button
                 type="button"
@@ -428,18 +523,56 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
               className="flex min-h-0 flex-col overflow-hidden bg-sunken/30"
               data-testid="ahead-fork-list-pane"
             >
-              <div className="flex shrink-0 items-center justify-between border-b border-subtle px-4 py-2 text-caption text-secondary">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-subtle px-4 py-2 text-caption text-secondary">
                 <span>
                   {t('aheadForkExplorer.list-heading', {
                     shown: explorer.items.length,
                     total: explorer.allItemsCount,
                   })}
                 </span>
+                {isSampledRepository && explorer.baseRepo && (
+                  <span
+                    className="text-[11px] text-tertiary tabular-nums"
+                    data-testid="ahead-fork-sampling-range"
+                  >
+                    {t('aheadForkExplorer.sampled-range', {
+                      strategy: samplingStrategyLabel,
+                      sampled: formatNumber(sampledCountDisplay),
+                      total: formatNumber(explorer.baseRepo.forks_count),
+                    })}
+                  </span>
+                )}
               </div>
+
+              {isSampledRepository &&
+                explorer.forkFetchSort === 'stargazers' &&
+                explorer.sortBy === 'pushed' && (
+                  <div
+                    role="status"
+                    data-testid="ahead-fork-pushed-stargazers-hint"
+                    className="flex shrink-0 items-center justify-between gap-2 border-b border-accent-solid/20 bg-accent-tint/50 px-3.5 py-2 text-caption text-accent-text"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Info className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t('aheadForkExplorer.pushed-stargazers-hint')}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isScanning}
+                      onClick={() => explorer.setForkFetchSort('newest')}
+                      className="h-6 shrink-0 border-accent-solid/30 bg-raised px-2 text-[11px] text-accent-text hover:bg-fill-hover"
+                      data-testid="ahead-fork-switch-newest-hint-btn"
+                    >
+                      {t('aheadForkExplorer.switch-to-newest-sampling')}
+                    </Button>
+                  </div>
+                )}
 
               <div className="min-h-0 flex-1 overflow-y-auto p-2.5 scrollbar-auto">
                 {explorer.items.length === 0 ? (
-                  <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 p-6 text-center text-label-sm text-tertiary">
+                  <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2.5 p-6 text-center text-label-sm text-tertiary">
                     {isScanning ? (
                       <>
                         <LoaderCircle
@@ -456,6 +589,23 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
                             ? t('aheadForkExplorer.empty-only-ahead')
                             : t('aheadForkExplorer.empty-no-forks')}
                         </span>
+                        {isSampledRepository && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              explorer.setForkFetchSort(
+                                explorer.forkFetchSort === 'stargazers' ? 'newest' : 'stargazers',
+                              )
+                            }
+                            data-testid="ahead-fork-empty-switch-sampling-btn"
+                          >
+                            {explorer.forkFetchSort === 'stargazers'
+                              ? t('aheadForkExplorer.empty-switch-to-newest')
+                              : t('aheadForkExplorer.empty-switch-to-stargazers')}
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -526,6 +676,16 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
                                 className="border-destructive/40 text-[11px] text-destructive"
                               >
                                 {t('aheadForkExplorer.compare-error-badge')}
+                              </Badge>
+                            ) : item.compareStatus === 'paused' ||
+                              (item.compareStatus === 'pending' && !isScanning) ? (
+                              <Badge
+                                variant="outline"
+                                className="gap-1 border-status-amber/40 bg-warning-tint/60 text-[11px] text-status-amber"
+                                data-testid={`ahead-fork-paused-badge-${item.id}`}
+                              >
+                                <Pause className="size-2.5" aria-hidden="true" />
+                                <span>{t('aheadForkExplorer.paused-badge')}</span>
                               </Badge>
                             ) : (
                               <Badge variant="outline" className="gap-1 text-[11px] text-tertiary">
@@ -791,9 +951,43 @@ export const AheadForkExplorerModal: React.FC<AheadForkExplorerModalProps> = ({
                         </div>
                       </div>
                     ) : selected.compareStatus === 'error' ? (
-                      <p className="text-caption text-destructive">
-                        {selected.compareError || t('aheadForkExplorer.compare-error-badge')}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-caption text-destructive">
+                          {selected.compareError || t('aheadForkExplorer.compare-error-badge')}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isScanning}
+                          onClick={() => void explorer.retryCompareFork(selected)}
+                          className="gap-1.5"
+                          data-testid="ahead-fork-retry-compare-btn"
+                        >
+                          <RefreshCw className="size-3.5" aria-hidden="true" />
+                          <span>{t('aheadForkExplorer.retry-compare')}</span>
+                        </Button>
+                      </div>
+                    ) : selected.compareStatus === 'paused' ||
+                      (selected.compareStatus === 'pending' && !isScanning) ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-caption text-status-amber">
+                          <Pause className="size-3.5 shrink-0" aria-hidden="true" />
+                          <span>{t('aheadForkExplorer.paused-detail-hint')}</span>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isScanning}
+                          onClick={() => void explorer.retryCompareFork(selected)}
+                          className="gap-1.5"
+                          data-testid="ahead-fork-retry-compare-btn"
+                        >
+                          <RefreshCw className="size-3.5" aria-hidden="true" />
+                          <span>{t('aheadForkExplorer.retry-compare')}</span>
+                        </Button>
+                      </div>
                     ) : (
                       <div className="flex items-center gap-2 text-caption text-secondary">
                         <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />

@@ -68,10 +68,22 @@ export const useCategoryMutationActions = () => {
           .map((repo) => [repo.id, repo]),
       );
       const prevSelectedCategory = prevState.selectedCategory;
+      const prevSmartViews = prevState.smartViews ?? [];
+      const affectedSmartViewCount = prevSmartViews.filter(
+        (view) => view.categoryId === category.id,
+      ).length;
 
       deleteCustomCategory(category.id);
       try {
         await syncCategories();
+        if (affectedSmartViewCount > 0) {
+          toast(
+            t('repositories:smartViews.category-fallback-toast', {
+              count: affectedSmartViewCount,
+            }),
+            'info',
+          );
+        }
         return true;
       } catch {
         useAppStore.setState((state) => {
@@ -126,6 +138,7 @@ export const useCategoryMutationActions = () => {
               prevSelectedCategory === category.id && state.selectedCategory === 'all'
                 ? prevSelectedCategory
                 : state.selectedCategory,
+            ...(affectedSmartViewCount > 0 ? { smartViews: prevSmartViews } : {}),
           };
         });
         toast(t('categorySidebar.failed-to-delete-category-please-check-backend-c'), 'error');
@@ -150,10 +163,22 @@ export const useCategoryMutationActions = () => {
       const prevState = useAppStore.getState();
       const wasHidden = prevState.hiddenDefaultCategoryIds.includes(category.id);
       const prevSelectedCategory = prevState.selectedCategory;
+      const prevSmartViews = prevState.smartViews ?? [];
+      const affectedSmartViewCount = prevSmartViews.filter(
+        (view) => view.categoryId === category.id,
+      ).length;
 
       hideDefaultCategory(category.id);
       try {
         await syncCategories();
+        if (affectedSmartViewCount > 0) {
+          toast(
+            t('repositories:smartViews.category-fallback-toast', {
+              count: affectedSmartViewCount,
+            }),
+            'info',
+          );
+        }
         return true;
       } catch {
         useAppStore.setState((state) => ({
@@ -164,6 +189,7 @@ export const useCategoryMutationActions = () => {
             prevSelectedCategory === category.id && state.selectedCategory === 'all'
               ? prevSelectedCategory
               : state.selectedCategory,
+          ...(affectedSmartViewCount > 0 ? { smartViews: prevSmartViews } : {}),
         }));
         toast(t('categorySidebar.failed-to-hide-category-please-check-backend-con'), 'error');
         return false;

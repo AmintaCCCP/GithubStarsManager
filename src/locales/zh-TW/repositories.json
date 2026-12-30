@@ -382,7 +382,11 @@
     "show-all-advisories_one": "展開全部 {{count}} 則公告",
     "show-all-advisories_other": "展開全部 {{count}} 則公告",
     "commit-week-tooltip_one": "{{date}} 當週：{{count}} 次提交",
-    "commit-week-tooltip_other": "{{date}} 當週：{{count}} 次提交"
+    "commit-week-tooltip_other": "{{date}} 當週：{{count}} 次提交",
+    "enrichment-failed": "無法載入最新健康資訊",
+    "enrichment-refresh-failed-with-time": "重新整理失敗 · 目前顯示先前的快取（{{time}}）",
+    "open-settings": "開啟設定",
+    "retry-enrichment": "重新嘗試"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "所選倉庫均已封存，無法取消 Star（GitHub 限制）",
@@ -400,7 +404,10 @@
     "dismiss-notice": "關閉提示",
     "compare-selected": "比較",
     "compare-selected-tooltip": "並排比較已選儲存庫的指標、筆記與 AI 選型結論",
-    "compare-limit-tooltip": "請選擇 2 到 5 個儲存庫進行並排比較"
+    "compare-limit-tooltip": "請選擇 2 到 5 個儲存庫進行並排比較",
+    "confirm-unstar-irrevocable": "此動作會從 GitHub 移除星號標記，且無法復原。",
+    "confirm-unstar-skip-archived_one": "已自動略過 {{count}} 個已封存儲存庫（GitHub 限制無法取消封存儲存庫的星號）。",
+    "confirm-unstar-skip-archived_other": "已自動略過 {{count}} 個已封存儲存庫（GitHub 限制無法取消封存儲存庫的星號）。"
   },
   "deepLink": {
     "sign-in-required": "請先登入 GitHub 後再處理此連結。",
@@ -565,7 +572,13 @@
     "icon-layers": "圖層圖示",
     "icon-shield": "盾牌圖示",
     "icon-clock": "時鐘圖示",
-    "icon-tag": "標籤圖示"
+    "icon-tag": "標籤圖示",
+    "category-fallback-toast_one": "有 {{count}} 個智慧檢視引用了此分類，已自動切回「全部儲存庫」。",
+    "category-fallback-toast_other": "有 {{count}} 個智慧檢視引用了此分類，已自動切回「全部儲存庫」。",
+    "category-fallback-banner_one": "目前智慧檢視綁定的分類已不存在，已自動切回「全部儲存庫」並顯示 {{count}} 個符合項目。",
+    "category-fallback-banner_other": "目前智慧檢視綁定的分類已不存在，已自動切回「全部儲存庫」並顯示 {{count}} 個符合項目。",
+    "update-current-view": "更新目前檢視",
+    "fallback-updated-toast": "已將智慧檢視「{{name}}」更新為「全部儲存庫」。"
   },
   "starAnalytics": {
     "header-button": "星標總覽與治理",
@@ -980,6 +993,21 @@
     "unknown-time": "未知時間",
     "unknown-date": "日期不明",
     "rate-limit-paused": "已達 GitHub API 速率上限，已暫停剩餘比對（已完成 {{done}} / {{total}}），請稍後再試。",
-    "rate-limit-paused-with-reset": "已達 GitHub API 速率上限，已暫停剩餘比對（已完成 {{done}} / {{total}}），預計於 {{resetTime}} 重設。"
+    "rate-limit-paused-with-reset": "已達 GitHub API 速率上限，已暫停剩餘比對（已完成 {{done}} / {{total}}），預計於 {{resetTime}} 重設。",
+    "sampling-label": "取樣：",
+    "sampling-stargazers": "高星數優先",
+    "sampling-newest": "最新建立",
+    "sampling-strategy-stargazers": "高星數前",
+    "sampling-strategy-newest": "最新建立前",
+    "sampled-range": "已取樣{{strategy}} {{sampled}} / {{total}} 個 Fork",
+    "pushed-stargazers-hint": "目前依高星數取樣，部分星數較低但近期活躍的 Fork 可能未包含在內。",
+    "switch-to-newest-sampling": "改用最新建立",
+    "empty-switch-to-newest": "改以「最新建立」重新取樣",
+    "empty-switch-to-stargazers": "改以「高星數優先」重新取樣",
+    "resume-remaining": "繼續掃描剩餘 ({{count}})",
+    "paused-badge": "已暫停",
+    "paused-detail-hint": "因達到 GitHub API 速率限制，此項比對已暫停。",
+    "retry-compare": "重試此項比對",
+    "cancel-batch-ai": "中止摘要"
   }
 }

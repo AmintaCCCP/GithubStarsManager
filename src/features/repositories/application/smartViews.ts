@@ -33,15 +33,59 @@ export interface SmartViewCountContext {
   releaseSourceSettings?: ReleaseSourceSettings;
 }
 
-export function cloneSearchFilters(filters: SearchFilters): SearchFilters {
+const DEFAULT_SMART_VIEW_FILTERS: SearchFilters = {
+  query: '',
+  tags: [],
+  languages: [],
+  platforms: [],
+  licenses: [],
+  adoptionStatuses: [],
+  minStars: undefined,
+  maxStars: undefined,
+  sortBy: 'stars',
+  sortOrder: 'desc',
+  isAnalyzed: undefined,
+  isSubscribed: undefined,
+  isEdited: undefined,
+  isCategoryLocked: undefined,
+  analysisFailed: undefined,
+  healthArchived: undefined,
+  healthRecentActivity: undefined,
+  healthHasLicense: undefined,
+};
+
+export function normalizeSearchFilters(filters?: Partial<SearchFilters> | null): SearchFilters {
+  const source = filters ?? {};
   return {
-    ...filters,
-    tags: [...(filters.tags ?? [])],
-    languages: [...(filters.languages ?? [])],
-    platforms: [...(filters.platforms ?? [])],
-    licenses: [...(filters.licenses ?? [])],
-    adoptionStatuses: [...(filters.adoptionStatuses ?? [])],
+    ...DEFAULT_SMART_VIEW_FILTERS,
+    ...source,
+    query: source.query ?? DEFAULT_SMART_VIEW_FILTERS.query,
+    sortBy: source.sortBy ?? DEFAULT_SMART_VIEW_FILTERS.sortBy,
+    sortOrder: source.sortOrder ?? DEFAULT_SMART_VIEW_FILTERS.sortOrder,
+    tags: [...(source.tags ?? [])],
+    languages: [...(source.languages ?? [])],
+    platforms: [...(source.platforms ?? [])],
+    licenses: [...(source.licenses ?? [])],
+    adoptionStatuses: [...(source.adoptionStatuses ?? [])],
   };
+}
+
+export function cloneSearchFilters(filters: Partial<SearchFilters>): SearchFilters {
+  return normalizeSearchFilters(filters);
+}
+
+export function resolveSmartViewCategoryId(
+  categoryId: string | undefined,
+  allCategories: readonly Category[],
+): { effectiveCategoryId: string; isFallback: boolean } {
+  if (!categoryId || categoryId === 'all') {
+    return { effectiveCategoryId: 'all', isFallback: false };
+  }
+  const exists = allCategories.some((category) => category.id === categoryId);
+  if (!exists) {
+    return { effectiveCategoryId: 'all', isFallback: true };
+  }
+  return { effectiveCategoryId: categoryId, isFallback: false };
 }
 
 export function createSmartViewRecord(params: {

@@ -382,7 +382,11 @@
     "show-all-advisories_one": "전체 {{count}}건 모두 보기",
     "show-all-advisories_other": "전체 {{count}}건 모두 보기",
     "commit-week-tooltip_one": "{{date}} 주간: {{count}}회 커밋",
-    "commit-week-tooltip_other": "{{date}} 주간: {{count}}회 커밋"
+    "commit-week-tooltip_other": "{{date}} 주간: {{count}}회 커밋",
+    "enrichment-failed": "최신 상태 정보를 불러오지 못했습니다",
+    "enrichment-refresh-failed-with-time": "새로고침 실패 · 캐시된 스냅샷 표시 중 ({{time}})",
+    "open-settings": "설정 열기",
+    "retry-enrichment": "다시 시도"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "선택한 저장소가 모두 보관되어 Star를 취소할 수 없습니다 (GitHub 제한)",
@@ -400,7 +404,10 @@
     "dismiss-notice": "알림 닫기",
     "compare-selected": "비교",
     "compare-selected-tooltip": "선택한 저장소의 지표, 메모 및 AI 추천을 나란히 비교",
-    "compare-limit-tooltip": "나란히 비교할 저장소를 2~5개 선택하세요"
+    "compare-limit-tooltip": "나란히 비교할 저장소를 2~5개 선택하세요",
+    "confirm-unstar-irrevocable": "이 작업은 GitHub 스타를 해제하며 되돌릴 수 없습니다.",
+    "confirm-unstar-skip-archived_one": "보관된 저장소 {{count}}개는 자동으로 제외됩니다(GitHub 정책상 스타 해제 불가).",
+    "confirm-unstar-skip-archived_other": "보관된 저장소 {{count}}개는 자동으로 제외됩니다(GitHub 정책상 스타 해제 불가)."
   },
   "deepLink": {
     "sign-in-required": "이 링크를 처리하려면 먼저 GitHub에 로그인하세요.",
@@ -565,7 +572,13 @@
     "icon-layers": "레이어 아이콘",
     "icon-shield": "방패 아이콘",
     "icon-clock": "시계 아이콘",
-    "icon-tag": "태그 아이콘"
+    "icon-tag": "태그 아이콘",
+    "category-fallback-toast_one": "이 카테고리를 참조하던 스마트 뷰 {{count}}개가 전체 저장소로 초기화되었습니다.",
+    "category-fallback-toast_other": "이 카테고리를 참조하던 스마트 뷰 {{count}}개가 전체 저장소로 초기화되었습니다.",
+    "category-fallback-banner_one": "이 스마트 뷰에 연결된 카테고리가 더 이상 존재하지 않아 전체 저장소 기준으로 일치하는 {{count}}개 저장소를 표시합니다.",
+    "category-fallback-banner_other": "이 스마트 뷰에 연결된 카테고리가 더 이상 존재하지 않아 전체 저장소 기준으로 일치하는 {{count}}개 저장소를 표시합니다.",
+    "update-current-view": "현재 뷰 업데이트",
+    "fallback-updated-toast": "스마트 뷰 “{{name}}”을(를) 전체 저장소로 업데이트했습니다."
   },
   "starAnalytics": {
     "header-button": "스타 개요 및 정리",
@@ -980,6 +993,21 @@
     "unknown-time": "알 수 없는 시간",
     "unknown-date": "알 수 없는 날짜",
     "rate-limit-paused": "GitHub API 속도 제한에 도달하여 남은 비교를 일시 중지했습니다 ({{done}} / {{total}} 완료). 잠시 후 다시 시도하세요.",
-    "rate-limit-paused-with-reset": "GitHub API 속도 제한에 도달하여 남은 비교를 일시 중지했습니다 ({{done}} / {{total}} 완료). {{resetTime}}에 초기화됩니다."
+    "rate-limit-paused-with-reset": "GitHub API 속도 제한에 도달하여 남은 비교를 일시 중지했습니다 ({{done}} / {{total}} 완료). {{resetTime}}에 초기화됩니다.",
+    "sampling-label": "샘플링:",
+    "sampling-stargazers": "인기순",
+    "sampling-newest": "최신 생성순",
+    "sampling-strategy-stargazers": "인기 상위",
+    "sampling-strategy-newest": "최신 생성",
+    "sampled-range": "{{strategy}} {{sampled}} / {{total}}개 포크 샘플링됨",
+    "pushed-stargazers-hint": "현재 스타 순으로 샘플링되어 스타는 적지만 최근 활발한 포크가 누락될 수 있습니다.",
+    "switch-to-newest-sampling": "최신 생성순으로 전환",
+    "empty-switch-to-newest": "최신 생성순으로 다시 샘플링",
+    "empty-switch-to-stargazers": "인기순으로 다시 샘플링",
+    "resume-remaining": "남은 항목 계속 ({{count}})",
+    "paused-badge": "일시 중지됨",
+    "paused-detail-hint": "GitHub API 요청 한도로 인해 비교가 일시 중지되었습니다.",
+    "retry-compare": "이 비교 다시 시도",
+    "cancel-batch-ai": "요약 취소"
   }
 }

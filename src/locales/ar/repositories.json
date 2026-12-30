@@ -382,7 +382,11 @@
     "show-all-advisories_one": "عرض جميع التنبيهات ({{count}})",
     "show-all-advisories_other": "عرض جميع التنبيهات ({{count}})",
     "commit-week-tooltip_one": "أسبوع {{date}}: {{count}} إيداعات",
-    "commit-week-tooltip_other": "أسبوع {{date}}: {{count}} إيداعات"
+    "commit-week-tooltip_other": "أسبوع {{date}}: {{count}} إيداعات",
+    "enrichment-failed": "تعذر تحديث بيانات الحالة الصحية",
+    "enrichment-refresh-failed-with-time": "فشل التحديث · عرض النسخة المخزنة مؤقتًا ({{time}})",
+    "open-settings": "فتح الإعدادات",
+    "retry-enrichment": "إعادة المحاولة"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "جميع المستودعات المحددة مؤرشفة ولا يمكن إزالة النجمة عنها (قيود GitHub)",
@@ -400,7 +404,10 @@
     "dismiss-notice": "إغلاق الإشعار",
     "compare-selected": "مقارنة",
     "compare-selected-tooltip": "قارن المستودعات المحددة جنباً إلى جنب مع المقاييس والملاحظات وتوصية الذكاء الاصطناعي",
-    "compare-limit-tooltip": "اختر من 2 إلى 5 مستودعات للمقارنة جنباً إلى جنب"
+    "compare-limit-tooltip": "اختر من 2 إلى 5 مستودعات للمقارنة جنباً إلى جنب",
+    "confirm-unstar-irrevocable": "سيؤدي هذا الإجراء إلى إزالة النجوم من GitHub ولا يمكن التراجع عنه.",
+    "confirm-unstar-skip-archived_one": "سيتم تخطي {{count}} مستودع مؤرشف تلقائيًا (يقيّد GitHub إزالة النجمة عن المستودعات المؤرشفة).",
+    "confirm-unstar-skip-archived_other": "سيتم تخطي {{count}} مستودعات مؤرشفة تلقائيًا (يقيّد GitHub إزالة النجمة عن المستودعات المؤرشفة)."
   },
   "deepLink": {
     "sign-in-required": "يرجى تسجيل الدخول إلى GitHub أولًا للتعامل مع هذا الرابط.",
@@ -565,7 +572,13 @@
     "icon-layers": "أيقونة الطبقات",
     "icon-shield": "أيقونة الدرع",
     "icon-clock": "أيقونة الساعة",
-    "icon-tag": "أيقونة الوسم"
+    "icon-tag": "أيقونة الوسم",
+    "category-fallback-toast_one": "تمت إعادة ضبط {{count}} عرض ذكي كان يشير إلى هذه الفئة إلى «جميع المستودعات».",
+    "category-fallback-toast_other": "تمت إعادة ضبط {{count}} عروض ذكية كانت تشير إلى هذه الفئة إلى «جميع المستودعات».",
+    "category-fallback-banner_one": "الفئة المرتبطة بهذا العرض الذكي لم تعد موجودة؛ يتم عرض {{count}} مستودع مطابق من جميع المستودعات.",
+    "category-fallback-banner_other": "الفئة المرتبطة بهذا العرض الذكي لم تعد موجودة؛ يتم عرض {{count}} مستودعات مطابقة من جميع المستودعات.",
+    "update-current-view": "تحديث العرض الحالي",
+    "fallback-updated-toast": "تم تحديث العرض الذكي «{{name}}» إلى جميع المستودعات."
   },
   "starAnalytics": {
     "header-button": "نظرة عامة وتنظيم",
@@ -980,6 +993,21 @@
     "unknown-time": "وقت غير معروف",
     "unknown-date": "تاريخ غير معروف",
     "rate-limit-paused": "تم الوصول إلى حد معدل GitHub API. تم إيقاف المقارنات المتبقية مؤقتًا (اكتمل {{done}} / {{total}}). يرجى المحاولة لاحقًا.",
-    "rate-limit-paused-with-reset": "تم الوصول إلى حد معدل GitHub API. تم إيقاف المقارنات المتبقية مؤقتًا (اكتمل {{done}} / {{total}}). تتم إعادة التعيين عند {{resetTime}}."
+    "rate-limit-paused-with-reset": "تم الوصول إلى حد معدل GitHub API. تم إيقاف المقارنات المتبقية مؤقتًا (اكتمل {{done}} / {{total}}). تتم إعادة التعيين عند {{resetTime}}.",
+    "sampling-label": "العينة:",
+    "sampling-stargazers": "الأعلى نجومًا",
+    "sampling-newest": "الأحدث إنشاءً",
+    "sampling-strategy-stargazers": "الأعلى نجومًا",
+    "sampling-strategy-newest": "الأحدث إنشاءً",
+    "sampled-range": "تم أخذ عينة {{sampled}} / {{total}} تفرع ({{strategy}})",
+    "pushed-stargazers-hint": "العينة الحالية حسب النجوم؛ قد لا تظهر التفرعات النشطة حديثًا ذات النجوم القليلة.",
+    "switch-to-newest-sampling": "التبديل إلى الأحدث",
+    "empty-switch-to-newest": "جرّب أخذ عينة الأحدث إنشاءً",
+    "empty-switch-to-stargazers": "جرّب أخذ عينة الأعلى نجومًا",
+    "resume-remaining": "استئناف المتبقي ({{count}})",
+    "paused-badge": "متوقف مؤقتًا",
+    "paused-detail-hint": "توقفت المقارنة مؤقتًا بسبب حد معدل طلبات GitHub API.",
+    "retry-compare": "إعادة محاولة هذه المقارنة",
+    "cancel-batch-ai": "إلغاء التلخيص"
   }
 }

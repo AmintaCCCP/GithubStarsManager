@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useT } from '../../../i18n/useT';
-import { useAppStore } from '../../../store/useAppStore';
+import { useAppStore, getOrderedCategories } from '../../../store/useAppStore';
 import type { SettingsTabId } from '../../../utils/webHashRoute';
 import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
 import * as dialogHook from '../../../hooks/useDialog';
@@ -10,7 +10,10 @@ import { SEARCH_FILTERS_RESET_EVENT } from '../../../utils/repoSearch';
 import { formatNumber } from '../../../utils/repositoryDisplay';
 import { initialSearchFilters } from '../../../store/schema';
 import { cancelActiveAiSearch } from '../../repositories/hooks/useSearchActions';
-import { cloneSearchFilters } from '../../repositories/application/smartViews';
+import {
+  cloneSearchFilters,
+  resolveSmartViewCategoryId,
+} from '../../repositories/application/smartViews';
 import { isTombstonedRepository } from '../../repositories/application/starAnalytics';
 import {
   dispatchGistFiltersReset,
@@ -180,7 +183,14 @@ export function useGlobalCommandPalette(
     setSettingsReturnView,
     setSelectedCategory,
     setSearchFilters,
+    replaceSearchFilters,
+    applySmartView,
     setActiveSmartViewId,
+    customCategories,
+    categoryOrder,
+    hiddenDefaultCategoryIds,
+    defaultCategoryOverrides,
+    language,
     setThemeMode,
     setGistSearchFilters,
     setSelectedGistCategory,
@@ -202,7 +212,14 @@ export function useGlobalCommandPalette(
       setSettingsReturnView: state.setSettingsReturnView,
       setSelectedCategory: state.setSelectedCategory,
       setSearchFilters: state.setSearchFilters,
+      replaceSearchFilters: state.replaceSearchFilters,
+      applySmartView: state.applySmartView,
       setActiveSmartViewId: state.setActiveSmartViewId,
+      customCategories: state.customCategories,
+      categoryOrder: state.categoryOrder,
+      hiddenDefaultCategoryIds: state.hiddenDefaultCategoryIds,
+      defaultCategoryOverrides: state.defaultCategoryOverrides,
+      language: state.language,
       setThemeMode: state.setThemeMode,
       setGistSearchFilters: state.setGistSearchFilters,
       setSelectedGistCategory: state.setSelectedGistCategory,
@@ -829,9 +846,32 @@ export function useGlobalCommandPalette(
           void navigateToView('repositories').then((allowed) => {
             if (!allowed) return;
             cancelActiveAiSearch();
-            setSelectedCategory(target.categoryId || 'all');
-            setSearchFilters(cloneSearchFilters(target.filters));
-            setActiveSmartViewId(target.id);
+            const allCategories =
+              typeof getOrderedCategories === 'function'
+                ? getOrderedCategories(
+                    customCategories ?? [],
+                    categoryOrder ?? [],
+                    language ?? 'zh',
+                    hiddenDefaultCategoryIds ?? [],
+                    defaultCategoryOverrides ?? {},
+                  )
+                : [];
+            const { effectiveCategoryId } =
+              allCategories.length > 0
+                ? resolveSmartViewCategoryId(target.categoryId, allCategories)
+                : { effectiveCategoryId: target.categoryId || 'all' };
+            if (typeof applySmartView === 'function') {
+              applySmartView(target, effectiveCategoryId);
+            } else {
+              const normalizedFilters = cloneSearchFilters(target.filters);
+              setSelectedCategory(effectiveCategoryId);
+              if (typeof replaceSearchFilters === 'function') {
+                replaceSearchFilters(normalizedFilters);
+              } else {
+                setSearchFilters(normalizedFilters);
+              }
+              setActiveSmartViewId(target.id);
+            }
           });
         }
         return;
@@ -905,9 +945,16 @@ export function useGlobalCommandPalette(
       }
     },
     [
+      applySmartView,
+      categoryOrder,
+      customCategories,
+      defaultCategoryOverrides,
       dialog,
       gists,
+      hiddenDefaultCategoryIds,
+      language,
       navigateToView,
+      replaceSearchFilters,
       repositories,
       setActiveSmartViewId,
       setGistSearchFilters,

@@ -382,7 +382,11 @@
     "show-all-advisories_one": "Afficher {{count}} avis",
     "show-all-advisories_other": "Afficher les {{count}} avis",
     "commit-week-tooltip_one": "Semaine du {{date}} : {{count}} commit",
-    "commit-week-tooltip_other": "Semaine du {{date}} : {{count}} commits"
+    "commit-week-tooltip_other": "Semaine du {{date}} : {{count}} commits",
+    "enrichment-failed": "Échec de l’actualisation des données de santé",
+    "enrichment-refresh-failed-with-time": "Actualisation échouée · Aperçu en cache ({{time}})",
+    "open-settings": "Ouvrir les paramètres",
+    "retry-enrichment": "Réessayer"
   },
   "bulkActionToolbar": {
     "all-selected-archived-unstar-disabled": "Tous les dépôts sélectionnés sont archivés et ne peuvent pas perdre leur étoile (restriction GitHub)",
@@ -400,7 +404,10 @@
     "dismiss-notice": "Fermer la notification",
     "compare-selected": "Comparer",
     "compare-selected-tooltip": "Comparer côte à côte les métriques, notes et recommandations IA des dépôts sélectionnés",
-    "compare-limit-tooltip": "Sélectionnez entre 2 et 5 dépôts à comparer côte à côte"
+    "compare-limit-tooltip": "Sélectionnez entre 2 et 5 dépôts à comparer côte à côte",
+    "confirm-unstar-irrevocable": "Cette action retire les étoiles sur GitHub et est irréversible.",
+    "confirm-unstar-skip-archived_one": "{{count}} dépôt archivé sera automatiquement ignoré (GitHub empêche de retirer les étoiles des dépôts archivés).",
+    "confirm-unstar-skip-archived_other": "{{count}} dépôts archivés seront automatiquement ignorés (GitHub empêche de retirer les étoiles des dépôts archivés)."
   },
   "deepLink": {
     "sign-in-required": "Veuillez d'abord vous connecter à GitHub pour traiter ce lien.",
@@ -565,7 +572,13 @@
     "icon-layers": "Icône calques",
     "icon-shield": "Icône bouclier",
     "icon-clock": "Icône horloge",
-    "icon-tag": "Icône étiquette"
+    "icon-tag": "Icône étiquette",
+    "category-fallback-toast_one": "{{count}} vue intelligente référençait cette catégorie et a été réinitialisée sur Tous les dépôts.",
+    "category-fallback-toast_other": "{{count}} vues intelligentes référençaient cette catégorie et ont été réinitialisées sur Tous les dépôts.",
+    "category-fallback-banner_one": "La catégorie liée à cette vue intelligente n’existe plus ; affichage de {{count}} dépôt correspondant dans Tous les dépôts.",
+    "category-fallback-banner_other": "La catégorie liée à cette vue intelligente n’existe plus ; affichage de {{count}} dépôts correspondants dans Tous les dépôts.",
+    "update-current-view": "Mettre à jour la vue",
+    "fallback-updated-toast": "Vue intelligente « {{name}} » mise à jour vers Tous les dépôts."
   },
   "starAnalytics": {
     "header-button": "Aperçu et hygiène",
@@ -980,6 +993,21 @@
     "unknown-time": "Heure inconnue",
     "unknown-date": "Date inconnue",
     "rate-limit-paused": "Limite de requêtes de l’API GitHub atteinte. Les comparaisons restantes sont en pause ({{done}} / {{total}} terminées). Veuillez réessayer plus tard.",
-    "rate-limit-paused-with-reset": "Limite de requêtes de l’API GitHub atteinte. Les comparaisons restantes sont en pause ({{done}} / {{total}} terminées). Réinitialisation à {{resetTime}}."
+    "rate-limit-paused-with-reset": "Limite de requêtes de l’API GitHub atteinte. Les comparaisons restantes sont en pause ({{done}} / {{total}} terminées). Réinitialisation à {{resetTime}}.",
+    "sampling-label": "Échantillon :",
+    "sampling-stargazers": "Plus d’étoiles",
+    "sampling-newest": "Plus récents",
+    "sampling-strategy-stargazers": "les plus étoilés",
+    "sampling-strategy-newest": "les plus récents",
+    "sampled-range": "{{sampled}} / {{total}} forks échantillonnés ({{strategy}})",
+    "pushed-stargazers-hint": "Échantillonné par étoiles ; les forks récents peu étoilés peuvent être absents.",
+    "switch-to-newest-sampling": "Passer aux plus récents",
+    "empty-switch-to-newest": "Essayer les forks les plus récents",
+    "empty-switch-to-stargazers": "Essayer les forks les plus étoilés",
+    "resume-remaining": "Reprendre le reste ({{count}})",
+    "paused-badge": "En pause",
+    "paused-detail-hint": "Comparaison mise en pause suite à la limite de requêtes de l’API GitHub.",
+    "retry-compare": "Réessayer cette comparaison",
+    "cancel-batch-ai": "Annuler le résumé"
   }
 }
