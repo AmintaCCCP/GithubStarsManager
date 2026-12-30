@@ -1,5 +1,11 @@
 import type { AppStoreSlice } from '../types';
-import { mergeVectorSearchConfig, normalizeAICacheSettings, normalizeMcpConfig } from '../schema';
+import {
+  createDefaultGistSyncConfig,
+  mergeVectorSearchConfig,
+  normalizeAICacheSettings,
+  normalizeGistSyncConfig,
+  normalizeMcpConfig,
+} from '../schema';
 import { syncActiveProfileMetadata } from '../../services/profileStorage';
 
 export const createConfigurationSlice: AppStoreSlice<
@@ -18,6 +24,8 @@ export const createConfigurationSlice: AppStoreSlice<
     | 'setActiveWebDAVConfig'
     | 'setWebDAVConfigs'
     | 'setLastBackup'
+    | 'setGistSyncConfig'
+    | 'resetGistSyncConfig'
     | 'addEmbeddingConfig'
     | 'updateEmbeddingConfig'
     | 'setActiveEmbeddingConfig'
@@ -92,6 +100,23 @@ export const createConfigurationSlice: AppStoreSlice<
     set({ webdavConfigs });
   },
   setLastBackup: (lastBackup) => set({ lastBackup }),
+  setGistSyncConfig: (patch) =>
+    set((state) => ({
+      gistSyncConfig: normalizeGistSyncConfig({
+        ...state.gistSyncConfig,
+        ...patch,
+        modules: patch.modules
+          ? {
+              ...state.gistSyncConfig.modules,
+              ...patch.modules,
+            }
+          : state.gistSyncConfig.modules,
+      }),
+    })),
+  resetGistSyncConfig: () =>
+    set({
+      gistSyncConfig: createDefaultGistSyncConfig(),
+    }),
 
   // Embedding actions
   addEmbeddingConfig: (config) =>

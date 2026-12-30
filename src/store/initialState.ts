@@ -17,6 +17,7 @@ import { DEFAULT_TELEGRAM_FOLLOWS } from '../utils/telegramFollows';
 import { readSessionBackendSecret } from './persistence/authStorage';
 import { detectInitialLanguage } from '../i18n/languages';
 import {
+  createDefaultGistSyncConfig,
   defaultDiscoveryChannels,
   defaultMcpConfig,
   defaultPresetFilters,
@@ -81,6 +82,7 @@ export const createInitialState = (): AppState => ({
   webdavConfigs: [],
   activeWebDAVConfig: null,
   lastBackup: null,
+  gistSyncConfig: createDefaultGistSyncConfig(),
   searchFilters: initialSearchFilters,
   searchResults: [],
   searchMatchReasons: {},

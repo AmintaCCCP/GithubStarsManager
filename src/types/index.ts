@@ -574,6 +574,32 @@ export interface WebDAVConfig {
   passwordStatus?: SecretStatus;
 }
 
+export type GistSyncModuleKey = 'settings' | 'annotations' | 'aiAnalysis';
+
+export interface GistSyncModuleMeta {
+  gistId: string | null;
+  hash: string | null;
+  updatedAt: string | null;
+  lastSyncedAt: string | null;
+  fileNames: string[];
+  encrypted: boolean;
+  compressed: boolean;
+  itemCount: number;
+}
+
+/**
+ * Secret Gist 多模块零配置云端同步持久化元数据（不含明文加密口令）。
+ */
+export interface GistSyncConfig {
+  manifestGistId: string | null;
+  ownerLogin: string | null;
+  requiresInitialPull: boolean;
+  encryptionEnabled: boolean;
+  lastSyncedAt: string | null;
+  lastManifestUpdatedAt: string | null;
+  modules: Record<GistSyncModuleKey, GistSyncModuleMeta>;
+}
+
 export type ProxyType = 'http' | 'socks5';
 
 /** GitHub/Release 数据面请求出口偏好；仅影响本设备，不参与后端/autoSync 同步。 */
@@ -758,6 +784,9 @@ export interface AppState {
   webdavConfigs: WebDAVConfig[];
   activeWebDAVConfig: string | null;
   lastBackup: string | null;
+
+  // Secret Gist Cloud Sync metadata (persisted, never stores plaintext passphrase)
+  gistSyncConfig: GistSyncConfig;
 
   // Search
   searchFilters: SearchFilters;
