@@ -18,7 +18,11 @@
     "copy-content": "复制正文",
     "content-copied": "正文已复制",
     "content-copy-failed": "拉取正文失败，无法复制",
-    "no-file-to-copy": "该 Gist 暂无可复制的文件"
+    "no-file-to-copy": "该 Gist 暂无可复制的文件",
+    "local-only": "纯本地",
+    "publish-to-gist": "发布到 GitHub Gist",
+    "publish-as-secret": "发布为私有 Gist",
+    "publish-as-public": "发布为公开 Gist"
   },
   "gistDetailModal": {
     "loading-cancelled": "加载已取消",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "加载最新 Gist 内容失败",
     "synced-latest-notice": "已同步 GitHub 最新版本，保存时仅提交修改过的文件。",
     "file-too-large-readonly": "此文件（{{size}}）超过 2 MB 编辑器限制，已锁定为只读，保存时不会修改此文件。",
-    "file-load-failed-readonly": "未能加载此文件的完整内容（{{size}}），已锁定为只读，避免保存时被意外覆盖。"
+    "file-load-failed-readonly": "未能加载此文件的完整内容（{{size}}），已锁定为只读，避免保存时被意外覆盖。",
+    "storage-location": "存储位置",
+    "scope-local": "纯本地离线",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "仅保存在本机浏览器存储中，无需登录或联网，后续可随时一键发布为 GitHub Gist。"
   },
   "gistView": {
     "library-label": "Gist 库",
@@ -106,7 +114,8 @@
     "create-new-gist": "新建 Gist",
     "clear-all-filters": "清除全部筛选",
     "ai-search-active": "已应用 AI 搜索",
-    "cancel-ai-search": "取消搜索"
+    "cancel-ai-search": "取消搜索",
+    "category-local": "本地片段"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token 未找到，请重新登录。",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "删除 Gist 失败{{permissionNote}}",
     "github-token-not-configured": "未配置 GitHub token，无法加载文件内容",
     "ai-analysis-stopped": "AI 分析已停止：成功 {{success}} 个，失败 {{failed}} 个，剩余 {{remaining}} 个",
-    "ai-search-fallback-warning": "AI 搜索失败，已降级为关键词筛选结果。"
+    "ai-search-fallback-warning": "AI 搜索失败，已降级为关键词筛选结果。",
+    "local-snippet-created": "本地代码片段已创建",
+    "local-snippet-updated": "本地代码片段已更新",
+    "local-snippet-deleted": "本地代码片段已删除",
+    "delete-local-snippet": "删除本地代码片段",
+    "delete-local-snippet-confirm": "确定要删除这个本地代码片段吗？此操作仅影响本机数据且不可撤销。",
+    "published-to-gist-success": "已成功发布到 GitHub Gist"
   },
   "gistHistory": {
     "tab-files": "文件内容",
@@ -242,5 +257,30 @@
     "svg-frame-title": "{{filename}} SVG 安全预览",
     "mode-raw-source": "原始源码",
     "mode-filled": "填充预览"
+  },
+  "gistFolders": {
+    "sidebar-title": "文件夹",
+    "all-folders": "全部目录",
+    "uncategorized": "未分类",
+    "new-folder": "新建文件夹",
+    "new-subfolder": "新建子文件夹",
+    "rename-folder": "重命名文件夹",
+    "delete-folder-title": "删除文件夹",
+    "delete-folder-confirm": "确定要删除文件夹「{{name}}」吗？其子文件夹和代码片段将安全移至上级目录或未分类，不会丢失数据。",
+    "folder-name-placeholder": "输入文件夹名称…",
+    "folder-name-required": "文件夹名称不能为空",
+    "max-depth-exceeded": "文件夹嵌套深度不能超过 {{max}} 层",
+    "folder-created": "文件夹已创建",
+    "folder-renamed": "文件夹已重命名",
+    "folder-deleted": "文件夹已删除",
+    "move-to-folder": "移动到文件夹",
+    "folder-label": "所属文件夹",
+    "breadcrumb-aria-label": "当前文件夹路径",
+    "expand-folder": "展开子文件夹",
+    "collapse-folder": "折叠子文件夹",
+    "moved-to-folder-toast_one": "已移动 {{count}} 个片段到目标文件夹",
+    "moved-to-folder-toast_other": "已移动 {{count}} 个片段到目标文件夹",
+    "moved-to-uncategorized-toast_one": "已将 {{count}} 个片段移至未分类",
+    "moved-to-uncategorized-toast_other": "已将 {{count}} 个片段移至未分类"
   }
 }

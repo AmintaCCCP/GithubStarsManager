@@ -18,7 +18,11 @@
     "copy-content": "本文をコピー",
     "content-copied": "本文をコピーしました",
     "content-copy-failed": "本文の取得に失敗しました",
-    "no-file-to-copy": "コピー可能なファイルがありません"
+    "no-file-to-copy": "コピー可能なファイルがありません",
+    "local-only": "ローカル限定",
+    "publish-to-gist": "GitHub Gist に公開",
+    "publish-as-secret": "シークレット Gist として公開",
+    "publish-as-public": "パブリック Gist として公開"
   },
   "gistDetailModal": {
     "loading-cancelled": "読み込みがキャンセルされました",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "最新の Gist 内容の読み込みに失敗しました",
     "synced-latest-notice": "最新の GitHub リビジョンと同期しました。変更されたファイルのみが保存されます。",
     "file-too-large-readonly": "このファイル（{{size}}）は 2 MB のエディター上限を超えているため読み取り専用でロックされています。保存しても変更されません。",
-    "file-load-failed-readonly": "このファイル（{{size}}）の完全な内容を読み込めませんでした。保存時に上書きされないよう読み取り専用でロックされています。"
+    "file-load-failed-readonly": "このファイル（{{size}}）の完全な内容を読み込めませんでした。保存時に上書きされないよう読み取り専用でロックされています。",
+    "storage-location": "保存先",
+    "scope-local": "ローカルオフライン",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "ローカルのブラウザストレージにのみ保存され、オフラインで利用できます。いつでも GitHub Gist に公開できます。"
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Gist にアクセスするには Gist 権限が必要です",
@@ -106,7 +114,8 @@
     "create-new-gist": "新しい Gist を作成",
     "clear-all-filters": "すべてのフィルターをクリア",
     "ai-search-active": "AI検索を適用済み",
-    "cancel-ai-search": "検索をキャンセル"
+    "cancel-ai-search": "検索をキャンセル",
+    "category-local": "ローカルスニペット"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "Gist を削除できませんでした{{permissionNote}}",
     "github-token-not-configured": "GitHub token が設定されていないため、ファイル内容を読み込めません",
     "ai-analysis-stopped": "AI 分析を停止しました：成功 {{success}} 件、失敗 {{failed}} 件、残り {{remaining}} 件",
-    "ai-search-fallback-warning": "AI 検索に失敗しました。キーワード絞り込みの結果を表示しています。"
+    "ai-search-fallback-warning": "AI 検索に失敗しました。キーワード絞り込みの結果を表示しています。",
+    "local-snippet-created": "ローカルスニペットを作成しました",
+    "local-snippet-updated": "ローカルスニペットを更新しました",
+    "local-snippet-deleted": "ローカルスニペットを削除しました",
+    "delete-local-snippet": "ローカルスニペットを削除",
+    "delete-local-snippet-confirm": "このローカルスニペットを削除してもよろしいですか？この操作は元に戻せません。",
+    "published-to-gist-success": "GitHub Gist に公開しました"
   },
   "gistHistory": {
     "tab-files": "ファイル",
@@ -242,5 +257,30 @@
     "svg-frame-title": "{{filename}} の安全な SVG プレビュー",
     "mode-raw-source": "元のソース",
     "mode-filled": "入力プレビュー"
+  },
+  "gistFolders": {
+    "sidebar-title": "フォルダ",
+    "all-folders": "すべてのフォルダ",
+    "uncategorized": "未分類",
+    "new-folder": "新規フォルダ",
+    "new-subfolder": "サブフォルダを作成",
+    "rename-folder": "フォルダ名を変更",
+    "delete-folder-title": "フォルダを削除",
+    "delete-folder-confirm": "フォルダ「{{name}}」を削除しますか？サブフォルダとスニペットは親フォルダまたは未分類へ安全に移動されます。",
+    "folder-name-placeholder": "フォルダ名を入力…",
+    "folder-name-required": "フォルダ名を入力してください",
+    "max-depth-exceeded": "フォルダのネストは {{max}} 階層までです",
+    "folder-created": "フォルダを作成しました",
+    "folder-renamed": "フォルダ名を変更しました",
+    "folder-deleted": "フォルダを削除しました",
+    "move-to-folder": "フォルダへ移動",
+    "folder-label": "所属フォルダ",
+    "breadcrumb-aria-label": "現在のフォルダパス",
+    "expand-folder": "サブフォルダを展開",
+    "collapse-folder": "サブフォルダを折りたたむ",
+    "moved-to-folder-toast_one": "{{count}} 件のスニペットをフォルダへ移動しました",
+    "moved-to-folder-toast_other": "{{count}} 件のスニペットをフォルダへ移動しました",
+    "moved-to-uncategorized-toast_one": "{{count}} 件のスニペットを未分類へ移動しました",
+    "moved-to-uncategorized-toast_other": "{{count}} 件のスニペットを未分類へ移動しました"
   }
 }

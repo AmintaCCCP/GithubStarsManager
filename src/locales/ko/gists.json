@@ -18,7 +18,11 @@
     "copy-content": "본문 복사",
     "content-copied": "본문이 복사되었습니다",
     "content-copy-failed": "파일 본문을 불러오지 못했습니다",
-    "no-file-to-copy": "복사할 파일이 없습니다"
+    "no-file-to-copy": "복사할 파일이 없습니다",
+    "local-only": "로컬 전용",
+    "publish-to-gist": "GitHub Gist로 게시",
+    "publish-as-secret": "비공개 Gist로 게시",
+    "publish-as-public": "공개 Gist로 게시"
   },
   "gistDetailModal": {
     "loading-cancelled": "로드가 취소되었습니다.",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "최신 Gist 내용을 불러오지 못했습니다",
     "synced-latest-notice": "최신 GitHub 리비전과 동기화되었습니다. 변경된 파일만 저장됩니다.",
     "file-too-large-readonly": "이 파일({{size}})은 2 MB 편집기 제한을 초과하여 읽기 전용으로 잠겨 있습니다. 저장 시 변경되지 않습니다.",
-    "file-load-failed-readonly": "이 파일({{size}})의 전체 내용을 불러오지 못했습니다. 저장 시 덮어쓰지 않도록 읽기 전용으로 잠겨 있습니다."
+    "file-load-failed-readonly": "이 파일({{size}})의 전체 내용을 불러오지 못했습니다. 저장 시 덮어쓰지 않도록 읽기 전용으로 잠겨 있습니다.",
+    "storage-location": "저장 위치",
+    "scope-local": "로컬 오프라인",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "로컬 브라우저 저장소에만 보관되며 오프라인으로 사용할 수 있습니다. 언제든 GitHub Gist로 게시할 수 있습니다."
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "Gist에 액세스하려면 Gist 권한이 필요합니다.",
@@ -106,7 +114,8 @@
     "create-new-gist": "새 Gist 만들기",
     "clear-all-filters": "모든 필터 지우기",
     "ai-search-active": "AI 검색 적용됨",
-    "cancel-ai-search": "검색 취소"
+    "cancel-ai-search": "검색 취소",
+    "category-local": "로컬 스니펫"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub 토큰을 찾을 수 없습니다. 다시 로그인하세요.",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "Gist를 삭제하지 못했습니다{{permissionNote}}",
     "github-token-not-configured": "GitHub token이 설정되지 않아 파일 내용을 불러올 수 없습니다",
     "ai-analysis-stopped": "AI 분석이 중지되었습니다: 성공 {{success}}개, 실패 {{failed}}개, 남음 {{remaining}}개",
-    "ai-search-fallback-warning": "AI 검색에 실패하여 키워드 필터 결과를 표시합니다."
+    "ai-search-fallback-warning": "AI 검색에 실패하여 키워드 필터 결과를 표시합니다.",
+    "local-snippet-created": "로컬 스니펫이 생성되었습니다",
+    "local-snippet-updated": "로컬 스니펫이 업데이트되었습니다",
+    "local-snippet-deleted": "로컬 스니펫이 삭제되었습니다",
+    "delete-local-snippet": "로컬 스니펫 삭제",
+    "delete-local-snippet-confirm": "이 로컬 스니펫을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "published-to-gist-success": "GitHub Gist에 게시되었습니다"
   },
   "gistHistory": {
     "tab-files": "파일",
@@ -242,5 +257,30 @@
     "svg-frame-title": "{{filename}} 안전 SVG 미리보기",
     "mode-raw-source": "원본 소스",
     "mode-filled": "채워진 미리보기"
+  },
+  "gistFolders": {
+    "sidebar-title": "폴더",
+    "all-folders": "모든 폴더",
+    "uncategorized": "미분류",
+    "new-folder": "새 폴더",
+    "new-subfolder": "하위 폴더 만들기",
+    "rename-folder": "폴더 이름 변경",
+    "delete-folder-title": "폴더 삭제",
+    "delete-folder-confirm": "\"{{name}}\" 폴더를 삭제하시겠습니까? 하위 폴더와 스니펫은 상위 폴더 또는 미분류로 안전하게 이동됩니다.",
+    "folder-name-placeholder": "폴더 이름 입력…",
+    "folder-name-required": "폴더 이름은 비워 둘 수 없습니다",
+    "max-depth-exceeded": "폴더 중첩 깊이는 최대 {{max}}단계까지 가능합니다",
+    "folder-created": "폴더가 생성되었습니다",
+    "folder-renamed": "폴더 이름이 변경되었습니다",
+    "folder-deleted": "폴더가 삭제되었습니다",
+    "move-to-folder": "폴더로 이동",
+    "folder-label": "폴더",
+    "breadcrumb-aria-label": "현재 폴더 경로",
+    "expand-folder": "하위 폴더 펼치기",
+    "collapse-folder": "하위 폴더 접기",
+    "moved-to-folder-toast_one": "스니펫 {{count}}개를 폴더로 이동했습니다",
+    "moved-to-folder-toast_other": "스니펫 {{count}}개를 폴더로 이동했습니다",
+    "moved-to-uncategorized-toast_one": "스니펫 {{count}}개를 미분류로 이동했습니다",
+    "moved-to-uncategorized-toast_other": "스니펫 {{count}}개를 미분류로 이동했습니다"
   }
 }

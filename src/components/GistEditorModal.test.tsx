@@ -784,4 +784,59 @@ describe('GistEditorModal', () => {
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('defaults to pure-local offline mode when GitHub token is absent and submits folderId', async () => {
+    const onClose = vi.fn();
+    const onSubmit = vi.fn<() => Promise<GistSubmitResult>>().mockResolvedValue({ ok: true });
+    const folders = [
+      {
+        id: 'f-1',
+        name: 'DevOps',
+        parentId: null,
+        sortOrder: 0,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'f-2',
+        name: 'Kubernetes',
+        parentId: 'f-1',
+        sortOrder: 0,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ];
+
+    render(
+      <GistEditorModal
+        gist={null}
+        isOpen
+        onClose={onClose}
+        onSubmit={onSubmit}
+        hasGitHubToken={false}
+        defaultStorageScope="local"
+        folders={folders}
+        initialFolderId="f-2"
+      />,
+    );
+
+    expect(screen.getByRole('radio', { name: /纯本地/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /GitHub Gist/ })).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('描述'), { target: { value: 'Offline K8s helper' } });
+    fireEvent.change(screen.getByLabelText('文件内容 1'), {
+      target: { value: 'kubectl get pods' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: 'Offline K8s helper',
+        storageScope: 'local',
+        folderId: 'f-2',
+      }),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
 });

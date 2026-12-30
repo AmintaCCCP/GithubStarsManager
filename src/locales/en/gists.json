@@ -18,7 +18,11 @@
     "copy-content": "Copy content",
     "content-copied": "Content copied",
     "content-copy-failed": "Failed to fetch file content",
-    "no-file-to-copy": "No file available to copy"
+    "no-file-to-copy": "No file available to copy",
+    "local-only": "Local Only",
+    "publish-to-gist": "Publish to GitHub Gist",
+    "publish-as-secret": "Publish as Secret Gist",
+    "publish-as-public": "Publish as Public Gist"
   },
   "gistDetailModal": {
     "loading-cancelled": "Loading cancelled",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "Failed to load latest Gist content",
     "synced-latest-notice": "Synced with the latest GitHub revision. Only changed files will be saved.",
     "file-too-large-readonly": "This file ({{size}}) exceeds the 2 MB editor limit and is locked as read-only. It will remain unchanged when you save.",
-    "file-load-failed-readonly": "Failed to load the full content of this file ({{size}}). It is locked as read-only so saving will not overwrite it."
+    "file-load-failed-readonly": "Failed to load the full content of this file ({{size}}). It is locked as read-only so saving will not overwrite it.",
+    "storage-location": "Storage Location",
+    "scope-local": "Local Offline",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "Stored only in local browser storage with full offline access. You can publish it to GitHub Gist anytime."
   },
   "gistView": {
     "library-label": "Gist library",
@@ -106,7 +114,8 @@
     "create-new-gist": "Create New Gist",
     "clear-all-filters": "Clear all filters",
     "ai-search-active": "AI search applied",
-    "cancel-ai-search": "Cancel search"
+    "cancel-ai-search": "Cancel search",
+    "category-local": "Local Snippets"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token not found. Please login again.",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "Failed to delete gist{{permissionNote}}",
     "github-token-not-configured": "GitHub token not configured, cannot load file content",
     "ai-analysis-stopped": "AI analysis stopped: {{success}} succeeded, {{failed}} failed, {{remaining}} remaining",
-    "ai-search-fallback-warning": "AI search failed; showing keyword filter results instead."
+    "ai-search-fallback-warning": "AI search failed; showing keyword filter results instead.",
+    "local-snippet-created": "Local snippet created",
+    "local-snippet-updated": "Local snippet updated",
+    "local-snippet-deleted": "Local snippet deleted",
+    "delete-local-snippet": "Delete Local Snippet",
+    "delete-local-snippet-confirm": "Are you sure you want to delete this local snippet? This cannot be undone.",
+    "published-to-gist-success": "Published to GitHub Gist"
   },
   "gistHistory": {
     "tab-files": "Files",
@@ -242,5 +257,30 @@
     "svg-frame-title": "Sandboxed SVG preview for {{filename}}",
     "mode-raw-source": "Raw source",
     "mode-filled": "Filled preview"
+  },
+  "gistFolders": {
+    "sidebar-title": "Folders",
+    "all-folders": "All Folders",
+    "uncategorized": "Uncategorized",
+    "new-folder": "New Folder",
+    "new-subfolder": "New Subfolder",
+    "rename-folder": "Rename Folder",
+    "delete-folder-title": "Delete Folder",
+    "delete-folder-confirm": "Delete folder \"{{name}}\"? Its subfolders and snippets will be safely moved to the parent folder or Uncategorized.",
+    "folder-name-placeholder": "Enter folder name…",
+    "folder-name-required": "Folder name cannot be empty",
+    "max-depth-exceeded": "Folder nesting depth cannot exceed {{max}} levels",
+    "folder-created": "Folder created",
+    "folder-renamed": "Folder renamed",
+    "folder-deleted": "Folder deleted",
+    "move-to-folder": "Move to Folder",
+    "folder-label": "Folder",
+    "breadcrumb-aria-label": "Current folder path",
+    "expand-folder": "Expand subfolders",
+    "collapse-folder": "Collapse subfolders",
+    "moved-to-folder-toast_one": "Moved {{count}} snippet to folder",
+    "moved-to-folder-toast_other": "Moved {{count}} snippets to folder",
+    "moved-to-uncategorized-toast_one": "Moved {{count}} snippet to Uncategorized",
+    "moved-to-uncategorized-toast_other": "Moved {{count}} snippets to Uncategorized"
   }
 }

@@ -16,6 +16,8 @@ import type {
   RpcDownloadConfig,
   ReleaseSourceSettings,
   AICacheSettings,
+  Gist,
+  GistFolder,
 } from '../../../types';
 
 export type DataManagementSubSection = 'backup' | 'cache' | 'storage' | 'reset';
@@ -90,6 +92,9 @@ export interface ExportData {
     rpcDownloadConfig?: RpcDownloadConfig;
     backendApiSecret?: string | null;
     includeKeysInBackup?: boolean;
+    localSnippets?: Gist[];
+    gistFolders?: GistFolder[];
+    snippetFolderMap?: Record<string, string>;
   };
 }
 

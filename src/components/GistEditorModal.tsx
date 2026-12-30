@@ -7,14 +7,22 @@ import { IconTooltipButton } from './ui/icon-tooltip';
 import { Checkbox } from './ui/checkbox';
 import { DocumentSkeleton } from './ui/skeleton';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CircleAlert, CircleCheck, Plus, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  Cloud,
+  Folder,
+  HardDrive,
+  Plus,
+  RefreshCw,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react';
 import { Modal } from './Modal';
-import type { Gist, GistFile } from '../types';
-import type {
-  GistCreateInput,
-  GistSubmitResult,
-  GistUpdateInput,
-} from '../features/gists/hooks/useGistActions';
+import type { Gist, GistFile, GistFolder, GistStorageScope } from '../types';
+import type { GistSubmitInput, GistSubmitResult } from '../features/gists/hooks/useGistActions';
+import { isLocalGist } from '../utils/gistUtils';
+import { flattenFolderTreeOptions } from '../utils/gistFolderUtils';
 import { createSecureId } from '../utils/cryptoRandom';
 import { isAbortError, useUserFacingError } from '../utils/userFacingError';
 
@@ -39,9 +47,13 @@ export interface GistEditorModalProps {
   gist: Gist | null;
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (input: GistCreateInput | GistUpdateInput) => Promise<GistSubmitResult>;
+  onSubmit: (input: GistSubmitInput) => Promise<GistSubmitResult>;
   loadGistDetail?: (gist: Gist, signal: AbortSignal) => Promise<Gist>;
   fetchGistFileRaw?: (rawUrl: string, signal: AbortSignal) => Promise<string>;
+  folders?: GistFolder[];
+  initialFolderId?: string | null;
+  defaultStorageScope?: GistStorageScope;
+  hasGitHubToken?: boolean;
 }
 
 const generateFileId = (): string => createSecureId();
@@ -66,11 +78,15 @@ const formatFileSizeLabel = (bytes?: number): string => {
 const serializeGistState = (
   description: string,
   isPublic: boolean,
+  storageScope: GistStorageScope,
+  folderId: string | null,
   files: EditableFile[],
 ): string =>
   JSON.stringify({
     description,
     isPublic,
+    storageScope,
+    folderId,
     files: files.map((file) => ({
       originalFilename: file.originalFilename ?? null,
       filename: file.filename,
@@ -139,12 +155,21 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
   onSubmit,
   loadGistDetail,
   fetchGistFileRaw,
+  folders = [],
+  initialFolderId = null,
+  defaultStorageScope = 'github',
+  hasGitHubToken = true,
 }) => {
   const t = useT('gists');
   const resolveError = useUserFacingError();
   const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState(false);
+  const [storageScope, setStorageScope] = useState<GistStorageScope>(
+    !hasGitHubToken ? 'local' : defaultStorageScope,
+  );
+  const [folderId, setFolderId] = useState<string | null>(initialFolderId);
   const [files, setFiles] = useState<EditableFile[]>([createEmptyFile()]);
+  const folderOptions = useMemo(() => flattenFolderTreeOptions(folders), [folders]);
   const [initialSnapshot, setInitialSnapshot] = useState('');
   const [isHydrating, setIsHydrating] = useState(false);
   const [hydrateError, setHydrateError] = useState<string | null>(null);
@@ -282,10 +307,14 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
     // Create mode: no hydration required.
     if (!gist) {
       const nextFiles = [createEmptyFile()];
+      const nextScope: GistStorageScope = !hasGitHubToken ? 'local' : defaultStorageScope;
+      const nextFolderId = initialFolderId ?? null;
       setDescription('');
       setIsPublic(false);
+      setStorageScope(nextScope);
+      setFolderId(nextFolderId);
       setFiles(nextFiles);
-      setInitialSnapshot(serializeGistState('', false, nextFiles));
+      setInitialSnapshot(serializeGistState('', false, nextScope, nextFolderId, nextFiles));
       setIsHydrating(false);
       setHydrateError(null);
       setIsHydratedFromRemote(false);
@@ -297,17 +326,24 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
     const hasIncompleteFile = rawValues.some((file) =>
       Boolean(file.truncated || file.content === undefined),
     );
+    const editingLocal = isLocalGist(gist);
+    const editingScope: GistStorageScope = editingLocal ? 'local' : 'github';
+    const editingFolderId = initialFolderId ?? gist.folderId ?? null;
 
-    // Isolated component usage without a detail loader and with complete files: initialize immediately.
-    if (!detailLoader && !hasIncompleteFile) {
+    // Local snippet or isolated component usage without a detail loader and with complete files: initialize immediately.
+    if (editingLocal || (!detailLoader && !hasIncompleteFile)) {
       const nextDescription = gist.description || '';
       const nextIsPublic = gist.public ?? false;
       const mappedFiles = rawValues.map(mapGistFileToEditable);
       const nextFiles = mappedFiles.length > 0 ? mappedFiles : [createEmptyFile()];
       setDescription(nextDescription);
       setIsPublic(nextIsPublic);
+      setStorageScope(editingScope);
+      setFolderId(editingFolderId);
       setFiles(nextFiles);
-      setInitialSnapshot(serializeGistState(nextDescription, nextIsPublic, nextFiles));
+      setInitialSnapshot(
+        serializeGistState(nextDescription, nextIsPublic, editingScope, editingFolderId, nextFiles),
+      );
       setIsHydrating(false);
       setHydrateError(null);
       setIsHydratedFromRemote(false);
@@ -346,8 +382,18 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
         const nextIsPublic = detailedGist.public ?? false;
         setDescription(nextDescription);
         setIsPublic(nextIsPublic);
+        setStorageScope(editingScope);
+        setFolderId(editingFolderId);
         setFiles(hydratedFiles);
-        setInitialSnapshot(serializeGistState(nextDescription, nextIsPublic, hydratedFiles));
+        setInitialSnapshot(
+          serializeGistState(
+            nextDescription,
+            nextIsPublic,
+            editingScope,
+            editingFolderId,
+            hydratedFiles,
+          ),
+        );
         setIsHydratedFromRemote(Boolean(detailLoader));
         setIsHydrating(false);
       } catch (err) {
@@ -372,12 +418,34 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
       controller.abort();
       abortRetryControllers();
     };
-  }, [abortRetryControllers, gist, hydrateFilesFromGist, hydrateRetryTick, isOpen, t]);
+  }, [
+    abortRetryControllers,
+    defaultStorageScope,
+    gist,
+    hasGitHubToken,
+    hydrateFilesFromGist,
+    hydrateRetryTick,
+    initialFolderId,
+    isOpen,
+    t,
+  ]);
 
   const hasUnsavedChanges = useMemo(() => {
     if (!isOpen || !initialSnapshot || isHydrating || Boolean(hydrateError)) return false;
-    return serializeGistState(description, isPublic, files) !== initialSnapshot;
-  }, [description, files, hydrateError, initialSnapshot, isHydrating, isOpen, isPublic]);
+    return (
+      serializeGistState(description, isPublic, storageScope, folderId, files) !== initialSnapshot
+    );
+  }, [
+    description,
+    files,
+    folderId,
+    hydrateError,
+    initialSnapshot,
+    isHydrating,
+    isOpen,
+    isPublic,
+    storageScope,
+  ]);
 
   const handleClose = () => {
     hydrateAbortControllerRef.current?.abort();
@@ -387,6 +455,8 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
     const emptyFiles = [createEmptyFile()];
     setDescription('');
     setIsPublic(false);
+    setStorageScope(!hasGitHubToken ? 'local' : defaultStorageScope);
+    setFolderId(null);
     setFiles(emptyFiles);
     setInitialSnapshot('');
     setIsHydrating(false);
@@ -549,9 +619,12 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
 
     setIsSaving(true);
     try {
+      const folderPayload =
+        folderId !== (initialFolderId ?? gist?.folderId ?? null) ? { folderId } : {};
       const result = gist
         ? await onSubmit({
             description,
+            ...folderPayload,
             files: files
               .filter((file) => !file.lockedReason)
               .map((file) => {
@@ -578,7 +651,9 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
           })
         : await onSubmit({
             description,
-            public: isPublic,
+            public: storageScope === 'local' ? false : isPublic,
+            ...(storageScope === 'local' ? { storageScope: 'local' as const } : {}),
+            ...(folderId ? { folderId } : {}),
             files: visibleFiles.map((file) => ({
               filename: file.filename.trim(),
               content: file.content,
@@ -700,16 +775,91 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
           </div>
 
           {!gist && (
-            <div className="flex items-center gap-2.5 text-label text-secondary">
-              <Checkbox
-                id="gist-public"
-                aria-label={t('gistEditorModal.public-gist')}
-                checked={isPublic}
-                onCheckedChange={(checked) => setIsPublic(checked === true)}
-              />
-              <label htmlFor="gist-public" className="cursor-pointer text-left">
-                {t('gistEditorModal.public-gist')}
+            <div className="space-y-2.5">
+              <div className="space-y-1.5">
+                <span className="text-label font-medium text-foreground">
+                  {t('gistEditorModal.storage-location')}
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-label={t('gistEditorModal.storage-location')}
+                  className="inline-flex w-full items-center gap-1 rounded-lg border border-subtle bg-sunken p-1"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={storageScope === 'local'}
+                    onClick={() => setStorageScope('local')}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors ${
+                      storageScope === 'local'
+                        ? 'bg-emerald-500/15 text-emerald-700 shadow-elev-0 dark:text-emerald-400'
+                        : 'text-secondary hover:text-foreground'
+                    }`}
+                  >
+                    <HardDrive className="size-3.5" aria-hidden="true" />
+                    {t('gistEditorModal.scope-local')}
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={storageScope === 'github'}
+                    disabled={!hasGitHubToken}
+                    onClick={() => setStorageScope('github')}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      storageScope === 'github'
+                        ? 'bg-raised text-foreground shadow-elev-0'
+                        : 'text-secondary hover:text-foreground'
+                    }`}
+                  >
+                    <Cloud className="size-3.5" aria-hidden="true" />
+                    {t('gistEditorModal.scope-github')}
+                  </button>
+                </div>
+              </div>
+              {storageScope === 'local' ? (
+                <p className="text-caption text-tertiary">
+                  {t('gistEditorModal.local-offline-hint')}
+                </p>
+              ) : (
+                <div className="flex items-center gap-2.5 text-label text-secondary">
+                  <Checkbox
+                    id="gist-public"
+                    aria-label={t('gistEditorModal.public-gist')}
+                    checked={isPublic}
+                    onCheckedChange={(checked) => setIsPublic(checked === true)}
+                  />
+                  <label htmlFor="gist-public" className="cursor-pointer text-left">
+                    {t('gistEditorModal.public-gist')}
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+
+          {folderOptions.length > 0 && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="gist-folder-select"
+                className="inline-flex items-center gap-1.5 text-label font-medium text-foreground"
+              >
+                <Folder className="size-3.5 text-tertiary" aria-hidden="true" />
+                {t('gistFolders.folder-label')}
               </label>
+              <select
+                id="gist-folder-select"
+                value={folderId ?? ''}
+                onChange={(event) => setFolderId(event.target.value || null)}
+                className="h-control w-full rounded-md border border-default bg-sunken px-3 text-label text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">{t('gistFolders.uncategorized')}</option>
+                {folderOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {'\u00A0\u00A0'.repeat(option.depth)}
+                    {option.depth > 0 ? '└ ' : ''}
+                    {option.name}
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 

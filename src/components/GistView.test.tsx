@@ -695,4 +695,59 @@ describe('GistView loading skeletons and sync guards', () => {
     expect(screen.queryByText('AI search applied')).not.toBeInTheDocument();
     expect(dialogMocks.toast).not.toHaveBeenCalled();
   });
+
+  it('renders local snippets scope and nested folder tree and filters snippets recursively by folder', async () => {
+    const user = userEvent.setup();
+    const localSnippet: Gist = {
+      ...sampleGist,
+      id: 'local-snippet-1',
+      description: 'Local K8s Rollout',
+      html_url: '',
+      storageScope: 'local',
+      folderId: 'f-k8s',
+    };
+    const nextState = {
+      ...createStoreState(),
+      localSnippets: [localSnippet],
+      gistSearchResults: [sampleGist, localSnippet],
+      gistFolders: [
+        {
+          id: 'f-ops',
+          name: 'DevOps',
+          parentId: null,
+          sortOrder: 0,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'f-k8s',
+          name: 'Kubernetes',
+          parentId: 'f-ops',
+          sortOrder: 0,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      snippetFolderMap: {
+        'local-snippet-1': 'f-k8s',
+      },
+    };
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof nextState) => unknown) =>
+      selector ? selector(nextState) : nextState) as unknown as typeof useAppStore);
+    (mockUseAppStore as unknown as { getState: () => typeof nextState }).getState = () => nextState;
+
+    render(<GistView />);
+
+    // Both remote and local snippets appear under "all"
+    expect(screen.getByTestId('gist-card-gist-1')).toBeInTheDocument();
+    expect(screen.getByTestId('gist-card-local-snippet-1')).toBeInTheDocument();
+
+    // Folder tree renders parent and nested child
+    expect(screen.getByRole('button', { name: /DevOps/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Kubernetes/ })).toBeInTheDocument();
+
+    // Clicking parent folder filters recursively to include child folder snippet
+    await user.click(screen.getByRole('button', { name: /DevOps/ }));
+    expect(nextState.setGistSearchResults).toHaveBeenLastCalledWith([localSnippet]);
+  });
 });

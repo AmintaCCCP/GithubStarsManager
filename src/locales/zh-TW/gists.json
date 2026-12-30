@@ -18,7 +18,11 @@
     "copy-content": "複製檔案內容",
     "content-copied": "檔案內容已複製",
     "content-copy-failed": "擷取檔案內容失敗，無法複製",
-    "no-file-to-copy": "此 Gist 目前沒有可複製的檔案"
+    "no-file-to-copy": "此 Gist 目前沒有可複製的檔案",
+    "local-only": "純本機",
+    "publish-to-gist": "發佈到 GitHub Gist",
+    "publish-as-secret": "發佈為私密 Gist",
+    "publish-as-public": "發佈為公開 Gist"
   },
   "gistDetailModal": {
     "loading-cancelled": "載入已取消",
@@ -66,7 +70,11 @@
     "failed-to-load-gist": "載入最新 Gist 內容失敗",
     "synced-latest-notice": "已同步 GitHub 最新版本，儲存時僅提交變更過的檔案。",
     "file-too-large-readonly": "此檔案（{{size}}）超過 2 MB 編輯器限制，已鎖定為唯讀，儲存時不會變更此檔案。",
-    "file-load-failed-readonly": "無法載入此檔案的完整內容（{{size}}），已鎖定為唯讀，避免儲存時遭到覆寫。"
+    "file-load-failed-readonly": "無法載入此檔案的完整內容（{{size}}），已鎖定為唯讀，避免儲存時遭到覆寫。",
+    "storage-location": "儲存位置",
+    "scope-local": "純本機離線",
+    "scope-github": "GitHub Gist",
+    "local-offline-hint": "僅儲存在本機瀏覽器儲存空間中，無需登入或連網，日後可隨時一鍵發佈為 GitHub Gist。"
   },
   "gistView": {
     "gist-access-requires-the-gist-scope": "存取 Gist 需要 gist 權限",
@@ -106,7 +114,8 @@
     "create-new-gist": "建立新 Gist",
     "clear-all-filters": "清除所有篩選",
     "ai-search-active": "已套用 AI 搜尋",
-    "cancel-ai-search": "取消搜尋"
+    "cancel-ai-search": "取消搜尋",
+    "category-local": "本機片段"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token 找不到，請重新登入。",
@@ -147,7 +156,13 @@
     "failed-to-delete-gist-empty": "刪除 Gist 失敗{{permissionNote}}",
     "github-token-not-configured": "未設定 GitHub token，無法載入檔案內容",
     "ai-analysis-stopped": "AI 分析已停止：成功 {{success}} 個，失敗 {{failed}} 個，剩餘 {{remaining}} 個",
-    "ai-search-fallback-warning": "AI 搜尋失敗，已改為顯示關鍵字篩選結果。"
+    "ai-search-fallback-warning": "AI 搜尋失敗，已改為顯示關鍵字篩選結果。",
+    "local-snippet-created": "本機程式碼片段已建立",
+    "local-snippet-updated": "本機程式碼片段已更新",
+    "local-snippet-deleted": "本機程式碼片段已刪除",
+    "delete-local-snippet": "刪除本機程式碼片段",
+    "delete-local-snippet-confirm": "確定要刪除這個本機程式碼片段嗎？此操作無法復原。",
+    "published-to-gist-success": "已成功發佈到 GitHub Gist"
   },
   "gistHistory": {
     "tab-files": "檔案內容",
@@ -242,5 +257,30 @@
     "svg-frame-title": "{{filename}} 的 SVG 安全預覽",
     "mode-raw-source": "原始原始碼",
     "mode-filled": "填入預覽"
+  },
+  "gistFolders": {
+    "sidebar-title": "資料夾",
+    "all-folders": "全部目錄",
+    "uncategorized": "未分類",
+    "new-folder": "新增資料夾",
+    "new-subfolder": "新增子資料夾",
+    "rename-folder": "重新命名資料夾",
+    "delete-folder-title": "刪除資料夾",
+    "delete-folder-confirm": "確定要刪除資料夾「{{name}}」嗎？其子資料夾與程式碼片段將安全移至上層目錄或未分類，不會遺失資料。",
+    "folder-name-placeholder": "輸入資料夾名稱…",
+    "folder-name-required": "資料夾名稱不能為空",
+    "max-depth-exceeded": "資料夾巢狀深度不能超過 {{max}} 層",
+    "folder-created": "資料夾已建立",
+    "folder-renamed": "資料夾已重新命名",
+    "folder-deleted": "資料夾已刪除",
+    "move-to-folder": "移至資料夾",
+    "folder-label": "所屬資料夾",
+    "breadcrumb-aria-label": "目前資料夾路徑",
+    "expand-folder": "展開子資料夾",
+    "collapse-folder": "摺疊子資料夾",
+    "moved-to-folder-toast_one": "已移動 {{count}} 個片段至目標資料夾",
+    "moved-to-folder-toast_other": "已移動 {{count}} 個片段至目標資料夾",
+    "moved-to-uncategorized-toast_one": "已將 {{count}} 個片段移至未分類",
+    "moved-to-uncategorized-toast_other": "已將 {{count}} 個片段移至未分類"
   }
 }

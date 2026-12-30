@@ -1,10 +1,21 @@
-import type { Gist, GistCategoryId, GistSearchFilters } from '../types';
+import type { Gist, GistCategoryId, GistFolder, GistSearchFilters } from '../types';
 import type { GistLanguageSummary, GistTagSummary } from '../types/gistExtensions';
+import {
+  formatFolderPath,
+  getDescendantFolderIds,
+  UNCATEGORIZED_FOLDER_ID,
+} from './gistFolderUtils';
+
+export const isLocalGist = (gist: Pick<Gist, 'storageScope'> | null | undefined): boolean =>
+  gist?.storageScope === 'local';
 
 export interface GistExtraFilters {
   tag?: string;
   language?: string;
   customTagsMap?: Record<string, string[]>;
+  folderId?: string | null;
+  folders?: readonly GistFolder[];
+  snippetFolderMap?: Record<string, string>;
 }
 
 /**
@@ -176,11 +187,12 @@ export const getGistCategoryItems = (
   gists: Gist[],
   starredGists: Gist[],
   currentUserLogin?: string,
+  localSnippets: Gist[] = [],
 ): Gist[] => {
   const starredIds = new Set(starredGists.map((gist) => gist.id));
   const byId = new Map<string, Gist>();
 
-  [...gists, ...starredGists].forEach((gist) => {
+  [...localSnippets, ...gists, ...starredGists].forEach((gist) => {
     const existing = byId.get(gist.id);
     byId.set(gist.id, {
       ...(existing || gist),
@@ -191,12 +203,20 @@ export const getGistCategoryItems = (
       analyzed_at: gist.analyzed_at ?? existing?.analyzed_at,
       analysis_failed: gist.analysis_failed ?? existing?.analysis_failed,
       analysis_error: gist.analysis_error ?? existing?.analysis_error,
+      storageScope: gist.storageScope ?? existing?.storageScope,
+      folderId: gist.folderId !== undefined ? gist.folderId : existing?.folderId,
+      localUpdatedAt: gist.localUpdatedAt ?? existing?.localUpdatedAt,
     });
   });
 
   const all = Array.from(byId.values());
-  if (category === 'starred') return all.filter((gist) => starredIds.has(gist.id) || gist.starred);
-  if (category === 'mine') return all.filter((gist) => gist.owner?.login === currentUserLogin);
+  if (category === 'local') return all.filter((gist) => isLocalGist(gist));
+  if (category === 'starred') {
+    return all.filter((gist) => !isLocalGist(gist) && (starredIds.has(gist.id) || gist.starred));
+  }
+  if (category === 'mine') {
+    return all.filter((gist) => !isLocalGist(gist) && gist.owner?.login === currentUserLogin);
+  }
   return all;
 };
 
@@ -235,6 +255,25 @@ export const applyGistTagAndLanguageFilter = (
     );
   }
 
+  const targetFolderId = extraFilters.folderId;
+  if (targetFolderId) {
+    const folders = extraFilters.folders ?? [];
+    const snippetFolderMap = extraFilters.snippetFolderMap ?? {};
+    const validFolderIds = new Set(folders.map((folder) => folder.id));
+    if (targetFolderId === UNCATEGORIZED_FOLDER_ID) {
+      filtered = filtered.filter((gist) => {
+        const assigned = snippetFolderMap[gist.id] ?? gist.folderId ?? null;
+        return !assigned || !validFolderIds.has(assigned);
+      });
+    } else {
+      const matchingIds = getDescendantFolderIds(targetFolderId, folders);
+      filtered = filtered.filter((gist) => {
+        const assigned = snippetFolderMap[gist.id] ?? gist.folderId ?? null;
+        return Boolean(assigned && matchingIds.has(assigned));
+      });
+    }
+  }
+
   return filtered;
 };
 
@@ -247,13 +286,18 @@ export const filterAndSortGists = (
   let filtered = gists;
 
   if (queryWords.length > 0) {
+    const folders = extraFilters?.folders ?? [];
+    const snippetFolderMap = extraFilters?.snippetFolderMap ?? {};
     filtered = filtered.filter((gist) => {
       // 逐字段匹配并提前中断，避免把所有文件内容拼接成超大字符串导致的性能问题。
       const { allTags } = getGistCombinedTags(gist, extraFilters?.customTagsMap);
+      const assignedFolderId = snippetFolderMap[gist.id] ?? gist.folderId ?? null;
+      const folderPath = assignedFolderId ? formatFolderPath(assignedFolderId, folders) : '';
       const fields = [
         gist.description || '',
         gist.owner?.login || '',
         gist.ai_summary || '',
+        folderPath,
         ...allTags,
       ];
       const files = Object.values(gist.files || {});

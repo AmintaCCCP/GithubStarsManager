@@ -13,13 +13,19 @@ import {
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
+  Check,
   ChevronDown,
   ChevronRight,
   Code2,
   FileCode2,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  HardDrive,
   CircleHelp,
   LoaderCircle,
   Pause,
+  PenLine,
   Pin,
   Plus,
   RefreshCw,
@@ -28,6 +34,7 @@ import {
   SquareCheckBig,
   Star,
   Tag,
+  Trash2,
   User,
   X,
   ListFilter,
@@ -41,11 +48,7 @@ import { GistBulkActionToolbar } from './GistBulkActionToolbar';
 import { AIAnalysisInlineProgressBar } from './AIAnalysisInlineProgressBar';
 import { LiveStatusRegion, useProgressMilestoneAnnouncement } from './ui/live-status-region';
 import { composeAccessibleName } from '../utils/accessibleName';
-import {
-  useGistActions,
-  type GistCreateInput,
-  type GistUpdateInput,
-} from '../features/gists/hooks/useGistActions';
+import { useGistActions, type GistSubmitInput } from '../features/gists/hooks/useGistActions';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useAppStore } from '../store/useAppStore';
@@ -56,8 +59,18 @@ import {
   filterAndSortGists,
   getGistCategoryItems,
   getGistCombinedTags,
+  isLocalGist,
   resolveGistAiSearchResults,
 } from '../utils/gistUtils';
+import {
+  buildFolderTree,
+  computeFolderSnippetCounts,
+  formatFolderPath,
+  getFolderPath,
+  MAX_GIST_FOLDER_DEPTH,
+  UNCATEGORIZED_FOLDER_ID,
+  type GistFolderTreeNode,
+} from '../utils/gistFolderUtils';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { ContextSidebarBody } from './ContextSidebarBody';
 import { useSafeWindowVirtualizer } from '../hooks/useSafeWindowVirtualizer';
@@ -69,20 +82,25 @@ import { GIST_FILTERS_RESET_EVENT } from '../features/command-palette/applicatio
 const ESTIMATED_GIST_ROW_HEIGHT = 128;
 const GIST_LIST_OVERSCAN = 4;
 
-const categoryIcons = {
+const categoryIcons: Record<GistCategoryId, React.ComponentType<{ className?: string }>> = {
   all: FileCode2,
+  local: HardDrive,
   starred: Star,
   mine: User,
 };
 
 const sortOptions = ['updated', 'created', 'name', 'files'] as const;
-const gistCategories: GistCategoryId[] = ['all', 'starred', 'mine'];
+const gistCategories: GistCategoryId[] = ['all', 'local', 'starred', 'mine'];
 
 export const GistView: React.FC = () => {
   const {
     user,
+    githubToken,
     gists,
     starredGists,
+    localSnippets = [],
+    gistFolders = [],
+    snippetFolderMap = {},
     gistSearchFilters,
     gistSearchResults,
     selectedGistCategory,
@@ -123,9 +141,15 @@ export const GistView: React.FC = () => {
     cancelBulkOperation,
     copyGistPrimaryContent,
     exportGists,
+    publishLocalSnippetToGist,
+    createGistFolder,
+    renameGistFolder,
+    deleteGistFolder,
+    moveGistsToFolder,
     isAnalyzingGist,
     aiConfigStatus: hookAIConfigStatus,
   } = useGistActions();
+  const hasGitHubToken = Boolean(githubToken);
   const isViewActive = useKeepAliveViewActive();
   const fallbackAIConfigStatus = useAIConfigStatus();
   const aiConfigStatus = hookAIConfigStatus ?? fallbackAIConfigStatus;
@@ -139,6 +163,16 @@ export const GistView: React.FC = () => {
   const [isAiSearchActive, setIsAiSearchActive] = useState(false);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [isFoldersExpanded, setIsFoldersExpanded] = useState(true);
+  const [collapsedFolderIds, setCollapsedFolderIds] = useState<Set<string>>(() => new Set());
+  const [creatingFolderParentId, setCreatingFolderParentId] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [newFolderName, setNewFolderName] = useState('');
+  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
+  const [renamingFolderName, setRenamingFolderName] = useState('');
+  const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
   const [isTagsExpanded, setIsTagsExpanded] = useState(true);
   const [isLanguagesExpanded, setIsLanguagesExpanded] = useState(true);
   const [isSelectionMode, setIsSelectionMode] = useState(false);
@@ -192,14 +226,36 @@ export const GistView: React.FC = () => {
 
   const categoryItems = useMemo(
     () => ({
-      all: getGistCategoryItems('all', gists, starredGists, user?.login),
-      starred: getGistCategoryItems('starred', gists, starredGists, user?.login),
-      mine: getGistCategoryItems('mine', gists, starredGists, user?.login),
+      all: getGistCategoryItems('all', gists, starredGists, user?.login, localSnippets),
+      local: getGistCategoryItems('local', gists, starredGists, user?.login, localSnippets),
+      starred: getGistCategoryItems('starred', gists, starredGists, user?.login, localSnippets),
+      mine: getGistCategoryItems('mine', gists, starredGists, user?.login, localSnippets),
     }),
-    [gists, starredGists, user?.login],
+    [gists, starredGists, user?.login, localSnippets],
   );
 
-  const currentCategoryItems = categoryItems[selectedGistCategory];
+  const currentCategoryItems = categoryItems[selectedGistCategory] ?? categoryItems.all;
+  const folderTree = useMemo(() => buildFolderTree(gistFolders), [gistFolders]);
+  const folderCounts = useMemo(
+    () => computeFolderSnippetCounts(currentCategoryItems, gistFolders, snippetFolderMap),
+    [currentCategoryItems, gistFolders, snippetFolderMap],
+  );
+  const folderPathsByGistId = useMemo(() => {
+    const map = new Map<string, { folderId: string; path: string }>();
+    for (const item of currentCategoryItems) {
+      const assignedId = snippetFolderMap[item.id] ?? item.folderId ?? null;
+      if (!assignedId) continue;
+      const pathStr = formatFolderPath(assignedId, gistFolders);
+      if (pathStr) {
+        map.set(item.id, { folderId: assignedId, path: pathStr });
+      }
+    }
+    return map;
+  }, [currentCategoryItems, gistFolders, snippetFolderMap]);
+  const activeFolderBreadcrumb = useMemo(() => {
+    if (!selectedFolderId || selectedFolderId === UNCATEGORIZED_FOLDER_ID) return [];
+    return getFolderPath(selectedFolderId, gistFolders);
+  }, [selectedFolderId, gistFolders]);
   const tagSummaries = useMemo(
     () => aggregateGistTags(currentCategoryItems, customTagsMap, pinnedTags),
     [currentCategoryItems, customTagsMap, pinnedTags],
@@ -218,6 +274,7 @@ export const GistView: React.FC = () => {
   const hasActiveGistFilters =
     Boolean(gistSearchFilters.query.trim()) ||
     gistSearchFilters.isAnalyzed !== undefined ||
+    selectedFolderId !== null ||
     selectedTag !== null ||
     selectedLanguage !== null;
   const clearGistFilters = () => {
@@ -226,6 +283,7 @@ export const GistView: React.FC = () => {
     aiSearchSnapshotRef.current = null;
     setIsAiSearchActive(false);
     setQuery('');
+    setSelectedFolderId(null);
     setSelectedTag(null);
     setSelectedLanguage(null);
     setGistSearchFilters({ query: '', isAnalyzed: undefined });
@@ -247,6 +305,9 @@ export const GistView: React.FC = () => {
       tag: selectedTag ?? undefined,
       language: selectedLanguage ?? undefined,
       customTagsMap,
+      folderId: selectedFolderId ?? undefined,
+      folders: gistFolders,
+      snippetFolderMap,
     };
     const snapshot = aiSearchSnapshotRef.current;
     const matchesAiContext =
@@ -278,6 +339,9 @@ export const GistView: React.FC = () => {
     currentCategoryItems,
     gistSearchFilters,
     selectedGistCategory,
+    selectedFolderId,
+    gistFolders,
+    snippetFolderMap,
     selectedTag,
     selectedLanguage,
     customTagsMap,
@@ -309,7 +373,8 @@ export const GistView: React.FC = () => {
     }
   }, [gistSearchResults, selectedGistIds]);
   const ownedSelectedCount = useMemo(
-    () => selectedGists.filter((item) => item.owner?.login === user?.login).length,
+    () =>
+      selectedGists.filter((item) => isLocalGist(item) || item.owner?.login === user?.login).length,
     [selectedGists, user?.login],
   );
   const starredSelectedCount = useMemo(
@@ -359,6 +424,23 @@ export const GistView: React.FC = () => {
     setSelectedTag((prev) => (prev === tag ? null : tag));
   }, []);
 
+  const handleFolderClick = useCallback((folderId: string) => {
+    setSelectedFolderId(folderId);
+  }, []);
+
+  const handleMoveSingleGistToFolder = useCallback(
+    (gistId: string, targetFolderId: string | null) =>
+      moveGistsToFolder?.([gistId], targetFolderId),
+    [moveGistsToFolder],
+  );
+
+  const handlePublishLocalSnippet = useCallback(
+    async (snippet: Gist, isPublic: boolean) => {
+      await publishLocalSnippetToGist(snippet, isPublic);
+    },
+    [publishLocalSnippetToGist],
+  );
+
   // Sync external updates to gistSearchFilters.query (e.g., Global Command Palette)
   // without overwriting active local typing or IME composition.
   useEffect(() => {
@@ -379,6 +461,7 @@ export const GistView: React.FC = () => {
       cancelActiveAiSearch();
       aiSearchSnapshotRef.current = null;
       setIsAiSearchActive(false);
+      setSelectedFolderId(null);
       setSelectedTag(null);
       setSelectedLanguage(null);
     };
@@ -471,9 +554,283 @@ export const GistView: React.FC = () => {
     [setStarredGists],
   );
 
-  const handleSubmitGist = async (input: GistCreateInput | GistUpdateInput) => {
+  const handleSubmitGist = async (input: GistSubmitInput) => {
     return submitGist(input, editingGist);
   };
+
+  const handleCreateFolderSubmit = async () => {
+    if (creatingFolderParentId === undefined || !createGistFolder) return;
+    const created = await createGistFolder(newFolderName, creatingFolderParentId);
+    if (created) {
+      setCreatingFolderParentId(undefined);
+      setNewFolderName('');
+      if (creatingFolderParentId) {
+        setCollapsedFolderIds((prev) => {
+          const next = new Set(prev);
+          next.delete(creatingFolderParentId);
+          return next;
+        });
+      }
+    }
+  };
+
+  const handleRenameFolderSubmit = async () => {
+    if (!renamingFolderId || !renameGistFolder) return;
+    const ok = await renameGistFolder(renamingFolderId, renamingFolderName);
+    if (ok) {
+      setRenamingFolderId(null);
+      setRenamingFolderName('');
+    }
+  };
+
+  const handleDeleteFolder = async (folderId: string) => {
+    if (!deleteGistFolder) return;
+    const result = await deleteGistFolder(folderId);
+    if (result.deleted && selectedFolderId === folderId) {
+      setSelectedFolderId(result.fallbackFolderId);
+    }
+  };
+
+  const handleFolderDrop = (event: React.DragEvent, targetFolderId: string | null) => {
+    event.preventDefault();
+    setDragOverFolderId(null);
+    const draggedId =
+      event.dataTransfer.getData('application/x-gsm-gist-id') ||
+      event.dataTransfer.getData('text/plain');
+    if (draggedId && moveGistsToFolder) {
+      void moveGistsToFolder([draggedId], targetFolderId);
+    }
+  };
+
+  const handleFolderDragOver = (event: React.DragEvent, targetKey: string) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (dragOverFolderId !== targetKey) {
+      setDragOverFolderId(targetKey);
+    }
+  };
+
+  const renderFolderTreeNodes = (nodes: GistFolderTreeNode[]): React.ReactNode =>
+    nodes.map((node) => {
+      const { folder, children, depth } = node;
+      const isExpanded = !collapsedFolderIds.has(folder.id);
+      const isActive = selectedFolderId === folder.id;
+      const isDragOver = dragOverFolderId === folder.id;
+      const isRenaming = renamingFolderId === folder.id;
+      const isCreatingChild = creatingFolderParentId === folder.id;
+      const count = folderCounts.byFolderId[folder.id] ?? 0;
+
+      return (
+        <div key={folder.id} className="w-full">
+          {isRenaming ? (
+            <div
+              className="flex items-center gap-1 py-1"
+              style={{ paddingLeft: `${depth * 14 + 6}px` }}
+            >
+              <Input
+                value={renamingFolderName}
+                onChange={(event) => setRenamingFolderName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void handleRenameFolderSubmit();
+                  } else if (event.key === 'Escape') {
+                    setRenamingFolderId(null);
+                    setRenamingFolderName('');
+                  }
+                }}
+                aria-label={t('gistFolders.rename-folder')}
+                className="h-7 flex-1 text-caption"
+                autoFocus
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => void handleRenameFolderSubmit()}
+                aria-label={t('gistEditorModal.save')}
+                className="size-6 shrink-0 text-accent-text"
+              >
+                <Check className="size-3.5" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => {
+                  setRenamingFolderId(null);
+                  setRenamingFolderName('');
+                }}
+                aria-label={t('gistEditorModal.cancel')}
+                className="size-6 shrink-0 text-tertiary"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </Button>
+            </div>
+          ) : (
+            <div
+              className={`group/folder relative flex w-full items-center rounded-md transition-colors ${
+                isDragOver ? 'bg-accent-tint/50 ring-1 ring-accent-solid/40' : ''
+              }`}
+              onDragOver={(event) => handleFolderDragOver(event, folder.id)}
+              onDragLeave={() => {
+                if (dragOverFolderId === folder.id) setDragOverFolderId(null);
+              }}
+              onDrop={(event) => handleFolderDrop(event, folder.id)}
+            >
+              <div
+                className="flex min-w-0 flex-1 items-center"
+                style={{ paddingLeft: `${depth * 14}px` }}
+              >
+                {children.length > 0 ? (
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    aria-label={
+                      isExpanded ? t('gistFolders.collapse-folder') : t('gistFolders.expand-folder')
+                    }
+                    onClick={() =>
+                      setCollapsedFolderIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(folder.id)) next.delete(folder.id);
+                        else next.add(folder.id);
+                        return next;
+                      })
+                    }
+                    className="flex size-5 shrink-0 items-center justify-center rounded-xs text-tertiary hover:text-foreground"
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="size-3" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="size-3" aria-hidden="true" />
+                    )}
+                  </button>
+                ) : (
+                  <span className="size-5 shrink-0" aria-hidden="true" />
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-pressed={isActive}
+                  onClick={() => setSelectedFolderId(isActive ? null : folder.id)}
+                  className="app-side-item min-w-0 flex-1 justify-between px-1.5! group-hover/folder:pe-16! group-focus-within/folder:pe-16!"
+                >
+                  <span className="app-side-item-label min-w-0">
+                    {isActive || (isExpanded && children.length > 0) ? (
+                      <FolderOpen className="size-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Folder className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{folder.name}</span>
+                  </span>
+                  <span className="app-side-count transition-opacity group-hover/folder:opacity-0 group-focus-within/folder:opacity-0">
+                    {count}
+                  </span>
+                </Button>
+              </div>
+              <div className="pointer-events-none absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/folder:pointer-events-auto group-hover/folder:opacity-100 group-focus-within/folder:pointer-events-auto group-focus-within/folder:opacity-100">
+                {depth + 1 < MAX_GIST_FOLDER_DEPTH && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => {
+                      setCreatingFolderParentId(folder.id);
+                      setNewFolderName('');
+                      setCollapsedFolderIds((prev) => {
+                        const next = new Set(prev);
+                        next.delete(folder.id);
+                        return next;
+                      });
+                    }}
+                    aria-label={t('gistFolders.new-subfolder')}
+                    title={t('gistFolders.new-subfolder')}
+                    className="size-5 rounded-xs p-0 text-tertiary hover:bg-fill-hover hover:text-foreground"
+                  >
+                    <FolderPlus className="size-3" aria-hidden="true" />
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => {
+                    setRenamingFolderId(folder.id);
+                    setRenamingFolderName(folder.name);
+                  }}
+                  aria-label={t('gistFolders.rename-folder')}
+                  title={t('gistFolders.rename-folder')}
+                  className="size-5 rounded-xs p-0 text-tertiary hover:bg-fill-hover hover:text-foreground"
+                >
+                  <PenLine className="size-3" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => void handleDeleteFolder(folder.id)}
+                  aria-label={t('gistFolders.delete-folder-title')}
+                  title={t('gistFolders.delete-folder-title')}
+                  className="size-5 rounded-xs p-0 text-tertiary hover:bg-destructive-tint hover:text-destructive"
+                >
+                  <Trash2 className="size-3" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {isCreatingChild && (
+            <div
+              className="flex items-center gap-1 py-1"
+              style={{ paddingLeft: `${(depth + 1) * 14 + 6}px` }}
+            >
+              <Input
+                value={newFolderName}
+                onChange={(event) => setNewFolderName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void handleCreateFolderSubmit();
+                  } else if (event.key === 'Escape') {
+                    setCreatingFolderParentId(undefined);
+                    setNewFolderName('');
+                  }
+                }}
+                placeholder={t('gistFolders.folder-name-placeholder')}
+                aria-label={t('gistFolders.folder-name-placeholder')}
+                className="h-7 flex-1 text-caption"
+                autoFocus
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => void handleCreateFolderSubmit()}
+                aria-label={t('gistEditorModal.save')}
+                className="size-6 shrink-0 text-accent-text"
+              >
+                <Check className="size-3.5" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => {
+                  setCreatingFolderParentId(undefined);
+                  setNewFolderName('');
+                }}
+                aria-label={t('gistEditorModal.cancel')}
+                className="size-6 shrink-0 text-tertiary"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </Button>
+            </div>
+          )}
+
+          {isExpanded && children.length > 0 && renderFolderTreeNodes(children)}
+        </div>
+      );
+    });
 
   useLayoutEffect(() => {
     if (!isViewActive) return;
@@ -486,6 +843,7 @@ export const GistView: React.FC = () => {
   const resolvedDetailGist = useMemo(() => {
     if (!detailGist) return null;
     const latestFromStore =
+      localSnippets.find((item) => item.id === detailGist.id) ||
       gists.find((item) => item.id === detailGist.id) ||
       starredGists.find((item) => item.id === detailGist.id);
     if (!latestFromStore) return detailGist;
@@ -494,7 +852,7 @@ export const GistView: React.FC = () => {
       files:
         Object.keys(detailGist.files || {}).length > 0 ? detailGist.files : latestFromStore.files,
     };
-  }, [detailGist, gists, starredGists]);
+  }, [detailGist, gists, localSnippets, starredGists]);
 
   const estimateGistSize = useCallback(() => ESTIMATED_GIST_ROW_HEIGHT, []);
   const getGistItemKey = useCallback(
@@ -655,6 +1013,136 @@ export const GistView: React.FC = () => {
             </div>
           </section>
 
+          <section className="app-side-section" aria-label={t('gistFolders.sidebar-title')}>
+            <div className="flex items-center justify-between gap-1">
+              <button
+                type="button"
+                aria-expanded={isFoldersExpanded}
+                aria-controls="gist-sidebar-folders-list"
+                onClick={() => setIsFoldersExpanded((prev) => !prev)}
+                className="app-section-label app-side-group-label flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xs text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="min-w-0 truncate">{t('gistFolders.sidebar-title')}</span>
+                {isFoldersExpanded ? (
+                  <ChevronDown className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+                )}
+              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => {
+                  setIsFoldersExpanded(true);
+                  setCreatingFolderParentId(null);
+                  setNewFolderName('');
+                }}
+                aria-label={t('gistFolders.new-folder')}
+                title={t('gistFolders.new-folder')}
+                className="size-6 shrink-0 rounded-xs p-0 text-tertiary hover:bg-fill-hover hover:text-foreground"
+              >
+                <FolderPlus className="size-3.5" aria-hidden="true" />
+              </Button>
+            </div>
+            {isFoldersExpanded && (
+              <div id="gist-sidebar-folders-list" className="app-side-list">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-pressed={selectedFolderId === null}
+                  onClick={() => setSelectedFolderId(null)}
+                  className="app-side-item justify-between"
+                >
+                  <span className="app-side-item-label">
+                    <Folder className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t('gistFolders.all-folders')}</span>
+                  </span>
+                  <span className="app-side-count">{currentCategoryItems.length}</span>
+                </Button>
+                <div
+                  className={`rounded-md transition-colors ${
+                    dragOverFolderId === UNCATEGORIZED_FOLDER_ID
+                      ? 'bg-accent-tint/50 ring-1 ring-accent-solid/40'
+                      : ''
+                  }`}
+                  onDragOver={(event) => handleFolderDragOver(event, UNCATEGORIZED_FOLDER_ID)}
+                  onDragLeave={() => {
+                    if (dragOverFolderId === UNCATEGORIZED_FOLDER_ID) setDragOverFolderId(null);
+                  }}
+                  onDrop={(event) => handleFolderDrop(event, null)}
+                >
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-pressed={selectedFolderId === UNCATEGORIZED_FOLDER_ID}
+                    onClick={() =>
+                      setSelectedFolderId(
+                        selectedFolderId === UNCATEGORIZED_FOLDER_ID
+                          ? null
+                          : UNCATEGORIZED_FOLDER_ID,
+                      )
+                    }
+                    className="app-side-item w-full justify-between"
+                  >
+                    <span className="app-side-item-label">
+                      <FileCode2 className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t('gistFolders.uncategorized')}</span>
+                    </span>
+                    <span className="app-side-count">{folderCounts.uncategorized}</span>
+                  </Button>
+                </div>
+
+                {creatingFolderParentId === null && (
+                  <div className="flex items-center gap-1 px-1.5 py-1">
+                    <Input
+                      value={newFolderName}
+                      onChange={(event) => setNewFolderName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                          event.preventDefault();
+                          void handleCreateFolderSubmit();
+                        } else if (event.key === 'Escape') {
+                          setCreatingFolderParentId(undefined);
+                          setNewFolderName('');
+                        }
+                      }}
+                      placeholder={t('gistFolders.folder-name-placeholder')}
+                      aria-label={t('gistFolders.folder-name-placeholder')}
+                      className="h-7 flex-1 text-caption"
+                      autoFocus
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => void handleCreateFolderSubmit()}
+                      aria-label={t('gistEditorModal.save')}
+                      className="size-6 shrink-0 text-accent-text"
+                    >
+                      <Check className="size-3.5" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => {
+                        setCreatingFolderParentId(undefined);
+                        setNewFolderName('');
+                      }}
+                      aria-label={t('gistEditorModal.cancel')}
+                      className="size-6 shrink-0 text-tertiary"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                )}
+
+                {renderFolderTreeNodes(folderTree)}
+              </div>
+            )}
+          </section>
+
           {tagSummaries.length > 0 && (
             <section className="app-side-section" aria-label={t('gistTags.sidebar-title')}>
               <button
@@ -793,6 +1281,52 @@ export const GistView: React.FC = () => {
               <span className="app-workspace-meta-pill">
                 {t('gistView.gist-count', { count: gistSearchResults.length })}
               </span>
+              {selectedFolderId === UNCATEGORIZED_FOLDER_ID && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-fill-hover px-2 py-0.5 text-caption font-medium text-secondary">
+                  <Folder className="size-3 shrink-0" aria-hidden="true" />
+                  <span>{t('gistFolders.uncategorized')}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFolderId(null)}
+                    aria-label={t('gistView.clear-all-filters')}
+                    className="ml-0.5 rounded-xs text-tertiary hover:text-foreground"
+                  >
+                    <X className="size-3" aria-hidden="true" />
+                  </button>
+                </span>
+              )}
+              {activeFolderBreadcrumb.length > 0 && (
+                <nav
+                  aria-label={t('gistFolders.breadcrumb-aria-label')}
+                  className="inline-flex items-center gap-1 rounded-md bg-fill-hover px-2 py-0.5 text-caption text-secondary"
+                >
+                  <FolderOpen className="size-3 shrink-0 text-accent-text" aria-hidden="true" />
+                  {activeFolderBreadcrumb.map((segment, index) => (
+                    <React.Fragment key={segment.id}>
+                      {index > 0 && <span className="text-tertiary">/</span>}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedFolderId(segment.id)}
+                        className={`hover:text-accent-text ${
+                          index === activeFolderBreadcrumb.length - 1
+                            ? 'font-medium text-foreground'
+                            : ''
+                        }`}
+                      >
+                        {segment.name}
+                      </button>
+                    </React.Fragment>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFolderId(null)}
+                    aria-label={t('gistView.clear-all-filters')}
+                    className="ml-1 rounded-xs text-tertiary hover:text-foreground"
+                  >
+                    <X className="size-3" aria-hidden="true" />
+                  </button>
+                </nav>
+              )}
               {gistSearchFilters.query &&
                 (isAiSearchActive ? (
                   <span className="inline-flex items-center gap-1 text-accent-text">
@@ -1108,6 +1642,13 @@ export const GistView: React.FC = () => {
                       onCopyContent={copyGistPrimaryContent}
                       onUnstar={unstarGist}
                       onDelete={deleteGist}
+                      folderId={folderPathsByGistId.get(gist.id)?.folderId ?? null}
+                      folderPath={folderPathsByGistId.get(gist.id)?.path ?? null}
+                      folders={gistFolders}
+                      onFolderClick={handleFolderClick}
+                      onMoveToFolder={handleMoveSingleGistToFolder}
+                      onPublishToGist={handlePublishLocalSnippet}
+                      hasGitHubToken={hasGitHubToken}
                     />
                   </div>
                 );
@@ -1196,6 +1737,37 @@ export const GistView: React.FC = () => {
             setDetailGist(null);
           })
         }
+        folderId={
+          resolvedDetailGist
+            ? (snippetFolderMap[resolvedDetailGist.id] ?? resolvedDetailGist.folderId ?? null)
+            : null
+        }
+        folderPath={
+          resolvedDetailGist
+            ? formatFolderPath(
+                snippetFolderMap[resolvedDetailGist.id] ?? resolvedDetailGist.folderId ?? null,
+                gistFolders,
+              ) || null
+            : null
+        }
+        folders={gistFolders}
+        onFolderClick={(fId) => setSelectedFolderId(fId)}
+        onMoveToFolder={
+          moveGistsToFolder
+            ? (gistId, targetFolderId) => moveGistsToFolder([gistId], targetFolderId)
+            : undefined
+        }
+        onPublishToGist={
+          publishLocalSnippetToGist
+            ? async (snippet, isPublic) => {
+                const published = await publishLocalSnippetToGist(snippet, isPublic);
+                if (published) {
+                  setDetailGist(published);
+                }
+              }
+            : undefined
+        }
+        hasGitHubToken={hasGitHubToken}
       />
       <GistBulkActionToolbar
         isVisible={isSelectionMode}
@@ -1204,6 +1776,17 @@ export const GistView: React.FC = () => {
         ownedSelectedCount={ownedSelectedCount}
         starredSelectedCount={starredSelectedCount}
         bulkProgress={bulkProgress}
+        folders={gistFolders}
+        onBulkMoveToFolder={
+          moveGistsToFolder
+            ? async (targetFolderId) => {
+                await moveGistsToFolder(
+                  selectedGists.map((g) => g.id),
+                  targetFolderId,
+                );
+              }
+            : undefined
+        }
         onSelectAll={() => setSelectedGistIds(new Set(gistSearchResults.map((g) => g.id)))}
         onClearSelection={() => {
           setSelectedGistIds(new Set());
@@ -1240,6 +1823,16 @@ export const GistView: React.FC = () => {
         onSubmit={handleSubmitGist}
         loadGistDetail={fetchGistForEdit}
         fetchGistFileRaw={fetchGistFileRaw}
+        folders={gistFolders}
+        initialFolderId={
+          editingGist
+            ? (snippetFolderMap[editingGist.id] ?? editingGist.folderId ?? null)
+            : selectedFolderId && selectedFolderId !== UNCATEGORIZED_FOLDER_ID
+              ? selectedFolderId
+              : null
+        }
+        defaultStorageScope={selectedGistCategory === 'local' ? 'local' : 'github'}
+        hasGitHubToken={hasGitHubToken}
       />
     </div>
   );

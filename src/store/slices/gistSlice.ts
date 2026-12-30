@@ -1,5 +1,6 @@
 import { logger } from '../../services/logger';
 import type { Gist } from '../../types';
+import { isLocalGist } from '../../utils/gistUtils';
 import type { AppStoreSlice } from '../types';
 import { shouldPreserveExisting } from '../helpers/accountWorkspace';
 import { replaceGistInList } from '../helpers/repositoryRecords';
@@ -7,6 +8,7 @@ import { replaceGistInList } from '../helpers/repositoryRecords';
 export interface BatchGistUpdateStateSlice {
   gists: Gist[];
   starredGists: Gist[];
+  localSnippets?: Gist[];
   gistSearchResults: Gist[];
   user: { login?: string } | null;
 }
@@ -14,6 +16,7 @@ export interface BatchGistUpdateStateSlice {
 export interface BatchGistDeleteStateSlice {
   gists: Gist[];
   starredGists: Gist[];
+  localSnippets?: Gist[];
   gistSearchResults: Gist[];
   analyzingGistIds: Set<string>;
 }
@@ -47,11 +50,34 @@ export function applyBatchGistUpdates(
     return replacement;
   });
 
+  const currentLocalSnippets = state.localSnippets ?? [];
+  let localChanged = false;
+  const matchedLocalIds = new Set<string>();
+  const nextLocalSnippets = currentLocalSnippets.map((existing) => {
+    const replacement = byId.get(existing.id);
+    if (!replacement) return existing;
+    matchedLocalIds.add(existing.id);
+    localChanged = true;
+    return replacement;
+  });
+  const newLocalSnippets: Gist[] = [];
+  for (const gist of updatedGists) {
+    if (isLocalGist(gist) && !matchedLocalIds.has(gist.id)) {
+      newLocalSnippets.push(gist);
+    }
+  }
+  const finalLocalSnippets =
+    newLocalSnippets.length > 0
+      ? [...newLocalSnippets, ...nextLocalSnippets]
+      : localChanged
+        ? nextLocalSnippets
+        : currentLocalSnippets;
+
   const userLogin = state.user?.login;
   const newOwnedGists: Gist[] = [];
   if (userLogin) {
     for (const gist of updatedGists) {
-      if (!matchedGistIds.has(gist.id) && gist.owner?.login === userLogin) {
+      if (!isLocalGist(gist) && !matchedGistIds.has(gist.id) && gist.owner?.login === userLogin) {
         newOwnedGists.push(gist);
       }
     }
@@ -90,6 +116,7 @@ export function applyBatchGistUpdates(
   return {
     gists: finalGists,
     starredGists: starredChanged ? nextStarred : state.starredGists,
+    ...(state.localSnippets !== undefined ? { localSnippets: finalLocalSnippets } : {}),
     gistSearchResults: searchChanged ? nextSearch : state.gistSearchResults,
   };
 }
@@ -117,6 +144,9 @@ export function applyBatchGistDeletions(
   return {
     gists: state.gists.filter((gist) => !deletedIds.has(gist.id)),
     starredGists: state.starredGists.filter((gist) => !deletedIds.has(gist.id)),
+    ...(state.localSnippets !== undefined
+      ? { localSnippets: state.localSnippets.filter((gist) => !deletedIds.has(gist.id)) }
+      : {}),
     gistSearchResults: state.gistSearchResults.filter((gist) => !deletedIds.has(gist.id)),
     analyzingGistIds: analyzingChanged ? nextAnalyzingIds : state.analyzingGistIds,
   };
@@ -127,6 +157,12 @@ export const createGistSlice: AppStoreSlice<
     import('../types').AppActions,
     | 'setGists'
     | 'setStarredGists'
+    | 'setLocalSnippets'
+    | 'upsertLocalSnippet'
+    | 'deleteLocalSnippet'
+    | 'setGistFolders'
+    | 'setSnippetFolderMap'
+    | 'assignSnippetFolder'
     | 'updateGist'
     | 'deleteGist'
     | 'setGistSearchFilters'
@@ -155,8 +191,55 @@ export const createGistSlice: AppStoreSlice<
       }
       return { starredGists };
     }),
+  setLocalSnippets: (localSnippets) => set({ localSnippets }),
+  upsertLocalSnippet: (snippet) =>
+    set((state) => {
+      const normalized: Gist = { ...snippet, storageScope: 'local', public: false };
+      const localResult = replaceGistInList(state.localSnippets, normalized);
+      const searchResult = replaceGistInList(state.gistSearchResults, normalized);
+      return {
+        localSnippets: localResult.found ? localResult.gists : [normalized, ...state.localSnippets],
+        gistSearchResults: searchResult.found ? searchResult.gists : state.gistSearchResults,
+      };
+    }),
+  deleteLocalSnippet: (snippetId) =>
+    set((state) => {
+      const nextAnalyzingIds = new Set(state.analyzingGistIds);
+      nextAnalyzingIds.delete(snippetId);
+      const nextFolderMap = { ...state.snippetFolderMap };
+      delete nextFolderMap[snippetId];
+      return {
+        localSnippets: state.localSnippets.filter((snippet) => snippet.id !== snippetId),
+        gistSearchResults: state.gistSearchResults.filter((gist) => gist.id !== snippetId),
+        snippetFolderMap: nextFolderMap,
+        analyzingGistIds: nextAnalyzingIds,
+      };
+    }),
+  setGistFolders: (gistFolders) => set({ gistFolders }),
+  setSnippetFolderMap: (snippetFolderMap) => set({ snippetFolderMap }),
+  assignSnippetFolder: (snippetIds, folderId) =>
+    set((state) => {
+      if (snippetIds.length === 0) return state;
+      const nextMap = { ...state.snippetFolderMap };
+      for (const snippetId of snippetIds) {
+        if (folderId) {
+          nextMap[snippetId] = folderId;
+        } else {
+          delete nextMap[snippetId];
+        }
+      }
+      return { snippetFolderMap: nextMap };
+    }),
   updateGist: (gist) =>
     set((state) => {
+      if (isLocalGist(gist)) {
+        const localResult = replaceGistInList(state.localSnippets, gist);
+        const searchResult = replaceGistInList(state.gistSearchResults, gist);
+        return {
+          localSnippets: localResult.found ? localResult.gists : [gist, ...state.localSnippets],
+          gistSearchResults: searchResult.found ? searchResult.gists : state.gistSearchResults,
+        };
+      }
       const gistsResult = replaceGistInList(state.gists, gist);
       const starredResult = replaceGistInList(state.starredGists, gist);
       const searchResult = replaceGistInList(state.gistSearchResults, gist);
@@ -176,10 +259,14 @@ export const createGistSlice: AppStoreSlice<
     set((state) => {
       const nextAnalyzingIds = new Set(state.analyzingGistIds);
       nextAnalyzingIds.delete(gistId);
+      const nextFolderMap = { ...state.snippetFolderMap };
+      delete nextFolderMap[gistId];
       return {
         gists: state.gists.filter((gist) => gist.id !== gistId),
         starredGists: state.starredGists.filter((gist) => gist.id !== gistId),
+        localSnippets: state.localSnippets.filter((snippet) => snippet.id !== gistId),
         gistSearchResults: state.gistSearchResults.filter((gist) => gist.id !== gistId),
+        snippetFolderMap: nextFolderMap,
         analyzingGistIds: nextAnalyzingIds,
       };
     }),

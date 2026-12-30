@@ -1,7 +1,7 @@
 import { makeT, useT } from '../../../i18n/useT';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { Gist } from '../../../types';
+import type { Gist, GistFile, GistFolder, GistStorageScope } from '../../../types';
 import type { GistCreateInput, GistUpdateInput } from '../../../services/githubApi';
 import { useAppStore } from '../../../store/useAppStore';
 import { selectGistViewState } from '../../../store/selectors';
@@ -9,7 +9,21 @@ import { createGitHubApiService } from '../../../services/githubApiFactory';
 import { AIService } from '../../../services/aiService';
 import { aiAnalysisJobController, useAIAnalysisJobs } from '../../../hooks/aiAnalysisJobController';
 import { useDialog } from '../../../hooks/useDialog';
-import { applyGistAnalysisFilter, filterAndSortGists } from '../../../utils/gistUtils';
+import {
+  applyGistAnalysisFilter,
+  filterAndSortGists,
+  getGistTitle,
+  isLocalGist,
+} from '../../../utils/gistUtils';
+import {
+  formatFolderPath,
+  getFolderDepth,
+  MAX_GIST_FOLDER_DEPTH,
+  normalizeFolderName,
+  removeFolderAndReassign,
+} from '../../../utils/gistFolderUtils';
+import { localSnippetStorage } from '../../../services/localSnippetStorage';
+import { gistFolderStorage } from '../../../services/gistFolderStorage';
 import { requireActiveAIConfig } from '../../../utils/configGuards';
 import { useAIConfigStatus } from '../../../hooks/useAIConfigStatus';
 import {
@@ -35,10 +49,10 @@ import type {
 import {
   addCustomTagToGists,
   loadGistTagSnapshot,
+  migrateCustomTagsForGist,
   removeCustomTagFromGist,
   togglePinnedGistTagInStorage,
 } from '../../../services/gistTagStorage';
-import { getGistTitle } from '../../../utils/gistUtils';
 import { safeWriteText } from '../../../utils/clipboardUtils';
 import {
   buildGistsExportPayload,
@@ -50,7 +64,120 @@ const EXPORT_HYDRATION_CONCURRENCY = 3;
 
 export type { GistCreateInput, GistUpdateInput };
 
+export type GistSubmitInput = (GistCreateInput | GistUpdateInput) & {
+  storageScope?: GistStorageScope;
+  folderId?: string | null;
+};
+
 export type GistSubmitResult = { ok: true } | { ok: false; error: string };
+
+const EXTENSION_LANGUAGE_MAP: Record<string, string> = {
+  ts: 'TypeScript',
+  tsx: 'TypeScript',
+  js: 'JavaScript',
+  jsx: 'JavaScript',
+  mjs: 'JavaScript',
+  cjs: 'JavaScript',
+  py: 'Python',
+  sh: 'Shell',
+  bash: 'Shell',
+  zsh: 'Shell',
+  yaml: 'YAML',
+  yml: 'YAML',
+  json: 'JSON',
+  md: 'Markdown',
+  go: 'Go',
+  rs: 'Rust',
+  sql: 'SQL',
+  css: 'CSS',
+  scss: 'SCSS',
+  html: 'HTML',
+  xml: 'XML',
+  toml: 'TOML',
+  ini: 'INI',
+  java: 'Java',
+  kt: 'Kotlin',
+  swift: 'Swift',
+  rb: 'Ruby',
+  php: 'PHP',
+  c: 'C',
+  h: 'C',
+  cpp: 'C++',
+  cc: 'C++',
+  cs: 'C#',
+  vue: 'Vue',
+  tf: 'HCL',
+  graphql: 'GraphQL',
+  gql: 'GraphQL',
+};
+
+const inferLanguageFromFilename = (filename: string): string | undefined => {
+  const lower = filename.trim().toLowerCase();
+  if (lower === 'dockerfile' || lower.startsWith('dockerfile.')) return 'Dockerfile';
+  if (lower === 'makefile') return 'Makefile';
+  const dotIdx = lower.lastIndexOf('.');
+  if (dotIdx <= 0 || dotIdx === lower.length - 1) return undefined;
+  return EXTENSION_LANGUAGE_MAP[lower.slice(dotIdx + 1)];
+};
+
+const createLocalSnippetId = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `local_${crypto.randomUUID()}`;
+  }
+  return `local_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+};
+
+const createGistFolderId = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `folder_${crypto.randomUUID()}`;
+  }
+  return `folder_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+};
+
+const buildLocalGistFiles = (
+  filesInput: GistUpdateInput['files'] | GistCreateInput['files'] | undefined,
+  existingFiles?: Record<string, GistFile>,
+): Record<string, GistFile> => {
+  const result: Record<string, GistFile> = existingFiles ? { ...existingFiles } : {};
+  const encoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+  for (const entry of filesInput ?? []) {
+    const previousFilename =
+      'previousFilename' in entry && typeof entry.previousFilename === 'string'
+        ? entry.previousFilename
+        : undefined;
+    const isDeleted = 'deleted' in entry ? Boolean(entry.deleted) : false;
+    if (isDeleted) {
+      delete result[previousFilename || entry.filename];
+      continue;
+    }
+    if (previousFilename && previousFilename !== entry.filename) {
+      delete result[previousFilename];
+    }
+    const filename = entry.filename.trim();
+    if (!filename) continue;
+    const content = entry.content ?? '';
+    const existing = existingFiles?.[previousFilename || filename];
+    result[filename] = {
+      filename,
+      type: existing?.type || 'text/plain',
+      language: inferLanguageFromFilename(filename) ?? existing?.language ?? null,
+      raw_url: '',
+      size: encoder ? encoder.encode(content).length : content.length,
+      truncated: false,
+      content,
+    };
+  }
+  return result;
+};
+
+const buildLocalGistPreview = (gist: Gist): string => {
+  const parts: string[] = [];
+  for (const file of Object.values(gist.files || {})) {
+    const content = (file.content ?? '').slice(0, 2000);
+    parts.push(`File: ${file.filename}\n${content}`);
+  }
+  return parts.join('\n\n').slice(0, 6000);
+};
 
 // GistCard 单卡分析 patch 字面量提纯（成功/失败两态）。
 export const applyGistAnalysisSuccess = (detail: Gist, summary: string, now: string): Gist => ({
@@ -99,6 +226,22 @@ export const useGistActions = () => {
     setTagSnapshot(loadGistTagSnapshot(currentAccountId));
     commitsCacheRef.current.clear();
     revisionCacheRef.current.clear();
+
+    let cancelled = false;
+    void Promise.all([localSnippetStorage.loadAll(), gistFolderStorage.loadSnapshot()])
+      .then(([snippets, folderSnapshot]) => {
+        if (cancelled) return;
+        const store = useAppStore.getState();
+        store.setLocalSnippets?.(snippets);
+        store.setGistFolders?.(folderSnapshot.folders);
+        store.setSnippetFolderMap?.(folderSnapshot.snippetFolderMap);
+      })
+      .catch((error) => {
+        logger.error('storage', 'Failed to hydrate local snippets or gist folders', error);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [currentAccountId]);
   // isAnalyzingGist(id) 的渲染值恒等于 store 集合值：原 GistCard 的本地 isAnalyzingLocal
   // 与 setAnalyzingGist 同置同清，渲染上与集合值等价，故本 hook 只操作 store 集合、
@@ -292,6 +435,9 @@ export const useGistActions = () => {
 
   const fetchGistForEdit = useCallback(
     async (gist: Gist, signal?: AbortSignal): Promise<Gist> => {
+      if (isLocalGist(gist)) {
+        return gist;
+      }
       if (!state.githubToken) {
         const currentLanguage = useAppStore.getState().language;
         throw new Error(
@@ -312,6 +458,9 @@ export const useGistActions = () => {
 
   const fetchGistDetail = useCallback(
     async (gist: Gist): Promise<Gist | null> => {
+      if (isLocalGist(gist)) {
+        return gist;
+      }
       if (!state.githubToken) return null;
       try {
         const detail = await createGitHubApiService(state.githubToken).getGist(gist.id, gist);
@@ -332,11 +481,96 @@ export const useGistActions = () => {
     [formatUserFacingError, state, t, toast],
   );
 
+  const persistSnippetFolderAssignment = useCallback(
+    async (gistId: string, folderId: string | null) => {
+      const store = useAppStore.getState();
+      const folders = store.gistFolders ?? [];
+      const nextMap = { ...(store.snippetFolderMap ?? {}) };
+      if (folderId) {
+        nextMap[gistId] = folderId;
+      } else {
+        delete nextMap[gistId];
+      }
+      store.assignSnippetFolder?.([gistId], folderId);
+      await gistFolderStorage.saveSnapshot({ folders, snippetFolderMap: nextMap });
+    },
+    [],
+  );
+
   const submitGist = useCallback(
     async (
-      input: GistCreateInput | GistUpdateInput,
+      input: GistSubmitInput | GistCreateInput | GistUpdateInput,
       editingGist: Gist | null,
     ): Promise<GistSubmitResult> => {
+      const submitInput = input as GistSubmitInput;
+      const isLocalTarget = editingGist
+        ? isLocalGist(editingGist)
+        : submitInput.storageScope === 'local';
+
+      if (isLocalTarget) {
+        try {
+          const now = new Date().toISOString();
+          const normalizedFolderId =
+            submitInput.folderId !== undefined
+              ? submitInput.folderId || null
+              : (editingGist?.folderId ?? null);
+          const nextFiles = buildLocalGistFiles(submitInput.files, editingGist?.files);
+          const nextSnippet: Gist = editingGist
+            ? {
+                ...editingGist,
+                description: submitInput.description ?? editingGist.description ?? '',
+                files: nextFiles,
+                updated_at: now,
+                localUpdatedAt: now,
+                last_edited: now,
+                storageScope: 'local',
+                folderId: normalizedFolderId,
+              }
+            : {
+                id: createLocalSnippetId(),
+                description: submitInput.description ?? '',
+                public: false,
+                html_url: '',
+                files: nextFiles,
+                comments: 0,
+                created_at: now,
+                updated_at: now,
+                localUpdatedAt: now,
+                last_edited: now,
+                owner: state.user
+                  ? { login: state.user.login, avatar_url: state.user.avatar_url }
+                  : { login: 'local', avatar_url: '' },
+                starred: false,
+                storageScope: 'local',
+                folderId: normalizedFolderId,
+              };
+
+          await localSnippetStorage.saveSnippet(nextSnippet);
+          const store = useAppStore.getState();
+          store.upsertLocalSnippet?.(nextSnippet);
+          if (submitInput.folderId !== undefined || !editingGist) {
+            await persistSnippetFolderAssignment(nextSnippet.id, normalizedFolderId);
+          }
+          toast(
+            editingGist
+              ? t('useGistActions.local-snippet-updated')
+              : t('useGistActions.local-snippet-created'),
+            'success',
+          );
+          return { ok: true };
+        } catch (error) {
+          logger.error(
+            'storage',
+            editingGist ? 'Failed to update local snippet' : 'Failed to create local snippet',
+            error,
+          );
+          return {
+            ok: false,
+            error: formatUserFacingError(error, { fallback: t('useGistActions.unknown-error') }),
+          };
+        }
+      }
+
       if (!state.githubToken) {
         return {
           ok: false,
@@ -348,7 +582,10 @@ export const useGistActions = () => {
         if (editingGist) {
           const updated = await api.updateGist(
             editingGist.id,
-            input as GistUpdateInput,
+            {
+              description: submitInput.description,
+              files: (submitInput as GistUpdateInput).files,
+            },
             editingGist,
           );
           for (const key of Array.from(commitsCacheRef.current.keys())) {
@@ -357,11 +594,22 @@ export const useGistActions = () => {
             }
           }
           state.updateGist({ ...updated, last_edited: new Date().toISOString() });
+          if (submitInput.folderId !== undefined) {
+            await persistSnippetFolderAssignment(editingGist.id, submitInput.folderId || null);
+          }
           toast(t('useGistActions.gist-updated'), 'success');
           return { ok: true };
         }
-        const created = await api.createGist(input as GistCreateInput);
+        const createInput = submitInput as GistCreateInput;
+        const created = await api.createGist({
+          description: createInput.description ?? '',
+          public: Boolean(createInput.public),
+          files: createInput.files ?? [],
+        });
         state.updateGist({ ...created, last_edited: new Date().toISOString() });
+        if (submitInput.folderId) {
+          await persistSnippetFolderAssignment(created.id, submitInput.folderId);
+        }
         toast(t('useGistActions.gist-created'), 'success');
         return { ok: true };
       } catch (error) {
@@ -382,14 +630,15 @@ export const useGistActions = () => {
         return { ok: false, error: errorMessage };
       }
     },
-    [formatUserFacingError, state, t, toast],
+    [formatUserFacingError, persistSnippetFolderAssignment, state, t, toast],
   );
 
   // 单卡 AI 分析（原 GistCard.handleAnalyze）：无 Abort、无 forceSync；
   // 重新分析覆盖确认在本 hook 内（View 只保留 stopPropagation 前置）。
   const analyzeOne = useCallback(
     async (gist: Gist) => {
-      if (!state.githubToken) {
+      const local = isLocalGist(gist);
+      if (!local && !state.githubToken) {
         toast(t('useGistActions.github-token-not-found-please-login-again'), 'error');
         return;
       }
@@ -415,20 +664,34 @@ export const useGistActions = () => {
 
       state.setAnalyzingGist(gist.id, true);
       try {
-        const githubApi = createGitHubApiService(state.githubToken);
-        const detail = await githubApi.getGistForAnalysis(gist.id, gist);
         const aiService = new AIService(activeConfig, state.language);
-        const summary = await aiService.analyzeGist(
-          detail,
-          githubApi.getGistContentPreview(detail),
-        );
-        state.updateGist(applyGistAnalysisSuccess(detail, summary, new Date().toISOString()));
+        let detail = gist;
+        let preview = '';
+        if (local) {
+          preview = buildLocalGistPreview(gist);
+        } else {
+          const githubApi = createGitHubApiService(state.githubToken!);
+          detail = await githubApi.getGistForAnalysis(gist.id, gist);
+          preview = githubApi.getGistContentPreview(detail);
+        }
+        const summary = await aiService.analyzeGist(detail, preview);
+        const updated = applyGistAnalysisSuccess(detail, summary, new Date().toISOString());
+        state.updateGist(updated);
+        if (local) {
+          await localSnippetStorage.saveSnippet(updated);
+        }
         toast(t('useGistActions.gist-ai-analysis-completed'), 'success');
       } catch (error) {
         logger.error('ai', 'Gist AI analysis failed', { gistId: gist.id, error });
-        state.updateGist(
-          applyGistAnalysisFailure(gist, formatUserFacingError(error), new Date().toISOString()),
+        const failedGist = applyGistAnalysisFailure(
+          gist,
+          formatUserFacingError(error),
+          new Date().toISOString(),
         );
+        state.updateGist(failedGist);
+        if (local) {
+          await localSnippetStorage.saveSnippet(failedGist);
+        }
         toast(t('useGistActions.gist-ai-analysis-failed'), 'error');
       } finally {
         state.setAnalyzingGist(gist.id, false);
@@ -467,20 +730,44 @@ export const useGistActions = () => {
   // 从 useAppStore 订阅（GistView 的 onDeleted 即如此）。
   const deleteGist = useCallback(
     async (gist: Gist, onDeleted?: (gistId: string) => void) => {
-      if (!state.githubToken || gist.owner?.login !== state.user?.login) return;
+      const local = isLocalGist(gist);
+      if (!local && (!state.githubToken || gist.owner?.login !== state.user?.login)) return;
       const confirmed = await confirm(
-        t('useGistActions.delete-gist'),
-        t('useGistActions.are-you-sure-you-want-to-delete-this-gist-this-c'),
+        local ? t('useGistActions.delete-local-snippet') : t('useGistActions.delete-gist'),
+        local
+          ? t('useGistActions.delete-local-snippet-confirm')
+          : t('useGistActions.are-you-sure-you-want-to-delete-this-gist-this-c'),
         { type: 'danger', confirmText: t('useGistActions.delete') },
       );
       if (!confirmed) return;
 
       setIsMutating(true);
       try {
-        await createGitHubApiService(state.githubToken).deleteGist(gist.id);
+        if (local) {
+          await localSnippetStorage.deleteSnippet(gist.id);
+        } else {
+          await createGitHubApiService(state.githubToken!).deleteGist(gist.id);
+        }
         state.deleteGist(gist.id);
+        const latestStore = useAppStore.getState();
+        if (latestStore.snippetFolderMap?.[gist.id]) {
+          await persistSnippetFolderAssignment(gist.id, null);
+        } else {
+          const snapshot = await gistFolderStorage.loadSnapshot();
+          if (snapshot.snippetFolderMap[gist.id]) {
+            const nextMap = { ...snapshot.snippetFolderMap };
+            delete nextMap[gist.id];
+            await gistFolderStorage.saveSnapshot({
+              folders: snapshot.folders,
+              snippetFolderMap: nextMap,
+            });
+          }
+        }
         onDeleted?.(gist.id);
-        toast(t('useGistActions.gist-deleted'), 'success');
+        toast(
+          local ? t('useGistActions.local-snippet-deleted') : t('useGistActions.gist-deleted'),
+          'success',
+        );
       } catch (error) {
         logger.error('githubApi', 'Failed to delete gist', { gistId: gist.id, error });
         const rawMsg = error instanceof Error ? error.message : '';
@@ -496,7 +783,7 @@ export const useGistActions = () => {
         setIsMutating(false);
       }
     },
-    [formatUserFacingError, state, t, toast, confirm],
+    [formatUserFacingError, persistSnippetFolderAssignment, state, t, toast, confirm],
   );
 
   // 大文件按需拉取（原 GistDetailModal.HighlightedCode effect 的服务调用部分）。
@@ -736,12 +1023,13 @@ export const useGistActions = () => {
 
   const bulkDeleteGists = useCallback(
     async (targets: Gist[]): Promise<{ succeeded: number; failed: number; skipped: number }> => {
-      if (!state.githubToken || targets.length === 0) {
+      if (targets.length === 0) {
         return { succeeded: 0, failed: 0, skipped: 0 };
       }
       const userLogin = state.user?.login;
-      const ownedTargets = targets.filter((g) =>
-        Boolean(userLogin && g.owner?.login === userLogin),
+      const ownedTargets = targets.filter(
+        (g) =>
+          isLocalGist(g) || Boolean(state.githubToken && userLogin && g.owner?.login === userLogin),
       );
       const skippedCount = targets.length - ownedTargets.length;
       if (ownedTargets.length === 0) {
@@ -767,7 +1055,7 @@ export const useGistActions = () => {
       const controller = new AbortController();
       bulkControllerRef.current = controller;
       setIsMutating(true);
-      const api = createGitHubApiService(state.githubToken);
+      const api = state.githubToken ? createGitHubApiService(state.githubToken) : null;
 
       let completed = 0;
       let succeeded = 0;
@@ -789,7 +1077,13 @@ export const useGistActions = () => {
         await runBulkPool(
           ownedTargets,
           async (gist, _idx, signal) => {
-            await api.deleteGist(gist.id, signal);
+            if (isLocalGist(gist)) {
+              await localSnippetStorage.deleteSnippet(gist.id);
+            } else if (api) {
+              await api.deleteGist(gist.id, signal);
+            } else {
+              throw new Error(t('useGistActions.github-token-not-found-please-login-again'));
+            }
           },
           {
             concurrency: DEFAULT_BULK_CONCURRENCY,
@@ -830,6 +1124,11 @@ export const useGistActions = () => {
               state.deleteGist(id);
             }
           }
+          const latestStore = useAppStore.getState();
+          await gistFolderStorage.saveSnapshot({
+            folders: latestStore.gistFolders ?? [],
+            snippetFolderMap: latestStore.snippetFolderMap ?? {},
+          });
         }
 
         if (isSameAccount()) {
@@ -938,7 +1237,9 @@ export const useGistActions = () => {
         }
       };
 
-      const gistsToHydrate = targets.filter(gistNeedsContentHydration);
+      const gistsToHydrate = targets.filter(
+        (target) => !isLocalGist(target) && gistNeedsContentHydration(target),
+      );
 
       if (gistsToHydrate.length > 0) {
         if (!state.githubToken) {
@@ -1095,8 +1396,22 @@ export const useGistActions = () => {
       if (!isSameAccount()) return;
 
       const hydratedTargets = targets.map((target) => resolvedById.get(target.id) ?? target);
+      const latestStore = useAppStore.getState();
+      const folders = latestStore.gistFolders ?? [];
+      const snippetFolderMap = latestStore.snippetFolderMap ?? {};
+      const folderPathsByGistId: Record<string, string> = {};
+      for (const target of hydratedTargets) {
+        const assignedId = snippetFolderMap[target.id] ?? target.folderId ?? null;
+        if (assignedId) {
+          const pathStr = formatFolderPath(assignedId, folders);
+          if (pathStr) {
+            folderPathsByGistId[target.id] = pathStr;
+          }
+        }
+      }
       const { content, mimeType, filename } = buildGistsExportPayload(hydratedTargets, format, {
         customTagsMap: tagSnapshot.customTagsMap,
+        folderPathsByGistId,
         failedFilesByGistId,
         formatMissingNotice: (rawUrl) => t('gistBulk.export-content-missing-notice', { rawUrl }),
       });
@@ -1131,10 +1446,237 @@ export const useGistActions = () => {
     [state, tagSnapshot.customTagsMap, t, toast],
   );
 
+  const publishLocalSnippetToGist = useCallback(
+    async (snippet: Gist, isPublic: boolean): Promise<Gist | null> => {
+      if (!isLocalGist(snippet)) return null;
+      if (!state.githubToken) {
+        toast(t('useGistActions.github-token-not-found-please-login-again'), 'error');
+        return null;
+      }
+      const filesPayload: Array<{ filename: string; content: string }> = [];
+      for (const [filename, file] of Object.entries(snippet.files || {})) {
+        const trimmedName = (file.filename || filename).trim();
+        if (!trimmedName) continue;
+        filesPayload.push({ filename: trimmedName, content: file.content ?? '' });
+      }
+      if (filesPayload.length === 0) {
+        toast(t('gistCard.no-file-to-copy'), 'error');
+        return null;
+      }
+
+      setIsMutating(true);
+      try {
+        const api = createGitHubApiService(state.githubToken);
+        const created = await api.createGist({
+          description: snippet.description || '',
+          public: isPublic,
+          files: filesPayload,
+        });
+        const store = useAppStore.getState();
+        const assignedFolderId = store.snippetFolderMap?.[snippet.id] ?? snippet.folderId ?? null;
+        const publishedGist: Gist = {
+          ...created,
+          storageScope: 'github',
+          folderId: assignedFolderId,
+          ai_summary: snippet.ai_summary,
+          analyzed_at: snippet.analyzed_at,
+          last_edited: new Date().toISOString(),
+        };
+
+        await localSnippetStorage.deleteSnippet(snippet.id);
+        store.deleteLocalSnippet?.(snippet.id);
+        state.updateGist(publishedGist);
+
+        const nextMap = { ...(store.snippetFolderMap ?? {}) };
+        delete nextMap[snippet.id];
+        if (assignedFolderId) {
+          nextMap[publishedGist.id] = assignedFolderId;
+        }
+        store.setSnippetFolderMap?.(nextMap);
+        await gistFolderStorage.saveSnapshot({
+          folders: store.gistFolders ?? [],
+          snippetFolderMap: nextMap,
+        });
+
+        const nextTags = migrateCustomTagsForGist(currentAccountId, snippet.id, publishedGist.id);
+        setTagSnapshot(nextTags);
+
+        toast(t('useGistActions.published-to-gist-success'), 'success');
+        return publishedGist;
+      } catch (error) {
+        logger.error('githubApi', 'Failed to publish local snippet to GitHub Gist', {
+          snippetId: snippet.id,
+          error,
+        });
+        const rawMessage = error instanceof Error ? error.message : '';
+        const isPermission = /403|404|forbidden|scope|permission/i.test(rawMessage);
+        toast(
+          t('useGistActions.gist-create-failed', {
+            message: formatUserFacingError(error, { fallback: t('useGistActions.unknown-error') }),
+            permissionNote: isPermission ? t('useGistActions.gist-permission-note') : '',
+          }),
+          'error',
+        );
+        return null;
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [currentAccountId, formatUserFacingError, state, t, toast],
+  );
+
+  const createGistFolder = useCallback(
+    async (rawName: string, parentId: string | null = null): Promise<GistFolder | null> => {
+      const name = normalizeFolderName(rawName);
+      if (!name) {
+        toast(t('gistFolders.folder-name-required'), 'error');
+        return null;
+      }
+      const store = useAppStore.getState();
+      const folders = store.gistFolders ?? [];
+      const parentDepth = parentId ? getFolderDepth(parentId, folders) : 0;
+      if (parentDepth + 1 > MAX_GIST_FOLDER_DEPTH) {
+        toast(t('gistFolders.max-depth-exceeded', { max: MAX_GIST_FOLDER_DEPTH }), 'warning');
+        return null;
+      }
+      const now = new Date().toISOString();
+      const siblingCount = folders.filter((f) => f.parentId === parentId).length;
+      const created: GistFolder = {
+        id: createGistFolderId(),
+        name,
+        parentId,
+        sortOrder: siblingCount,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const nextFolders = [...folders, created];
+      store.setGistFolders?.(nextFolders);
+      await gistFolderStorage.saveSnapshot({
+        folders: nextFolders,
+        snippetFolderMap: store.snippetFolderMap ?? {},
+      });
+      toast(t('gistFolders.folder-created'), 'success');
+      return created;
+    },
+    [t, toast],
+  );
+
+  const renameGistFolder = useCallback(
+    async (folderId: string, rawName: string): Promise<boolean> => {
+      const name = normalizeFolderName(rawName);
+      if (!name) {
+        toast(t('gistFolders.folder-name-required'), 'error');
+        return false;
+      }
+      const store = useAppStore.getState();
+      const folders = store.gistFolders ?? [];
+      if (!folders.some((f) => f.id === folderId)) return false;
+      const now = new Date().toISOString();
+      const nextFolders = folders.map((f) =>
+        f.id === folderId ? { ...f, name, updatedAt: now } : f,
+      );
+      store.setGistFolders?.(nextFolders);
+      await gistFolderStorage.saveSnapshot({
+        folders: nextFolders,
+        snippetFolderMap: store.snippetFolderMap ?? {},
+      });
+      toast(t('gistFolders.folder-renamed'), 'success');
+      return true;
+    },
+    [t, toast],
+  );
+
+  const deleteGistFolder = useCallback(
+    async (folderId: string): Promise<{ deleted: boolean; fallbackFolderId: string | null }> => {
+      const store = useAppStore.getState();
+      const folders = store.gistFolders ?? [];
+      const target = folders.find((f) => f.id === folderId);
+      if (!target) return { deleted: false, fallbackFolderId: null };
+
+      const confirmed = await confirm(
+        t('gistFolders.delete-folder-title'),
+        t('gistFolders.delete-folder-confirm', { name: target.name }),
+        { type: 'danger', confirmText: t('useGistActions.delete') },
+      );
+      if (!confirmed) return { deleted: false, fallbackFolderId: null };
+
+      const currentMap = store.snippetFolderMap ?? {};
+      const fallbackFolderId = target.parentId ?? null;
+      const { folders: nextFolders, snippetFolderMap: nextMap } = removeFolderAndReassign(
+        folderId,
+        folders,
+        currentMap,
+      );
+
+      store.setGistFolders?.(nextFolders);
+      store.setSnippetFolderMap?.(nextMap);
+      await gistFolderStorage.saveSnapshot({
+        folders: nextFolders,
+        snippetFolderMap: nextMap,
+      });
+
+      const localSnippets = store.localSnippets ?? [];
+      const affectedLocal = localSnippets.filter((s) => s.folderId === folderId);
+      if (affectedLocal.length > 0) {
+        const updatedLocal = localSnippets.map((s) =>
+          s.folderId === folderId ? { ...s, folderId: fallbackFolderId } : s,
+        );
+        store.setLocalSnippets?.(updatedLocal);
+        await localSnippetStorage.replaceAll(updatedLocal);
+      }
+
+      toast(t('gistFolders.folder-deleted'), 'success');
+      return { deleted: true, fallbackFolderId };
+    },
+    [confirm, t, toast],
+  );
+
+  const moveGistsToFolder = useCallback(
+    async (gistIds: string[], targetFolderId: string | null): Promise<void> => {
+      if (gistIds.length === 0) return;
+      const store = useAppStore.getState();
+      const nextMap = { ...(store.snippetFolderMap ?? {}) };
+      const idSet = new Set(gistIds);
+      for (const id of gistIds) {
+        if (targetFolderId) {
+          nextMap[id] = targetFolderId;
+        } else {
+          delete nextMap[id];
+        }
+      }
+      store.setSnippetFolderMap?.(nextMap);
+      await gistFolderStorage.saveSnapshot({
+        folders: store.gistFolders ?? [],
+        snippetFolderMap: nextMap,
+      });
+
+      const localSnippets = store.localSnippets ?? [];
+      const hasAffectedLocal = localSnippets.some((s) => idSet.has(s.id));
+      if (hasAffectedLocal) {
+        const updatedLocal = localSnippets.map((s) =>
+          idSet.has(s.id) ? { ...s, folderId: targetFolderId } : s,
+        );
+        store.setLocalSnippets?.(updatedLocal);
+        await localSnippetStorage.replaceAll(updatedLocal);
+      }
+
+      toast(
+        targetFolderId
+          ? t('gistFolders.moved-to-folder-toast', { count: gistIds.length })
+          : t('gistFolders.moved-to-uncategorized-toast', { count: gistIds.length }),
+        'success',
+      );
+    },
+    [t, toast],
+  );
+
   const aiConfigStatus = useAIConfigStatus();
 
   return {
     ...state,
+    localSnippets: state.localSnippets ?? [],
+    gistFolders: state.gistFolders ?? [],
+    snippetFolderMap: state.snippetFolderMap ?? {},
     aiConfigStatus,
     isRefreshing,
     isSearching,
@@ -1170,6 +1712,11 @@ export const useGistActions = () => {
     cancelBulkOperation,
     copyGistPrimaryContent,
     exportGists,
+    publishLocalSnippetToGist,
+    createGistFolder,
+    renameGistFolder,
+    deleteGistFolder,
+    moveGistsToFolder,
     isAnalyzingGist,
   };
 };
