@@ -63,6 +63,35 @@ describe('releaseChecksumParser', () => {
       expect(lookupSha256InChecksumText(`${HASH_A}\n`, 'app.dmg', true)).toBe(HASH_A);
       expect(lookupSha256InChecksumText(`${HASH_A}\n`, 'app.dmg', false)).toBeNull();
     });
+
+    it('falls back to whitespace-to-dot normalization for legacy space-separated checksum manifests', () => {
+      const text = [
+        `${HASH_A}  GitHub Stars Manager Setup 0.9.7.exe`,
+        `${HASH_B}  GitHub Stars Manager-0.9.7-arm64.dmg`,
+      ].join('\n');
+
+      expect(lookupSha256InChecksumText(text, 'GitHub.Stars.Manager.Setup.0.9.7.exe')).toBe(HASH_A);
+      expect(lookupSha256InChecksumText(text, 'GitHub.Stars.Manager-0.9.7-arm64.dmg')).toBe(HASH_B);
+      // parseChecksumFileText keeps exact normalized keys untouched
+      expect(parseChecksumFileText(text).has('github stars manager setup 0.9.7.exe')).toBe(true);
+    });
+
+    it('prefers exact match over whitespace-to-dot fallback and avoids ambiguous collisions', () => {
+      const bothText = [
+        `${HASH_A}  GitHub Stars Manager Setup 0.9.7.exe`,
+        `${HASH_B}  GitHub.Stars.Manager.Setup.0.9.7.exe`,
+      ].join('\n');
+
+      expect(lookupSha256InChecksumText(bothText, 'GitHub.Stars.Manager.Setup.0.9.7.exe')).toBe(
+        HASH_B,
+      );
+      expect(lookupSha256InChecksumText(bothText, 'GitHub Stars Manager Setup 0.9.7.exe')).toBe(
+        HASH_A,
+      );
+
+      const ambiguousText = [`${HASH_A}  My App.dmg`, `${HASH_B}  My  App.dmg`].join('\n');
+      expect(lookupSha256InChecksumText(ambiguousText, 'My.App.dmg')).toBeNull();
+    });
   });
 
   describe('extractInlineSha256FromBody', () => {

@@ -231,38 +231,53 @@ runs:
             artifacts="$win_x64, $win_arm64"
             ;;
           macOS)
-            artifacts="$(find release -maxdepth 1 -type f -name '*.dmg' -print -quit)"
-            if [ -n "$artifacts" ]; then
-              shopt -s nullglob
-              for dmg in release/*.dmg; do
-                echo "Verifying DMG contents for $dmg..."
-                mount_point="$(mktemp -d)"
-                hdiutil attach "$dmg" -mountpoint "$mount_point" -nobrowse -quiet
-                if [ ! -x "$mount_point/Fix Damaged App.command" ]; then
-                  echo "::error::$dmg is missing executable Fix Damaged App.command"
-                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
-                  rmdir "$mount_point" 2>/dev/null || true
-                  exit 1
-                fi
-                app_bundle="$(find "$mount_point" -maxdepth 1 -name '*.app' -print -quit)"
-                if [ -z "$app_bundle" ]; then
-                  echo "::error::$dmg is missing .app bundle"
-                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
-                  rmdir "$mount_point" 2>/dev/null || true
-                  exit 1
-                fi
-                echo "Verifying code signature on $app_bundle with codesign --verify --deep --strict..."
-                if ! codesign --verify --deep --strict "$app_bundle"; then
-                  echo "::error::$app_bundle failed codesign --verify --deep --strict"
-                  hdiutil detach "$mount_point" -quiet 2>/dev/null || true
-                  rmdir "$mount_point" 2>/dev/null || true
-                  exit 1
-                fi
+            macos_x64="$(find release -maxdepth 1 -type f -name '*.dmg' ! -name '*-arm64.dmg' -print -quit 2>/dev/null || true)"
+            macos_arm64="$(find release -maxdepth 1 -type f -name '*-arm64.dmg' -print -quit 2>/dev/null || true)"
+            missing=0
+            if [ -z "$macos_x64" ]; then
+              echo "::error::Missing macOS x64 DMG (.dmg not ending in -arm64.dmg) in release/"
+              missing=1
+            fi
+            if [ -z "$macos_arm64" ]; then
+              echo "::error::Missing macOS ARM64 DMG (*-arm64.dmg) in release/"
+              missing=1
+            fi
+            if [ "$missing" -ne 0 ]; then
+              ls -la release/ 2>/dev/null || true
+              exit 1
+            fi
+            echo "Found macOS x64 DMG: $macos_x64"
+            echo "Found macOS ARM64 DMG: $macos_arm64"
+            artifacts="$macos_x64, $macos_arm64"
+            shopt -s nullglob
+            for dmg in release/*.dmg; do
+              echo "Verifying DMG contents for $dmg..."
+              mount_point="$(mktemp -d)"
+              hdiutil attach "$dmg" -mountpoint "$mount_point" -nobrowse -quiet
+              if [ ! -x "$mount_point/Fix Damaged App.command" ]; then
+                echo "::error::$dmg is missing executable Fix Damaged App.command"
                 hdiutil detach "$mount_point" -quiet 2>/dev/null || true
                 rmdir "$mount_point" 2>/dev/null || true
-                echo "✓ Verified $dmg includes executable Fix Damaged App.command and passes strict codesign verification"
-              done
-            fi
+                exit 1
+              fi
+              app_bundle="$(find "$mount_point" -maxdepth 1 -name '*.app' -print -quit)"
+              if [ -z "$app_bundle" ]; then
+                echo "::error::$dmg is missing .app bundle"
+                hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+                rmdir "$mount_point" 2>/dev/null || true
+                exit 1
+              fi
+              echo "Verifying code signature on $app_bundle with codesign --verify --deep --strict..."
+              if ! codesign --verify --deep --strict "$app_bundle"; then
+                echo "::error::$app_bundle failed codesign --verify --deep --strict"
+                hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+                rmdir "$mount_point" 2>/dev/null || true
+                exit 1
+              fi
+              hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+              rmdir "$mount_point" 2>/dev/null || true
+              echo "✓ Verified $dmg includes executable Fix Damaged App.command and passes strict codesign verification"
+            done
             ;;
           Linux)
             artifacts="$(find release -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
@@ -275,6 +290,17 @@ runs:
         if [ -z "$artifacts" ]; then
           echo "No packaged artifact found for $RUNNER_OS"
           ls -la release/ 2>/dev/null || true
+          exit 1
+        fi
+        bad_names=()
+        while IFS= read -r -d '' file_path; do
+          base_name="$(basename "$file_path")"
+          if [[ "$base_name" =~ [[:space:]] ]] || [[ ! "$base_name" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            bad_names+=("$base_name")
+          fi
+        done < <(find release -maxdepth 1 -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.AppImage' \) -print0)
+        if [ "${#bad_names[@]}" -gt 0 ]; then
+          echo "::error::Packaged artifact filenames must not contain whitespace and must match ^[A-Za-z0-9._-]+$: ${bad_names[*]}"
           exit 1
         fi
         echo "Found packaged artifact: $artifacts"
