@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "Comparaison mise en pause suite à la limite de requêtes de l’API GitHub.",
     "retry-compare": "Réessayer cette comparaison",
     "cancel-batch-ai": "Annuler le résumé"
+  },
+  "sidebar": {
+    "adoption-status-heading": "Statut d’adoption",
+    "dedicated-workbench-heading": "Espace dédié"
   }
 }

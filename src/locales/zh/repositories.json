@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "因触发 GitHub API 速率限制，该项比对已暂停。",
     "retry-compare": "重试此项比对",
     "cancel-batch-ai": "取消总结"
+  },
+  "sidebar": {
+    "adoption-status-heading": "采纳状态",
+    "dedicated-workbench-heading": "专项工作台"
   }
 }

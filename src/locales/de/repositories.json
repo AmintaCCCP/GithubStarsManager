@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "Vergleich wegen GitHub-API-Ratenlimit pausiert.",
     "retry-compare": "Vergleich wiederholen",
     "cancel-batch-ai": "Zusammenfassung abbrechen"
+  },
+  "sidebar": {
+    "adoption-status-heading": "Nutzungsstatus",
+    "dedicated-workbench-heading": "Spezial-Arbeitsbereich"
   }
 }

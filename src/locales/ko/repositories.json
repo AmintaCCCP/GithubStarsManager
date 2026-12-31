@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "GitHub API 요청 한도로 인해 비교가 일시 중지되었습니다.",
     "retry-compare": "이 비교 다시 시도",
     "cancel-batch-ai": "요약 취소"
+  },
+  "sidebar": {
+    "adoption-status-heading": "채택 상태",
+    "dedicated-workbench-heading": "전용 워크벤치"
   }
 }
