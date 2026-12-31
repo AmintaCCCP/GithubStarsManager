@@ -147,7 +147,7 @@ export const AiSkillsWorkbench: React.FC = () => {
               variant="outline"
               size="sm"
               disabled={wb.batchAnalyzing}
-              onClick={() => void wb.analyzeBatchSkills()}
+              onClick={() => void wb.analyzeBatchSkills({ skills: displayedSkills })}
               data-testid="ai-skills-batch-analyze-btn"
             >
               {wb.batchAnalyzing ? (
@@ -162,7 +162,9 @@ export const AiSkillsWorkbench: React.FC = () => {
               variant="ghost"
               size="sm"
               disabled={wb.batchAnalyzing}
-              onClick={() => void wb.analyzeBatchSkills({ forceRerun: true })}
+              onClick={() =>
+                void wb.analyzeBatchSkills({ forceRerun: true, skills: displayedSkills })
+              }
               title={t('aiSkills.rerun-analyze-hint')}
             >
               <RotateCcw className="size-3.5" />
@@ -338,7 +340,11 @@ export const AiSkillsWorkbench: React.FC = () => {
                     aria-pressed={scenario.enabled}
                     data-testid={`scenario-toggle-${scenario.id}`}
                   >
-                    {isToggling ? '…' : scenario.enabled ? 'ON' : 'OFF'}
+                    {isToggling
+                      ? '…'
+                      : scenario.enabled
+                        ? t('aiSkills.toggle-on')
+                        : t('aiSkills.toggle-off')}
                   </button>
 
                   {!isRenaming && (
@@ -406,11 +412,16 @@ export const AiSkillsWorkbench: React.FC = () => {
                     completed: wb.batchProgress.completed,
                     total: wb.batchProgress.total,
                   })
-                : t('aiSkills.batch-partial-failed', {
-                    completed: wb.batchProgress.completed,
-                    total: wb.batchProgress.total,
-                    failed: wb.batchProgress.failedIds.length,
-                  })}
+                : wb.batchProgress.interrupted
+                  ? t('aiSkills.batch-cancelled', {
+                      completed: wb.batchProgress.completed,
+                      total: wb.batchProgress.total,
+                    })
+                  : t('aiSkills.batch-partial-failed', {
+                      completed: wb.batchProgress.completed,
+                      total: wb.batchProgress.total,
+                      failed: wb.batchProgress.failedIds.length,
+                    })}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -425,18 +436,30 @@ export const AiSkillsWorkbench: React.FC = () => {
                 {t('aiSkills.cancel-batch')}
               </Button>
             ) : (
-              wb.batchProgress.failedIds.length > 0 && (
+              <>
+                {wb.batchProgress.failedIds.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-2 text-caption"
+                    onClick={() => void wb.retryFailedBatchSkills()}
+                  >
+                    <RotateCcw className="size-3" />
+                    <span>{t('aiSkills.retry-failed')}</span>
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
-                  className="h-6 px-2 text-caption"
-                  onClick={() => void wb.retryFailedBatchSkills()}
+                  variant="ghost"
+                  className="h-6 px-1.5 text-caption"
+                  onClick={wb.dismissBatchProgress}
+                  aria-label={t('syncModeChoiceModal.close')}
                 >
-                  <RotateCcw className="size-3" />
-                  <span>{t('aiSkills.retry-failed')}</span>
+                  <X className="size-3" />
                 </Button>
-              )
+              </>
             )}
           </div>
         </div>

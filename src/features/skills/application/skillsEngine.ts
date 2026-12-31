@@ -378,9 +378,14 @@ export function reconcileSkills(
         Boolean(matchedRemote.commitSha) &&
         local.meta?.remote_sha !== matchedRemote.commitSha;
 
-      // For unmanaged local skills (no GSM:SOURCE-REPO / remote_sha metadata),
+      // For unmanaged local skills (no remote_sha metadata),
       // compare local entry file Git Blob SHA-1 against remote entry blob SHA directly.
-      if (!local.meta && !remoteUpdated && typeof local.content === 'string') {
+      if (
+        !local.meta?.remote_sha &&
+        !local.isManaged &&
+        !remoteUpdated &&
+        typeof local.content === 'string'
+      ) {
         const remoteEntry =
           matchedRemote.files.find((f) => f.path === matchedRemote.entryPath) ??
           matchedRemote.files.find((f) => f.relativePath.toLowerCase() === 'skill.md') ??

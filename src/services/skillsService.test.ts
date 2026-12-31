@@ -29,6 +29,8 @@ vi.mock('./aiService', () => ({
 
 import {
   analyzeSkillWithAi,
+  computeSkillContentFingerprint,
+  loadCachedRemoteSkills,
   loadRemoteSkillFiles,
   probeStarredRepositoriesForSkills,
   SKILL_AI_PROMPT_VERSION,
@@ -239,5 +241,60 @@ describe('skillsService', () => {
     expect(analysis.description).toBe('摘要');
     expect(analysis.promptVersion).toBe(SKILL_AI_PROMPT_VERSION);
     expect(analysis.contentHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('computes identical remote_only contentHash regardless of contentOverride or description changes', () => {
+    const remote = createRemoteSkill({ commitSha: 'commit-aaa' });
+    const skillBefore = {
+      id: remote.id,
+      name: remote.name,
+      slug: remote.slug,
+      description: 'initial description',
+      status: 'remote_only' as const,
+      remote,
+    };
+    const skillAfterAi = {
+      ...skillBefore,
+      description: 'AI updated description',
+    };
+
+    const hashWhenWriting = computeSkillContentFingerprint(skillBefore, '# Loaded Remote Markdown');
+    const hashWhenChecking = computeSkillContentFingerprint(skillAfterAi);
+    expect(hashWhenWriting).toBe(hashWhenChecking);
+
+    const hashWhenRemoteChanged = computeSkillContentFingerprint({
+      ...skillAfterAi,
+      remote: { ...remote, commitSha: 'commit-bbb' },
+    });
+    expect(hashWhenRemoteChanged).not.toBe(hashWhenChecking);
+  });
+
+  it('merges paginated probe results into existing cache without overwriting prior entries', async () => {
+    getRepositoryTree.mockImplementation(async (_owner: string, name: string) => ({
+      sha: `sha-${name}`,
+      entries: [{ path: `.claude/skills/${name}/SKILL.md`, type: 'blob', sha: `blob-${name}` }],
+    }));
+
+    const repos = [createRepository('acme/skill-one'), createRepository('acme/skill-two')];
+
+    // Page 1 (offset 0, limit 1)
+    await probeStarredRepositoriesForSkills({
+      repositories: repos,
+      githubToken: 'ghp_test_token',
+      offset: 0,
+      limit: 1,
+    });
+    expect(loadCachedRemoteSkills()).toHaveLength(1);
+
+    // Page 2 (offset 1, limit 1) -> merges with page 1 instead of wiping it
+    await probeStarredRepositoriesForSkills({
+      repositories: repos,
+      githubToken: 'ghp_test_token',
+      offset: 1,
+      limit: 1,
+    });
+    const cached = loadCachedRemoteSkills();
+    expect(cached).toHaveLength(2);
+    expect(cached.map((s) => s.slug).sort()).toEqual(['skill-one', 'skill-two']);
   });
 });

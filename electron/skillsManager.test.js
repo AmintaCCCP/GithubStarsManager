@@ -423,3 +423,217 @@ test('deleteSkill creates directory backup snapshot and rollbackSkill restores f
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('disabled skills preserve exact enabled IDs and avoid single-file ID collisions', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-id-consistency-'));
+  try {
+    const homeDir = path.join(tmpDir, 'home');
+    const disabledRoot = path.join(tmpDir, 'userData', 'skills-disabled');
+    const claudeDir = path.join(homeDir, '.claude', 'skills', 'code-review');
+    const cursorRulesDir = path.join(homeDir, '.cursor', 'rules');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.mkdirSync(cursorRulesDir, { recursive: true });
+
+    const dirSkillFile = path.join(claudeDir, 'SKILL.md');
+    const ruleA = path.join(cursorRulesDir, 'a.mdc');
+    const ruleB = path.join(cursorRulesDir, 'b.mdc');
+    fs.writeFileSync(dirSkillFile, '# Code Review\n', 'utf8');
+    fs.writeFileSync(ruleA, '# Rule A\n', 'utf8');
+    fs.writeFileSync(ruleB, '# Rule B\n', 'utf8');
+
+    const before = await scanStandardSkillDirectories({ homedir: () => homeDir, disabledRoot });
+    const idBeforeDir = before.find((s) => s.filePath === dirSkillFile)?.id;
+    const idBeforeA = before.find((s) => s.filePath === ruleA)?.id;
+    const idBeforeB = before.find((s) => s.filePath === ruleB)?.id;
+    assert.ok(idBeforeDir && idBeforeA && idBeforeB);
+    assert.notEqual(idBeforeA, idBeforeB);
+
+    const disableRes = await setSkillEnabled({
+      targets: [
+        { dirPath: claudeDir, filePath: dirSkillFile, fileName: 'SKILL.md', scope: 'claude' },
+        { dirPath: cursorRulesDir, filePath: ruleA, fileName: 'a.mdc', scope: 'cursor' },
+        { dirPath: cursorRulesDir, filePath: ruleB, fileName: 'b.mdc', scope: 'cursor' },
+      ],
+      enabled: false,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(disableRes.ok, true);
+    assert.equal(disableRes.succeeded, 3);
+
+    const after = await scanStandardSkillDirectories({ homedir: () => homeDir, disabledRoot });
+    assert.equal(after.length, 3);
+    assert.equal(after.find((s) => s.fileName === 'SKILL.md')?.id, idBeforeDir);
+    assert.equal(after.find((s) => s.fileName === 'a.mdc')?.id, idBeforeA);
+    assert.equal(after.find((s) => s.fileName === 'b.mdc')?.id, idBeforeB);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('parent directory symlink escapes are rejected in setSkillEnabled, deleteSkill, rollbackSkill, and readSkillTree/File', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-parent-symlink-'));
+  try {
+    const homeDir = path.join(tmpDir, 'home');
+    const claudeRoot = path.join(homeDir, '.claude', 'skills');
+    const disabledRoot = path.join(tmpDir, 'userData', 'skills-disabled');
+    const backupRoot = path.join(tmpDir, 'userData', 'skill-backups');
+    const outsideDir = path.join(tmpDir, 'outside-secret');
+    const outsideSub = path.join(outsideDir, 'victim');
+    fs.mkdirSync(claudeRoot, { recursive: true });
+    fs.mkdirSync(outsideSub, { recursive: true });
+    fs.writeFileSync(path.join(outsideSub, 'SKILL.md'), '# Secret\n', 'utf8');
+
+    // Symlink inside ~/.claude/skills pointing outside
+    const symlinkParent = path.join(claudeRoot, 'escape-link');
+    fs.symlinkSync(outsideDir, symlinkParent, 'dir');
+    const escapedTarget = path.join(symlinkParent, 'victim');
+
+    const disableRes = await setSkillEnabled({
+      targets: [{ dirPath: escapedTarget }],
+      enabled: false,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(disableRes.ok, false);
+    assert.equal(disableRes.results[0].errorCode, 'UNSAFE_PATH');
+    assert.equal(fs.existsSync(outsideSub), true);
+
+    const delRes = await deleteSkill({
+      targets: [{ dirPath: escapedTarget }],
+      backupRoot,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(delRes.ok, false);
+    assert.equal(delRes.results[0].errorCode, 'UNSAFE_PATH');
+    assert.equal(fs.existsSync(outsideSub), true);
+
+    const treeRes = await readSkillTree(escapedTarget, { allowedRoots: [claudeRoot] });
+    assert.equal(treeRes.ok, false);
+    assert.equal(treeRes.errorCode, 'UNSAFE_PATH');
+
+    const fileRes = await readSkillFile(escapedTarget, 'SKILL.md', { allowedRoots: [claudeRoot] });
+    assert.equal(fileRes.ok, false);
+    assert.equal(fileRes.errorCode, 'UNSAFE_PATH');
+
+    // Also reject paths outside allowedRoots (e.g. arbitrary directory in $HOME)
+    const homeSecret = path.join(homeDir, '.ssh');
+    fs.mkdirSync(homeSecret, { recursive: true });
+    fs.writeFileSync(path.join(homeSecret, 'config'), 'Host *\n', 'utf8');
+    const homeTreeRes = await readSkillTree(homeSecret, { allowedRoots: [claudeRoot] });
+    assert.equal(homeTreeRes.ok, false);
+    assert.equal(homeTreeRes.errorCode, 'UNSAFE_PATH');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('deleting a quarantined single-file skill creates a file snapshot and rollbackSkill restores a regular file', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-quarantine-file-del-'));
+  try {
+    const homeDir = path.join(tmpDir, 'home');
+    const disabledRoot = path.join(tmpDir, 'userData', 'skills-disabled');
+    const backupRoot = path.join(tmpDir, 'userData', 'skill-backups');
+    const cursorRulesDir = path.join(homeDir, '.cursor', 'rules');
+    fs.mkdirSync(cursorRulesDir, { recursive: true });
+    const ruleFile = path.join(cursorRulesDir, 'ts-strict.mdc');
+    fs.writeFileSync(ruleFile, '# Strict TS Rule\n', 'utf8');
+
+    const disabledRes = await setSkillEnabled({
+      targets: [{ dirPath: cursorRulesDir, filePath: ruleFile, fileName: 'ts-strict.mdc' }],
+      enabled: false,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(disabledRes.ok, true);
+    const disabledId = disabledRes.results[0].disabledId;
+    assert.equal(fs.existsSync(ruleFile), false);
+
+    const delRes = await deleteSkill({
+      targets: [{ disabledId, dirPath: disabledRes.results[0].dirPath }],
+      backupRoot,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(delRes.ok, true);
+    assert.equal(delRes.snapshotIds.length, 1);
+
+    const backups = await listSkillBackups({ backupRoot });
+    assert.equal(backups[0].type, 'file');
+
+    const rollbackRes = await rollbackSkill({
+      snapshotId: delRes.snapshotIds[0],
+      backupRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(rollbackRes.ok, true);
+    const stat = fs.lstatSync(ruleFile);
+    assert.equal(stat.isFile(), true);
+    assert.equal(stat.isDirectory(), false);
+    assert.equal(fs.readFileSync(ruleFile, 'utf8'), '# Strict TS Rule\n');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('top-level single-file skill in standard root can be disabled, re-enabled, and blocks dangling symlink conflict', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-top-level-file-'));
+  try {
+    const homeDir = path.join(tmpDir, 'home');
+    const disabledRoot = path.join(tmpDir, 'userData', 'skills-disabled');
+    const claudeRoot = path.join(homeDir, '.claude', 'skills');
+    fs.mkdirSync(claudeRoot, { recursive: true });
+    const topFile = path.join(claudeRoot, 'SKILL.md');
+    fs.writeFileSync(topFile, '# Top Level Skill\n', 'utf8');
+
+    const disableRes = await setSkillEnabled({
+      targets: [{ dirPath: claudeRoot, filePath: topFile, fileName: 'SKILL.md', scope: 'claude' }],
+      enabled: false,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(disableRes.ok, true);
+    const disabledId = disableRes.results[0].disabledId;
+    assert.equal(fs.existsSync(topFile), false);
+
+    // Place a dangling symlink at destination -> re-enable must reject it
+    fs.symlinkSync(path.join(tmpDir, 'nonexistent-target'), topFile);
+    const symlinkConflictRes = await setSkillEnabled({
+      targets: [{ disabledId }],
+      enabled: true,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(symlinkConflictRes.ok, false);
+    assert.ok(
+      symlinkConflictRes.results[0].errorCode === 'UNSAFE_PATH' ||
+        symlinkConflictRes.results[0].errorCode === 'TARGET_EXISTS',
+    );
+    fs.unlinkSync(topFile);
+
+    // Place a regular file at destination -> re-enable must fail with TARGET_EXISTS
+    fs.writeFileSync(topFile, '# Existing\n', 'utf8');
+    const fileConflictRes = await setSkillEnabled({
+      targets: [{ disabledId }],
+      enabled: true,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(fileConflictRes.ok, false);
+    assert.equal(fileConflictRes.results[0].errorCode, 'TARGET_EXISTS');
+    fs.unlinkSync(topFile);
+
+    // Remove conflict -> re-enable succeeds
+    const enableRes = await setSkillEnabled({
+      targets: [{ disabledId }],
+      enabled: true,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(enableRes.ok, true);
+    assert.equal(fs.readFileSync(topFile, 'utf8'), '# Top Level Skill\n');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

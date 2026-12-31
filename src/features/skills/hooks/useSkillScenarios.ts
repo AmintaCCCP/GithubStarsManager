@@ -92,14 +92,14 @@ export function useSkillScenarios({
           language,
         });
       } else {
-        generated = buildDefaultHeuristicScenarios(unifiedSkills);
+        generated = buildDefaultHeuristicScenarios(unifiedSkills, undefined, language);
       }
       const customScenarios = scenarios.filter((s) => s.isCustom);
       persistScenarios([...generated, ...customScenarios]);
       toast(t('aiSkills.scenario-classify-success', { count: generated.length }), 'success');
     } catch (error) {
       console.error('Failed to classify skill scenarios:', error);
-      const fallback = buildDefaultHeuristicScenarios(unifiedSkills);
+      const fallback = buildDefaultHeuristicScenarios(unifiedSkills, undefined, language);
       const customScenarios = scenarios.filter((s) => s.isCustom);
       persistScenarios([...fallback, ...customScenarios]);
       toast(t('aiSkills.scenario-classify-fallback'), 'info');
@@ -187,31 +187,35 @@ export function useSkillScenarios({
 
       if (isDesktop && window.electronAPI?.skills?.setSkillEnabled && localTargets.length > 0) {
         setTogglingScenarioId(scenario.id);
+        let succeeded = false;
         try {
           const res = await window.electronAPI.skills.setSkillEnabled(localTargets, nextEnabled);
           if (!res.ok) {
             toast(res.error || t('aiSkills.scenario-toggle-failed'), 'error');
-          } else {
-            toast(
-              nextEnabled
-                ? t('aiSkills.scenario-enabled-toast', {
-                    name: scenario.name,
-                    count: localTargets.length,
-                  })
-                : t('aiSkills.scenario-disabled-toast', {
-                    name: scenario.name,
-                    count: localTargets.length,
-                  }),
-              'success',
-            );
+            return;
           }
-          await onLocalChanged();
+          succeeded = true;
+          toast(
+            nextEnabled
+              ? t('aiSkills.scenario-enabled-toast', {
+                  name: scenario.name,
+                  count: localTargets.length,
+                })
+              : t('aiSkills.scenario-disabled-toast', {
+                  name: scenario.name,
+                  count: localTargets.length,
+                }),
+            'success',
+          );
         } catch (error) {
           console.error('Failed to toggle scenario skills:', error);
           toast(t('aiSkills.scenario-toggle-failed'), 'error');
+          return;
         } finally {
+          await onLocalChanged().catch(() => {});
           setTogglingScenarioId(null);
         }
+        if (!succeeded) return;
       }
 
       persistScenarios(

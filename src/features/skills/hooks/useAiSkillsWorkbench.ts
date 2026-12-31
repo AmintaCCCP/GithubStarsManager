@@ -537,7 +537,7 @@ export function useAiSkillsWorkbench() {
             silentToast: true,
             signal: controller.signal,
           });
-          if (controller.signal.aborted) {
+          if (controller.signal.aborted || batchAbortRef.current !== controller) {
             break;
           }
           pendingSet.delete(nextSkill.id);
@@ -555,34 +555,35 @@ export function useAiSkillsWorkbench() {
         const workerCount = Math.min(BATCH_CONCURRENCY, targets.length);
         await Promise.all(Array.from({ length: workerCount }, () => worker()));
       } finally {
+        const isCurrentController = batchAbortRef.current === controller;
         const wasAborted = controller.signal.aborted;
-        if (batchAbortRef.current === controller) {
+        if (isCurrentController) {
           batchAbortRef.current = null;
           setBatchAnalyzing(false);
-        }
-        if (wasAborted) {
-          setBatchProgress((prev) => (prev ? { ...prev, interrupted: true } : prev));
-        } else {
-          saveBatchCheckpoint(null);
-          const failedList = Array.from(failedSet);
-          if (failedList.length > 0) {
-            setBatchProgress({
-              completed,
-              total,
-              failedIds: failedList,
-              interrupted: false,
-            });
-            toast(
-              t('aiSkills.batch-partial-failed', {
+          if (wasAborted) {
+            setBatchProgress((prev) => (prev ? { ...prev, interrupted: true } : prev));
+          } else {
+            saveBatchCheckpoint(null);
+            const failedList = Array.from(failedSet);
+            if (failedList.length > 0) {
+              setBatchProgress({
                 completed,
                 total,
-                failed: failedList.length,
-              }),
-              'warning',
-            );
-          } else {
-            setBatchProgress(null);
-            toast(t('aiSkills.batch-analyze-complete', { count: completed }), 'success');
+                failedIds: failedList,
+                interrupted: false,
+              });
+              toast(
+                t('aiSkills.batch-partial-failed', {
+                  completed,
+                  total,
+                  failed: failedList.length,
+                }),
+                'warning',
+              );
+            } else {
+              setBatchProgress(null);
+              toast(t('aiSkills.batch-analyze-complete', { count: completed }), 'success');
+            }
           }
         }
       }
@@ -591,19 +592,24 @@ export function useAiSkillsWorkbench() {
   );
 
   const analyzeBatchSkills = useCallback(
-    async (options?: { forceRerun?: boolean; skillIds?: string[] }) => {
+    async (options?: {
+      forceRerun?: boolean;
+      skillIds?: string[];
+      skills?: UnifiedSkillItem[];
+    }) => {
       if (!activeAiConfig) {
         toast(t('aiSkills.ai-config-required'), 'error');
         return;
       }
+      const candidatePool = Array.isArray(options?.skills) ? options.skills : filteredSkills;
       let targets: UnifiedSkillItem[];
       if (Array.isArray(options?.skillIds) && options.skillIds.length > 0) {
         const idSet = new Set(options.skillIds);
         targets = unifiedSkills.filter((s) => idSet.has(s.id));
       } else if (options?.forceRerun) {
-        targets = filteredSkills;
+        targets = candidatePool;
       } else {
-        targets = filteredSkills.filter((s) => needsIncrementalAnalysis(s, language));
+        targets = candidatePool.filter((s) => needsIncrementalAnalysis(s, language));
       }
       if (targets.length === 0) {
         toast(t('aiSkills.all-skills-analyzed'), 'info');
@@ -620,6 +626,10 @@ export function useAiSkillsWorkbench() {
     saveBatchCheckpoint(null);
     setBatchAnalyzing(false);
     setBatchProgress((prev) => (prev ? { ...prev, interrupted: true } : null));
+  }, []);
+
+  const dismissBatchProgress = useCallback(() => {
+    setBatchProgress(null);
   }, []);
 
   const retryFailedBatchSkills = useCallback(async () => {
@@ -815,6 +825,7 @@ export function useAiSkillsWorkbench() {
     batchAnalyzing,
     batchProgress,
     cancelBatchAnalyze,
+    dismissBatchProgress,
     retryFailedBatchSkills,
     activeAiConfig,
     language,

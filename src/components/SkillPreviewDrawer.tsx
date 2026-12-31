@@ -138,6 +138,10 @@ function isMarkdownFile(filePath: string): boolean {
   return /\.(md|mdc|markdown)$/i.test(filePath);
 }
 
+function stripLeadingFrontmatter(content: string): string {
+  return content.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '');
+}
+
 export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   skill,
   onClose,
@@ -159,6 +163,8 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   onSkillMutated,
 }) => {
   const t = useT('app');
+  const tRef = useRef(t);
+  tRef.current = t;
   const { toast, confirm } = useDialog();
   const [activeTab, setActiveTab] = useState<'preview' | 'sync'>('preview');
   const [targetRootId, setTargetRootId] = useState<string>('claude');
@@ -169,6 +175,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(new Set());
   const [selectedRelPath, setSelectedRelPath] = useState<string>('');
   const [fileContentCache, setFileContentCache] = useState<Record<string, string>>({});
+  const fileContentCacheRef = useRef<Record<string, string>>({});
   const [loadingFile, setLoadingFile] = useState(false);
   const [fileReadError, setFileReadError] = useState<string | null>(null);
   const [rawViewMode, setRawViewMode] = useState(false);
@@ -214,7 +221,9 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   useEffect(() => {
     setLocalTreeNodes(null);
     setSelectedRelPath('');
+    fileContentCacheRef.current = {};
     setFileContentCache({});
+    setLoadingFile(false);
     setFileReadError(null);
     setRawViewMode(false);
     const currentSkill = skillRef.current;
@@ -287,16 +296,24 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   // On-demand file read via readSkillFile for local directory tree
   useEffect(() => {
     const localDir = skill?.local?.dirPath;
-    if (!usingLocalTree || !localDir || !selectedRelPath) return;
+    if (!usingLocalTree || !localDir || !selectedRelPath) {
+      setLoadingFile(false);
+      return;
+    }
     if (selectedRelPath === skill?.local?.entryFileName && localEntryContent) {
       setFileReadError(null);
+      setLoadingFile(false);
       return;
     }
-    if (Object.prototype.hasOwnProperty.call(fileContentCache, selectedRelPath)) {
+    if (Object.prototype.hasOwnProperty.call(fileContentCacheRef.current, selectedRelPath)) {
       setFileReadError(null);
+      setLoadingFile(false);
       return;
     }
-    if (!window.electronAPI?.skills?.readSkillFile) return;
+    if (!window.electronAPI?.skills?.readSkillFile) {
+      setLoadingFile(false);
+      return;
+    }
 
     let cancelled = false;
     setLoadingFile(true);
@@ -306,27 +323,28 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
       .then((res) => {
         if (cancelled) return;
         if (res.ok && typeof res.content === 'string') {
-          setFileContentCache((prev) => ({ ...prev, [selectedRelPath]: res.content as string }));
+          const nextCache = { ...fileContentCacheRef.current, [selectedRelPath]: res.content };
+          fileContentCacheRef.current = nextCache;
+          setFileContentCache(nextCache);
         } else {
-          setFileReadError(res.error || t('aiSkills.file-read-failed'));
+          setFileReadError(res.error || tRef.current('aiSkills.file-read-failed'));
         }
+        setLoadingFile(false);
       })
       .catch(() => {
-        if (!cancelled) setFileReadError(t('aiSkills.file-read-failed'));
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingFile(false);
+        if (!cancelled) {
+          setFileReadError(tRef.current('aiSkills.file-read-failed'));
+          setLoadingFile(false);
+        }
       });
     return () => {
       cancelled = true;
     };
   }, [
-    fileContentCache,
     localEntryContent,
     selectedRelPath,
     skill?.local?.dirPath,
     skill?.local?.entryFileName,
-    t,
     usingLocalTree,
   ]);
 
@@ -793,7 +811,10 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                           {t('aiSkills.empty-preview')}
                         </div>
                       ) : currentFileIsMarkdown && !rawViewMode ? (
-                        <MarkdownRenderer content={displayedContent} fontSize="small" />
+                        <MarkdownRenderer
+                          content={stripLeadingFrontmatter(displayedContent)}
+                          fontSize="small"
+                        />
                       ) : (
                         <pre className="font-mono text-caption leading-5 text-foreground whitespace-pre-wrap wrap-break-word">
                           {displayedContent}

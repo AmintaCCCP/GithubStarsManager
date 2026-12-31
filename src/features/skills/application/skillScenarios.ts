@@ -445,6 +445,7 @@ export function searchSkillsByIntent(items: UnifiedSkillItem[], query: string): 
 interface HeuristicBucket {
   id: string;
   name: string;
+  localizedNames: Record<string, string>;
   keywords: string[];
 }
 
@@ -452,6 +453,10 @@ const HEURISTIC_BUCKETS: HeuristicBucket[] = [
   {
     id: 'scenario-frontend',
     name: 'Frontend & UI',
+    localizedNames: {
+      zh: '前端与界面',
+      'zh-tw': '前端與介面',
+    },
     keywords: [
       'react',
       'vue',
@@ -471,6 +476,10 @@ const HEURISTIC_BUCKETS: HeuristicBucket[] = [
   {
     id: 'scenario-review-security',
     name: 'PR & Security Review',
+    localizedNames: {
+      zh: '代码审查与安全',
+      'zh-tw': '程式碼審查與安全',
+    },
     keywords: [
       'review',
       'pr',
@@ -487,6 +496,10 @@ const HEURISTIC_BUCKETS: HeuristicBucket[] = [
   {
     id: 'scenario-ci-release',
     name: 'CI & Release Ops',
+    localizedNames: {
+      zh: 'CI 与发布运维',
+      'zh-tw': 'CI 與發佈維運',
+    },
     keywords: [
       'ci',
       'cd',
@@ -505,6 +518,10 @@ const HEURISTIC_BUCKETS: HeuristicBucket[] = [
   {
     id: 'scenario-docs-research',
     name: 'Docs & Research',
+    localizedNames: {
+      zh: '文档与研究',
+      'zh-tw': '文件與研究',
+    },
     keywords: [
       'doc',
       'docs',
@@ -522,6 +539,10 @@ const HEURISTIC_BUCKETS: HeuristicBucket[] = [
   {
     id: 'scenario-testing-debug',
     name: 'Testing & Debug',
+    localizedNames: {
+      zh: '测试与调试',
+      'zh-tw': '測試與除錯',
+    },
     keywords: [
       'test',
       'vitest',
@@ -537,9 +558,25 @@ const HEURISTIC_BUCKETS: HeuristicBucket[] = [
   },
 ];
 
+const GENERAL_SCENARIO_NAMES: Record<string, string> = {
+  zh: '通用工具',
+  'zh-tw': '通用工具',
+};
+
+function pickLocalizedScenarioName(
+  defaultName: string,
+  localizedNames: Record<string, string>,
+  language?: string,
+): string {
+  if (!language) return defaultName;
+  const key = language.trim().toLowerCase();
+  return localizedNames[key] || localizedNames[key.split('-')[0]] || defaultName;
+}
+
 export function buildDefaultHeuristicScenarios(
   skills: UnifiedSkillItem[],
   nowIso = new Date().toISOString(),
+  language?: string,
 ): SkillScenario[] {
   const assigned = new Map<string, string[]>();
   const unassigned: string[] = [];
@@ -580,7 +617,7 @@ export function buildDefaultHeuristicScenarios(
     const anyEnabled = ids.some((id) => skillById.get(id)?.local?.enabled !== false);
     scenarios.push({
       id: bucket.id,
-      name: bucket.name,
+      name: pickLocalizedScenarioName(bucket.name, bucket.localizedNames, language),
       skillIds: ids,
       enabled: anyEnabled,
       isCustom: false,
@@ -593,7 +630,7 @@ export function buildDefaultHeuristicScenarios(
     const anyEnabled = unassigned.some((id) => skillById.get(id)?.local?.enabled !== false);
     scenarios.push({
       id: 'scenario-general',
-      name: 'General Tools',
+      name: pickLocalizedScenarioName('General Tools', GENERAL_SCENARIO_NAMES, language),
       skillIds: unassigned,
       enabled: anyEnabled,
       isCustom: false,
@@ -632,19 +669,20 @@ export function parseScenarioClassificationResponse(
   rawText: string,
   skills: UnifiedSkillItem[],
   nowIso = new Date().toISOString(),
+  language?: string,
 ): SkillScenario[] {
   const validIds = new Set(skills.map((s) => s.id));
   const skillById = new Map(skills.map((s) => [s.id, s]));
   const jsonMatch = String(rawText || '').match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
-    return buildDefaultHeuristicScenarios(skills, nowIso);
+    return buildDefaultHeuristicScenarios(skills, nowIso, language);
   }
   try {
     const parsed = JSON.parse(jsonMatch[0]) as {
       scenarios?: Array<{ name?: unknown; description?: unknown; skillIds?: unknown }>;
     };
     if (!Array.isArray(parsed.scenarios)) {
-      return buildDefaultHeuristicScenarios(skills, nowIso);
+      return buildDefaultHeuristicScenarios(skills, nowIso, language);
     }
     const scenarios: SkillScenario[] = [];
     parsed.scenarios.forEach((entry, index) => {
@@ -675,9 +713,11 @@ export function parseScenarioClassificationResponse(
         updatedAt: nowIso,
       });
     });
-    return scenarios.length > 0 ? scenarios : buildDefaultHeuristicScenarios(skills, nowIso);
+    return scenarios.length > 0
+      ? scenarios
+      : buildDefaultHeuristicScenarios(skills, nowIso, language);
   } catch {
-    return buildDefaultHeuristicScenarios(skills, nowIso);
+    return buildDefaultHeuristicScenarios(skills, nowIso, language);
   }
 }
 

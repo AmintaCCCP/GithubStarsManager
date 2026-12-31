@@ -353,8 +353,10 @@ async function scanDisabledSkillDirectory(disabledRoot, seenPaths) {
             .split(path.sep)
             .join('/');
 
+    const originalEntryPath = path.resolve(manifest.originalDir, path.basename(entryFilePath));
+
     items.push({
-      id: `local:${sha256Text(path.resolve(manifest.originalDir)).slice(0, 16)}`,
+      id: `local:${sha256Text(originalEntryPath).slice(0, 16)}`,
       scope,
       rootDir,
       filePath: canonical,
@@ -579,12 +581,47 @@ function isPathSameOrInside(rootDir, candidatePath) {
   return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
-function realPathIfExists(candidatePath) {
-  try {
-    return fs.realpathSync(candidatePath);
-  } catch {
-    return path.resolve(candidatePath);
+function resolveCanonicalWithExistingAncestor(candidatePath) {
+  const resolved = path.resolve(candidatePath);
+  const pendingSegments = [];
+  let current = resolved;
+  while (true) {
+    try {
+      const real = fs.realpathSync(current);
+      return pendingSegments.length > 0 ? path.join(real, ...pendingSegments) : real;
+    } catch (err) {
+      if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) {
+        return null;
+      }
+      const parent = path.dirname(current);
+      if (parent === current) {
+        return null;
+      }
+      pendingSegments.unshift(path.basename(current));
+      current = parent;
+    }
   }
+}
+
+function hasSymlinkWithinRelativePath(baseDir, targetPath) {
+  const rel = path.relative(baseDir, targetPath);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return true;
+  if (!rel) return false;
+  const segments = rel.split(path.sep).filter(Boolean);
+  let cursor = baseDir;
+  for (const seg of segments) {
+    cursor = path.join(cursor, seg);
+    try {
+      const stat = fs.lstatSync(cursor);
+      if (stat.isSymbolicLink()) return true;
+    } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        break;
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 function getAllAllowedSkillRoots({ homedir } = {}) {
@@ -594,13 +631,53 @@ function getAllAllowedSkillRoots({ homedir } = {}) {
 }
 
 function isInsideAllowedRoots(candidatePath, allowedRoots) {
+  if (typeof candidatePath !== 'string' || !candidatePath.trim()) return false;
   const resolvedCandidate = path.resolve(candidatePath);
-  const canonicalCandidate = realPathIfExists(resolvedCandidate);
+  const canonicalCandidate = resolveCanonicalWithExistingAncestor(resolvedCandidate);
+  if (!canonicalCandidate) return false;
   return allowedRoots.some((rootDir) => {
-    if (isPathStrictlyInside(rootDir, resolvedCandidate)) return true;
-    const canonicalRoot = realPathIfExists(rootDir);
-    return isPathStrictlyInside(canonicalRoot, canonicalCandidate);
+    const resolvedRoot = path.resolve(rootDir);
+    if (!isPathStrictlyInside(resolvedRoot, resolvedCandidate)) return false;
+    const canonicalRoot = resolveCanonicalWithExistingAncestor(resolvedRoot);
+    if (!canonicalRoot) return false;
+    if (!isPathStrictlyInside(canonicalRoot, canonicalCandidate)) return false;
+    if (hasSymlinkWithinRelativePath(resolvedRoot, resolvedCandidate)) return false;
+    return true;
   });
+}
+
+function isPathSameOrInsideAllowedRoots(candidatePath, allowedRoots) {
+  if (typeof candidatePath !== 'string' || !candidatePath.trim()) return false;
+  const resolvedCandidate = path.resolve(candidatePath);
+  const canonicalCandidate = resolveCanonicalWithExistingAncestor(resolvedCandidate);
+  if (!canonicalCandidate) return false;
+  return allowedRoots.some((rootDir) => {
+    const resolvedRoot = path.resolve(rootDir);
+    if (!isPathSameOrInside(resolvedRoot, resolvedCandidate)) return false;
+    const canonicalRoot = resolveCanonicalWithExistingAncestor(resolvedRoot);
+    if (!canonicalRoot) return false;
+    if (!isPathSameOrInside(canonicalRoot, canonicalCandidate)) return false;
+    if (hasSymlinkWithinRelativePath(resolvedRoot, resolvedCandidate)) return false;
+    return true;
+  });
+}
+
+function isCanonicalPathSameOrInsideRoots(realPath, allowedRoots) {
+  return allowedRoots.some((rootDir) => {
+    const canonicalRoot = resolveCanonicalWithExistingAncestor(rootDir);
+    if (!canonicalRoot) return false;
+    return isPathSameOrInside(canonicalRoot, realPath);
+  });
+}
+
+async function pathExistsLstat(targetPath) {
+  try {
+    await fsp.lstat(targetPath);
+    return true;
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return false;
+    return true;
+  }
 }
 
 function isBinaryBuffer(buf) {
@@ -623,6 +700,18 @@ async function readSkillTree(skillDir, options = {}) {
     typeof options.maxBytes === 'number' && options.maxBytes > 0
       ? options.maxBytes
       : MAX_TREE_PREVIEW_BYTES;
+  const allowedRoots =
+    Array.isArray(options.allowedRoots) && options.allowedRoots.length > 0
+      ? options.allowedRoots
+      : null;
+  if (allowedRoots && !isPathSameOrInsideAllowedRoots(skillDir, allowedRoots)) {
+    return {
+      ok: false,
+      errorCode: 'UNSAFE_PATH',
+      error: 'Skill directory is outside allowed skill roots',
+      nodes: [],
+    };
+  }
   let realRoot;
   try {
     const lstat = await fsp.lstat(skillDir);
@@ -640,6 +729,14 @@ async function readSkillTree(skillDir, options = {}) {
       ok: false,
       errorCode: 'NOT_FOUND',
       error: err instanceof Error ? err.message : String(err),
+      nodes: [],
+    };
+  }
+  if (allowedRoots && !isCanonicalPathSameOrInsideRoots(realRoot, allowedRoots)) {
+    return {
+      ok: false,
+      errorCode: 'UNSAFE_PATH',
+      error: 'Skill directory escapes allowed skill roots',
       nodes: [],
     };
   }
@@ -756,6 +853,18 @@ async function readSkillFile(skillDir, relativePath, options = {}) {
     return { ok: false, errorCode: 'UNSAFE_PATH', error: 'Path traversal is not allowed' };
   }
 
+  const allowedRoots =
+    Array.isArray(options.allowedRoots) && options.allowedRoots.length > 0
+      ? options.allowedRoots
+      : null;
+  if (allowedRoots && !isPathSameOrInsideAllowedRoots(skillDir, allowedRoots)) {
+    return {
+      ok: false,
+      errorCode: 'UNSAFE_PATH',
+      error: 'Skill directory is outside allowed skill roots',
+    };
+  }
+
   let realRoot;
   try {
     const rootLstat = await fsp.lstat(skillDir);
@@ -768,6 +877,13 @@ async function readSkillFile(skillDir, relativePath, options = {}) {
       ok: false,
       errorCode: 'NOT_FOUND',
       error: err instanceof Error ? err.message : String(err),
+    };
+  }
+  if (allowedRoots && !isCanonicalPathSameOrInsideRoots(realRoot, allowedRoots)) {
+    return {
+      ok: false,
+      errorCode: 'UNSAFE_PATH',
+      error: 'Skill directory escapes allowed skill roots',
     };
   }
 
@@ -993,21 +1109,25 @@ async function setSkillEnabled({ targets, enabled, disabledRoot, homedir }) {
         const manifestPath = path.join(containerDir, 'manifest.json');
         const manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8'));
         const originalDir = path.resolve(String(manifest.originalDir || ''));
-        if (!isInsideAllowedRoots(originalDir, allowedRoots)) {
-          results.push({
-            ok: false,
-            errorCode: 'UNSAFE_PATH',
-            error: 'Original skill path is outside allowed skill directories',
-          });
-          continue;
-        }
-
         const payloadDir = path.join(containerDir, 'skill');
         const entryKind = manifest.entryKind === 'file' ? 'file' : 'dir';
-        if (entryKind === 'file' && typeof manifest.entryFileName === 'string') {
-          const srcFile = path.join(payloadDir, path.basename(manifest.entryFileName));
-          const destFile = path.join(originalDir, path.basename(manifest.entryFileName));
-          if (fs.existsSync(destFile)) {
+        if (
+          entryKind === 'file' &&
+          typeof manifest.entryFileName === 'string' &&
+          manifest.entryFileName.trim()
+        ) {
+          const safeFileName = path.basename(manifest.entryFileName);
+          const srcFile = path.join(payloadDir, safeFileName);
+          const destFile = path.join(originalDir, safeFileName);
+          if (!isInsideAllowedRoots(destFile, allowedRoots)) {
+            results.push({
+              ok: false,
+              errorCode: 'UNSAFE_PATH',
+              error: 'Original skill path is outside allowed skill directories',
+            });
+            continue;
+          }
+          if (await pathExistsLstat(destFile)) {
             results.push({
               ok: false,
               errorCode: 'TARGET_EXISTS',
@@ -1020,7 +1140,15 @@ async function setSkillEnabled({ targets, enabled, disabledRoot, homedir }) {
           await fsp.rm(containerDir, { recursive: true, force: true });
           results.push({ ok: true, enabled: true, dirPath: originalDir, targetPath: destFile });
         } else {
-          if (fs.existsSync(originalDir)) {
+          if (!isInsideAllowedRoots(originalDir, allowedRoots)) {
+            results.push({
+              ok: false,
+              errorCode: 'UNSAFE_PATH',
+              error: 'Original skill path is outside allowed skill directories',
+            });
+            continue;
+          }
+          if (await pathExistsLstat(originalDir)) {
             results.push({
               ok: false,
               errorCode: 'TARGET_EXISTS',
@@ -1117,11 +1245,23 @@ async function setSkillEnabled({ targets, enabled, disabledRoot, homedir }) {
           name: target.name || undefined,
           disabledAt: new Date().toISOString(),
         };
-        await fsp.writeFile(
-          path.join(containerDir, 'manifest.json'),
-          `${JSON.stringify(manifest, null, 2)}\n`,
-          'utf8',
-        );
+        const manifestPath = path.join(containerDir, 'manifest.json');
+        const manifestTmpPath = `${manifestPath}.${process.pid}.${crypto.randomUUID().slice(0, 8)}.tmp`;
+        try {
+          await fsp.writeFile(manifestTmpPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+          await fsp.rename(manifestTmpPath, manifestPath);
+        } catch (writeErr) {
+          await fsp.rm(manifestTmpPath, { force: true }).catch(() => {});
+          if (entryKind === 'file') {
+            await movePathAtomic(path.join(payloadDir, entryFileName), sourceToMove, false).catch(
+              () => {},
+            );
+          } else {
+            await movePathAtomic(payloadDir, sourceToMove, true).catch(() => {});
+          }
+          await fsp.rm(containerDir, { recursive: true, force: true }).catch(() => {});
+          throw writeErr;
+        }
 
         results.push({
           ok: true,
@@ -1212,7 +1352,10 @@ async function deleteSkill({ targets, backupRoot, disabledRoot, homedir }) {
         );
         inDisabledQuarantine = true;
         entryKind = manifest.entryKind === 'file' ? 'file' : 'dir';
-        sourceToBackup = path.join(quarantineContainer, 'skill');
+        sourceToBackup =
+          entryKind === 'file' && manifest.entryFileName
+            ? path.join(quarantineContainer, 'skill', path.basename(manifest.entryFileName))
+            : path.join(quarantineContainer, 'skill');
         restoreTargetPath =
           entryKind === 'file' && manifest.entryFileName
             ? path.join(path.resolve(manifest.originalDir), path.basename(manifest.entryFileName))
@@ -1382,11 +1525,25 @@ async function rollbackSkill({ snapshotId, backupRoot, homedir }) {
       }
       await fsp.mkdir(path.dirname(targetPath), { recursive: true });
       const stagingDir = `${targetPath}.${process.pid}.${crypto.randomUUID().slice(0, 8)}.restore`;
-      await copyDirSafe(treeBackupDir, stagingDir);
-      if (existingStat) {
-        await fsp.rm(targetPath, { recursive: true, force: true });
+      const backupExistingDir = `${targetPath}.${process.pid}.${crypto.randomUUID().slice(0, 8)}.prev`;
+      let movedExisting = false;
+      try {
+        await copyDirSafe(treeBackupDir, stagingDir);
+        if (existingStat) {
+          await fsp.rename(targetPath, backupExistingDir);
+          movedExisting = true;
+        }
+        await fsp.rename(stagingDir, targetPath);
+        if (movedExisting) {
+          await fsp.rm(backupExistingDir, { recursive: true, force: true }).catch(() => {});
+        }
+      } catch (restoreErr) {
+        if (movedExisting) {
+          await fsp.rename(backupExistingDir, targetPath).catch(() => {});
+        }
+        await fsp.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+        throw restoreErr;
       }
-      await fsp.rename(stagingDir, targetPath);
       return {
         ok: true,
         targetPath,
@@ -1421,9 +1578,12 @@ async function rollbackSkill({ snapshotId, backupRoot, homedir }) {
 
 module.exports = {
   deleteSkill,
+  getAllAllowedSkillRoots,
   getDefaultSkillTargets,
   getStandardScanRoots,
   installOrUpdateSkill,
+  isInsideAllowedRoots,
+  isPathSameOrInsideAllowedRoots,
   listSkillBackups,
   parseQuickMeta,
   readSkillFile,

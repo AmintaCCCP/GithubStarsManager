@@ -833,4 +833,99 @@ describe('useAiSkillsWorkbench', () => {
     // 11 skills analyzed (s-0 skipped because up-to-date, and >10 limit lifted!)
     expect(mocks.analyzeSkillWithAi).toHaveBeenCalledTimes(11);
   });
+
+  it('respects explicit skills subset in analyzeBatchSkills and prevents aborted run from overwriting newer batch', async () => {
+    localStorage.clear();
+    mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
+    mocks.storeState.activeAIConfig = 'ai-1';
+
+    const localEntries = [0, 1, 2].map((idx) => ({
+      id: `local:b-${idx}`,
+      scope: 'claude' as const,
+      rootDir: '/Users/tester/.claude/skills',
+      filePath: `/Users/tester/.claude/skills/b-${idx}/SKILL.md`,
+      relativePath: `b-${idx}/SKILL.md`,
+      fileName: 'SKILL.md',
+      name: `Batch ${idx}`,
+      description: `Desc ${idx}`,
+      managed: false,
+      enabled: true,
+      content: `# Batch ${idx}`,
+      contentHash: `hash-b-${idx}`,
+      sizeBytes: 12,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }));
+    scanLocalMock.mockResolvedValue({ ok: true, skills: localEntries });
+
+    const firstDeferred = createDeferred<{
+      skillId: string;
+      description: string;
+      tags: string[];
+      language: string;
+      analyzedAt: string;
+      promptVersion: string;
+      contentHash: string;
+    }>();
+
+    mocks.analyzeSkillWithAi
+      .mockImplementationOnce(() => firstDeferred.promise)
+      .mockImplementation(async ({ skill }: { skill: UnifiedSkillItem }) => ({
+        skillId: skill.id,
+        description: `Done ${skill.name}`,
+        tags: ['OK'],
+        language: 'zh',
+        analyzedAt: '2026-01-02T00:00:00.000Z',
+        promptVersion: 'v2',
+        contentHash: `fp:${skill.id}:${skill.local?.content ?? ''}`,
+      }));
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.unifiedSkills).toHaveLength(3));
+
+    // Start first batch with only 1 skill subset, then cancel it
+    let firstBatchPromise!: Promise<void>;
+    act(() => {
+      firstBatchPromise = result.current.analyzeBatchSkills({
+        skills: [result.current.unifiedSkills[0]],
+      });
+    });
+    expect(result.current.batchAnalyzing).toBe(true);
+
+    act(() => {
+      result.current.cancelBatchAnalyze();
+    });
+    expect(result.current.batchAnalyzing).toBe(false);
+    expect(result.current.batchProgress?.interrupted).toBe(true);
+
+    // Dismiss cancelled banner
+    act(() => {
+      result.current.dismissBatchProgress();
+    });
+    expect(result.current.batchProgress).toBeNull();
+
+    // Start a second batch with a different subset while first deferred resolves late
+    let secondBatchPromise!: Promise<void>;
+    act(() => {
+      secondBatchPromise = result.current.analyzeBatchSkills({
+        skills: [result.current.unifiedSkills[1]],
+      });
+    });
+
+    await act(async () => {
+      firstDeferred.resolve({
+        skillId: 'local:b-0',
+        description: 'Late',
+        tags: [],
+        language: 'zh',
+        analyzedAt: '2026-01-02T00:00:00.000Z',
+        promptVersion: 'v2',
+        contentHash: 'fp:local:b-0:# Batch 0',
+      });
+      await Promise.all([firstBatchPromise, secondBatchPromise]);
+    });
+
+    // Second batch completed cleanly without being marked interrupted by first batch's finally
+    expect(result.current.batchAnalyzing).toBe(false);
+    expect(result.current.batchProgress).toBeNull();
+  });
 });

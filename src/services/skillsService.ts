@@ -25,16 +25,29 @@ const AI_ANALYSIS_STORAGE_KEY = 'gsm:ai-skills-analysis:v1';
 const REMOTE_SKILLS_STORAGE_KEY = 'gsm:ai-skills-remote-cache:v1';
 export const SKILL_AI_PROMPT_VERSION = 'v2';
 
+function buildRemoteSkillFingerprintBasis(skill: UnifiedSkillItem): string {
+  const remote = skill.remote;
+  if (!remote) return skill.name;
+  const fileEntries = [...(remote.files ?? [])]
+    .map((f) => `${f.path}:${f.sha ?? ''}`)
+    .sort()
+    .join('|');
+  return `${remote.commitSha ?? ''}:${fileEntries}`;
+}
+
 export function computeSkillContentFingerprint(
   skill: UnifiedSkillItem,
   contentOverride?: string,
 ): string {
-  const basis =
-    typeof contentOverride === 'string' && contentOverride.length > 0
-      ? contentOverride
-      : skill.local?.content ||
-        skill.local?.contentHash ||
-        `${skill.remote?.commitSha ?? ''}:${skill.description || skill.name}`;
+  const hasLocalContent = Boolean(skill.local?.content || skill.local?.contentHash);
+  let basis: string;
+  if (!hasLocalContent && skill.remote) {
+    basis = buildRemoteSkillFingerprintBasis(skill);
+  } else if (typeof contentOverride === 'string' && contentOverride.length > 0) {
+    basis = contentOverride;
+  } else {
+    basis = skill.local?.content || skill.local?.contentHash || skill.name;
+  }
   return computeGitBlobSha1(basis).slice(0, 16);
 }
 
@@ -153,6 +166,7 @@ export async function probeStarredRepositoriesForSkills(params: {
   githubToken: string;
   offset?: number;
   limit?: number;
+  replaceCache?: boolean;
   signal?: AbortSignal;
   onProgress?: (progress: { completed: number; total: number; repoFullName: string }) => void;
 }): Promise<RemoteDiscoveredSkill[]> {
@@ -225,7 +239,21 @@ export async function probeStarredRepositoriesForSkills(params: {
   if (params.signal?.aborted) {
     throw createAbortError();
   }
-  saveCachedRemoteSkills(discovered);
+  const isPaginated = (params.offset ?? 0) > 0 || typeof params.limit === 'number';
+  const shouldReplace = params.replaceCache ?? !isPaginated;
+  if (shouldReplace) {
+    saveCachedRemoteSkills(discovered);
+  } else {
+    const existing = loadCachedRemoteSkills();
+    const merged = new Map<string, RemoteDiscoveredSkill>();
+    for (const item of existing) {
+      merged.set(item.id, item);
+    }
+    for (const item of discovered) {
+      merged.set(item.id, item);
+    }
+    saveCachedRemoteSkills(Array.from(merged.values()));
+  }
   return discovered;
 }
 
@@ -419,7 +447,12 @@ export async function classifySkillsToScenariosWithAi(params: {
     system: prompt.system,
     user: prompt.user,
   });
-  return parseScenarioClassificationResponse(result.text || '', params.skills);
+  return parseScenarioClassificationResponse(
+    result.text || '',
+    params.skills,
+    undefined,
+    params.language,
+  );
 }
 
 export async function rerankSkillsByIntentWithAi(params: {

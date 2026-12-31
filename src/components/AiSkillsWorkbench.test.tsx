@@ -32,8 +32,14 @@ const mocks = vi.hoisted(() => ({
     probeProgress: null,
     analyzingSkillIds: new Set<string>(),
     batchAnalyzing: false,
-    batchProgress: null,
+    batchProgress: null as {
+      completed: number;
+      total: number;
+      failedIds: string[];
+      interrupted?: boolean;
+    } | null,
     cancelBatchAnalyze: vi.fn(),
+    dismissBatchProgress: vi.fn(),
     retryFailedBatchSkills: vi.fn(),
     activeAiConfig: null,
     language: 'zh',
@@ -163,12 +169,72 @@ describe('AiSkillsWorkbench (S3)', () => {
     expect(screen.getByTestId('ai-skills-tag-filter-panel')).toBeTruthy();
   });
 
-  it('renders context budget summary and generates scenario profiles on auto-classify', () => {
+  it('renders context budget summary and generates localized scenario profiles on auto-classify', () => {
     render(<AiSkillsWorkbench />);
 
     expect(screen.getByTestId('context-budget-summary')).toBeTruthy();
     fireEvent.click(screen.getByTestId('ai-skills-auto-classify-btn'));
-    expect(screen.getByText('PR & Security Review')).toBeTruthy();
-    expect(screen.getByText('Frontend & UI')).toBeTruthy();
+    expect(screen.getByText('代码审查与安全')).toBeTruthy();
+    expect(screen.getByText('前端与界面')).toBeTruthy();
+    expect(screen.getByTestId('scenario-toggle-scenario-review-security').textContent).toBe(
+      'aiSkills.toggle-on',
+    );
+  });
+
+  it('does not flip scenario enabled state or persist when IPC setSkillEnabled fails', async () => {
+    const originalElectronAPI = window.electronAPI;
+    const setSkillEnabledMock = vi.fn().mockResolvedValue({ ok: false, error: 'disk error' });
+    window.electronAPI = {
+      skills: {
+        setSkillEnabled: setSkillEnabledMock,
+      },
+    } as unknown as typeof window.electronAPI;
+
+    try {
+      render(<AiSkillsWorkbench />);
+      fireEvent.click(screen.getByTestId('ai-skills-auto-classify-btn'));
+
+      const toggleBtn = screen.getByTestId('scenario-toggle-scenario-review-security');
+      expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+
+      fireEvent.click(toggleBtn);
+      await vi.waitFor(() => expect(setSkillEnabledMock).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(mocks.wb.scanLocal).toHaveBeenCalled());
+
+      // State must remain true because IPC returned ok: false
+      expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+      const stored = JSON.parse(
+        localStorage.getItem('gsm:ai-skills-scenarios:v1') || '[]',
+      ) as Array<{
+        id: string;
+        enabled: boolean;
+      }>;
+      expect(stored.find((s) => s.id === 'scenario-review-security')?.enabled).toBe(true);
+    } finally {
+      window.electronAPI = originalElectronAPI;
+    }
+  });
+
+  it('renders cancelled batch status with dismiss action instead of partial failure', () => {
+    mocks.wb.batchAnalyzing = false;
+    mocks.wb.batchProgress = {
+      completed: 2,
+      total: 5,
+      failedIds: [],
+      interrupted: true,
+    };
+
+    try {
+      render(<AiSkillsWorkbench />);
+      const banner = screen.getByTestId('batch-analysis-status');
+      expect(banner.textContent).toContain('aiSkills.batch-cancelled');
+      expect(banner.textContent).not.toContain('aiSkills.batch-partial-failed');
+
+      const closeBtn = screen.getByLabelText('syncModeChoiceModal.close');
+      fireEvent.click(closeBtn);
+      expect(mocks.wb.dismissBatchProgress).toHaveBeenCalledTimes(1);
+    } finally {
+      mocks.wb.batchProgress = null;
+    }
   });
 });

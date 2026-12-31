@@ -141,6 +141,11 @@ describe('skillScenarios', () => {
 
     const heuristic = buildDefaultHeuristicScenarios(items);
     expect(heuristic.length).toBeGreaterThanOrEqual(2);
+    expect(heuristic.some((s) => s.name === 'Frontend & UI')).toBe(true);
+
+    const heuristicZh = buildDefaultHeuristicScenarios(items, undefined, 'zh');
+    expect(heuristicZh.some((s) => s.name === '前端与界面')).toBe(true);
+    expect(heuristicZh.some((s) => s.name === '代码审查与安全')).toBe(true);
 
     const aiParsed = parseScenarioClassificationResponse(
       JSON.stringify({

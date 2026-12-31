@@ -475,5 +475,14 @@ description: Helps ship releases safely
     expect(reconcileSkills([local], [makeRemote(v1Sha)])[0].status).toBe('synced');
     // Different blob SHA-1 => update_available
     expect(reconcileSkills([local], [makeRemote(v2Sha)])[0].status).toBe('update_available');
+
+    // Unmanaged local skill with frontmatter source_repo (no remote_sha) also uses SHA-1 comparison
+    const localWithSourceRepo: LocalDiscoveredSkill = {
+      ...local,
+      meta: { source_repo: 'acme/skills' },
+    };
+    expect(reconcileSkills([localWithSourceRepo], [makeRemote(v2Sha)])[0].status).toBe(
+      'update_available',
+    );
   });
 });

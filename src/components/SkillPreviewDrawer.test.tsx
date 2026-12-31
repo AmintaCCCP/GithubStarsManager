@@ -150,6 +150,49 @@ describe('SkillPreviewDrawer (S1)', () => {
       ),
     );
     expect(await screen.findByText(/echo ok/)).toBeTruthy();
+    // Loading indicator must clear after file content resolves (regression test for cache-dep deadlock)
+    expect(screen.queryByText('aiSkills.loading-preview')).toBeNull();
+
+    // Switching back to SKILL.md and then back to cached check.sh renders immediately without re-fetching
+    fireEvent.click(screen.getByText('SKILL.md'));
+    expect(await screen.findByTestId('markdown-preview')).toBeTruthy();
+    fireEvent.click(screen.getByText('check.sh'));
+    expect(await screen.findByText(/echo ok/)).toBeTruthy();
+    expect(screen.queryByText('aiSkills.loading-preview')).toBeNull();
+    expect(readSkillFileMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('strips leading YAML frontmatter in rendered Markdown preview while preserving raw source', async () => {
+    const contentWithFrontmatter = '---\nname: Demo\ndescription: Test\n---\n# Real Heading\nBody';
+    render(
+      <SkillPreviewDrawer
+        skill={makeLocalSkill(true)}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent={contentWithFrontmatter}
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    const rendered = await screen.findByTestId('markdown-preview');
+    expect(rendered.textContent).toContain('# Real Heading');
+    expect(rendered.textContent).not.toContain('name: Demo');
+
+    // Toggle raw source view -> shows full YAML frontmatter
+    fireEvent.click(screen.getByText('aiSkills.view-source'));
+    expect(await screen.findByText(/name: Demo/)).toBeTruthy();
   });
 
   it('toggles enable/disable and deletes with backup confirmation, dispatching local-changed event', async () => {
