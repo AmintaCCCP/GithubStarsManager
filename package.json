@@ -139,6 +139,7 @@
     "eslint-plugin-react-hooks": {
       "eslint": "$eslint"
     },
+    "js-yaml": "^4.3.3",
     "katex": "$katex",
     "minimatch": "^11.0.8",
     "parse5": "^8.1.1",
