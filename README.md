@@ -282,9 +282,9 @@ Stop starring projects and losing them. Everything from AI organization and sema
       <strong>Release Periodic Digest (Daily / Weekly AI &amp; Local Fallback)</strong> — Review scheduled Daily or Weekly release rollups highlighting CVE/GHSA advisories and breaking changes, jump straight to releases, regenerate or push to Webhooks, and fall back to local rules offline.
     </td>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/bookmarklet-wizard.png" width="100%" alt="Desktop Options card in General Settings showing the 4-button browser Bookmarklet wizard (Star Repo, Watch Release, Save Snippet, Batch Star), opt-in clipboard link detection toggle, and global quick-search hotkey" />
+      <img src="assets/readme/screenshots/bookmarklet-wizard.png" width="100%" alt="Desktop Options card in General Settings showing the 4-button browser Bookmarklet wizard (Quick Capture to Stars Manager, Watch Releases, Save Snippet, Locate Repo), opt-in clipboard link detection toggle, and global quick-search hotkey" />
       <br />
-      <strong>Browser Bookmarklet Wizard &amp; Clipboard Detection (Desktop)</strong> — Drag 4 pre-built Bookmarklets (<code>add-repo</code>, <code>watch-release</code>, <code>save-snippet</code>, <code>batch-star</code>) straight to your browser bar, and optionally enable window-focus clipboard link detection.
+      <strong>Browser Bookmarklet Wizard &amp; Clipboard Detection (Desktop)</strong> — Drag 4 pre-built Bookmarklets (<code>auto</code> Quick Capture, <code>watch-release</code>, <code>save-snippet</code>, <code>open-repo</code>) straight to your browser bar (<code>auto</code> smart-routes by page type to <code>add-repo</code>, <code>watch-release</code>, <code>save-snippet</code>, or <code>batch-star</code>), and optionally enable window-focus clipboard link detection.
     </td>
   </tr>
   <tr>

@@ -155,10 +155,10 @@ flowchart LR
 
 入口位置：**设置 → 常用设置 → 通用 → 桌面选项**。界面提供 **4 个预置浏览器书签脚本（Bookmarklet）**，可直接拖拽至浏览器书签栏或一键复制代码：
 
-1. **收藏当前仓库（`add-repo`）**：在任意 GitHub 仓库页面一键收藏入库。
-2. **订阅 Release（`watch-release`）**：静默加入 Release 监控追踪列表。
-3. **剪藏选中代码为片段（`save-snippet`）**：将网页中选中的代码或当前 Gist 页面发送至桌面端快速保存弹窗。
-4. **提取页面仓库批量 Star（`batch-star`）**：抓取当前文章页中的全部 GitHub 链接并唤起批量收藏预览。
+1. **一键速捕到 Stars Manager（`auto`）**：按当前页面类型智能自动分发——`gist.github.com` 路由至 `save-snippet`、GitHub `/releases` 页面路由至 `watch-release`、GitHub 仓库页路由至 `add-repo&star=true`、其他页面或选中文本路由至 `batch-star`。
+2. **订阅 Release（`watch-release`）**：将当前页面 URL 发送至 `watch-release`，静默加入 Release 监控追踪列表。
+3. **保存代码片段（`save-snippet`）**：在 `gist.github.com` 直接导入当前 Gist URL，在其他网页将选中文本（未选中时使用当前页面 URL）与页面标题发送至桌面端 `QuickSnippetSaveDialog`。
+4. **定位仓库（`open-repo`）**：将当前 GitHub 仓库 URL 发送至 `open-repo`，唤醒主窗口并直接定位打开对应仓库详情。
 
 ### 5.3 窗口聚焦剪贴板检测与多显示器窗口记忆
 

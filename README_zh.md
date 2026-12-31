@@ -185,9 +185,9 @@ https://github.com/user-attachments/assets/ad3493a0-948a-4de5-8de1-4e9afc46ec4d
       <sub>按每日或每周周期自动汇总近期发版变更并突出安全与破坏性更新，支持快捷跳转对应 Release、重新生成、推送至 Webhook，未配置 AI 时自动回退本地规则摘要。</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="assets/readme/screenshots/bookmarklet-wizard.png" alt="通用设置中的桌面选项卡片：提供 4 按钮浏览器书签向导（收藏仓库、订阅 Release、剪藏代码片段、提取页面批量 Star）、默认关闭的剪贴板链接检测开关与全局快捷搜索热键" width="100%" /><br />
+      <img src="assets/readme/screenshots/bookmarklet-wizard.png" alt="通用设置中的桌面选项卡片：提供 4 按钮浏览器书签向导（一键速捕到 Stars Manager、订阅 Release、保存代码片段、定位仓库）、默认关闭的剪贴板链接检测开关与全局快捷搜索热键" width="100%" /><br />
       <b>4 按钮浏览器书签向导与剪贴板检测（桌面端）</b><br />
-      <sub>将 4 个预置书签脚本（<code>add-repo</code>、<code>watch-release</code>、<code>save-snippet</code>、<code>batch-star</code>）直接拖拽至浏览器书签栏，并可按需开启窗口聚焦剪贴板链接检测。</sub>
+      <sub>将 4 个预置书签脚本（一键速捕 <code>auto</code>、订阅 Release <code>watch-release</code>、保存代码片段 <code>save-snippet</code>、定位仓库 <code>open-repo</code>）直接拖拽至浏览器书签栏（<code>auto</code> 按页面类型自动分发至 <code>add-repo</code> / <code>watch-release</code> / <code>save-snippet</code> / <code>batch-star</code>），并可按需开启窗口聚焦剪贴板链接检测。</sub>
     </td>
   </tr>
   <tr>
