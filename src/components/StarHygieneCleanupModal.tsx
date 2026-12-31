@@ -352,7 +352,7 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
                       </div>
                       {description ? (
                         <p
-                          className="mt-1 line-clamp-2 text-caption leading-relaxed text-secondary"
+                          className="mt-1 line-clamp-2 break-words text-caption leading-relaxed text-secondary"
                           title={description}
                           data-testid={`cleanup-modal-candidate-description-${candidate.repo.id}`}
                         >
@@ -1145,7 +1145,7 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                               </div>
                               {description ? (
                                 <p
-                                  className="mt-1 line-clamp-2 text-caption leading-relaxed text-secondary"
+                                  className="mt-1 line-clamp-2 break-words text-caption leading-relaxed text-secondary"
                                   title={description}
                                   data-testid={`hygiene-candidate-description-${candidate.repo.id}`}
                                 >

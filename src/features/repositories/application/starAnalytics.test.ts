@@ -167,11 +167,25 @@ describe('starAnalytics', () => {
       }),
     ).toBe('https://github.com/owner/unsafe-scheme');
 
+    // Encodes path segments in the fallback URL
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: '',
+        full_name: 'owner/repo name',
+      }),
+    ).toBe('https://github.com/owner/repo%20name');
+
     // Returns null when both html_url and full_name are unusable
     expect(
       resolveRepositoryGitHubUrl({
         html_url: '',
         full_name: 'invalid-name-without-slash',
+      }),
+    ).toBeNull();
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: '',
+        full_name: 'owner/..',
       }),
     ).toBeNull();
   });

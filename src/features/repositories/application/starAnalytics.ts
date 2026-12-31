@@ -5,6 +5,7 @@ import {
   type Repository,
 } from '../../../types';
 import { getAICategory, getDefaultCategory } from '../../../utils/categoryUtils';
+import { resolveRepositoryUrl } from '../../../utils/repositoryCardActions';
 
 export interface DistributionBucket {
   key: string;
@@ -69,28 +70,12 @@ export function isActiveStarredRepository(repo: Pick<Repository, 'star_status'>)
 /**
  * 解析仓库的 GitHub 页面地址：优先使用有效的 html_url（http/https），
  * 缺失或无效时回退到由 full_name 构造的标准 https://github.com/{full_name}。
+ * 复用 repositoryCardActions 中的安全解析逻辑（拒绝 `.`/`..` 路径段并编码各路径段）。
  */
 export function resolveRepositoryGitHubUrl(
   repo: Pick<Repository, 'html_url' | 'full_name'>,
 ): string | null {
-  const rawUrl = typeof repo.html_url === 'string' ? repo.html_url.trim() : '';
-  if (rawUrl) {
-    try {
-      const parsed = new URL(rawUrl);
-      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-        return rawUrl;
-      }
-    } catch {
-      // Fall back to full_name when html_url is malformed
-    }
-  }
-  const fullName =
-    typeof repo.full_name === 'string' ? repo.full_name.trim().replace(/^\/+|\/+$/g, '') : '';
-  const parts = fullName.split('/').filter(Boolean);
-  if (parts.length === 2) {
-    return `https://github.com/${parts[0]}/${parts[1]}`;
-  }
-  return null;
+  return resolveRepositoryUrl(repo) || null;
 }
 
 /**
