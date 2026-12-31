@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   collectAvailableSkillTags,
+  computeGitBlobSha1,
   computeSkillLineDiff,
   filterUnifiedSkills,
   groupRemoteSkillAssets,
@@ -415,5 +416,64 @@ description: Helps ship releases safely
     const diff = computeSkillLineDiff('line1\nold\nline3', 'line1\nnew\nline3');
     expect(diff.some((l) => l.type === 'remove' && l.text === 'old')).toBe(true);
     expect(diff.some((l) => l.type === 'add' && l.text === 'new')).toBe(true);
+  });
+
+  it('computes exact Git Blob SHA-1 matching git hash-object for ASCII and UTF-8 content', () => {
+    // git printf "hello world\n" | git hash-object --stdin => 3b18e512dba79e4c8300dd08aeb37f8e728b8dad
+    expect(computeGitBlobSha1('hello world\n')).toBe('3b18e512dba79e4c8300dd08aeb37f8e728b8dad');
+    // Multi-byte UTF-8 content produces stable 40-char lowercase hex SHA-1
+    const zhSha = computeGitBlobSha1('# 技能说明\n');
+    expect(zhSha).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it('detects update_available for unmanaged local skills via Git Blob SHA-1 comparison', () => {
+    const v1Content = '# Unmanaged Skill v1\n';
+    const v2Content = '# Unmanaged Skill v2\n';
+    const v1Sha = computeGitBlobSha1(v1Content);
+    const v2Sha = computeGitBlobSha1(v2Content);
+
+    const local: LocalDiscoveredSkill = {
+      id: 'local:unmanaged',
+      name: 'Unmanaged Skill',
+      slug: 'unmanaged-skill',
+      description: '',
+      rootId: 'claude',
+      rootLabel: 'Claude',
+      dirPath: '/tmp/unmanaged-skill',
+      entryFilePath: '/tmp/unmanaged-skill/SKILL.md',
+      entryFileName: 'SKILL.md',
+      contentHash: 'hash-v1',
+      content: v1Content,
+      isManaged: false,
+      files: ['SKILL.md'],
+      meta: null,
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+
+    const makeRemote = (entrySha: string): RemoteDiscoveredSkill => ({
+      id: 'remote:acme/skills:.claude/skills/unmanaged-skill',
+      name: 'Unmanaged Skill',
+      slug: 'unmanaged-skill',
+      description: '',
+      repoFullName: 'acme/skills',
+      repoHtmlUrl: 'https://github.com/acme/skills',
+      defaultBranch: 'main',
+      commitSha: 'commit-1',
+      kind: 'claude_skill',
+      rootPath: '.claude/skills/unmanaged-skill',
+      entryPath: '.claude/skills/unmanaged-skill/SKILL.md',
+      files: [
+        {
+          path: '.claude/skills/unmanaged-skill/SKILL.md',
+          relativePath: 'SKILL.md',
+          sha: entrySha,
+        },
+      ],
+    });
+
+    // Matching blob SHA-1 => synced
+    expect(reconcileSkills([local], [makeRemote(v1Sha)])[0].status).toBe('synced');
+    // Different blob SHA-1 => update_available
+    expect(reconcileSkills([local], [makeRemote(v2Sha)])[0].status).toBe('update_available');
   });
 });

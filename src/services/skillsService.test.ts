@@ -4,6 +4,7 @@ import type { RemoteDiscoveredSkill } from '../types/aiSkills';
 
 const mocks = vi.hoisted(() => ({
   createGitHubApiService: vi.fn(),
+  generateChatTextDetailed: vi.fn(),
   repositoryChatCache: {
     getTree: vi.fn(),
     putTree: vi.fn(),
@@ -22,11 +23,16 @@ vi.mock('./repositoryChatCache', () => ({
 
 vi.mock('./aiService', () => ({
   AIService: class {
-    generateChatTextDetailed = vi.fn();
+    generateChatTextDetailed = mocks.generateChatTextDetailed;
   },
 }));
 
-import { loadRemoteSkillFiles, probeStarredRepositoriesForSkills } from './skillsService';
+import {
+  analyzeSkillWithAi,
+  loadRemoteSkillFiles,
+  probeStarredRepositoriesForSkills,
+  SKILL_AI_PROMPT_VERSION,
+} from './skillsService';
 
 const REMOTE_SKILLS_CACHE_KEY = 'gsm:ai-skills-remote-cache:v1';
 
@@ -184,5 +190,54 @@ describe('skillsService', () => {
 
     expect(discovered).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem(REMOTE_SKILLS_CACHE_KEY) || '[]')).toHaveLength(1);
+  });
+
+  it('probes more than 40 repositories by default and supports offset/limit pagination', async () => {
+    getRepositoryTree.mockResolvedValue({ sha: 'tree-sha', entries: [] });
+    const repos = Array.from({ length: 45 }, (_, idx) => createRepository(`acme/repo-${idx}`));
+
+    await probeStarredRepositoriesForSkills({
+      repositories: repos,
+      githubToken: 'ghp_test_token',
+    });
+    expect(getRepositoryTree).toHaveBeenCalledTimes(45);
+
+    getRepositoryTree.mockClear();
+    await probeStarredRepositoriesForSkills({
+      repositories: repos,
+      githubToken: 'ghp_test_token',
+      offset: 10,
+      limit: 5,
+    });
+    expect(getRepositoryTree).toHaveBeenCalledTimes(5);
+  });
+
+  it('retries silently on 429 rate-limit errors and records contentHash and promptVersion', async () => {
+    mocks.generateChatTextDetailed.mockReset();
+    mocks.generateChatTextDetailed
+      .mockRejectedValueOnce(Object.assign(new Error('429 Too Many Requests'), { status: 429 }))
+      .mockResolvedValueOnce({
+        text: JSON.stringify({ description: '摘要', tags: ['Security', 'PR'] }),
+      });
+
+    const analysis = await analyzeSkillWithAi({
+      skill: {
+        id: 'skill-retry',
+        name: 'Retry Skill',
+        slug: 'retry-skill',
+        description: 'desc',
+        status: 'local_only',
+      },
+      content: '# Retry Skill content',
+      aiConfig: { id: 'ai-1' } as never,
+      language: 'zh',
+      baseDelayMs: 1,
+      maxRetries: 2,
+    });
+
+    expect(mocks.generateChatTextDetailed).toHaveBeenCalledTimes(2);
+    expect(analysis.description).toBe('摘要');
+    expect(analysis.promptVersion).toBe(SKILL_AI_PROMPT_VERSION);
+    expect(analysis.contentHash).toMatch(/^[0-9a-f]{16}$/);
   });
 });

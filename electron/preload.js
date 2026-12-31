@@ -195,6 +195,12 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       rollback: (snapshotId) => ipcRenderer.invoke('skills:rollback', snapshotId),
       listBackups: () => ipcRenderer.invoke('skills:listBackups'),
       openDir: (dirPath) => ipcRenderer.invoke('skills:openDir', dirPath),
+      readSkillTree: (skillDir) => ipcRenderer.invoke('skills:readTree', skillDir),
+      readSkillFile: (skillDir, relativePath) =>
+        ipcRenderer.invoke('skills:readFile', skillDir, relativePath),
+      setSkillEnabled: (targets, enabled) =>
+        ipcRenderer.invoke('skills:setEnabled', targets, enabled),
+      deleteSkill: (targets) => ipcRenderer.invoke('skills:delete', targets),
     },
     plugins: {
       list: () => ipcRenderer.invoke('plugins:list'),

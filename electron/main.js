@@ -175,11 +175,15 @@ const {
   scanInstalledApps,
 } = require('./localAppUpdater');
 const {
+  deleteSkill,
   getDefaultSkillTargets,
   installOrUpdateSkill,
   listSkillBackups,
+  readSkillFile,
+  readSkillTree,
   rollbackSkill,
   scanStandardSkillDirectories,
+  setSkillEnabled,
 } = require('./skillsManager');
 const { applyMcpSnapshotPatch } = require('./mcpSnapshotPatch');
 const { readLocaleBundle } = require('./localeBundles');
@@ -3617,14 +3621,96 @@ function getSkillBackupRoot() {
   return path.join(app.getPath('userData'), 'skill-backups');
 }
 
+function getSkillDisabledRoot() {
+  return path.join(app.getPath('userData'), 'skills-disabled');
+}
+
+function isSkillPathReadable(targetPath) {
+  if (typeof targetPath !== 'string' || !targetPath.trim()) return false;
+  if (isPathWithinHome(targetPath)) return true;
+  const resolved = path.resolve(targetPath);
+  const disabledRoot = path.resolve(getSkillDisabledRoot());
+  const rel = path.relative(disabledRoot, resolved);
+  return (
+    resolved === disabledRoot || (Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel))
+  );
+}
+
 handleTrustedIpc('skills:scanLocal', async (_e, options) => {
   try {
     const skills = await scanStandardSkillDirectories({
       workspaceRoots: Array.isArray(options?.workspaceRoots) ? options.workspaceRoots : [],
+      disabledRoot: getSkillDisabledRoot(),
     });
     return { ok: true, skills };
   } catch (err) {
     return { ok: false, skills: [], error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('skills:readTree', async (_e, skillDir) => {
+  try {
+    if (!isSkillPathReadable(skillDir)) {
+      return {
+        ok: false,
+        errorCode: 'UNSAFE_PATH',
+        error: 'Skill directory must be within home or skills quarantine directory',
+        nodes: [],
+      };
+    }
+    return await readSkillTree(skillDir);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err), nodes: [] };
+  }
+});
+
+handleTrustedIpc('skills:readFile', async (_e, skillDir, relativePath) => {
+  try {
+    if (!isSkillPathReadable(skillDir)) {
+      return {
+        ok: false,
+        errorCode: 'UNSAFE_PATH',
+        error: 'Skill directory must be within home or skills quarantine directory',
+      };
+    }
+    return await readSkillFile(skillDir, relativePath);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('skills:setEnabled', async (_e, targets, enabled) => {
+  try {
+    return await setSkillEnabled({
+      targets,
+      enabled: Boolean(enabled),
+      disabledRoot: getSkillDisabledRoot(),
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      results: [],
+      succeeded: 0,
+      failed: 0,
+    };
+  }
+});
+
+handleTrustedIpc('skills:delete', async (_e, targets) => {
+  try {
+    return await deleteSkill({
+      targets,
+      backupRoot: getSkillBackupRoot(),
+      disabledRoot: getSkillDisabledRoot(),
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      results: [],
+      snapshotIds: [],
+    };
   }
 });
 

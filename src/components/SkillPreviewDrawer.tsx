@@ -1,19 +1,29 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronRight,
+  Code2,
   Copy,
   Download,
   ExternalLink,
+  FileCode2,
+  FileText,
+  Folder,
   FolderOpen,
   GitCompare,
   LoaderCircle,
+  Power,
+  PowerOff,
   RotateCcw,
   Sparkles,
   Star,
+  Trash2,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import MarkdownRenderer from './MarkdownRenderer';
 import { useT } from '../i18n/useT';
 import { useDialog } from '../hooks/useDialog';
 import { computeSkillLineDiff } from '../features/skills/application/skillsEngine';
@@ -21,6 +31,7 @@ import type { SkillFileEntry, UnifiedSkillItem } from '../types/aiSkills';
 import type {
   ElectronSkillBackupEntry,
   ElectronSkillTargetDir,
+  ElectronSkillTreeNode,
 } from '../types/electron-desktop-extensions';
 
 interface SkillPreviewDrawerProps {
@@ -41,6 +52,90 @@ interface SkillPreviewDrawerProps {
   onRollback: (skill: UnifiedSkillItem, backupId?: string) => void;
   onOpenDir: (dirPath: string) => void;
   onQuickStar: (repoFullName: string) => void;
+  onSkillMutated?: () => void;
+}
+
+function buildTreeFromPreviewFiles(files: SkillFileEntry[]): ElectronSkillTreeNode[] {
+  interface MutableDir {
+    name: string;
+    relativePath: string;
+    dirs: Map<string, MutableDir>;
+    files: ElectronSkillTreeNode[];
+  }
+  const root: MutableDir = { name: '', relativePath: '', dirs: new Map(), files: [] };
+
+  for (const file of files) {
+    const cleanRel = (file.relativePath || file.path).replace(/\\/g, '/').replace(/^\/+/, '');
+    const parts = cleanRel.split('/').filter(Boolean);
+    if (parts.length === 0) continue;
+    let cursor = root;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      const seg = parts[i];
+      const nextRel = cursor.relativePath ? `${cursor.relativePath}/${seg}` : seg;
+      let child = cursor.dirs.get(seg);
+      if (!child) {
+        child = { name: seg, relativePath: nextRel, dirs: new Map(), files: [] };
+        cursor.dirs.set(seg, child);
+      }
+      cursor = child;
+    }
+    const fileName = parts[parts.length - 1];
+    const dotIdx = fileName.lastIndexOf('.');
+    cursor.files.push({
+      name: fileName,
+      relativePath: cleanRel,
+      type: 'file',
+      ext: dotIdx > 0 ? fileName.slice(dotIdx).toLowerCase() : undefined,
+      sizeBytes: file.size,
+    });
+  }
+
+  const toNodes = (dir: MutableDir, depth: number): ElectronSkillTreeNode[] => {
+    const dirNodes: ElectronSkillTreeNode[] = Array.from(dir.dirs.values())
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((d) => ({
+        name: d.name,
+        relativePath: d.relativePath,
+        type: 'dir' as const,
+        children: toNodes(d, depth + 1),
+      }));
+    const fileNodes = [...dir.files].sort((a, b) => {
+      if (depth === 0) {
+        const aEntry = a.name.toUpperCase() === 'SKILL.MD';
+        const bEntry = b.name.toUpperCase() === 'SKILL.MD';
+        if (aEntry !== bEntry) return aEntry ? -1 : 1;
+      }
+      return a.name.localeCompare(b.name);
+    });
+    return [...dirNodes, ...fileNodes];
+  };
+
+  return toNodes(root, 0);
+}
+
+function findFirstFilePath(nodes: ElectronSkillTreeNode[]): string | null {
+  for (const node of nodes) {
+    if (node.type === 'file') return node.relativePath;
+    if (node.children) {
+      const nested = findFirstFilePath(node.children);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
+function collectDirPaths(nodes: ElectronSkillTreeNode[], out = new Set<string>()): Set<string> {
+  for (const node of nodes) {
+    if (node.type === 'dir') {
+      out.add(node.relativePath);
+      if (node.children) collectDirPaths(node.children, out);
+    }
+  }
+  return out;
+}
+
+function isMarkdownFile(filePath: string): boolean {
+  return /\.(md|mdc|markdown)$/i.test(filePath);
 }
 
 export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
@@ -61,12 +156,26 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   onRollback,
   onOpenDir,
   onQuickStar,
+  onSkillMutated,
 }) => {
   const t = useT('app');
-  const { toast } = useDialog();
+  const { toast, confirm } = useDialog();
   const [activeTab, setActiveTab] = useState<'preview' | 'sync'>('preview');
-  const [selectedFileIndex, setSelectedFileIndex] = useState(0);
   const [targetRootId, setTargetRootId] = useState<string>('claude');
+
+  // S1: Directory tree & on-demand file reading state
+  const [localTreeNodes, setLocalTreeNodes] = useState<ElectronSkillTreeNode[] | null>(null);
+  const [loadingTree, setLoadingTree] = useState(false);
+  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(new Set());
+  const [selectedRelPath, setSelectedRelPath] = useState<string>('');
+  const [fileContentCache, setFileContentCache] = useState<Record<string, string>>({});
+  const [loadingFile, setLoadingFile] = useState(false);
+  const [fileReadError, setFileReadError] = useState<string | null>(null);
+  const [rawViewMode, setRawViewMode] = useState(false);
+
+  // S1: Quarantine toggle & safe delete loading states
+  const [togglingEnabled, setTogglingEnabled] = useState(false);
+  const [deletingSkill, setDeletingSkill] = useState(false);
 
   const availableRoots = useMemo<ElectronSkillTargetDir[]>(
     () =>
@@ -101,8 +210,13 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   const skillRef = useRef(skill);
   skillRef.current = skill;
 
+  // Reset state when switching skills
   useEffect(() => {
-    setSelectedFileIndex(0);
+    setLocalTreeNodes(null);
+    setSelectedRelPath('');
+    setFileContentCache({});
+    setFileReadError(null);
+    setRawViewMode(false);
     const currentSkill = skillRef.current;
     const currentRoots = availableRootsRef.current;
     const preferred =
@@ -116,23 +230,142 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
     setTargetRootId(currentRoots[0]?.id ?? 'claude');
   }, [skill?.id]);
 
+  // Load full local directory tree via Electron IPC when viewing a local skill
   useEffect(() => {
-    setSelectedFileIndex((index) => (index < previewFiles.length ? index : 0));
-  }, [previewFiles]);
+    const localDir = skill?.local?.dirPath;
+    if (!isDesktop || !localDir || !window.electronAPI?.skills?.readSkillTree) {
+      setLocalTreeNodes(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingTree(true);
+    void window.electronAPI.skills
+      .readSkillTree(localDir)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok && Array.isArray(res.nodes) && res.nodes.length > 0) {
+          setLocalTreeNodes(res.nodes);
+          setExpandedDirs(collectDirPaths(res.nodes));
+          const entryName = skill?.local?.entryFileName || '';
+          const defaultFile =
+            res.nodes.find((n) => n.type === 'file' && n.name === entryName)?.relativePath ??
+            findFirstFilePath(res.nodes) ??
+            '';
+          setSelectedRelPath(defaultFile);
+        } else {
+          setLocalTreeNodes(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLocalTreeNodes(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTree(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDesktop, skill?.id, skill?.local?.dirPath, skill?.local?.entryFileName]);
 
-  const activeFile = previewFiles[selectedFileIndex] ?? previewFiles[0];
-  const remoteEntryContent = activeFile?.content ?? '';
-  const displayedContent = remoteEntryContent || localEntryContent;
-  const isLocalEntryFile = Boolean(
-    activeFile &&
-    skill?.local?.entryFileName &&
-    activeFile.relativePath === skill.local.entryFileName,
+  const remoteTreeNodes = useMemo(() => buildTreeFromPreviewFiles(previewFiles), [previewFiles]);
+
+  const usingLocalTree = Boolean(localTreeNodes && localTreeNodes.length > 0);
+  const treeNodes = usingLocalTree ? localTreeNodes! : remoteTreeNodes;
+
+  // Ensure a default file is selected when remote tree loads
+  useEffect(() => {
+    if (usingLocalTree) return;
+    if (remoteTreeNodes.length > 0) {
+      setExpandedDirs(collectDirPaths(remoteTreeNodes));
+      setSelectedRelPath((prev) => {
+        if (prev && previewFiles.some((f) => f.relativePath === prev)) return prev;
+        return findFirstFilePath(remoteTreeNodes) ?? '';
+      });
+    }
+  }, [previewFiles, remoteTreeNodes, usingLocalTree]);
+
+  // On-demand file read via readSkillFile for local directory tree
+  useEffect(() => {
+    const localDir = skill?.local?.dirPath;
+    if (!usingLocalTree || !localDir || !selectedRelPath) return;
+    if (selectedRelPath === skill?.local?.entryFileName && localEntryContent) {
+      setFileReadError(null);
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(fileContentCache, selectedRelPath)) {
+      setFileReadError(null);
+      return;
+    }
+    if (!window.electronAPI?.skills?.readSkillFile) return;
+
+    let cancelled = false;
+    setLoadingFile(true);
+    setFileReadError(null);
+    void window.electronAPI.skills
+      .readSkillFile(localDir, selectedRelPath)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok && typeof res.content === 'string') {
+          setFileContentCache((prev) => ({ ...prev, [selectedRelPath]: res.content as string }));
+        } else {
+          setFileReadError(res.error || t('aiSkills.file-read-failed'));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFileReadError(t('aiSkills.file-read-failed'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingFile(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    fileContentCache,
+    localEntryContent,
+    selectedRelPath,
+    skill?.local?.dirPath,
+    skill?.local?.entryFileName,
+    t,
+    usingLocalTree,
+  ]);
+
+  const activePreviewFile = useMemo(
+    () => previewFiles.find((f) => f.relativePath === selectedRelPath) ?? previewFiles[0],
+    [previewFiles, selectedRelPath],
   );
 
+  const displayedContent = useMemo(() => {
+    if (usingLocalTree && selectedRelPath) {
+      if (Object.prototype.hasOwnProperty.call(fileContentCache, selectedRelPath)) {
+        return fileContentCache[selectedRelPath];
+      }
+      if (selectedRelPath === skill?.local?.entryFileName && localEntryContent) {
+        return localEntryContent;
+      }
+    }
+    return activePreviewFile?.content || localEntryContent || '';
+  }, [
+    activePreviewFile?.content,
+    fileContentCache,
+    localEntryContent,
+    selectedRelPath,
+    skill?.local?.entryFileName,
+    usingLocalTree,
+  ]);
+
+  const remoteEntryContent = useMemo(() => {
+    const entryFile =
+      previewFiles.find(
+        (f) => skill?.local?.entryFileName && f.relativePath === skill.local.entryFileName,
+      ) ?? previewFiles[0];
+    return entryFile?.content ?? '';
+  }, [previewFiles, skill?.local?.entryFileName]);
+
   const diffLines = useMemo(() => {
-    if (!skill?.remote || !skill?.local || !isLocalEntryFile) return [];
+    if (!skill?.remote || !skill?.local || !remoteEntryContent) return [];
     return computeSkillLineDiff(localEntryContent, remoteEntryContent);
-  }, [skill?.remote, skill?.local, isLocalEntryFile, localEntryContent, remoteEntryContent]);
+  }, [skill?.remote, skill?.local, localEntryContent, remoteEntryContent]);
 
   const handleCopy = async () => {
     if (!displayedContent) return;
@@ -144,25 +377,244 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
     }
   };
 
+  const notifyLocalChanged = useCallback(() => {
+    onSkillMutated?.();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('gsm:skills-local-changed'));
+    }
+  }, [onSkillMutated]);
+
+  const handleToggleEnabled = useCallback(async () => {
+    if (!skill?.local || !isDesktop || !window.electronAPI?.skills?.setSkillEnabled) return;
+    const nextEnabled = skill.local.enabled === false;
+    setTogglingEnabled(true);
+    try {
+      const res = await window.electronAPI.skills.setSkillEnabled(
+        {
+          dirPath: skill.local.dirPath,
+          filePath: skill.local.entryFilePath,
+          fileName: skill.local.entryFileName,
+          scope: skill.local.rootId,
+          relativePath: skill.local.files[0],
+          name: skill.name,
+          disabledId: skill.local.disabledId,
+        },
+        nextEnabled,
+      );
+      if (res.ok) {
+        toast(
+          nextEnabled ? t('aiSkills.enable-success') : t('aiSkills.disable-success'),
+          'success',
+        );
+        notifyLocalChanged();
+      } else {
+        toast(res.error || t('aiSkills.toggle-enabled-failed'), 'error');
+      }
+    } catch {
+      toast(t('aiSkills.toggle-enabled-failed'), 'error');
+    } finally {
+      setTogglingEnabled(false);
+    }
+  }, [isDesktop, notifyLocalChanged, skill, t, toast]);
+
+  const handleDeleteSkill = useCallback(async () => {
+    if (!skill?.local || !isDesktop || !window.electronAPI?.skills?.deleteSkill) return;
+    const confirmed = await confirm(
+      t('aiSkills.delete-confirm-title'),
+      t('aiSkills.delete-confirm-message', { name: skill.name }),
+      { type: 'danger', confirmText: t('aiSkills.delete-with-backup') },
+    );
+    if (!confirmed) return;
+    setDeletingSkill(true);
+    try {
+      const res = await window.electronAPI.skills.deleteSkill({
+        dirPath: skill.local.dirPath,
+        filePath: skill.local.entryFilePath,
+        fileName: skill.local.entryFileName,
+        scope: skill.local.rootId,
+        relativePath: skill.local.files[0],
+        sourceRepo: skill.sourceRepo,
+        disabledId: skill.local.disabledId,
+      });
+      if (res.ok) {
+        toast(t('aiSkills.delete-success'), 'success');
+        notifyLocalChanged();
+        onClose();
+      } else {
+        toast(res.error || t('aiSkills.delete-failed'), 'error');
+      }
+    } catch {
+      toast(t('aiSkills.delete-failed'), 'error');
+    } finally {
+      setDeletingSkill(false);
+    }
+  }, [confirm, isDesktop, notifyLocalChanged, onClose, skill, t, toast]);
+
+  const toggleDirExpanded = (relPath: string) => {
+    setExpandedDirs((prev) => {
+      const next = new Set(prev);
+      if (next.has(relPath)) {
+        next.delete(relPath);
+      } else {
+        next.add(relPath);
+      }
+      return next;
+    });
+  };
+
+  const renderTreeNodes = (nodes: ElectronSkillTreeNode[], depth = 0): React.ReactNode =>
+    nodes.map((node) => {
+      if (node.type === 'dir') {
+        const isExpanded = expandedDirs.has(node.relativePath);
+        return (
+          <div key={node.relativePath}>
+            <button
+              type="button"
+              onClick={() => toggleDirExpanded(node.relativePath)}
+              className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-caption text-secondary hover:bg-fill-hover"
+              style={{ paddingLeft: `${depth * 12 + 6}px` }}
+            >
+              {isExpanded ? (
+                <ChevronDown className="size-3 shrink-0 text-tertiary" />
+              ) : (
+                <ChevronRight className="size-3 shrink-0 text-tertiary" />
+              )}
+              {isExpanded ? (
+                <FolderOpen className="size-3.5 shrink-0 text-accent-text" />
+              ) : (
+                <Folder className="size-3.5 shrink-0 text-tertiary" />
+              )}
+              <span className="truncate font-mono">{node.name}</span>
+            </button>
+            {isExpanded && node.children && renderTreeNodes(node.children, depth + 1)}
+          </div>
+        );
+      }
+
+      const isSelected = selectedRelPath === node.relativePath;
+      const isMd = isMarkdownFile(node.name);
+      return (
+        <button
+          key={node.relativePath}
+          type="button"
+          onClick={() => setSelectedRelPath(node.relativePath)}
+          className={`flex w-full items-center justify-between gap-1 rounded px-1.5 py-1 text-left text-caption transition-colors ${
+            isSelected
+              ? 'bg-accent-solid/15 font-medium text-accent-text'
+              : 'text-foreground hover:bg-fill-hover'
+          }`}
+          style={{ paddingLeft: `${depth * 12 + 18}px` }}
+          title={node.relativePath}
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            {isMd ? (
+              <FileText className="size-3.5 shrink-0 text-tertiary" />
+            ) : (
+              <FileCode2 className="size-3.5 shrink-0 text-tertiary" />
+            )}
+            <span className="truncate font-mono">{node.name}</span>
+          </span>
+          {node.tooLarge && (
+            <span className="shrink-0 text-[10px] text-warning">{t('aiSkills.file-large')}</span>
+          )}
+        </button>
+      );
+    });
+
+  const isLocalEnabled = skill?.local ? skill.local.enabled !== false : true;
+  const canMutateLocal = Boolean(isDesktop && skill?.local && !skill.local.isReadOnly);
+  const currentFileIsMarkdown = isMarkdownFile(
+    selectedRelPath || skill?.local?.entryFileName || '',
+  );
+
   return (
     <Sheet open={Boolean(skill)} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
         closeLabel={t('syncModeChoiceModal.close')}
         aria-describedby={undefined}
-        className="flex w-[min(92vw,680px)] max-w-[680px] flex-col gap-0 p-0"
+        className="flex w-[min(94vw,880px)] max-w-[880px] flex-col gap-0 p-0"
       >
         {skill && (
           <>
             <SheetHeader className="border-b border-subtle px-5 py-4 pr-12">
-              <div className="flex items-center gap-2">
-                <SheetTitle className="truncate text-title-sm font-semibold text-foreground">
-                  {skill.name}
-                </SheetTitle>
-                <Badge variant="secondary" className="shrink-0 text-caption">
-                  {t(`aiSkills.status-${skill.status}`)}
-                </Badge>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <SheetTitle className="truncate text-title-sm font-semibold text-foreground">
+                    {skill.name}
+                  </SheetTitle>
+                  <Badge variant="secondary" className="shrink-0 text-caption">
+                    {t(`aiSkills.status-${skill.status}`)}
+                  </Badge>
+                  {skill.local && (
+                    <Badge
+                      variant={isLocalEnabled ? 'success' : 'secondary'}
+                      className="shrink-0 text-caption"
+                      data-testid="skill-enabled-badge"
+                    >
+                      {isLocalEnabled ? t('aiSkills.state-enabled') : t('aiSkills.state-disabled')}
+                    </Badge>
+                  )}
+                </div>
+
+                {/* S1 Header Quick Actions: Enable/Disable, Backup+Delete, Sync to Tools */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {canMutateLocal && (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={togglingEnabled}
+                        onClick={() => void handleToggleEnabled()}
+                        data-testid="skill-toggle-enabled-btn"
+                      >
+                        {togglingEnabled ? (
+                          <LoaderCircle className="size-3.5 animate-spin" />
+                        ) : isLocalEnabled ? (
+                          <PowerOff className="size-3.5 text-warning" />
+                        ) : (
+                          <Power className="size-3.5 text-success" />
+                        )}
+                        <span>
+                          {isLocalEnabled
+                            ? t('aiSkills.disable-skill')
+                            : t('aiSkills.enable-skill')}
+                        </span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="border-destructive/40 text-destructive hover:bg-destructive-tint/40"
+                        disabled={deletingSkill}
+                        title={t('aiSkills.delete-backup-hint')}
+                        onClick={() => void handleDeleteSkill()}
+                        data-testid="skill-delete-btn"
+                      >
+                        {deletingSkill ? (
+                          <LoaderCircle className="size-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="size-3.5" />
+                        )}
+                        <span>{t('aiSkills.delete-skill')}</span>
+                      </Button>
+                    </>
+                  )}
+                  {isDesktop && skill.remote && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      onClick={() => setActiveTab('sync')}
+                    >
+                      <Download className="size-3.5" />
+                      <span>{t('aiSkills.sync-to-tools')}</span>
+                    </Button>
+                  )}
+                </div>
               </div>
+
               {skill.sourceRepo && (
                 <div className="mt-1 flex items-center gap-2 text-caption text-tertiary">
                   <span className="font-mono">{skill.sourceRepo}</span>
@@ -233,9 +685,9 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
             </div>
 
             {/* Body */}
-            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
               {/* AI Summary & Tags */}
-              <div className="rounded-md border border-subtle bg-sunken/50 p-3 space-y-2">
+              <div className="shrink-0 space-y-2 rounded-md border border-subtle bg-sunken/50 p-3">
                 <p className="text-label-sm text-foreground">{skill.description}</p>
                 {skill.aiAnalysis?.tags && skill.aiAnalysis.tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
@@ -262,32 +714,93 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                 )}
               </div>
 
-              {loadingPreview ? (
+              {loadingPreview && !usingLocalTree ? (
                 <div className="flex items-center justify-center py-12 text-label-sm text-tertiary">
                   <LoaderCircle className="mr-2 size-4 animate-spin" />
                   <span>{t('aiSkills.loading-preview')}</span>
                 </div>
               ) : activeTab === 'preview' ? (
-                <div className="space-y-3">
-                  {previewFiles.length > 1 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {previewFiles.map((file, idx) => (
+                /* S1 Dual-Pane Layout: Left ~220px Collapsible Tree + Right Content Preview */
+                <div
+                  className="flex min-h-[380px] flex-1 overflow-hidden rounded-md border border-subtle bg-paper"
+                  data-testid="skill-dual-pane"
+                >
+                  <aside
+                    className="w-[220px] shrink-0 overflow-y-auto border-r border-subtle bg-sunken/30 p-2"
+                    data-testid="skill-directory-tree"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between px-1.5 text-[11px] font-medium text-tertiary">
+                      <span>{t('aiSkills.file-tree-title')}</span>
+                      {loadingTree && <LoaderCircle className="size-3 animate-spin" />}
+                    </div>
+                    {treeNodes.length > 0 ? (
+                      <div className="space-y-0.5">{renderTreeNodes(treeNodes)}</div>
+                    ) : (
+                      <div className="px-1.5 py-4 text-caption text-tertiary">
+                        {t('aiSkills.empty-preview')}
+                      </div>
+                    )}
+                  </aside>
+
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex items-center justify-between gap-2 border-b border-subtle bg-sunken/20 px-3 py-1.5">
+                      <span className="truncate font-mono text-caption text-secondary">
+                        {selectedRelPath || skill.local?.entryFileName || 'SKILL.md'}
+                      </span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {currentFileIsMarkdown && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-caption"
+                            onClick={() => setRawViewMode((v) => !v)}
+                          >
+                            <Code2 className="size-3" />
+                            <span>
+                              {rawViewMode
+                                ? t('aiSkills.view-rendered')
+                                : t('aiSkills.view-source')}
+                            </span>
+                          </Button>
+                        )}
                         <Button
-                          key={file.path}
                           type="button"
                           size="sm"
-                          variant={idx === selectedFileIndex ? 'secondary' : 'ghost'}
-                          className="h-7 font-mono text-caption"
-                          onClick={() => setSelectedFileIndex(idx)}
+                          variant="ghost"
+                          className="h-6 px-2 text-caption"
+                          disabled={!displayedContent}
+                          onClick={() => void handleCopy()}
                         >
-                          {file.relativePath}
+                          <Copy className="size-3" />
+                          <span>{t('aiSkills.copy')}</span>
                         </Button>
-                      ))}
+                      </div>
                     </div>
-                  )}
-                  <pre className="max-h-[460px] overflow-auto rounded-md border border-subtle bg-sunken p-3.5 font-mono text-caption leading-5 text-foreground whitespace-pre-wrap">
-                    {displayedContent || t('aiSkills.empty-preview')}
-                  </pre>
+
+                    <div className="min-h-0 flex-1 overflow-auto p-3.5">
+                      {loadingFile ? (
+                        <div className="flex items-center justify-center py-12 text-label-sm text-tertiary">
+                          <LoaderCircle className="mr-2 size-4 animate-spin" />
+                          <span>{t('aiSkills.loading-preview')}</span>
+                        </div>
+                      ) : fileReadError ? (
+                        <div className="rounded-md border border-warning/30 bg-warning-tint/40 p-3 text-caption text-warning">
+                          {fileReadError}
+                        </div>
+                      ) : !displayedContent ? (
+                        <div className="py-8 text-center text-caption text-tertiary">
+                          {t('aiSkills.empty-preview')}
+                        </div>
+                      ) : currentFileIsMarkdown && !rawViewMode ? (
+                        <MarkdownRenderer content={displayedContent} fontSize="small" />
+                      ) : (
+                        <pre className="font-mono text-caption leading-5 text-foreground whitespace-pre-wrap wrap-break-word">
+                          {displayedContent}
+                        </pre>
+                      )}
+                    </div>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -299,9 +812,9 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                         </div>
                         <div
                           className="truncate font-mono text-tertiary"
-                          title={skill.local.dirPath}
+                          title={skill.local.originalDir || skill.local.dirPath}
                         >
-                          {skill.local.dirPath}
+                          {skill.local.originalDir || skill.local.dirPath}
                         </div>
                       </div>
                       <Button

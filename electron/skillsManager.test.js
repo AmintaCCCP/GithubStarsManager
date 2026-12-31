@@ -6,11 +6,15 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
+  deleteSkill,
   getDefaultSkillTargets,
   installOrUpdateSkill,
   listSkillBackups,
+  readSkillFile,
+  readSkillTree,
   rollbackSkill,
   scanStandardSkillDirectories,
+  setSkillEnabled,
   sha256Text,
 } = require('./skillsManager');
 
@@ -245,5 +249,177 @@ test('legacy managed skills with only SOURCE-REPO remain readable without baseCo
     assert.equal(entry.contentHash, sha256Text(body.trimEnd()));
   } finally {
     fs.rmSync(homeDir, { recursive: true, force: true });
+  }
+});
+
+test('readSkillTree scans nested skill directories and skips ignored dirs, symlinks, and binaries', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-tree-'));
+  try {
+    const skillDir = path.join(tmpDir, 'my-skill');
+    fs.mkdirSync(path.join(skillDir, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(skillDir, 'references'), { recursive: true });
+    fs.mkdirSync(path.join(skillDir, 'node_modules', 'pkg'), { recursive: true });
+    fs.mkdirSync(path.join(skillDir, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(skillDir, 'dist'), { recursive: true });
+
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '# My Skill\n', 'utf8');
+    fs.writeFileSync(path.join(skillDir, 'scripts', 'run.sh'), '#!/bin/sh\necho hi\n', 'utf8');
+    fs.writeFileSync(path.join(skillDir, 'references', 'guide.md'), '# Guide\n', 'utf8');
+    fs.writeFileSync(path.join(skillDir, 'node_modules', 'pkg', 'index.js'), 'module.exports=1;');
+    fs.writeFileSync(path.join(skillDir, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+    fs.writeFileSync(path.join(skillDir, 'dist', 'bundle.js'), 'console.log(1);');
+    fs.writeFileSync(path.join(skillDir, 'icon.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]));
+    fs.writeFileSync(path.join(skillDir, 'big.txt'), 'a'.repeat(300 * 1024), 'utf8');
+
+    const outside = path.join(tmpDir, 'secret.txt');
+    fs.writeFileSync(outside, 'secret', 'utf8');
+    fs.symlinkSync(outside, path.join(skillDir, 'linked.txt'));
+
+    const tree = await readSkillTree(skillDir);
+    assert.equal(tree.ok, true);
+    const topNames = tree.nodes.map((n) => n.name);
+    assert.ok(topNames.includes('SKILL.md'));
+    assert.ok(topNames.includes('scripts'));
+    assert.ok(topNames.includes('references'));
+    assert.ok(!topNames.includes('node_modules'));
+    assert.ok(!topNames.includes('.git'));
+    assert.ok(!topNames.includes('dist'));
+    assert.ok(!topNames.includes('icon.png'));
+    assert.ok(!topNames.includes('linked.txt'));
+
+    const bigNode = tree.nodes.find((n) => n.name === 'big.txt');
+    assert.equal(bigNode?.tooLarge, true);
+
+    // readSkillFile reads valid nested files and rejects escapes/symlinks/large files
+    const scriptRes = await readSkillFile(skillDir, 'scripts/run.sh');
+    assert.equal(scriptRes.ok, true);
+    assert.match(scriptRes.content, /echo hi/);
+
+    const escapeRes = await readSkillFile(skillDir, '../secret.txt');
+    assert.equal(escapeRes.ok, false);
+    assert.equal(escapeRes.errorCode, 'UNSAFE_PATH');
+
+    const winEscapeRes = await readSkillFile(skillDir, '..\\secret.txt');
+    assert.equal(winEscapeRes.ok, false);
+    assert.equal(winEscapeRes.errorCode, 'UNSAFE_PATH');
+
+    const symRes = await readSkillFile(skillDir, 'linked.txt');
+    assert.equal(symRes.ok, false);
+    assert.equal(symRes.errorCode, 'SYMLINK_REJECTED');
+
+    const largeRes = await readSkillFile(skillDir, 'big.txt');
+    assert.equal(largeRes.ok, false);
+    assert.equal(largeRes.errorCode, 'FILE_TOO_LARGE');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('setSkillEnabled quarantines outside standardRoots and restores verbatim', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-quarantine-'));
+  try {
+    const homeDir = path.join(tmpDir, 'home');
+    const disabledRoot = path.join(tmpDir, 'userData', 'skills-disabled');
+    const skillDir = path.join(homeDir, '.claude', 'skills', 'code-review');
+    fs.mkdirSync(path.join(skillDir, 'scripts'), { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '# Code Review\n', 'utf8');
+    fs.writeFileSync(path.join(skillDir, 'scripts', 'check.sh'), 'echo check\n', 'utf8');
+
+    // Reject disabledRoot inside standardRoots
+    const badRoot = await setSkillEnabled({
+      targets: [{ dirPath: skillDir }],
+      enabled: false,
+      disabledRoot: path.join(homeDir, '.claude', 'skills', '.gsm-disabled'),
+      homedir: () => homeDir,
+    });
+    assert.equal(badRoot.ok, false);
+    assert.equal(badRoot.errorCode, 'UNSAFE_DISABLED_ROOT');
+
+    // Disable skill -> moved out of ~/.claude/skills into external disabledRoot
+    const disabledRes = await setSkillEnabled({
+      targets: [{ dirPath: skillDir, scope: 'claude' }],
+      enabled: false,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(disabledRes.ok, true);
+    assert.equal(disabledRes.succeeded, 1);
+    assert.equal(fs.existsSync(skillDir), false);
+
+    // Scanning without disabledRoot sees 0 active skills
+    const activeOnly = await scanStandardSkillDirectories({ homedir: () => homeDir });
+    assert.equal(activeOnly.length, 0);
+
+    // Scanning with disabledRoot returns the skill with enabled: false
+    const withDisabled = await scanStandardSkillDirectories({
+      homedir: () => homeDir,
+      disabledRoot,
+    });
+    assert.equal(withDisabled.length, 1);
+    assert.equal(withDisabled[0].enabled, false);
+    assert.ok(withDisabled[0].disabledId);
+    assert.equal(withDisabled[0].originalDir, skillDir);
+
+    // Re-enable restores original directory & nested files
+    const enabledRes = await setSkillEnabled({
+      targets: [{ disabledId: withDisabled[0].disabledId }],
+      enabled: true,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(enabledRes.ok, true);
+    assert.equal(fs.existsSync(path.join(skillDir, 'SKILL.md')), true);
+    assert.equal(fs.existsSync(path.join(skillDir, 'scripts', 'check.sh')), true);
+
+    const afterRestore = await scanStandardSkillDirectories({
+      homedir: () => homeDir,
+      disabledRoot,
+    });
+    assert.equal(afterRestore.length, 1);
+    assert.equal(afterRestore[0].enabled, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('deleteSkill creates directory backup snapshot and rollbackSkill restores full directory', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-delete-'));
+  try {
+    const homeDir = path.join(tmpDir, 'home');
+    const backupRoot = path.join(tmpDir, 'backups');
+    const disabledRoot = path.join(tmpDir, 'skills-disabled');
+    const skillDir = path.join(homeDir, '.claude', 'skills', 'deploy-helper');
+    fs.mkdirSync(path.join(skillDir, 'examples'), { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '# Deploy Helper\n', 'utf8');
+    fs.writeFileSync(path.join(skillDir, 'examples', 'demo.yaml'), 'env: prod\n', 'utf8');
+
+    const delRes = await deleteSkill({
+      targets: [{ dirPath: skillDir, relativePath: 'deploy-helper' }],
+      backupRoot,
+      disabledRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(delRes.ok, true);
+    assert.equal(delRes.snapshotIds.length, 1);
+    assert.equal(fs.existsSync(skillDir), false);
+
+    const backups = await listSkillBackups({ backupRoot });
+    assert.equal(backups.length, 1);
+    assert.equal(backups[0].type, 'directory');
+
+    const restoreRes = await rollbackSkill({
+      snapshotId: delRes.snapshotIds[0],
+      backupRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(restoreRes.ok, true);
+    assert.equal(restoreRes.type, 'directory');
+    assert.equal(fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8'), '# Deploy Helper\n');
+    assert.equal(
+      fs.readFileSync(path.join(skillDir, 'examples', 'demo.yaml'), 'utf8'),
+      'env: prod\n',
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

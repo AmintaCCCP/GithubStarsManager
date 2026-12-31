@@ -78,6 +78,121 @@ export function slugifySkillName(raw: string): string {
   );
 }
 
+function encodeUtf8Bytes(input: string): Uint8Array {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(input);
+  }
+  const bytes: number[] = [];
+  for (let i = 0; i < input.length; i += 1) {
+    let code = input.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < input.length) {
+      const next = input.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        code = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+        i += 1;
+      }
+    }
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code < 0x10000) {
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    } else {
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+function sha1Hex(bytes: Uint8Array): string {
+  const len = bytes.length;
+  const totalLen = Math.ceil((len + 9) / 64) * 64;
+  const padded = new Uint8Array(totalLen);
+  padded.set(bytes);
+  padded[len] = 0x80;
+
+  const bitLenHi = Math.floor((len * 8) / 0x100000000);
+  const bitLenLo = (len * 8) >>> 0;
+  const view = new DataView(padded.buffer);
+  view.setUint32(totalLen - 8, bitLenHi, false);
+  view.setUint32(totalLen - 4, bitLenLo, false);
+
+  let h0 = 0x67452301;
+  let h1 = 0xefcdab89;
+  let h2 = 0x98badcfe;
+  let h3 = 0x10325476;
+  let h4 = 0xc3d2e1f0;
+  const w = new Int32Array(80);
+
+  for (let offset = 0; offset < totalLen; offset += 64) {
+    for (let i = 0; i < 16; i += 1) {
+      w[i] = view.getInt32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 80; i += 1) {
+      const n = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+      w[i] = (n << 1) | (n >>> 31);
+    }
+
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+
+    for (let i = 0; i < 80; i += 1) {
+      let f: number;
+      let k: number;
+      if (i < 20) {
+        f = (b & c) | (~b & d);
+        k = 0x5a827999;
+      } else if (i < 40) {
+        f = b ^ c ^ d;
+        k = 0x6ed9eba1;
+      } else if (i < 60) {
+        f = (b & c) | (b & d) | (c & d);
+        k = 0x8f1bbcdc;
+      } else {
+        f = b ^ c ^ d;
+        k = 0xca62c1d6;
+      }
+      const temp = (((a << 5) | (a >>> 27)) + f + e + k + w[i]) | 0;
+      e = d;
+      d = c;
+      c = (b << 30) | (b >>> 2);
+      b = a;
+      a = temp;
+    }
+
+    h0 = (h0 + a) | 0;
+    h1 = (h1 + b) | 0;
+    h2 = (h2 + c) | 0;
+    h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0;
+  }
+
+  return [h0, h1, h2, h3, h4].map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
+/**
+ * Pure synchronous Git Blob SHA-1 computation:
+ * sha1("blob " + utf8ByteLength + "\0" + rawContent)
+ * Matches GitHub Git Trees API `entry.sha` with zero extra network calls.
+ */
+export function computeGitBlobSha1(content: string): string {
+  const payloadBytes = encodeUtf8Bytes(String(content ?? ''));
+  const headerBytes = encodeUtf8Bytes(`blob ${payloadBytes.length}\0`);
+  const combined = new Uint8Array(headerBytes.length + payloadBytes.length);
+  combined.set(headerBytes, 0);
+  combined.set(payloadBytes, headerBytes.length);
+  return sha1Hex(combined);
+}
+
 /**
  * Groups matched tree entries from a single repository into discrete RemoteDiscoveredSkill bundles.
  */
@@ -258,10 +373,25 @@ export function reconcileSkills(
       matchedRemoteIds.add(matchedRemote.id);
       const localModified =
         Boolean(local.meta?.content_hash) && local.meta?.content_hash !== local.contentHash;
-      const remoteUpdated =
+      let remoteUpdated =
         Boolean(local.meta?.remote_sha) &&
         Boolean(matchedRemote.commitSha) &&
         local.meta?.remote_sha !== matchedRemote.commitSha;
+
+      // For unmanaged local skills (no GSM:SOURCE-REPO / remote_sha metadata),
+      // compare local entry file Git Blob SHA-1 against remote entry blob SHA directly.
+      if (!local.meta && !remoteUpdated && typeof local.content === 'string') {
+        const remoteEntry =
+          matchedRemote.files.find((f) => f.path === matchedRemote.entryPath) ??
+          matchedRemote.files.find((f) => f.relativePath.toLowerCase() === 'skill.md') ??
+          matchedRemote.files[0];
+        if (remoteEntry?.sha) {
+          const localBlobSha = computeGitBlobSha1(local.content);
+          if (localBlobSha !== remoteEntry.sha.toLowerCase()) {
+            remoteUpdated = true;
+          }
+        }
+      }
 
       let status: SkillSyncStatus = 'synced';
       if (localModified) {

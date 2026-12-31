@@ -50,6 +50,9 @@ vi.mock('../../../services/skillsService', () => ({
   probeStarredRepositoriesForSkills: mocks.probeStarredRepositoriesForSkills,
   analyzeSkillWithAi: mocks.analyzeSkillWithAi,
   starSkillSourceRepo: mocks.starSkillSourceRepo,
+  SKILL_AI_PROMPT_VERSION: 'v2',
+  computeSkillContentFingerprint: (skill: { id: string; local?: { content?: string } }) =>
+    `fp:${skill.id}:${skill.local?.content ?? ''}`,
 }));
 
 import { useAiSkillsWorkbench } from './useAiSkillsWorkbench';
@@ -762,5 +765,72 @@ describe('useAiSkillsWorkbench', () => {
     expect(analysis).toBeNull();
     expect(mocks.analyzeSkillWithAi).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith('aiSkills.ai-analyze-failed', 'error');
+  });
+
+  it('refreshes local skills automatically when gsm:skills-local-changed is dispatched', async () => {
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+    const initialCalls = scanLocalMock.mock.calls.length;
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent('gsm:skills-local-changed'));
+    });
+
+    await waitFor(() => expect(scanLocalMock.mock.calls.length).toBeGreaterThan(initialCalls));
+  });
+
+  it('batch-analyzes more than 10 skills incrementally while skipping up-to-date entries', async () => {
+    localStorage.clear();
+    mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
+    mocks.storeState.activeAIConfig = 'ai-1';
+
+    const localEntries = Array.from({ length: 12 }, (_, idx) => ({
+      id: `local:s-${idx}`,
+      scope: 'claude' as const,
+      rootDir: '/Users/tester/.claude/skills',
+      filePath: `/Users/tester/.claude/skills/s-${idx}/SKILL.md`,
+      relativePath: `s-${idx}/SKILL.md`,
+      fileName: 'SKILL.md',
+      name: `Skill ${idx}`,
+      description: `Desc ${idx}`,
+      managed: false,
+      enabled: true,
+      content: `# Skill ${idx}`,
+      contentHash: `hash-${idx}`,
+      sizeBytes: 12,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    }));
+    scanLocalMock.mockResolvedValue({ ok: true, skills: localEntries });
+    // Mark s-0 as already analyzed with current promptVersion and contentHash
+    mocks.loadSkillAiAnalyses.mockReturnValue({
+      'local:s-0': {
+        skillId: 'local:s-0',
+        description: 'Already done',
+        tags: ['Cached'],
+        language: 'zh',
+        analyzedAt: '2026-01-01T00:00:00.000Z',
+        promptVersion: 'v2',
+        contentHash: 'fp:local:s-0:# Skill 0',
+      },
+    });
+    mocks.analyzeSkillWithAi.mockImplementation(async ({ skill }: { skill: UnifiedSkillItem }) => ({
+      skillId: skill.id,
+      description: `AI ${skill.name}`,
+      tags: ['AI'],
+      language: 'zh',
+      analyzedAt: '2026-01-02T00:00:00.000Z',
+      promptVersion: 'v2',
+      contentHash: `fp:${skill.id}:${skill.local?.content ?? ''}`,
+    }));
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.unifiedSkills).toHaveLength(12));
+
+    await act(async () => {
+      await result.current.analyzeBatchSkills();
+    });
+
+    // 11 skills analyzed (s-0 skipped because up-to-date, and >10 limit lifted!)
+    expect(mocks.analyzeSkillWithAi).toHaveBeenCalledTimes(11);
   });
 });
