@@ -5,13 +5,14 @@ import type {
   SkillFileEntry,
   UnifiedSkillItem,
 } from '../../../types/aiSkills';
+import type { ProbeSessionCheckpoint } from '../../../services/skillsService';
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   confirm: vi.fn().mockResolvedValue(true),
   loadCachedRemoteSkills: vi.fn(() => []),
   loadSkillAiAnalyses: vi.fn(() => ({})),
-  loadProbeSessionCheckpoint: vi.fn(() => null),
+  loadProbeSessionCheckpoint: vi.fn((): ProbeSessionCheckpoint | null => null),
   saveProbeSessionCheckpoint: vi.fn(),
   loadRemoteSkillFiles: vi.fn(),
   probeStarredRepositoriesForSkills: vi.fn(),
