@@ -664,7 +664,10 @@
     "command-view-archive": "查看归档",
     "section-adoption-status": "采用状态分布",
     "explore-active-forks": "探索活跃 Fork",
-    "find-similar-repos": "查找相似仓库"
+    "find-similar-repos": "查找相似仓库",
+    "view-on-github": "在 GitHub 上查看",
+    "view-on-github-repo": "在 GitHub 上查看 {{repo}}",
+    "no-description": "暂无描述"
   },
   "starGraph": {
     "loading": "正在加载星标关系图谱…",

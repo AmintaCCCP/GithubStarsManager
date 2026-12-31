@@ -664,7 +664,10 @@
     "command-view-archive": "Открыть архив",
     "section-adoption-status": "Распределение по статусам использования",
     "explore-active-forks": "Активные форки",
-    "find-similar-repos": "Похожие репозитории"
+    "find-similar-repos": "Похожие репозитории",
+    "view-on-github": "Открыть на GitHub",
+    "view-on-github-repo": "Открыть {{repo}} на GitHub",
+    "no-description": "Нет описания"
   },
   "starGraph": {
     "loading": "Загрузка графа связей…",

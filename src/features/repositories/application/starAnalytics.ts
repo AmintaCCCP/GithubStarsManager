@@ -67,6 +67,33 @@ export function isActiveStarredRepository(repo: Pick<Repository, 'star_status'>)
 }
 
 /**
+ * 解析仓库的 GitHub 页面地址：优先使用有效的 html_url（http/https），
+ * 缺失或无效时回退到由 full_name 构造的标准 https://github.com/{full_name}。
+ */
+export function resolveRepositoryGitHubUrl(
+  repo: Pick<Repository, 'html_url' | 'full_name'>,
+): string | null {
+  const rawUrl = typeof repo.html_url === 'string' ? repo.html_url.trim() : '';
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return rawUrl;
+      }
+    } catch {
+      // Fall back to full_name when html_url is malformed
+    }
+  }
+  const fullName =
+    typeof repo.full_name === 'string' ? repo.full_name.trim().replace(/^\/+|\/+$/g, '') : '';
+  const parts = fullName.split('/').filter(Boolean);
+  if (parts.length === 2) {
+    return `https://github.com/${parts[0]}/${parts[1]}`;
+  }
+  return null;
+}
+
+/**
  * 判断仓库是否包含值得墓碑保护的本地知识资产（笔记、别名、自定义标签、自定义描述或 AI 总结）。
  */
 export function hasLocalRepositoryAssets(repo: Repository): boolean {
