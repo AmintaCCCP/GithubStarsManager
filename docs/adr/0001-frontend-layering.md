@@ -87,13 +87,23 @@ placement rules close the gray zones that existed before they were written down:
   tier: the business-service import ban for `src/components/**` applies to them identically,
   in both ESLint and `check-boundaries.cjs`.
 - **Domain persistence modules** (IndexedDB/localStorage wrappers for one feature's data —
-  `repositoryChatStorage`, `discoveryAnalysisStorage`, `weeklyIssuesStorage`, `gistTagStorage`,
-  `releaseMonitorStorage`, `forkMonitorStorage`, `indexedDbStorage`) live in `src/services/*Storage.ts`. By the rule of thumb below they are
+  currently 16 modules under `src/services/*Storage.ts`: `batchStarHistoryStorage.ts`,
+  `discoveryAnalysisStorage.ts`, `forkMonitorStorage.ts`, `gistFolderStorage.ts`,
+  `gistTagStorage.ts`, `importBatchStorage.ts`, `indexedDbStorage.ts`,
+  `licenseHistoryStorage.ts`, `localSnippetStorage.ts`, `profileStorage.ts`,
+  `releaseMonitorStorage.ts`, `releaseSummaryCacheStorage.ts`, `repositoryChatStorage.ts`,
+  `telegramStorage.ts`, `weeklyIssuesStorage.ts`, `xTweetStorage.ts`) live in
+  `src/services/*Storage.ts` (alongside service-layer cache utilities such as
+  `repositoryHealthEnrichmentCache.ts`). By the rule of thumb below they are
   infrastructure (local persistence, no remote calls, no Store mutation), so any tier may
-  import them. Do not invent new top-level directories inside a feature beyond `hooks/`,
-  `components/`, `application/`, `__tests__/` without an ADR amendment. (History:
-  `repository-chat/repositories/` invented an undocumented "repositories" tier whose name also
-  collided with the `repositories` feature.)
+  import them. Pure application workflows that orchestrate cloud sync without directly
+  importing business services — such as `gistSyncSchema.ts` and `gistSyncService.ts` in
+  `src/features/settings/application/` — depend on an inverted client interface
+  (`GistSyncApiClient`) injected by hooks so the Application tier remains free of React,
+  Store, and `githubApi` imports. Do not invent new top-level directories inside a feature
+  beyond `hooks/`, `components/`, `application/`, `__tests__/` without an ADR amendment.
+  (History: `repository-chat/repositories/` invented an undocumented "repositories" tier
+  whose name also collided with the `repositories` feature.)
 
 ### Page view-model selectors
 

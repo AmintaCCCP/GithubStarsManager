@@ -156,6 +156,9 @@ export const SCENE_VARIANTS = [
   { spec: 'gists-new-gist', baseScene: 'gists' },
   { spec: 'releases-filter-modal', baseScene: 'releases' },
   { spec: 'releases-source-settings', baseScene: 'releases' },
+  { spec: 'releases-periodic-digest', baseScene: 'releases' },
+  { spec: 'releases-monitor-drawer', baseScene: 'releases' },
+  { spec: 'forks-branch-manage', baseScene: 'forks' },
   { spec: 'discovery-external-feeds-modal', baseScene: 'discovery' },
 ];
 
@@ -198,6 +201,8 @@ export const MODAL_COMPONENT_VARIANTS = {
   // FilterModal renders only in the releases view's filter manager.
   'FilterModal.tsx': 'releases-filter-modal',
   'ReleaseSourceSettingsModal.tsx': 'releases-source-settings',
+  'ReleasePeriodicDigestDrawer.tsx': 'releases-periodic-digest',
+  'ReleaseMonitorDrawer.tsx': 'releases-monitor-drawer',
   'ExternalDiscoveryFeedsModal.tsx': 'discovery-external-feeds-modal',
 };
 
@@ -218,6 +223,7 @@ export const COMPONENT_VARIANTS = {
   // The deploy-guide collapsible hosts the deployment Tabs.
   'VectorSearchSettings.tsx': 'settings-vector-search-deploy-guide',
   'RepositoryGraphView.tsx': 'repositories-graph',
+  'ForkCard.tsx': 'forks-branch-manage',
 };
 
 const SETTINGS_SCENE_NAMES = new Set(SETTINGS_TABS.map((t) => t.scene));
@@ -311,6 +317,7 @@ export function isIgnoredPath(filePath) {
  */
 const SETTINGS_COMPONENT_SCENES = {
   'GeneralPanel.tsx': 'settings-general',
+  'BookmarkletWizardCard.tsx': 'settings-general',
   'AppearancePanel.tsx': 'settings-appearance',
   'ThemeSettingsCard.tsx': 'settings-appearance',
   'RepositoryCardActionsSettings.tsx': 'settings-appearance',

@@ -437,21 +437,29 @@ args: {
 
 ## 限额汇总
 
-| 项目                                        | 上限                                                             |
-| ------------------------------------------- | ---------------------------------------------------------------- |
-| Manifest / 安装包                           | 256 KiB / 2000 文件 / 50 MiB（禁止符号链接）                     |
-| 单次仓库列表 / 快照上限                     | 1000 仓库/次；快照 10000 仓库 / 20000 Release（合计 64 MiB）     |
-| Action / Processor / Exporter 输出          | 1 MiB / 1 MiB / 单文件 5 MiB；多文件包 25000 文件 / 100 MiB      |
-| Storage 键 / 单值 / 插件总配额              | 128 字符 / 64 KiB / 1 MiB                                        |
-| 日志单条 / 文件                             | 4000 字符 / 1 MiB（轮转 `.log.1`）                               |
-| Worker 调用超时                             | 5 秒                                                             |
-| 页面资源 / 并发 / 频率                      | 单文件 20 MiB；8 并发 / 120 次每分钟                             |
-| 页面请求载荷                                | 1 MiB（`clipboard.writeImage` / `downloads.saveFile` 为 10 MiB） |
-| `network.request` 超时 / 正文               | 15 秒 / 4 MiB                                                    |
-| `ai.generate`（system / user / 输出）       | 2000 / 160000 / 65536 字符                                       |
-| `web.search`（query / limit / 超时 / 响应） | 200 字符 / 1–10 / 8 秒 / 256 KiB                                 |
-| 剪贴板文本 / 宿主下载资源                   | 200,000 字符 / 8 GiB                                             |
-| 市场插件源 / 单源目录探测                   | 最多 50 个源 / 每源 200 个子目录                                 |
+| 项目                                        | 上限                                                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Manifest / 安装包                           | 256 KiB / 2000 文件 / 50 MiB（禁止符号链接）                                                                                                           |
+| 单次仓库列表 / 快照上限                     | 1000 仓库/次；主进程硬上限 10000 仓库 / 20000 Release（合计 `64 MiB`，`MAX_SNAPSHOT_BYTES`）；渲染进程同步预算 `48 MiB`（`MAX_PLUGIN_SNAPSHOT_BYTES`） |
+| Action / Processor / Exporter 输出          | 1 MiB / 1 MiB / 单文件 5 MiB；多文件包 25000 文件 / 100 MiB                                                                                            |
+| Storage 键 / 单值 / 插件总配额              | 128 字符 / 64 KiB / 1 MiB                                                                                                                              |
+| 日志单条 / 文件                             | 4000 字符 / 1 MiB（轮转 `.log.1`）                                                                                                                     |
+| Worker 调用超时                             | 5 秒                                                                                                                                                   |
+| 页面资源 / 并发 / 频率                      | 单文件 20 MiB；8 并发 / 120 次每分钟                                                                                                                   |
+| 页面请求载荷                                | 1 MiB（`clipboard.writeImage` / `downloads.saveFile` 为 10 MiB）                                                                                       |
+| `network.request` 超时 / 正文               | 15 秒 / 4 MiB                                                                                                                                          |
+| `ai.generate`（system / user / 输出）       | 2000 / 160000 / 65536 字符                                                                                                                             |
+| `web.search`（query / limit / 超时 / 响应） | 200 字符 / 1–10 / 8 秒 / 256 KiB                                                                                                                       |
+| 剪贴板文本 / 宿主下载资源                   | 200,000 字符 / 8 GiB                                                                                                                                   |
+| 市场插件源 / 单源目录探测                   | 最多 50 个源 / 每源 200 个子目录                                                                                                                       |
+
+> **渲染进程快照预算与五阶段渐进裁剪（`src/plugins/pluginSnapshotTracker.ts`）**：除主进程 `64 MiB` 硬上限（`MAX_SNAPSHOT_BYTES`）外，渲染进程在推送插件快照前会先按 `MAX_PLUGIN_SNAPSHOT_BYTES = 48 MiB` 预算裁剪（预留 IPC 序列化余量），并将单条 Release 正文上限控制在 `MAX_RELEASE_BODY_LENGTH = 32 KiB`。若快照仍超预算，按以下 5 个阶段依次渐进裁剪直至满足上限：
+>
+> 1. 仅保留最新 `200` 条 Release 的正文，剥离更早 Release 的 `body`；
+> 2. 剥离全部 Release 的 `body`；
+> 3. 仅保留最新 `500` 条 Release 的 `assets`，剥离更早 Release 的资产列表；
+> 4. 剥离全部 Release 的 `assets`；
+> 5. 对最新 Release 条数执行二分缩减直至序列化字节数 ≤ `48 MiB`。
 
 ## 迁移提供者扩展接口（`MigrationProviderRegistry`）
 

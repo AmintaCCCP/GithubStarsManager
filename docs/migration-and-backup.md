@@ -1,6 +1,6 @@
-# WebDAV v2.0 原子备份与第三方无损迁移指南
+# 云端同步、WebDAV v2.0 原子备份与第三方无损迁移指南
 
-本文档面向使用 **GitHub Stars Manager**（PC 桌面端与自托管 Web 端）管理大量星标数据的用户，系统说明 **WebDAV v2.0 统一备份与双栏快照恢复**、**6 种第三方星标无损迁移导入与批次撤销**，以及 **CSV / Markdown 快捷导出** 的完整机制与操作路径。
+本文档面向使用 **GitHub Stars Manager**（PC 桌面端与自托管 Web 端）管理大量星标数据的用户，系统说明 **GitHub Secret Gist 零服务端多模块云同步**、**WebDAV v2.0 统一备份与双栏快照恢复**、**全量 JSON 导入导出（含本地代码片段与文件夹）**、**6 种第三方星标无损迁移导入与批次撤销**，以及 **CSV / Markdown 快捷导出** 的完整机制与操作路径。
 
 - 相关文档：[系统总览架构](./architecture.md) · [进阶工作流指南](./power-user-workflows.md) · [插件 v1 开发指南](./plugins/v1-development.md)
 
@@ -12,14 +12,21 @@
 
 ### 1.1 v2.0 备份结构与字段范围
 
-`src/features/settings/application/workspaceBackup.ts` 将工作台完整状态序列化为统一 `version: "2.0"` JSON 快照（同时保持顶层字段向后兼容旧版 `v1.x` 备份读取），覆盖以下 4 大类数据：
+`src/features/settings/application/workspaceBackup.ts` 将工作台完整状态序列化为统一 `version: "2.0"` JSON 快照（同时保持顶层字段向后兼容旧版 `v1.x` 备份读取），覆盖以下 5 大类数据：
 
-| 类别                   | 包含字段                                                                                                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **核心星标与分类数据** | `repositories`、`releases`、`customCategories`、`hiddenDefaultCategoryIds`、`defaultCategoryOverrides`、`categoryOrder`、`assetFilters`                                                                                         |
-| **订阅与筛选状态**     | `releaseSubscriptions`、`releaseSourceSettings`、`readReleases`、`subscriptionChannels`、`searchFilters`                                                                                                                        |
-| **服务与网络配置**     | `aiConfigs`、`activeAIConfig`、`aiCacheSettings`、`webdavConfigs`、`activeWebDAVConfig`、`proxyConfig`、`rpcDownloadConfig`、`routeMode`、`backendApiSecret`                                                                    |
-| **界面与工作台偏好**   | `themeMode`、`themePresetLight`、`themePresetDark`、`language`、`headerMenuConfig`、`pluginCustomIcons`、`isSidebarCollapsed`、`releaseViewMode`、`releaseSelectedFilters`、`releaseSearchQuery`、`releaseExpandedRepositories` |
+| 类别                     | 包含字段                                                                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **核心星标与分类数据**   | `repositories`、`releases`、`customCategories`、`hiddenDefaultCategoryIds`、`defaultCategoryOverrides`、`categoryOrder`、`assetFilters`                                                                                         |
+| **订阅与筛选状态**       | `releaseSubscriptions`、`releaseSourceSettings`、`readReleases`、`subscriptionChannels`、`searchFilters`                                                                                                                        |
+| **服务与网络配置**       | `aiConfigs`、`activeAIConfig`、`aiCacheSettings`、`webdavConfigs`、`activeWebDAVConfig`、`proxyConfig`、`rpcDownloadConfig`、`routeMode`、`backendApiSecret`                                                                    |
+| **界面与工作台偏好**     | `themeMode`、`themePresetLight`、`themePresetDark`、`language`、`headerMenuConfig`、`pluginCustomIcons`、`isSidebarCollapsed`、`releaseViewMode`、`releaseSelectedFilters`、`releaseSearchQuery`、`releaseExpandedRepositories` |
+| **本地代码片段与文件夹** | `localSnippets`、`gistFolders`、`snippetFolderMap`（完整保留离线代码片段内容、最多 6 级嵌套文件夹树及片段归属映射）                                                                                                             |
+
+> **全量 JSON 导入/导出模式说明**：本地全量 JSON 导出/导入除包含上述工作台与配置快照外，同步覆盖 `localSnippets`、`gistFolders` 与 `snippetFolderMap`：
+>
+> - **替换模式（Replace）**：以备份文件中的快照完整替换当前本地代码片段、文件夹树与映射关系；
+> - **合并模式（Merge）**：保留现有本地条目，仅增量合入备份中的新片段、文件夹与映射（避免误删本机新建内容）；
+> - **重置存储（Reset）**：清空当前 Profile 下的主存储分片与本地片段/文件夹独立 IndexedDB，恢复干净初始态。
 
 ### 1.2 密钥脱敏与旧版快照兼容
 
@@ -38,7 +45,56 @@
 
 ---
 
-## 2. 6 种第三方星标无损迁移向导
+## 2. GitHub Secret Gist 零服务端多模块云同步
+
+入口位置：**设置 → 常用设置 → 同步与备份 → 备份与导出 → GitHub Secret Gist 云端同步**（由 `src/features/settings/application/gistSyncSchema.ts` 与 `gistSyncService.ts` 驱动，无需自建服务器即可在多台 PC 浏览器或 Electron 桌面端之间同步核心知识资产）。
+
+### 2.1 1+3 多模块结构与自动瘦身
+
+同步数据写入你本人名下描述前缀为 **`[GitHub Stars Manager · Sync]`** 的私密 Gist（Schema 版本 **`1.0`**），按变更频率拆分为 **1 个清单 + 3 个业务模块**，并**主动排除可直接从 GitHub 重拉的大型缓存**（如全量仓库原始元数据与 Release 列表缓存）：
+
+| 模块文件                          | 同步内容                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| **`00-Manifest`**                 | Schema 版本（`1.0`）、账号标识、设备与时间戳、各模块 SHA-256 哈希与分片索引 |
+| **`01-Settings & Subscriptions`** | 工作台设置、自定义分类、本地自动规则、智能视图、Release/Fork 订阅与监控配置 |
+| **`02-Repo Annotations`**         | 仓库个人 Markdown 笔记、自定义别名、锁定分类、5 态采用状态等人工标注        |
+| **`03-AI Analysis`**              | 仓库 AI 摘要、AI 标签、平台标注等分析成果                                   |
+
+### 2.2 压缩、分片、可选端到端加密与安全护栏
+
+- **自动压缩与大分片**：单模块序列化体积超过 **`64 KB`** 时自动执行 `gzip` 压缩；超过 **`700 KB`** 时自动切分为多个有序分片文件，规避 GitHub Gist 单文件截断或体积限制。
+- **可选口令端到端加密（零落盘）**：支持配置仅驻留内存的同步口令（Passphrase），通过 **PBKDF2（210,000 次迭代）** 派生密钥并以 **AES-GCM** 加密模块载荷；口令绝不写入 IndexedDB 或本地磁盘。
+- **密钥脱敏保护**：默认遵循 `includeKeysInBackup` 开关——关闭时自动将 AI API Key、WebDAV 密码、代理密码等凭据脱敏为 `***` 占位符，恢复时保留本机已有真实凭据。
+- **严格归属与私密校验**：绑定或同步前强制校验目标 Gist 必须属于当前登录 GitHub 账号且为 **Secret（私密）Gist**，自动拒绝公开 Gist 或他人名下的 Gist。
+- **首次拉取锁（`requiresInitialPull`）与冲突保护**：在新设备绑定已有远端同步 Gist 时，自动启用 `requiresInitialPull` 保护锁，强制先拉取远端状态再允许推送，防止空工作台误覆盖云端数据；每次推送前按模块哈希比对跳过未变更模块，若检测到远端修订前进则弹出冲突提示；恢复预览提供 **`keepWebdavConfig`**（保留当前 WebDAV 配置）开关，单事务原子应用。
+
+```mermaid
+flowchart TB
+  Start["触发 Secret Gist 同步"] --> CheckOwner{"校验 Gist 归属与私密性<br/>本人账号 &amp;&amp; Secret Gist ?"}
+  CheckOwner -->|"否"| Reject["拒绝操作<br/>禁止写入公开或他人 Gist"]
+  CheckOwner -->|"是"| Action{"操作方向"}
+
+  Action -->|"推送（Push）"| LockCheck{"requiresInitialPull 锁已解除 ?"}
+  LockCheck -->|"否"| BlockPush["阻止推送<br/>提示先执行首次拉取"]
+  LockCheck -->|"是"| BuildMod["构建 1+3 模块载荷<br/>排除可重拉缓存 · 按 includeKeysInBackup 脱敏"]
+  BuildMod --> DiffHash{"模块哈希变化 &amp;&amp; 无远端冲突 ?"}
+  DiffHash -->|"无变化"| Skip["跳过未变更模块"]
+  DiffHash -->|"远端有更新"| Conflict["弹出冲突提示<br/>选择拉取合并或显式覆盖"]
+  DiffHash -->|"有变更"| Pack["&gt; 64 KB 自动 gzip 压缩<br/>&gt; 700 KB 自动分片"]
+  Pack --> Encrypt{"已设置内存口令 ?"}
+  Encrypt -->|"是"| AesEnc["PBKDF2 (210,000 次) + AES-GCM 加密"]
+  Encrypt -->|"否"| PatchGist["PATCH Secret Gist<br/>更新 00-Manifest 与变更模块"]
+  AesEnc --> PatchGist
+
+  Action -->|"拉取恢复（Pull）"| FetchGist["拉取 00-Manifest 与目标模块/分片"]
+  FetchGist --> Unpack["合并分片 · 可选 AES-GCM 解密 · 解压"]
+  Unpack --> Preview["原子恢复预览<br/>核对各模块统计 · 勾选 keepWebdavConfig"]
+  Preview --> Apply["单事务原子应用并解除 requiresInitialPull 锁"]
+```
+
+---
+
+## 3. 6 种第三方星标无损迁移向导
 
 入口位置：**设置 → 常用设置 → 同步与备份 → 备份与导出 → 第三方迁移导入**（`MigrationImportWizardModal`）。
 
@@ -70,7 +126,7 @@
 
 ---
 
-## 3. CSV 与 Markdown 快捷导出
+## 4. CSV 与 Markdown 快捷导出
 
 入口位置：**设置 → 常用设置 → 同步与备份 → 备份与导出**（由 `src/features/migration/builtinExporters.ts` 提供）：
 
