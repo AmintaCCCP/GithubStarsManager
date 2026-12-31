@@ -445,12 +445,13 @@ export async function probeStarredRepositoriesForSkills(params: {
 
   const probeIndex = params.forceFull ? {} : loadProbeIndex();
   const discoveredByRepo = new Map<string, RemoteDiscoveredSkill[]>();
-  const existingCached = checkpoint ? loadCachedRemoteSkills() : [];
+  const existingCached = loadCachedRemoteSkills();
   for (const item of existingCached) {
     const list = discoveredByRepo.get(item.repoFullName) ?? [];
     list.push(item);
     discoveredByRepo.set(item.repoFullName, list);
   }
+  const candidateRepoSet = new Set(candidates.map((r) => r.full_name));
 
   const pendingRepoSet = new Set(candidates.map((r) => r.full_name));
   const queue = [...candidates];
@@ -518,8 +519,8 @@ export async function probeStarredRepositoriesForSkills(params: {
             name: fmCheck.name || item.name,
             description: fmCheck.description || item.description,
           });
-        } else {
-          // Fallback when file endpoint is unavailable in minimal mocks
+        } else if (typeof api.getRepositoryFile !== 'function') {
+          // Fallback only when file endpoint is unavailable in minimal mocks
           validated.push(item);
         }
       } catch (err) {
@@ -711,7 +712,14 @@ export async function probeStarredRepositoriesForSkills(params: {
   saveProbeSessionCheckpoint(null);
   const shouldReplace = params.replaceCache ?? (!isPaginated && !checkpoint);
   if (shouldReplace) {
-    saveCachedRemoteSkills(discovered);
+    for (const repoFullName of Array.from(discoveredByRepo.keys())) {
+      if (!candidateRepoSet.has(repoFullName)) {
+        discoveredByRepo.delete(repoFullName);
+      }
+    }
+    const finalDiscovered = collectAllDiscovered();
+    saveCachedRemoteSkills(finalDiscovered);
+    return finalDiscovered;
   } else {
     const existing = loadCachedRemoteSkills();
     const merged = new Map<string, RemoteDiscoveredSkill>();

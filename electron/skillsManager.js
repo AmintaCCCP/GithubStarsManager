@@ -1975,30 +1975,86 @@ async function setAgentInjection({
     return { ok: false, errorCode: 'INVALID_AGENT', error: `Unknown agent target: ${agentId}` };
   }
 
+  const home = typeof homedir === 'function' ? homedir() : os.homedir();
   const allowedRoots = getAllAllowedSkillRoots({ homedir });
+  const isSafeAgentRoot = (rootDir) =>
+    isPathSameOrInsideAllowedRoots(rootDir, allowedRoots) &&
+    !hasSymlinkWithinRelativePath(home, rootDir);
   const agentsTarget = targets.find((t) => t.id === 'agents');
   const canonicalStoreDir = path.join(agentsTarget.dirPath, safeSlug);
+  const agentMatchRoots = [targetAgent.dirPath];
+  if (agentId === 'cursor') {
+    const cursorScanRoot = getStandardScanRoots({ homedir }).find(
+      (r) => r.scope === 'cursor',
+    )?.rootDir;
+    if (
+      cursorScanRoot &&
+      normalizeForPlatformCompare(cursorScanRoot) !==
+        normalizeForPlatformCompare(targetAgent.dirPath)
+    ) {
+      agentMatchRoots.push(cursorScanRoot);
+    }
+  }
 
   if (enabled) {
-    // If the skill is currently quarantined for this exact agent, re-enable it directly.
+    // If the skill is currently quarantined for this exact agent, verify manifest.json before re-enabling.
     if (disabledId && disabledRoot) {
-      const reEnable = await setSkillEnabled({
-        targets: { disabledId },
-        enabled: true,
-        disabledRoot,
-        homedir,
-      });
-      if (reEnable.ok && reEnable.succeeded > 0) {
-        const restoredPath = reEnable.results[0]?.targetPath || reEnable.results[0]?.dirPath;
-        if (restoredPath && isPathSameOrInside(targetAgent.dirPath, restoredPath)) {
-          return {
-            ok: true,
-            agentId,
-            enabled: true,
-            mode: 'copy',
-            targetPath: restoredPath,
-            canonicalPath: restoredPath,
-          };
+      let matchesCurrentAgent = false;
+      if (
+        typeof disabledId === 'string' &&
+        SNAPSHOT_ID_RE.test(disabledId) &&
+        !disabledId.includes('..')
+      ) {
+        try {
+          const resolvedDisabledRoot = path.resolve(disabledRoot);
+          const containerDir = path.resolve(resolvedDisabledRoot, disabledId);
+          if (
+            path.dirname(containerDir) === resolvedDisabledRoot &&
+            isPathStrictlyInside(resolvedDisabledRoot, containerDir)
+          ) {
+            const manifestPath = path.join(containerDir, 'manifest.json');
+            const manifestLstat = await fsp.lstat(manifestPath);
+            if (!manifestLstat.isSymbolicLink() && manifestLstat.isFile()) {
+              const manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8'));
+              const originalDir =
+                typeof manifest.originalDir === 'string' && manifest.originalDir.trim()
+                  ? path.resolve(manifest.originalDir)
+                  : '';
+              if (
+                originalDir &&
+                agentMatchRoots.some((root) => isPathSameOrInside(root, originalDir))
+              ) {
+                matchesCurrentAgent = true;
+              }
+            }
+          }
+        } catch {
+          matchesCurrentAgent = false;
+        }
+      }
+
+      if (matchesCurrentAgent) {
+        const reEnable = await setSkillEnabled({
+          targets: { disabledId },
+          enabled: true,
+          disabledRoot,
+          homedir,
+        });
+        if (reEnable.ok && reEnable.succeeded > 0) {
+          const restoredPath = reEnable.results[0]?.targetPath || reEnable.results[0]?.dirPath;
+          if (
+            restoredPath &&
+            agentMatchRoots.some((root) => isPathSameOrInside(root, restoredPath))
+          ) {
+            return {
+              ok: true,
+              agentId,
+              enabled: true,
+              mode: 'copy',
+              targetPath: restoredPath,
+              canonicalPath: restoredPath,
+            };
+          }
         }
       }
     }
@@ -2056,6 +2112,13 @@ async function setAgentInjection({
       };
     }
 
+    if (!isSafeAgentRoot(targetAgent.dirPath)) {
+      return {
+        ok: false,
+        errorCode: 'UNSAFE_PATH',
+        error: 'Injection target directory escapes allowed roots',
+      };
+    }
     await fsp.mkdir(targetAgent.dirPath, { recursive: true });
     const targetName = isSourceFile ? path.basename(resolvedSource) : safeSlug;
     const targetPath = path.join(targetAgent.dirPath, targetName);
@@ -2115,24 +2178,43 @@ async function setAgentInjection({
   }
 
   // Disabling injection for this specific agent
+  if (!isSafeAgentRoot(targetAgent.dirPath)) {
+    return {
+      ok: false,
+      errorCode: 'UNSAFE_PATH',
+      error: 'Agent target directory escapes allowed roots',
+    };
+  }
+
   const candidateTargets = [];
-  if (typeof sourceDirPath === 'string' && sourceDirPath.trim()) {
-    const p = path.resolve(sourceDirPath);
-    if (isPathStrictlyInside(targetAgent.dirPath, p)) {
-      candidateTargets.push(p);
+  const pushCandidateIfInside = (rawPath) => {
+    if (typeof rawPath !== 'string' || !rawPath.trim()) return;
+    const p = path.resolve(rawPath);
+    const matchedRoot = agentMatchRoots.find((root) => isPathStrictlyInside(root, p));
+    if (matchedRoot) {
+      candidateTargets.push({ candidate: p, rootDir: matchedRoot });
     }
-  }
-  if (typeof sourceFilePath === 'string' && sourceFilePath.trim()) {
-    const p = path.resolve(sourceFilePath);
-    if (isPathStrictlyInside(targetAgent.dirPath, p)) {
-      candidateTargets.push(p);
-    }
-  }
-  candidateTargets.push(path.join(targetAgent.dirPath, safeSlug));
+  };
+  pushCandidateIfInside(sourceDirPath);
+  pushCandidateIfInside(sourceFilePath);
+  candidateTargets.push({
+    candidate: path.join(targetAgent.dirPath, safeSlug),
+    rootDir: targetAgent.dirPath,
+  });
 
   let targetPath = null;
   let targetLstat = null;
-  for (const candidate of candidateTargets) {
+  for (const { candidate, rootDir } of candidateTargets) {
+    if (
+      !isSafeAgentRoot(rootDir) ||
+      hasSymlinkWithinRelativePath(rootDir, path.dirname(candidate))
+    ) {
+      return {
+        ok: false,
+        errorCode: 'UNSAFE_PATH',
+        error: 'Skill parent directory contains symlink or escapes allowed roots',
+      };
+    }
     try {
       const st = await fsp.lstat(candidate);
       targetPath = candidate;
@@ -2164,22 +2246,39 @@ async function setAgentInjection({
     };
   }
 
-  // Real directory or real file: check if any OTHER agent has an enabled real copy
+  // Non-symlink target must strictly reside inside allowed roots
+  if (!isInsideAllowedRoots(targetPath, allowedRoots)) {
+    return {
+      ok: false,
+      errorCode: 'UNSAFE_PATH',
+      error: 'Skill target escapes allowed roots',
+    };
+  }
+
+  // Real directory or real file: check if any OTHER agent has an enabled real copy or dependent symlink
   const targetReal = await fsp.realpath(targetPath).catch(() => targetPath);
+  const targetIsFile = targetLstat.isFile();
+  const targetEntryName = targetIsFile ? path.basename(targetPath) : safeSlug;
   let hasOtherRealCopy = false;
+  const dependentSymlinks = [];
+
   for (const other of targets) {
     if (other.id === agentId) continue;
-    const otherCandidate = path.join(
-      other.dirPath,
-      targetLstat.isFile() ? path.basename(targetPath) : safeSlug,
-    );
+    const otherCandidate = path.join(other.dirPath, targetEntryName);
     try {
       const otherLstat = await fsp.lstat(otherCandidate);
-      if (!otherLstat.isSymbolicLink()) {
+      if (otherLstat.isSymbolicLink()) {
+        const otherReal = await fsp.realpath(otherCandidate).catch(() => null);
+        if (
+          otherReal &&
+          normalizeForPlatformCompare(otherReal) === normalizeForPlatformCompare(targetReal)
+        ) {
+          dependentSymlinks.push({ agent: other, linkPath: otherCandidate });
+        }
+      } else {
         const otherReal = await fsp.realpath(otherCandidate).catch(() => otherCandidate);
         if (normalizeForPlatformCompare(otherReal) !== normalizeForPlatformCompare(targetReal)) {
           hasOtherRealCopy = true;
-          break;
         }
       }
     } catch {
@@ -2187,8 +2286,102 @@ async function setAgentInjection({
     }
   }
 
+  const repointSymlink = async (linkPath, newTargetReal) => {
+    await fsp.unlink(linkPath);
+    const symlinkType = targetIsFile ? 'file' : process.platform === 'win32' ? 'junction' : 'dir';
+    try {
+      if (forceCopyFallback) {
+        throw Object.assign(new Error('Forced copy fallback'), { code: 'EPERM' });
+      }
+      await fsp.symlink(newTargetReal, linkPath, symlinkType);
+    } catch (err) {
+      const code = err && err.code;
+      if (code === 'EPERM' || code === 'EACCES' || code === 'ENOSYS' || forceCopyFallback) {
+        if (targetIsFile) {
+          await fsp.copyFile(newTargetReal, linkPath, fs.constants.COPYFILE_EXCL);
+        } else {
+          await copyDirSafe(newTargetReal, linkPath);
+        }
+      } else {
+        throw err;
+      }
+    }
+  };
+
+  if (dependentSymlinks.length > 0) {
+    let newCanonicalReal;
+    let remainingDependents = dependentSymlinks;
+
+    if (agentId === 'agents') {
+      // Disabling canonical store while other agents symlink to it: promote first dependent agent to real copy
+      const promoted = dependentSymlinks[0];
+      if (
+        !isSafeAgentRoot(promoted.agent.dirPath) ||
+        hasSymlinkWithinRelativePath(promoted.agent.dirPath, path.dirname(promoted.linkPath))
+      ) {
+        return {
+          ok: false,
+          errorCode: 'UNSAFE_PATH',
+          error: 'Dependent agent target escapes allowed roots',
+        };
+      }
+      await fsp.unlink(promoted.linkPath);
+      await movePathAtomic(targetPath, promoted.linkPath, !targetIsFile);
+      newCanonicalReal = await fsp.realpath(promoted.linkPath);
+      remainingDependents = dependentSymlinks.slice(1);
+    } else {
+      // Migrate targetReal to canonicalStoreDir (~/.agents/skills/<slug>) before removing targetPath
+      if (!isSafeAgentRoot(agentsTarget.dirPath)) {
+        return {
+          ok: false,
+          errorCode: 'UNSAFE_PATH',
+          error: 'Canonical store directory escapes allowed roots',
+        };
+      }
+      await fsp.mkdir(agentsTarget.dirPath, { recursive: true });
+      const canonicalDest = targetIsFile
+        ? path.join(agentsTarget.dirPath, targetEntryName)
+        : canonicalStoreDir;
+      const canonicalDepIdx = dependentSymlinks.findIndex(
+        (d) =>
+          normalizeForPlatformCompare(d.linkPath) === normalizeForPlatformCompare(canonicalDest),
+      );
+      if (canonicalDepIdx >= 0) {
+        await fsp.unlink(canonicalDest);
+        remainingDependents = dependentSymlinks.filter((_, idx) => idx !== canonicalDepIdx);
+      }
+
+      if (await pathExistsLstat(canonicalDest)) {
+        // Canonical store already has an independent real copy
+        newCanonicalReal = await fsp.realpath(canonicalDest);
+        await fsp.rm(targetPath, { recursive: targetLstat.isDirectory(), force: true });
+      } else {
+        await movePathAtomic(targetPath, canonicalDest, !targetIsFile);
+        newCanonicalReal = await fsp.realpath(canonicalDest);
+      }
+    }
+
+    for (const dep of remainingDependents) {
+      if (
+        !isSafeAgentRoot(dep.agent.dirPath) ||
+        hasSymlinkWithinRelativePath(dep.agent.dirPath, path.dirname(dep.linkPath))
+      ) {
+        continue;
+      }
+      await repointSymlink(dep.linkPath, newCanonicalReal);
+    }
+
+    return {
+      ok: true,
+      agentId,
+      enabled: false,
+      mode: 'removed',
+      targetPath,
+      canonicalPath: newCanonicalReal,
+    };
+  }
+
   if (hasOtherRealCopy) {
-    // Also check if any other agent symlinks point to this targetReal; if so, migrate targetReal to canonicalStore first
     await fsp.rm(targetPath, { recursive: targetLstat.isDirectory(), force: true });
     return {
       ok: true,

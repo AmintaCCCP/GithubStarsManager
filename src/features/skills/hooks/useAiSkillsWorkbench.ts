@@ -246,6 +246,7 @@ export function useAiSkillsWorkbench() {
   const [localEntryContent, setLocalEntryContent] = useState<string>('');
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [backups, setBackups] = useState<ElectronSkillBackupEntry[]>([]);
+  const [scenariosCleanupSeq, setScenariosCleanupSeq] = useState(0);
 
   const probeAbortRef = useRef<AbortController | null>(null);
   const probePausedRef = useRef(false);
@@ -269,6 +270,9 @@ export function useAiSkillsWorkbench() {
     if (res.ran && res.summary.totalCleaned > 0) {
       setRemoteSkills(res.cleanedRemoteSkills);
       setAiAnalyses(res.cleanedAiAnalyses);
+      if (res.summary.removedScenarioRefs > 0 || res.summary.removedDuplicateScenarios > 0) {
+        setScenariosCleanupSeq((seq) => seq + 1);
+      }
       toast(
         t('aiSkills.auto-cleanup-toast', {
           count: res.summary.totalCleaned,
@@ -476,8 +480,9 @@ export function useAiSkillsWorkbench() {
   }, [probingRemote]);
 
   const resumeProbe = useCallback(() => {
+    if (probingRemote) return;
     void probeRemote({ resume: true });
-  }, [probeRemote]);
+  }, [probeRemote, probingRemote]);
 
   const stopProbe = useCallback(() => {
     if (probingRemote) {
@@ -495,6 +500,9 @@ export function useAiSkillsWorkbench() {
     const res = runDeepSkillsCacheCleanup();
     setRemoteSkills(res.cleanedRemoteSkills);
     setAiAnalyses(res.cleanedAiAnalyses);
+    if (res.summary.removedScenarioRefs > 0 || res.summary.removedDuplicateScenarios > 0) {
+      setScenariosCleanupSeq((seq) => seq + 1);
+    }
     setProbeStatus('idle');
     setProbeProgress(null);
     toast(
@@ -957,10 +965,11 @@ export function useAiSkillsWorkbench() {
       if (!isDesktop || !window.electronAPI?.skills || !skill.remote) return false;
       setSyncingSkillId(skill.id);
       try {
-        let files =
-          previewFilesSkillIdRef.current === skill.id && previewFiles.length > 0
-            ? previewFiles
-            : [];
+        const canReusePreviewFiles =
+          previewFilesSkillIdRef.current === skill.id &&
+          previewFiles.length > 0 &&
+          previewFiles.every((f) => typeof f.content === 'string');
+        let files = canReusePreviewFiles ? previewFiles : [];
         if (files.length === 0 && githubToken) {
           files = await loadRemoteSkillFiles({ skill: skill.remote, githubToken });
         }
@@ -1163,6 +1172,10 @@ export function useAiSkillsWorkbench() {
       setBatchOperating(true);
       try {
         const res = await window.electronAPI.skills.setSkillEnabled(targets, enabled);
+        if (!res.ok && (!res.results || res.results.length === 0)) {
+          toast(res.error || t('aiSkills.toggle-enabled-failed'), 'error');
+          return;
+        }
         const succeeded = res.succeeded ?? res.results?.filter((r) => r.ok).length ?? 0;
         const failed = res.failed ?? res.results?.filter((r) => !r.ok).length ?? 0;
         toast(
@@ -1184,7 +1197,11 @@ export function useAiSkillsWorkbench() {
 
   const batchUpdateLocalSkills = useCallback(
     async (skills: UnifiedSkillItem[]) => {
-      if (!isDesktop || !window.electronAPI?.skills || !githubToken) return;
+      if (!isDesktop || !window.electronAPI?.skills) return;
+      if (!githubToken) {
+        toast(t('aiSkills.github-token-required'), 'error');
+        return;
+      }
       setBatchOperating(true);
       let updated = 0;
       let skipped = 0;
@@ -1199,9 +1216,14 @@ export function useAiSkillsWorkbench() {
           }
         }
         for (const skill of skills) {
+          const writableInstances =
+            skill.localInstances && skill.localInstances.length > 0
+              ? skill.localInstances.filter((inst) => !inst.isReadOnly && !inst.isSymlink)
+              : skill.local && !skill.local.isReadOnly && !skill.local.isSymlink
+                ? [skill.local]
+                : [];
           if (
-            !skill.local ||
-            skill.local.isReadOnly ||
+            writableInstances.length === 0 ||
             !skill.remote ||
             skill.status !== 'update_available'
           ) {
@@ -1210,36 +1232,49 @@ export function useAiSkillsWorkbench() {
           }
           try {
             const files = await loadRemoteSkillFiles({ skill: skill.remote, githubToken });
-            const targetRoot =
-              availableRoots.find((r) => r.id === skill.local!.rootId) ?? availableRoots[0];
-            if (!targetRoot?.dirPath || files.length === 0) {
+            const targetDirs = Array.from(
+              new Set(
+                writableInstances
+                  .map(
+                    (inst) =>
+                      availableRoots.find((r) => r.id === inst.rootId)?.dirPath ??
+                      inst.rootDir ??
+                      availableRoots[0]?.dirPath,
+                  )
+                  .filter((dir): dir is string => Boolean(dir)),
+              ),
+            );
+            if (targetDirs.length === 0 || files.length === 0) {
               failed += 1;
               continue;
             }
             let skillOk = true;
-            for (const file of files) {
-              if (typeof file.content !== 'string') {
-                skillOk = false;
-                break;
+            for (const targetDir of targetDirs) {
+              for (const file of files) {
+                if (typeof file.content !== 'string') {
+                  skillOk = false;
+                  break;
+                }
+                const cleanRel = file.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+                const slugPrefix = `${skill.slug}/`;
+                const relativePath = cleanRel.startsWith(slugPrefix)
+                  ? cleanRel
+                  : `${skill.slug}/${cleanRel}`;
+                const res = await window.electronAPI.skills.installOrUpdate({
+                  targetDir,
+                  relativePath,
+                  content: file.content,
+                  sourceRepo: skill.remote.repoFullName,
+                  sourcePath: skill.remote.rootPath,
+                  remoteSha: skill.remote.commitSha,
+                  forceOverwrite: true,
+                });
+                if (!res.ok) {
+                  skillOk = false;
+                  break;
+                }
               }
-              const cleanRel = file.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
-              const slugPrefix = `${skill.slug}/`;
-              const relativePath = cleanRel.startsWith(slugPrefix)
-                ? cleanRel
-                : `${skill.slug}/${cleanRel}`;
-              const res = await window.electronAPI.skills.installOrUpdate({
-                targetDir: targetRoot.dirPath,
-                relativePath,
-                content: file.content,
-                sourceRepo: skill.remote.repoFullName,
-                sourcePath: skill.remote.rootPath,
-                remoteSha: skill.remote.commitSha,
-                forceOverwrite: true,
-              });
-              if (!res.ok) {
-                skillOk = false;
-                break;
-              }
+              if (!skillOk) break;
             }
             if (skillOk) updated += 1;
             else failed += 1;
@@ -1282,6 +1317,10 @@ export function useAiSkillsWorkbench() {
       setBatchOperating(true);
       try {
         const res = await window.electronAPI.skills.deleteSkill(targets);
+        if (!res.ok && (!res.results || res.results.length === 0)) {
+          toast(res.error || t('aiSkills.delete-failed'), 'error');
+          return false;
+        }
         const succeeded = res.results?.filter((r) => r.ok).length ?? 0;
         const failedResults = res.results?.filter((r) => !r.ok) ?? [];
         if (failedResults.length > 0) {
@@ -1330,7 +1369,7 @@ export function useAiSkillsWorkbench() {
           agentId,
           enabled,
           name: skill.name,
-          disabledId: existingInstance?.disabledId || skill.local.disabledId,
+          disabledId: existingInstance?.disabledId,
         });
         if (res.ok) {
           if (enabled) {
@@ -1384,6 +1423,7 @@ export function useAiSkillsWorkbench() {
     resumeProbe,
     stopProbe,
     cleanupInvalidCache,
+    scenariosCleanupSeq,
     batchOperating,
     batchUpdateLocalSkills,
     batchSetLocalSkillsEnabled,

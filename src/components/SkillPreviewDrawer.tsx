@@ -33,6 +33,7 @@ import { computeSkillLineDiff, isDiffTooLarge } from '../features/skills/applica
 import type { SkillFileEntry, UnifiedSkillItem } from '../types/aiSkills';
 import type {
   ElectronSkillBackupEntry,
+  ElectronSkillMutationTarget,
   ElectronSkillTargetDir,
   ElectronSkillTreeNode,
 } from '../types/electron-desktop-extensions';
@@ -230,11 +231,26 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   const drawerWidthRef = useRef(drawerWidth);
   drawerWidthRef.current = drawerWidth;
   const [resizingDrawer, setResizingDrawer] = useState(false);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+      resizeCleanupRef.current = null;
+    };
+  }, []);
 
   const handleResizePointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
+    resizeCleanupRef.current?.();
+    resizeCleanupRef.current = null;
+
     const startX = event.clientX;
     const startWidth = drawerWidthRef.current;
+    const prevUserSelect = document.body.style.userSelect;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
     setResizingDrawer(true);
 
     const onPointerMove = (moveEvent: PointerEvent) => {
@@ -247,15 +263,27 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
       setDrawerWidth(nextWidth);
     };
 
-    const onPointerUp = () => {
+    const cleanup = () => {
+      document.body.style.userSelect = prevUserSelect;
+      document.body.style.cursor = prevCursor;
       setResizingDrawer(false);
-      saveStoredDrawerWidth(drawerWidthRef.current);
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
+      if (resizeCleanupRef.current === cleanup) {
+        resizeCleanupRef.current = null;
+      }
     };
 
+    const onPointerEnd = () => {
+      saveStoredDrawerWidth(drawerWidthRef.current);
+      cleanup();
+    };
+
+    resizeCleanupRef.current = cleanup;
     window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
   }, []);
 
   // S1: Directory tree & on-demand file reading state
@@ -594,21 +622,63 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
     }
   }, [onSkillMutated]);
 
+  const collectWritableInstances = useCallback((targetSkill: UnifiedSkillItem) => {
+    const instances =
+      targetSkill.localInstances && targetSkill.localInstances.length > 0
+        ? targetSkill.localInstances.filter((inst) => !inst.isReadOnly)
+        : targetSkill.local && !targetSkill.local.isReadOnly
+          ? [
+              {
+                id: targetSkill.local.id,
+                rootId: targetSkill.local.rootId,
+                rootLabel: targetSkill.local.rootLabel,
+                rootDir: targetSkill.local.rootDir,
+                dirPath: targetSkill.local.dirPath,
+                entryFilePath: targetSkill.local.entryFilePath,
+                entryFileName: targetSkill.local.entryFileName,
+                enabled: targetSkill.local.enabled !== false,
+                isManaged: targetSkill.local.isManaged,
+                isReadOnly: targetSkill.local.isReadOnly,
+                disabledId: targetSkill.local.disabledId,
+                contentHash: targetSkill.local.contentHash,
+                updatedAt: targetSkill.local.updatedAt,
+              },
+            ]
+          : [];
+    return instances;
+  }, []);
+
+  const toMutationTarget = useCallback(
+    (
+      targetSkill: UnifiedSkillItem,
+      inst: ReturnType<typeof collectWritableInstances>[number],
+    ): ElectronSkillMutationTarget => ({
+      dirPath: inst.dirPath,
+      filePath: inst.entryFilePath,
+      fileName: inst.entryFileName,
+      scope: inst.rootId,
+      relativePath:
+        inst.entryFilePath === targetSkill.local?.entryFilePath
+          ? targetSkill.local.files[0]
+          : inst.entryFileName,
+      name: targetSkill.name,
+      sourceRepo: targetSkill.sourceRepo,
+      disabledId: inst.disabledId,
+    }),
+    [],
+  );
+
   const handleToggleEnabled = useCallback(async () => {
     if (!skill?.local || !isDesktop || !window.electronAPI?.skills?.setSkillEnabled) return;
     const nextEnabled = skill.local.enabled === false;
+    const targets = collectWritableInstances(skill)
+      .filter((inst) => (inst.enabled !== false) !== nextEnabled)
+      .map((inst) => toMutationTarget(skill, inst));
+    if (targets.length === 0) return;
     setTogglingEnabled(true);
     try {
       const res = await window.electronAPI.skills.setSkillEnabled(
-        {
-          dirPath: skill.local.dirPath,
-          filePath: skill.local.entryFilePath,
-          fileName: skill.local.entryFileName,
-          scope: skill.local.rootId,
-          relativePath: skill.local.files[0],
-          name: skill.name,
-          disabledId: skill.local.disabledId,
-        },
+        targets.length === 1 ? targets[0] : targets,
         nextEnabled,
       );
       if (res.ok) {
@@ -625,10 +695,12 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
     } finally {
       setTogglingEnabled(false);
     }
-  }, [isDesktop, notifyLocalChanged, skill, t, toast]);
+  }, [collectWritableInstances, isDesktop, notifyLocalChanged, skill, t, toMutationTarget, toast]);
 
   const handleDeleteSkill = useCallback(async () => {
     if (!skill?.local || !isDesktop || !window.electronAPI?.skills?.deleteSkill) return;
+    const targets = collectWritableInstances(skill).map((inst) => toMutationTarget(skill, inst));
+    if (targets.length === 0) return;
     const confirmed = await confirm(
       t('aiSkills.delete-confirm-title'),
       t('aiSkills.delete-confirm-message', { name: skill.name }),
@@ -637,15 +709,9 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
     if (!confirmed) return;
     setDeletingSkill(true);
     try {
-      const res = await window.electronAPI.skills.deleteSkill({
-        dirPath: skill.local.dirPath,
-        filePath: skill.local.entryFilePath,
-        fileName: skill.local.entryFileName,
-        scope: skill.local.rootId,
-        relativePath: skill.local.files[0],
-        sourceRepo: skill.sourceRepo,
-        disabledId: skill.local.disabledId,
-      });
+      const res = await window.electronAPI.skills.deleteSkill(
+        targets.length === 1 ? targets[0] : targets,
+      );
       if (res.ok) {
         toast(t('aiSkills.delete-success'), 'success');
         notifyLocalChanged();
@@ -658,7 +724,17 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
     } finally {
       setDeletingSkill(false);
     }
-  }, [confirm, isDesktop, notifyLocalChanged, onClose, skill, t, toast]);
+  }, [
+    collectWritableInstances,
+    confirm,
+    isDesktop,
+    notifyLocalChanged,
+    onClose,
+    skill,
+    t,
+    toMutationTarget,
+    toast,
+  ]);
 
   const toggleDirExpanded = (relPath: string) => {
     setExpandedDirs((prev) => {

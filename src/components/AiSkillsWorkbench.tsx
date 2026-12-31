@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Broom,
   Check,
@@ -279,6 +279,14 @@ export const AiSkillsWorkbench: React.FC = () => {
     language: wb.language,
     onLocalChanged: wb.scanLocal,
   });
+
+  const prevScenariosCleanupSeqRef = useRef(wb.scenariosCleanupSeq);
+  useEffect(() => {
+    if (wb.scenariosCleanupSeq !== prevScenariosCleanupSeqRef.current) {
+      prevScenariosCleanupSeqRef.current = wb.scenariosCleanupSeq;
+      sc.reloadScenarios();
+    }
+  }, [sc, wb.scenariosCleanupSeq]);
 
   // Collapsible AI tag filter
   const [showTagFilter, setShowTagFilter] = useState(false);
@@ -719,6 +727,7 @@ export const AiSkillsWorkbench: React.FC = () => {
                   size="sm"
                   variant="primary"
                   className="h-6 px-2 text-caption"
+                  disabled={wb.probingRemote}
                   onClick={() => void wb.resumeProbe()}
                   data-testid="probe-resume-btn"
                 >

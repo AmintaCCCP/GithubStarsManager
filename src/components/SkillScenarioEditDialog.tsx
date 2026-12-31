@@ -147,7 +147,7 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
       scrollable
       dialogTestId="skill-scenario-edit-dialog"
       hasUnsavedChanges={hasChanges}
-      footer={
+      footer={({ requestClose }) => (
         <div className="flex items-center justify-between gap-2">
           <Button
             type="button"
@@ -161,7 +161,7 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
             <span>{t('aiSkills.delete-scenario')}</span>
           </Button>
           <div className="flex items-center gap-2">
-            <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+            <Button type="button" size="sm" variant="ghost" onClick={requestClose}>
               {t('common:githubStatus.cancel')}
             </Button>
             <Button
@@ -177,7 +177,7 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
             </Button>
           </div>
         </div>
-      }
+      )}
     >
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

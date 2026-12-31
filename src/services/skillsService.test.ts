@@ -185,6 +185,10 @@ describe('skillsService', () => {
       sha: 'tree-sha',
       entries: [{ path: '.claude/skills/review/SKILL.md', type: 'blob', sha: 'file-1' }],
     });
+    getRepositoryFile.mockResolvedValue({
+      content: '---\nname: Review\ndescription: Code review skill\n---\n# Review\n',
+      sha: 'file-1',
+    });
 
     const discovered = await probeStarredRepositoriesForSkills({
       repositories: [createRepository('acme/skills')],
@@ -193,6 +197,21 @@ describe('skillsService', () => {
 
     expect(discovered).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem(REMOTE_SKILLS_CACHE_KEY) || '[]')).toHaveLength(1);
+  });
+
+  it('skips remote skill candidates when getRepositoryFile returns no content', async () => {
+    getRepositoryTree.mockResolvedValue({
+      sha: 'tree-sha',
+      entries: [{ path: '.claude/skills/review/SKILL.md', type: 'blob', sha: 'file-1' }],
+    });
+    getRepositoryFile.mockResolvedValue(null);
+
+    const discovered = await probeStarredRepositoriesForSkills({
+      repositories: [createRepository('acme/skills')],
+      githubToken: 'ghp_test_token',
+    });
+
+    expect(discovered).toHaveLength(0);
   });
 
   it('probes more than 40 repositories by default and supports offset/limit pagination', async () => {
@@ -286,6 +305,10 @@ describe('skillsService', () => {
       sha: `sha-${name}`,
       entries: [{ path: `.claude/skills/${name}/SKILL.md`, type: 'blob', sha: `blob-${name}` }],
     }));
+    getRepositoryFile.mockImplementation(async (_owner: string, name: string) => ({
+      content: `---\nname: ${name}\ndescription: Valid skill for ${name}\n---\n# ${name}\n`,
+      sha: `blob-${name}`,
+    }));
 
     const repos = [createRepository('acme/skill-one'), createRepository('acme/skill-two')];
 
@@ -308,5 +331,52 @@ describe('skillsService', () => {
     const cached = loadCachedRemoteSkills();
     expect(cached).toHaveLength(2);
     expect(cached.map((s) => s.slug).sort()).toEqual(['skill-one', 'skill-two']);
+  });
+
+  it('preserves previously cached remote skills when a fresh probe is paused or stopped midway', async () => {
+    // Seed cache with an already-known remote skill from acme/skill-two
+    localStorage.setItem(
+      'gsm:ai-skills-remote-cache:v1',
+      JSON.stringify([
+        createRemoteSkill({
+          id: 'remote:acme/skill-two:.claude/skills/skill-two',
+          name: 'Skill Two',
+          slug: 'skill-two',
+          repoFullName: 'acme/skill-two',
+          rootPath: '.claude/skills/skill-two',
+          entryPath: '.claude/skills/skill-two/SKILL.md',
+        }),
+      ]),
+    );
+
+    getRepositoryTree.mockImplementation(async (_owner: string, name: string) => ({
+      sha: `sha-${name}`,
+      entries: [{ path: `.claude/skills/${name}/SKILL.md`, type: 'blob', sha: `blob-${name}` }],
+    }));
+
+    const repos = [createRepository('acme/skill-one'), createRepository('acme/skill-two')];
+    getRepositoryFile.mockImplementation(async (_owner: string, name: string) => ({
+      content: `---\nname: ${name}\ndescription: Valid skill for ${name}\n---\n# ${name}\n`,
+      sha: `blob-${name}`,
+    }));
+    let probedCount = 0;
+
+    // Fresh probe (no checkpoint) paused after the first repo
+    const pausedResult = await probeStarredRepositoriesForSkills({
+      repositories: repos,
+      githubToken: 'ghp_test_token',
+      concurrency: 1,
+      shouldPause: () => probedCount >= 1,
+      onProgress: (p) => {
+        probedCount = p.completed;
+      },
+    });
+
+    expect(pausedResult.map((s) => s.slug).sort()).toEqual(['skill-one', 'skill-two']);
+    expect(
+      loadCachedRemoteSkills()
+        .map((s) => s.slug)
+        .sort(),
+    ).toEqual(['skill-one', 'skill-two']);
   });
 });

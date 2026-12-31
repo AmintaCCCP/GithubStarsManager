@@ -208,6 +208,7 @@ export function deduplicateAndReconcileSkills(
   }
 
   const matchedRemoteIds = new Set<string>();
+  const usedIds = new Set<string>();
   const unified: UnifiedSkillItem[] = [];
 
   // 3. Process each local skill group and match with remote sources
@@ -263,9 +264,13 @@ export function deduplicateAndReconcileSkills(
 
       const primaryRemote = aggregatedRemotes[0];
       const status = computeLocalRemoteSyncStatus(primaryLocal, primaryRemote, computeGitBlobSha1);
-      const id = primaryRemote.id;
+      const id = usedIds.has(primaryRemote.id)
+        ? `${primaryRemote.id}::${primaryLocal.id}`
+        : primaryRemote.id;
+      usedIds.add(id);
       const aiAnalysis =
         aiAnalysisMap[id] ??
+        aiAnalysisMap[primaryRemote.id] ??
         aiAnalysisMap[primaryLocal.id] ??
         group.map((l) => aiAnalysisMap[l.id]).find(Boolean) ??
         aggregatedRemotes.map((r) => aiAnalysisMap[r.id]).find(Boolean);
@@ -287,12 +292,16 @@ export function deduplicateAndReconcileSkills(
         sourcePath: primaryRemote.rootPath,
       });
     } else {
+      const id = usedIds.has(primaryLocal.id)
+        ? `${primaryLocal.id}::${primaryLocal.entryFilePath}`
+        : primaryLocal.id;
+      usedIds.add(id);
       const aiAnalysis =
         aiAnalysisMap[primaryLocal.id] ?? group.map((l) => aiAnalysisMap[l.id]).find(Boolean);
       const originalDescription = pickBestOriginalDescription(primaryLocal, undefined);
 
       unified.push({
-        id: primaryLocal.id,
+        id,
         name: primaryLocal.name,
         slug: primaryLocal.slug,
         description: aiAnalysis?.description || originalDescription,

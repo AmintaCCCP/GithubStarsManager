@@ -938,3 +938,231 @@ test('setAgentInjection injects via symlink into Windsurf and quarantines last r
     fs.rmSync(homeDir, { recursive: true, force: true });
   }
 });
+
+test('setAgentInjection quarantines last remaining real copy and supports forceCopyFallback', async () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-agent-quarantine-'));
+  const quarantineRoot = path.join(homeDir, 'quarantine');
+  try {
+    const claudeDir = path.join(homeDir, '.claude', 'skills', 'solo-skill');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(claudeDir, 'SKILL.md'),
+      '---\nname: Solo Skill\ndescription: Last copy quarantine test\n---\n# Solo\n',
+      'utf8',
+    );
+    const opts = { homedir: () => homeDir, disabledRoot: quarantineRoot };
+
+    // forceCopyFallback copies instead of creating a symlink
+    const copyRes = await setAgentInjection({
+      ...opts,
+      skillSlug: 'solo-skill',
+      sourceDirPath: claudeDir,
+      agentId: 'codex',
+      enabled: true,
+      forceCopyFallback: true,
+    });
+    assert.equal(copyRes.ok, true);
+    assert.equal(copyRes.mode, 'copy');
+    const codexDir = path.join(homeDir, '.codex', 'skills', 'solo-skill');
+    assert.equal(fs.lstatSync(codexDir).isSymbolicLink(), false);
+    assert.equal(fs.existsSync(path.join(codexDir, 'SKILL.md')), true);
+
+    // Disabling codex removes codex copy (since claude still has a real copy)
+    const disableCodex = await setAgentInjection({
+      ...opts,
+      skillSlug: 'solo-skill',
+      sourceDirPath: codexDir,
+      agentId: 'codex',
+      enabled: false,
+    });
+    assert.equal(disableCodex.ok, true);
+    assert.equal(disableCodex.mode, 'removed');
+    assert.equal(fs.existsSync(codexDir), false);
+
+    // Disabling claude (last remaining real copy) moves it into quarantine instead of deleting
+    const disableClaude = await setAgentInjection({
+      ...opts,
+      skillSlug: 'solo-skill',
+      sourceDirPath: claudeDir,
+      agentId: 'claude',
+      enabled: false,
+      name: 'Solo Skill',
+    });
+    assert.equal(disableClaude.ok, true);
+    assert.equal(disableClaude.mode, 'quarantined');
+    assert.equal(disableClaude.quarantined, true);
+    assert.equal(fs.existsSync(claudeDir), false);
+    const quarantineEntries = fs.readdirSync(quarantineRoot);
+    assert.equal(quarantineEntries.length, 1);
+    const disabledId = quarantineEntries[0];
+
+    // Passing claude's disabledId when enabling codex must NOT restore claude's quarantined skill
+    const wrongAgentEnable = await setAgentInjection({
+      ...opts,
+      skillSlug: 'solo-skill',
+      agentId: 'codex',
+      enabled: true,
+      disabledId,
+    });
+    assert.equal(wrongAgentEnable.ok, false);
+    assert.equal(fs.existsSync(claudeDir), false);
+
+    // Enabling claude with its own disabledId restores it cleanly
+    const restoreClaude = await setAgentInjection({
+      ...opts,
+      skillSlug: 'solo-skill',
+      agentId: 'claude',
+      enabled: true,
+      disabledId,
+    });
+    assert.equal(restoreClaude.ok, true);
+    assert.equal(fs.existsSync(path.join(claudeDir, 'SKILL.md')), true);
+  } finally {
+    fs.rmSync(homeDir, { recursive: true, force: true });
+  }
+});
+
+test('setAgentInjection migrates real copy and repoints dependent symlinks without dangling links', async () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-agent-migrate-'));
+  const quarantineRoot = path.join(homeDir, 'quarantine');
+  try {
+    const claudeDir = path.join(homeDir, '.claude', 'skills', 'shared-skill');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(claudeDir, 'SKILL.md'),
+      '---\nname: Shared Skill\ndescription: Dependent symlink migration test\n---\n# Shared\n',
+      'utf8',
+    );
+    const opts = { homedir: () => homeDir, disabledRoot: quarantineRoot };
+
+    // Inject into codex and windsurf as symlinks pointing to claudeDir
+    const codexInj = await setAgentInjection({
+      ...opts,
+      skillSlug: 'shared-skill',
+      sourceDirPath: claudeDir,
+      agentId: 'codex',
+      enabled: true,
+    });
+    const windsurfInj = await setAgentInjection({
+      ...opts,
+      skillSlug: 'shared-skill',
+      sourceDirPath: claudeDir,
+      agentId: 'windsurf',
+      enabled: true,
+    });
+    assert.equal(codexInj.ok, true);
+    assert.equal(windsurfInj.ok, true);
+
+    // Disable claude -> should migrate claudeDir to ~/.agents/skills/shared-skill and repoint codex & windsurf
+    const disableClaude = await setAgentInjection({
+      ...opts,
+      skillSlug: 'shared-skill',
+      sourceDirPath: claudeDir,
+      agentId: 'claude',
+      enabled: false,
+    });
+    assert.equal(disableClaude.ok, true);
+    assert.equal(disableClaude.mode, 'removed');
+    assert.equal(fs.existsSync(claudeDir), false);
+
+    const canonicalDir = path.join(homeDir, '.agents', 'skills', 'shared-skill');
+    const codexDir = path.join(homeDir, '.codex', 'skills', 'shared-skill');
+    const windsurfDir = path.join(homeDir, '.codeium', 'windsurf', 'skills', 'shared-skill');
+    assert.equal(fs.existsSync(path.join(canonicalDir, 'SKILL.md')), true);
+    assert.equal(fs.existsSync(path.join(codexDir, 'SKILL.md')), true);
+    assert.equal(fs.existsSync(path.join(windsurfDir, 'SKILL.md')), true);
+    assert.equal(fs.realpathSync(codexDir), fs.realpathSync(canonicalDir));
+    assert.equal(fs.realpathSync(windsurfDir), fs.realpathSync(canonicalDir));
+
+    // Now disable agents (canonical store) -> should promote a dependent agent and repoint the other
+    const disableAgents = await setAgentInjection({
+      ...opts,
+      skillSlug: 'shared-skill',
+      sourceDirPath: canonicalDir,
+      agentId: 'agents',
+      enabled: false,
+    });
+    assert.equal(disableAgents.ok, true);
+    assert.equal(fs.existsSync(canonicalDir), false);
+    assert.equal(fs.existsSync(path.join(codexDir, 'SKILL.md')), true);
+    assert.equal(fs.existsSync(path.join(windsurfDir, 'SKILL.md')), true);
+    assert.equal(fs.lstatSync(codexDir).isSymbolicLink(), false);
+    assert.equal(fs.realpathSync(windsurfDir), fs.realpathSync(codexDir));
+  } finally {
+    fs.rmSync(homeDir, { recursive: true, force: true });
+  }
+});
+
+test('setAgentInjection blocks parent directory symlink escape on enable and disable', async () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-agent-escape-'));
+  const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-agent-outside-'));
+  const quarantineRoot = path.join(homeDir, 'quarantine');
+  try {
+    // Create a legitimate source skill in claude
+    const claudeDir = path.join(homeDir, '.claude', 'skills', 'safe-skill');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.writeFileSync(path.join(claudeDir, 'SKILL.md'), '# Safe\n', 'utf8');
+
+    // Create a victim directory outside allowed roots and symlink ~/.codex/skills -> outsideDir
+    const victimSkill = path.join(outsideDir, 'safe-skill');
+    fs.mkdirSync(victimSkill, { recursive: true });
+    fs.writeFileSync(path.join(victimSkill, 'keep.txt'), 'do not delete', 'utf8');
+    fs.mkdirSync(path.join(homeDir, '.codex'), { recursive: true });
+    fs.symlinkSync(outsideDir, path.join(homeDir, '.codex', 'skills'), 'dir');
+
+    const opts = { homedir: () => homeDir, disabledRoot: quarantineRoot };
+
+    // Disable on symlinked parent must be rejected and leave outsideDir untouched
+    const disableEscaped = await setAgentInjection({
+      ...opts,
+      skillSlug: 'safe-skill',
+      agentId: 'codex',
+      enabled: false,
+    });
+    assert.equal(disableEscaped.ok, false);
+    assert.equal(disableEscaped.errorCode, 'UNSAFE_PATH');
+    assert.equal(fs.existsSync(path.join(victimSkill, 'keep.txt')), true);
+
+    // Enable on symlinked parent must also be rejected before mkdir/symlink
+    const enableEscaped = await setAgentInjection({
+      ...opts,
+      skillSlug: 'safe-skill',
+      sourceDirPath: claudeDir,
+      agentId: 'codex',
+      enabled: true,
+    });
+    assert.equal(enableEscaped.ok, false);
+    assert.equal(enableEscaped.errorCode, 'UNSAFE_PATH');
+  } finally {
+    fs.rmSync(homeDir, { recursive: true, force: true });
+    fs.rmSync(outsideDir, { recursive: true, force: true });
+  }
+});
+
+test('setAgentInjection supports disabling legacy Cursor skills under ~/.cursor', async () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-agent-cursor-legacy-'));
+  const quarantineRoot = path.join(homeDir, 'quarantine');
+  try {
+    const legacyCursorSkill = path.join(homeDir, '.cursor', 'skills', 'legacy-skill');
+    const claudeDir = path.join(homeDir, '.claude', 'skills', 'legacy-skill');
+    fs.mkdirSync(legacyCursorSkill, { recursive: true });
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.writeFileSync(path.join(legacyCursorSkill, 'SKILL.md'), '# Legacy Cursor\n', 'utf8');
+    fs.writeFileSync(path.join(claudeDir, 'SKILL.md'), '# Claude Copy\n', 'utf8');
+
+    const res = await setAgentInjection({
+      homedir: () => homeDir,
+      disabledRoot: quarantineRoot,
+      skillSlug: 'legacy-skill',
+      sourceDirPath: legacyCursorSkill,
+      agentId: 'cursor',
+      enabled: false,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.mode, 'removed');
+    assert.equal(fs.existsSync(legacyCursorSkill), false);
+    assert.equal(fs.existsSync(path.join(claudeDir, 'SKILL.md')), true);
+  } finally {
+    fs.rmSync(homeDir, { recursive: true, force: true });
+  }
+});
