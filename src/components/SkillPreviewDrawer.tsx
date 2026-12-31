@@ -224,6 +224,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   const t = useT('app');
   const tRef = useRef(t);
   tRef.current = t;
+  const localIsReadOnly = skill.local?.isReadOnly === true;
   const { toast, confirm } = useDialog();
   const [activeTab, setActiveTab] = useState<'preview' | 'sync'>('preview');
   const [targetRootId, setTargetRootId] = useState<string>('claude');
@@ -1161,7 +1162,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                     )}
 
                     {/* Agent Injection Management Panel */}
-                    {isDesktop && skill.local && onToggleAgentInjection && (
+                    {isDesktop && skill.local && !localIsReadOnly && onToggleAgentInjection && (
                       <div
                         className="space-y-2 rounded-md border border-subtle bg-paper p-3"
                         data-testid="agent-injection-panel"

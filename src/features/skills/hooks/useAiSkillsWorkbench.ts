@@ -440,13 +440,14 @@ export function useAiSkillsWorkbench() {
         if (!isCurrent()) return;
         setRemoteSkills(found);
         const elapsedMs = Math.max(1, Date.now() - startedAt);
-        if (probePausedRef.current) {
-          setProbeStatus('paused');
-          toast(t('aiSkills.probe-paused-toast', { count: found.length }), 'info');
-        } else if (probeStoppedRef.current) {
+        if (probeStoppedRef.current) {
+          saveProbeSessionCheckpoint(null);
           setProbeStatus('idle');
           setProbeProgress(null);
           toast(t('aiSkills.probe-stopped-toast', { count: found.length }), 'info');
+        } else if (probePausedRef.current && loadProbeSessionCheckpoint()) {
+          setProbeStatus('paused');
+          toast(t('aiSkills.probe-paused-toast', { count: found.length }), 'info');
         } else {
           setProbeStatus('idle');
           setProbeProgress(null);
@@ -1218,8 +1219,13 @@ export function useAiSkillsWorkbench() {
         for (const skill of skills) {
           const writableInstances =
             skill.localInstances && skill.localInstances.length > 0
-              ? skill.localInstances.filter((inst) => !inst.isReadOnly && !inst.isSymlink)
-              : skill.local && !skill.local.isReadOnly && !skill.local.isSymlink
+              ? skill.localInstances.filter(
+                  (inst) => !inst.isReadOnly && !inst.isSymlink && inst.enabled !== false,
+                )
+              : skill.local &&
+                  !skill.local.isReadOnly &&
+                  !skill.local.isSymlink &&
+                  skill.local.enabled !== false
                 ? [skill.local]
                 : [];
           if (

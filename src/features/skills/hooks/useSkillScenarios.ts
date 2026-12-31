@@ -77,10 +77,47 @@ export function useSkillScenarios({
     [],
   );
 
+  // Remap scenario references that pointed at pre-dedup duplicate local/remote ids.
+  useEffect(() => {
+    if (unifiedSkills.length === 0) return;
+    const latest = loadSkillScenarios();
+    if (latest.length === 0) return;
+    const unifiedIds = new Set(unifiedSkills.map((skill) => skill.id));
+    const mergedIdBySourceId = new Map<string, string>();
+    for (const skill of unifiedSkills) {
+      for (const instance of skill.localInstances ?? []) {
+        mergedIdBySourceId.set(instance.id, skill.id);
+      }
+      if (skill.local) mergedIdBySourceId.set(skill.local.id, skill.id);
+      for (const remote of skill.remoteSources ?? []) {
+        mergedIdBySourceId.set(remote.id, skill.id);
+      }
+      if (skill.remote) mergedIdBySourceId.set(skill.remote.id, skill.id);
+    }
+    let changed = false;
+    const remapped = latest.map((scenario) => {
+      let scenarioChanged = false;
+      const nextIds = scenario.skillIds.map((id) => {
+        if (unifiedIds.has(id)) return id;
+        const mergedId = mergedIdBySourceId.get(id);
+        if (!mergedId || mergedId === id) return id;
+        scenarioChanged = true;
+        return mergedId;
+      });
+      if (!scenarioChanged) return scenario;
+      changed = true;
+      return { ...scenario, skillIds: Array.from(new Set(nextIds)) };
+    });
+    if (changed) {
+      persistScenarios(remapped);
+    }
+  }, [persistScenarios, unifiedSkills]);
+
   // Sync scenario enabled visual state with actual local skill states
   useEffect(() => {
-    if (scenarios.length === 0 || skillById.size === 0) return;
-    const updated = scenarios.map((sc) => {
+    const current = scenariosRef.current;
+    if (current.length === 0 || skillById.size === 0) return;
+    const updated = current.map((sc) => {
       const localMembers = sc.skillIds
         .map((id) => skillById.get(id))
         .filter((s): s is UnifiedSkillItem => Boolean(s?.local));
@@ -88,7 +125,7 @@ export function useSkillScenarios({
       const anyEnabled = localMembers.some((s) => s.local?.enabled !== false);
       return anyEnabled === sc.enabled ? sc : { ...sc, enabled: anyEnabled };
     });
-    if (updated.some((sc, index) => sc !== scenarios[index])) {
+    if (updated.some((sc, index) => sc !== current[index])) {
       persistScenarios(updated);
     }
   }, [persistScenarios, scenarios, skillById]);
@@ -249,18 +286,45 @@ export function useSkillScenarios({
       const localTargets: ElectronSkillMutationTarget[] = [];
       for (const skillId of scenario.skillIds) {
         const skill = skillById.get(skillId);
-        if (!skill?.local || skill.local.isReadOnly) continue;
-        const currentlyEnabled = skill.local.enabled !== false;
-        if (currentlyEnabled === nextEnabled) continue;
-        localTargets.push({
-          dirPath: skill.local.dirPath,
-          filePath: skill.local.entryFilePath,
-          fileName: skill.local.entryFileName,
-          scope: skill.local.rootId,
-          relativePath: skill.local.files[0],
-          name: skill.name,
-          disabledId: skill.local.disabledId,
-        });
+        if (!skill?.local) continue;
+        const instances =
+          skill.localInstances && skill.localInstances.length > 0
+            ? skill.localInstances
+            : [
+                {
+                  id: skill.local.id,
+                  rootId: skill.local.rootId,
+                  rootLabel: skill.local.rootLabel,
+                  rootDir: skill.local.rootDir,
+                  dirPath: skill.local.dirPath,
+                  entryFilePath: skill.local.entryFilePath,
+                  entryFileName: skill.local.entryFileName,
+                  enabled: skill.local.enabled !== false,
+                  isManaged: skill.local.isManaged,
+                  isReadOnly: skill.local.isReadOnly,
+                  isSymlink: skill.local.isSymlink,
+                  canonicalPath: skill.local.canonicalPath,
+                  disabledId: skill.local.disabledId,
+                  disabledAt: skill.local.disabledAt,
+                  originalDir: skill.local.originalDir,
+                  contentHash: skill.local.contentHash,
+                  updatedAt: skill.local.updatedAt,
+                },
+              ];
+        for (const instance of instances) {
+          if (instance.isReadOnly) continue;
+          const currentlyEnabled = instance.enabled !== false;
+          if (currentlyEnabled === nextEnabled) continue;
+          localTargets.push({
+            dirPath: instance.dirPath,
+            filePath: instance.entryFilePath,
+            fileName: instance.entryFileName,
+            scope: instance.rootId,
+            relativePath: instance.entryFileName,
+            name: skill.name,
+            disabledId: instance.disabledId,
+          });
+        }
       }
 
       if (isDesktop && window.electronAPI?.skills?.setSkillEnabled && localTargets.length > 0) {

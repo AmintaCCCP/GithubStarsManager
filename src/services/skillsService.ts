@@ -527,7 +527,8 @@ export async function probeStarredRepositoriesForSkills(params: {
         if (isAbortError(err, params.signal)) {
           throw createAbortError();
         }
-        // Skip unreadable or invalid entry file
+        // A transient fetch/rate-limit failure must not drop a tree-derived skill from the cache.
+        validated.push(item);
       }
     }
     return validated;

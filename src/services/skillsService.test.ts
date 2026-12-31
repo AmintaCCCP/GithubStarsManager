@@ -214,6 +214,22 @@ describe('skillsService', () => {
     expect(discovered).toHaveLength(0);
   });
 
+  it('keeps tree-derived skills when entry file fetch fails transiently', async () => {
+    getRepositoryTree.mockResolvedValue({
+      sha: 'tree-sha',
+      entries: [{ path: '.claude/skills/review/SKILL.md', type: 'blob', sha: 'file-1' }],
+    });
+    getRepositoryFile.mockRejectedValueOnce(new Error('429 Too Many Requests'));
+
+    const discovered = await probeStarredRepositoriesForSkills({
+      repositories: [createRepository('acme/skills')],
+      githubToken: 'ghp_test_token',
+    });
+
+    expect(discovered).toHaveLength(1);
+    expect(discovered[0].slug).toBe('review');
+  });
+
   it('probes more than 40 repositories by default and supports offset/limit pagination', async () => {
     getRepositoryTree.mockResolvedValue({ sha: 'tree-sha', entries: [] });
     const repos = Array.from({ length: 45 }, (_, idx) => createRepository(`acme/repo-${idx}`));

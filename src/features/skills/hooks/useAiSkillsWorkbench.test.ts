@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn().mockResolvedValue(true),
   loadCachedRemoteSkills: vi.fn(() => []),
   loadSkillAiAnalyses: vi.fn(() => ({})),
+  loadProbeSessionCheckpoint: vi.fn(() => null),
+  saveProbeSessionCheckpoint: vi.fn(),
   loadRemoteSkillFiles: vi.fn(),
   probeStarredRepositoriesForSkills: vi.fn(),
   analyzeSkillWithAi: vi.fn(),
@@ -62,8 +64,8 @@ vi.mock('../../../services/skillsService', () => ({
       return Array.isArray(files) && files[0] ? files[0] : params.file;
     },
   ),
-  loadProbeSessionCheckpoint: vi.fn(() => null),
-  saveProbeSessionCheckpoint: vi.fn(),
+  loadProbeSessionCheckpoint: mocks.loadProbeSessionCheckpoint,
+  saveProbeSessionCheckpoint: mocks.saveProbeSessionCheckpoint,
   runSkillsStorageAutoCleanup: vi.fn(() => ({
     summary: {
       removedRemoteCount: 0,
@@ -157,6 +159,8 @@ describe('useAiSkillsWorkbench', () => {
     mocks.analyzeSkillWithAi.mockReset();
     mocks.loadCachedRemoteSkills.mockReset().mockReturnValue([]);
     mocks.loadSkillAiAnalyses.mockReset().mockReturnValue({});
+    mocks.loadProbeSessionCheckpoint.mockReset().mockReturnValue(null);
+    mocks.saveProbeSessionCheckpoint.mockReset();
     mocks.storeState.repositories = [];
     mocks.storeState.githubToken = 'ghp_test_token';
     mocks.storeState.aiConfigs = [];
@@ -785,6 +789,44 @@ describe('useAiSkillsWorkbench', () => {
     expect(mocks.toast).not.toHaveBeenCalledWith('aiSkills.remote-probe-failed', 'error');
   });
 
+  it('clears a paused checkpoint when stop wins the pause/stop race', async () => {
+    const deferred = createDeferred<RemoteDiscoveredSkill[]>();
+    mocks.probeStarredRepositoriesForSkills.mockImplementationOnce(() => deferred.promise);
+    mocks.loadProbeSessionCheckpoint.mockReturnValue({
+      pendingRepoFullNames: ['acme/skills'],
+      completed: 0,
+      total: 1,
+      skipped: 0,
+      discoveredCount: 0,
+      forceFull: false,
+      paused: true,
+      updatedAt: '2026-01-01T00:00:00Z',
+    });
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    let run!: Promise<void>;
+    act(() => {
+      run = result.current.probeRemote();
+    });
+    act(() => {
+      result.current.pauseProbe();
+    });
+    act(() => {
+      result.current.stopProbe();
+    });
+
+    await act(async () => {
+      deferred.resolve([]);
+      await run;
+    });
+
+    expect(result.current.probeStatus).toBe('idle');
+    expect(mocks.saveProbeSessionCheckpoint).toHaveBeenLastCalledWith(null);
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.probe-stopped-toast', 'info');
+  });
+
   it('surfaces remote file loading failures during single-skill analysis', async () => {
     mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
     mocks.storeState.activeAIConfig = 'ai-1';
@@ -1384,6 +1426,21 @@ describe('useAiSkillsWorkbench', () => {
           isManaged: true,
           isReadOnly: false,
           isSymlink: true,
+          contentHash: 'h1',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'local:disabled',
+          rootId: 'claude',
+          rootLabel: 'Claude',
+          rootDir: '/Users/tester/.claude/skills',
+          dirPath: '/Users/tester/.claude/skills/code-review-disabled',
+          entryFilePath: '/Users/tester/.claude/skills/code-review-disabled/SKILL.md',
+          entryFileName: 'SKILL.md',
+          enabled: false,
+          isManaged: true,
+          isReadOnly: false,
+          isSymlink: false,
           contentHash: 'h1',
           updatedAt: '2026-01-01T00:00:00Z',
         },

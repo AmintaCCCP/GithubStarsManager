@@ -773,6 +773,28 @@ function isCanonicalPathSameOrInsideRoots(realPath, allowedRoots) {
   });
 }
 
+async function tryUnlinkAllowedSymlink(linkPath, allowedRoots) {
+  const resolvedLink = path.resolve(linkPath);
+  const parentDir = path.dirname(resolvedLink);
+  if (!isPathSameOrInsideAllowedRoots(parentDir, allowedRoots)) return false;
+  const linkReal = await fsp.realpath(resolvedLink).catch(() => null);
+  if (linkReal && !isCanonicalPathSameOrInsideRoots(linkReal, allowedRoots)) return false;
+  await fsp.unlink(resolvedLink);
+  return true;
+}
+
+async function unlinkAllowedSymlinkTarget(candidatePath, allowedRoots) {
+  if (!candidatePath) return null;
+  let stat;
+  try {
+    stat = await fsp.lstat(candidatePath);
+  } catch {
+    return null;
+  }
+  if (!stat.isSymbolicLink()) return null;
+  return (await tryUnlinkAllowedSymlink(candidatePath, allowedRoots)) ? 'unlinked' : 'rejected';
+}
+
 async function pathExistsLstat(targetPath) {
   try {
     await fsp.lstat(targetPath);
@@ -1414,7 +1436,7 @@ async function setSkillEnabled({ targets, enabled, disabledRoot, homedir }) {
 
         if (isRootDir) {
           // Skill file lives directly in a standard root (e.g. ~/.cursor/rules/foo.mdc)
-          if (!filePath || !isInsideAllowedRoots(filePath, allowedRoots)) {
+          if (!filePath) {
             results.push({
               ok: false,
               errorCode: 'UNSAFE_PATH',
@@ -1438,7 +1460,7 @@ async function setSkillEnabled({ targets, enabled, disabledRoot, homedir }) {
             }
           }
           entryFileName = expectedFileName;
-        } else if (!dirPath || !isInsideAllowedRoots(dirPath, allowedRoots)) {
+        } else if (!dirPath) {
           results.push({
             ok: false,
             errorCode: 'UNSAFE_PATH',
@@ -1447,8 +1469,18 @@ async function setSkillEnabled({ targets, enabled, disabledRoot, homedir }) {
           continue;
         }
 
-        const lstat = await fsp.lstat(sourceToMove);
-        if (lstat.isSymbolicLink()) {
+        const symlinkOutcome = await unlinkAllowedSymlinkTarget(sourceToMove, allowedRoots);
+        if (symlinkOutcome === 'unlinked') {
+          results.push({
+            ok: true,
+            enabled: false,
+            mode: 'unlinked',
+            dirPath: sourceToMove,
+            targetPath: sourceToMove,
+          });
+          continue;
+        }
+        if (symlinkOutcome === 'rejected') {
           results.push({
             ok: false,
             errorCode: 'SYMLINK_REJECTED',
@@ -1456,6 +1488,23 @@ async function setSkillEnabled({ targets, enabled, disabledRoot, homedir }) {
           });
           continue;
         }
+
+        if (
+          isRootDir
+            ? !isInsideAllowedRoots(filePath, allowedRoots)
+            : !isInsideAllowedRoots(dirPath, allowedRoots)
+        ) {
+          results.push({
+            ok: false,
+            errorCode: 'UNSAFE_PATH',
+            error: isRootDir
+              ? 'Refusing to disable a standard skill root directory'
+              : 'Skill directory is outside allowed skill directories',
+          });
+          continue;
+        }
+
+        const lstat = await fsp.lstat(sourceToMove);
         if (entryKind === 'file' ? !lstat.isFile() : !lstat.isDirectory()) {
           results.push({
             ok: false,
@@ -1680,7 +1729,7 @@ async function deleteSkill({ targets, backupRoot, disabledRoot, homedir }) {
           (r) => normalizeForPlatformCompare(r) === normalizeForPlatformCompare(dirPath),
         );
         if (isRootDir) {
-          if (!filePath || !isInsideAllowedRoots(filePath, allowedRoots)) {
+          if (!filePath) {
             results.push({
               ok: false,
               errorCode: 'UNSAFE_PATH',
@@ -1691,7 +1740,7 @@ async function deleteSkill({ targets, backupRoot, disabledRoot, homedir }) {
           entryKind = 'file';
           sourceToBackup = filePath;
           restoreTargetPath = filePath;
-        } else if (!dirPath || !isInsideAllowedRoots(dirPath, allowedRoots)) {
+        } else if (!dirPath) {
           results.push({
             ok: false,
             errorCode: 'UNSAFE_PATH',
@@ -1699,10 +1748,53 @@ async function deleteSkill({ targets, backupRoot, disabledRoot, homedir }) {
           });
           continue;
         }
+
+        const symlinkOutcome = await unlinkAllowedSymlinkTarget(sourceToBackup, allowedRoots);
+        if (symlinkOutcome === 'unlinked') {
+          results.push({
+            ok: true,
+            mode: 'unlinked',
+            dirPath: restoreTargetPath,
+            targetPath: restoreTargetPath,
+          });
+          continue;
+        }
+        if (symlinkOutcome === 'rejected') {
+          results.push({
+            ok: false,
+            errorCode: 'SYMLINK_REJECTED',
+            error: 'Refusing to delete a symbolic link',
+          });
+          continue;
+        }
+
+        if (
+          isRootDir
+            ? !isInsideAllowedRoots(filePath, allowedRoots)
+            : !isInsideAllowedRoots(dirPath, allowedRoots)
+        ) {
+          results.push({
+            ok: false,
+            errorCode: 'UNSAFE_PATH',
+            error: isRootDir
+              ? 'Refusing to delete a standard skill root directory'
+              : 'Skill path is outside allowed skill directories',
+          });
+          continue;
+        }
       }
 
       const lstat = await fsp.lstat(sourceToBackup);
       if (lstat.isSymbolicLink()) {
+        if (await tryUnlinkAllowedSymlink(sourceToBackup, allowedRoots)) {
+          results.push({
+            ok: true,
+            mode: 'unlinked',
+            dirPath: restoreTargetPath,
+            targetPath: restoreTargetPath,
+          });
+          continue;
+        }
         results.push({
           ok: false,
           errorCode: 'SYMLINK_REJECTED',
@@ -2122,6 +2214,32 @@ async function setAgentInjection({
     await fsp.mkdir(targetAgent.dirPath, { recursive: true });
     const targetName = isSourceFile ? path.basename(resolvedSource) : safeSlug;
     const targetPath = path.join(targetAgent.dirPath, targetName);
+    const existingTargetLstat = await fsp.lstat(targetPath).catch(() => null);
+    if (existingTargetLstat?.isSymbolicLink()) {
+      const existingTargetReal = await fsp.realpath(targetPath).catch(() => null);
+      if (!existingTargetReal) {
+        // Repair a dangling link left behind by an interrupted or external move.
+        await fsp.unlink(targetPath);
+      } else if (
+        normalizeForPlatformCompare(existingTargetReal) ===
+        normalizeForPlatformCompare(resolvedSource)
+      ) {
+        return {
+          ok: true,
+          agentId,
+          enabled: true,
+          mode: 'already_injected',
+          targetPath,
+          canonicalPath: resolvedSource,
+        };
+      } else {
+        return {
+          ok: false,
+          errorCode: 'TARGET_EXISTS',
+          error: 'Another symbolic link already exists at the injection target',
+        };
+      }
+    }
     if (!isInsideAllowedRoots(targetPath, allowedRoots)) {
       return {
         ok: false,
@@ -2205,6 +2323,15 @@ async function setAgentInjection({
   let targetPath = null;
   let targetLstat = null;
   for (const { candidate, rootDir } of candidateTargets) {
+    if (
+      allowedRoots.some(
+        (allowedRoot) =>
+          normalizeForPlatformCompare(allowedRoot) === normalizeForPlatformCompare(candidate),
+      )
+    ) {
+      // Never treat a shared root directory itself (e.g. ~/.cursor/rules) as a skill target.
+      continue;
+    }
     if (
       !isSafeAgentRoot(rootDir) ||
       hasSymlinkWithinRelativePath(rootDir, path.dirname(candidate))
