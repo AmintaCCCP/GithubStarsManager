@@ -42,10 +42,93 @@ const SECURITY_HEADING_RE =
 const ANY_HEADING_RE = /^#{1,6}\s+/;
 const BREAKING_LINE_RE =
   /(?:(?<![a-z-])BREAKING[\s_-]*CHANGE\b|(?<![a-z-])breaking\s*:|⚠️|破坏性变更|不兼容变更|\[breaking\]|\*\*breaking\*\*|^(?:[-*+]\s+)?[a-z]+(?:\([^)]+\))?!:)/i;
+const BREAKING_LINE_NON_EMOJI_RE =
+  /(?:(?<![a-z-])BREAKING[\s_-]*CHANGE\b|(?<![a-z-])breaking\s*:|破坏性变更|不兼容变更|\[breaking\]|\*\*breaking\*\*|^(?:[-*+]\s+)?[a-z]+(?:\([^)]+\))?!:)/i;
+const ZH_NEGATED_BREAKING_RE =
+  /(?:无|暂无|没有|非|不含|不包含|未(?:包含|发现|引入|造成|产生|包括)|不存在|不涉及|不包括|不会(?:带来|引入|造成|产生|导致|有)?|不(?:带来|引入|造成|产生|导致))\s*(?:发现|带来|引入|造成|产生|导致|包含|存在|涉及)?\s*(?:任何|已知)?\s*(?:重大|显著)?\s*(?:破坏性变更|不兼容变更|重大变更)/g;
+const EN_NEGATED_BREAKING_RE =
+  /(?<![a-z-])(?:no|without|zero|none|never|not(?:\s+a)?)\s+(?:(?:introduc(?:e|es|ed|ing)|includ(?:e|es|ed|ing)|contain(?:s|ed|ing)?|has|have|had|having|bring(?:s|ing)?|brought|add(?:s|ed|ing)?|creat(?:e|es|ed|ing)|caus(?:e|es|ed|ing))\s+)?(?:any\s+)?(?:(?:known|major|significant)\s+)*(?:breaking|major)[\s_-]+changes?(?![a-z])/gi;
+const EN_NEGATED_BREAKING_LIST_RE =
+  /(?<![a-z-])(?:no|without|zero)\s+(?:any\s+)?(?:[a-z0-9-]+\s*,?\s+){0,5}(?:and|or)\s+(?:(?:known|major|significant)\s+)*(?:breaking|major)[\s_-]+changes?(?![a-z])/gi;
+const EN_NEGATED_BREAKING_OF_RE =
+  /(?<![a-z-])(?:none|not\s+any)\s+of\s+(?:the|these|those|its)\s+(?:(?:are|is)\s+)?(?:(?:known|major|significant)\s+)*(?:breaking|major)[\s_-]+changes?(?![a-z])/gi;
+const EN_NEGATED_BREAKING_PASSIVE_RE =
+  /(?<![a-z-])(?:breaking|major)[\s_-]+changes?\s+(?:(?:are|is|were|was|has|have|had)\s+(?:not\s+(?:been\s+)?|never\s+(?:been\s+)?)(?:included|introduced|present|expected)|(?:are|is|were|was)\s+not\s+part\s+of)(?![a-z])/gi;
+const EMPTY_BREAKING_DECLARATION_RE =
+  /^(?:无|暂无|没有|暂无变更|无变更|no|none(?:\s+of\s+(?:the\s+)?(?:above|these|those))?|n\/a|na|nil|null|nothing|0|否|-+|—+|–+)$/i;
+const SUFFIX_NEGATED_BREAKING_LINE_RE =
+  /^(?:(?:本版本|此版本|本次更新|本次发布|this\s+release|upgrade|update)\s*[:：\-—–]?\s*(?:has\s+)?)?(?:breaking[\s_-]*changes?|破坏性变更|不兼容变更|重大变更)\s*(?:[:：\-—–]\s*|\(\s*|（\s*)(?:无|暂无|没有|暂无变更|无变更|no|none(?:\s+of\s+(?:the\s+)?(?:above|these|those))?|n\/a|na|nil|null|nothing|0|否)\s*(?:\)|）)?$/i;
+const CONTRAST_BREAKING_RE =
+  /(?:但是|不过|除了|除外|但|(?<![a-z])(?:but|however|except)(?![a-z]))/i;
 const CVE_RE = /\bCVE-\d{4}-\d{4,}\b/gi;
 const GHSA_RE = /\bGHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b/gi;
 const SECURITY_LINE_RE =
   /(?:\bCVE-\d{4}-\d{4,}\b|\bGHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}\b|(?<![a-z-])security\s+(?:fix|patch|advisory|vulnerability)(?![a-z])|(?<![a-z-])vulnerability\s+fix(?![a-z])|\[security\]|\*\*security\*\*|安全修复|安全漏洞|漏洞修复)/i;
+
+function stripMarkdownDecorations(text: string): string {
+  return text
+    .replace(/[*_`~]/g, '')
+    .replace(/[。.!！;；:：]+$/g, '')
+    .trim();
+}
+
+function stripNegatedBreakingPhrases(text: string): string {
+  return text
+    .replace(ZH_NEGATED_BREAKING_RE, ' ')
+    .replace(EN_NEGATED_BREAKING_RE, ' ')
+    .replace(EN_NEGATED_BREAKING_LIST_RE, ' ')
+    .replace(EN_NEGATED_BREAKING_OF_RE, ' ')
+    .replace(EN_NEGATED_BREAKING_PASSIVE_RE, ' ');
+}
+
+const HEADING_EMPTY_SUFFIX_RE =
+  /(?:[:：\-—–]\s*|\(\s*|（\s*)(?:无|暂无|没有|no|none(?:\s+of\s+(?:the\s+)?(?:above|these|those))?|n\/a|na|nil|null|nothing|0|否)\s*(?:\)|）)?\s*$/i;
+
+function isNegatedBreakingHeading(trimmedHeading: string): boolean {
+  const headingText = trimmedHeading
+    .replace(ANY_HEADING_RE, '')
+    .replace(/\s+#+\s*$/, '')
+    .trim();
+  const normalizedHeading = stripMarkdownDecorations(headingText);
+  if (HEADING_EMPTY_SUFFIX_RE.test(normalizedHeading)) return true;
+  const stripped = stripNegatedBreakingPhrases(normalizedHeading);
+  if (stripped === normalizedHeading) return false;
+  return !BREAKING_HEADING_RE.test(`# ${stripped}`);
+}
+
+function isEmptyOrNegatedBreakingSectionLine(rawLine: string): boolean {
+  const cleaned = cleanBulletText(rawLine);
+  if (!cleaned) return true;
+  const plain = stripMarkdownDecorations(cleaned);
+  if (
+    !plain ||
+    EMPTY_BREAKING_DECLARATION_RE.test(plain) ||
+    (SUFFIX_NEGATED_BREAKING_LINE_RE.test(plain) && !CONTRAST_BREAKING_RE.test(plain))
+  ) {
+    return true;
+  }
+
+  const stripped = stripNegatedBreakingPhrases(cleaned);
+  if (stripped === cleaned) return false;
+
+  // 若同一行包含转折词（如“但/except”）或显式正向破坏性标记，则保留该条目避免误伤真实变更
+  if (BREAKING_LINE_NON_EMOJI_RE.test(stripped) || CONTRAST_BREAKING_RE.test(stripped)) {
+    return false;
+  }
+  return true;
+}
+
+function matchesPositiveBreakingLine(trimmedLine: string): boolean {
+  if (!BREAKING_LINE_RE.test(trimmedLine)) return false;
+  const plain = stripMarkdownDecorations(cleanBulletText(trimmedLine));
+  if (plain && SUFFIX_NEGATED_BREAKING_LINE_RE.test(plain) && !CONTRAST_BREAKING_RE.test(plain)) {
+    return false;
+  }
+  const stripped = stripNegatedBreakingPhrases(trimmedLine);
+  if (stripped === trimmedLine) return true;
+  // 存在否定短语时，仅当剥离否定短语后仍存在明确的非纯 emoji 破坏性标记才视为真实破坏性变更
+  return BREAKING_LINE_NON_EMOJI_RE.test(stripped);
+}
 
 const RISK_SIGNAL_CACHE_MAX = 2000;
 const riskSignalCache = new Map<string, ReleaseRiskSignals>();
@@ -172,7 +255,7 @@ export function extractReleaseRiskSignals(release: Release): ReleaseRiskSignals 
       if (codeFence) continue;
 
       if (ANY_HEADING_RE.test(trimmed)) {
-        inBreakingSection = BREAKING_HEADING_RE.test(trimmed);
+        inBreakingSection = BREAKING_HEADING_RE.test(trimmed) && !isNegatedBreakingHeading(trimmed);
         inSecuritySection = SECURITY_HEADING_RE.test(trimmed);
         const headingIds = extractLineSecurityIdentifiers(trimmed);
         if (headingIds.cves.length > 0 || headingIds.ghsas.length > 0) {
@@ -187,8 +270,10 @@ export function extractReleaseRiskSignals(release: Release): ReleaseRiskSignals 
         /^[-*+]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed) || trimmed.length > 8;
 
       if (inBreakingSection && isSubstantiveLine) {
-        pushBreaking(trimmed);
-      } else if (!inBreakingSection && BREAKING_LINE_RE.test(trimmed)) {
+        if (!isEmptyOrNegatedBreakingSectionLine(trimmed)) {
+          pushBreaking(trimmed);
+        }
+      } else if (!inBreakingSection && matchesPositiveBreakingLine(trimmed)) {
         pushBreaking(trimmed);
       }
 

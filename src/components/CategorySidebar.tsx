@@ -14,6 +14,8 @@ import {
   Ellipsis,
   RefreshCw,
   Wand2,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { Category, Repository, type AdoptionStatus, type SmartView } from '../types';
 import { ADOPTION_STATUS_META } from './adoptionStatusMeta';
@@ -65,6 +67,19 @@ import { useKeepAliveViewActive } from '../hooks/useKeepAliveViewActive';
 const LazyCategoryEditModal = React.lazy(() =>
   import('./CategoryEditModal').then((module) => ({ default: module.CategoryEditModal })),
 );
+
+const ADOPTION_SECTION_STORAGE_KEY = 'github-stars-sidebar-adoption-expanded';
+
+function readPersistedAdoptionExpanded(): boolean {
+  try {
+    const stored = window.localStorage.getItem(ADOPTION_SECTION_STORAGE_KEY);
+    if (stored === 'false') return false;
+    if (stored === 'true') return true;
+  } catch {
+    // Ignore storage access errors (e.g., restricted environments)
+  }
+  return true;
+}
 
 interface CategorySidebarProps {
   repositories: Repository[];
@@ -170,6 +185,19 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   // 滚动条显示定时器 ref
   const scrollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isScrolling, setIsScrolling] = useState(false);
+  const [isAdoptionExpanded, setIsAdoptionExpanded] = useState<boolean>(
+    readPersistedAdoptionExpanded,
+  );
+
+  const handleToggleAdoptionExpanded = useCallback(() => {
+    const next = !isAdoptionExpanded;
+    setIsAdoptionExpanded(next);
+    try {
+      window.localStorage.setItem(ADOPTION_SECTION_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [isAdoptionExpanded]);
 
   // 视口切换回桌面端时自动关闭移动端抽屉
   useEffect(() => {
@@ -374,7 +402,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   }, [isAiSkillsActive, activeSmartViewId, searchFilters?.adoptionStatuses]);
 
   const activeQuickAccess = isAiSkillsActive
-    ? 'ai-skills'
+    ? null
     : activeSmartViewId
       ? null
       : hasFacetFilters
@@ -698,9 +726,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                           onAiSkillsModeChange(true);
                           setMobileDrawerOpen(false);
                         }}
-                        aria-pressed={activeQuickAccess === 'ai-skills'}
+                        aria-pressed={isAiSkillsActive}
                         className={`app-side-item min-h-9! rounded-sm! font-normal! justify-between text-left ${
-                          activeQuickAccess === 'ai-skills'
+                          isAiSkillsActive
                             ? 'bg-fill-selected! text-foreground!'
                             : 'text-secondary hover:bg-fill-hover hover:text-foreground'
                         }`}
@@ -714,7 +742,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                   </div>
                 </div>
 
-                <div className="mx-2 my-1.5 h-px bg-separator" />
+                <div className="mx-2 my-1.5 h-px shrink-0 bg-separator" />
 
                 <div className="app-side-section">
                   <div className="app-collection-row">
@@ -743,7 +771,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                   <div className="app-side-list">
                     {navigableCategories.map((category) => {
                       const count = getCategoryCount(category);
-                      const isSelected = selectedCategory === category.id;
+                      const isSelected =
+                        !isAiSkillsActive && !activeSmartViewId && selectedCategory === category.id;
 
                       return (
                         <Button
@@ -911,60 +940,111 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     <span className="app-side-count tabular-nums">{needsReviewCount}</span>
                   )}
                 </Button>
-                {onAiSkillsModeChange && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => onAiSkillsModeChange(true)}
-                    aria-pressed={activeQuickAccess === 'ai-skills'}
-                    data-testid="sidebar-quick-access-ai-skills"
-                    className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
-                      activeQuickAccess === 'ai-skills'
-                        ? 'bg-fill-selected! text-foreground!'
-                        : 'text-secondary hover:bg-fill-hover hover:text-foreground'
-                    }`}
-                    title={t('aiSkills.nav-label')}
-                  >
-                    <span className="app-side-item-label">
-                      <Wand2 className="size-4 text-accent-text" />
-                      <span className="truncate">{t('aiSkills.nav-label')}</span>
-                    </span>
-                  </Button>
-                )}
-                {(['in_use', 'evaluating', 'inbox'] as const).map((statusOption) => {
-                  const meta = ADOPTION_STATUS_META[statusOption];
-                  const count = adoptionQuickCounts[statusOption];
-                  const isActive = activeAdoptionQuickView === statusOption;
-                  return (
-                    <Button
-                      key={statusOption}
-                      variant="ghost"
-                      onClick={() => handleQuickAdoptionView(statusOption)}
-                      aria-pressed={isActive}
-                      data-testid={`sidebar-adoption-${statusOption}`}
-                      className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
-                        isActive
-                          ? 'bg-fill-selected! text-foreground!'
-                          : 'text-secondary hover:bg-fill-hover hover:text-foreground'
-                      }`}
-                      title={t(`repositories:adoption.status-${statusOption}`)}
-                    >
-                      <span className="app-side-item-label">
-                        <span
-                          className={`mx-1 size-2 shrink-0 rounded-full ${meta.dotClassName}`}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">
-                          {t(`repositories:adoption.status-${statusOption}`)}
-                        </span>
-                      </span>
-                      {count > 0 && <span className="app-side-count tabular-nums">{count}</span>}
-                    </Button>
-                  );
-                })}
               </div>
             </section>
 
-            <div className="mx-2 my-1 h-px bg-separator" />
+            <div className="mx-2 my-1 h-px shrink-0 bg-separator" />
+
+            <section
+              className="app-side-section mt-1!"
+              aria-label={t('repositories:sidebar.adoption-status-heading')}
+              data-testid="sidebar-section-adoption-status"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <button
+                  type="button"
+                  aria-expanded={isAdoptionExpanded}
+                  aria-controls={isAdoptionExpanded ? 'sidebar-adoption-status-list' : undefined}
+                  onClick={handleToggleAdoptionExpanded}
+                  className="app-section-label app-side-group-label flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xs text-left text-label-sm font-medium text-tertiary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="min-w-0 truncate">
+                    {t('repositories:sidebar.adoption-status-heading')}
+                  </span>
+                  {isAdoptionExpanded ? (
+                    <ChevronDown className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+                  ) : (
+                    <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+              {isAdoptionExpanded && (
+                <div id="sidebar-adoption-status-list" className="app-side-list">
+                  {(['in_use', 'evaluating', 'inbox'] as const).map((statusOption) => {
+                    const meta = ADOPTION_STATUS_META[statusOption];
+                    const count = adoptionQuickCounts[statusOption];
+                    const isActive = activeAdoptionQuickView === statusOption;
+                    return (
+                      <Button
+                        key={statusOption}
+                        variant="ghost"
+                        onClick={() => handleQuickAdoptionView(statusOption)}
+                        aria-pressed={isActive}
+                        data-testid={`sidebar-adoption-${statusOption}`}
+                        className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
+                          isActive
+                            ? 'bg-fill-selected! text-foreground!'
+                            : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                        }`}
+                        title={t(`repositories:adoption.status-${statusOption}`)}
+                      >
+                        <span className="app-side-item-label">
+                          <span
+                            className={`mx-1 size-2 shrink-0 rounded-full ${meta.dotClassName}`}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {t(`repositories:adoption.status-${statusOption}`)}
+                          </span>
+                        </span>
+                        {count > 0 && <span className="app-side-count tabular-nums">{count}</span>}
+                      </Button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {onAiSkillsModeChange && (
+              <>
+                <div className="mx-2 my-1 h-px shrink-0 bg-separator" />
+                <section
+                  className="app-side-section mt-1!"
+                  aria-label={t('repositories:sidebar.dedicated-workbench-heading')}
+                  data-testid="sidebar-section-dedicated-workbench"
+                >
+                  <p className="app-section-label app-side-group-label text-label-sm font-medium text-tertiary">
+                    {t('repositories:sidebar.dedicated-workbench-heading')}
+                  </p>
+                  <div className="app-side-list">
+                    <Button
+                      variant="ghost"
+                      onClick={() => onAiSkillsModeChange(true)}
+                      aria-pressed={isAiSkillsActive}
+                      data-testid="sidebar-workbench-ai-skills"
+                      className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
+                        isAiSkillsActive
+                          ? 'bg-fill-selected! text-foreground!'
+                          : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                      }`}
+                      title={t('aiSkills.nav-label')}
+                    >
+                      <span className="app-side-item-label">
+                        <Wand2 className="size-4 text-accent-text" aria-hidden="true" />
+                        <span className="truncate">{t('aiSkills.nav-label')}</span>
+                      </span>
+                      <ChevronRight
+                        className="size-3.5 shrink-0 text-tertiary"
+                        aria-hidden="true"
+                        data-testid="sidebar-workbench-ai-skills-chevron"
+                      />
+                    </Button>
+                  </div>
+                </section>
+              </>
+            )}
+
+            <div className="mx-2 my-1 h-px shrink-0 bg-separator" />
 
             {/* Saved Smart Views Section */}
             {smartViews.length > 0 && (
@@ -986,7 +1066,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                   <div className="app-side-list">
                     {smartViews.map((view) => {
                       const count = smartViewCounts.get(view.id) ?? 0;
-                      const isActiveView = activeSmartViewId === view.id;
+                      const isActiveView = !isAiSkillsActive && activeSmartViewId === view.id;
                       return (
                         <div
                           key={view.id}
@@ -1059,7 +1139,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     })}
                   </div>
                 </section>
-                <div className="mx-2 my-1 h-px bg-separator" />
+                <div className="mx-2 my-1 h-px shrink-0 bg-separator" />
               </>
             )}
 
@@ -1098,7 +1178,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                 <div className="app-side-list">
                   {navigableCategories.map((category) => {
                     const count = getCategoryCount(category);
-                    const isSelected = !activeSmartViewId && selectedCategory === category.id;
+                    const isSelected =
+                      !isAiSkillsActive && !activeSmartViewId && selectedCategory === category.id;
                     const isDragTarget = dragOverCategoryId === category.id;
 
                     return (

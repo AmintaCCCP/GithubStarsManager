@@ -257,6 +257,44 @@ export const updateRepoInstalledVersion = (
   return saveRepoReleaseRule(accountKey, repoFullName, nextRule);
 };
 
+export interface AutoBindLocalAppEntry {
+  repoFullName: string;
+  installedVersion: string;
+  localTarget: NonNullable<RepoReleaseRule['local_target']>;
+  installedAt?: string;
+}
+
+/**
+ * 批量写入高置信度自动识别的本机应用版本基线。
+ * 严格跳过已手工配置 installed_version 或 local_target 的仓库，绝不覆盖用户规则。
+ */
+export const applyAutoBoundLocalApps = (
+  accountKey: string | null | undefined,
+  entries: readonly AutoBindLocalAppEntry[],
+): { snapshot: ReleaseMonitorStorageSnapshot; appliedRepoKeys: string[] } => {
+  let snapshot = loadReleaseMonitorSnapshot(accountKey);
+  const appliedRepoKeys: string[] = [];
+
+  for (const entry of entries) {
+    const key = normalizeRepoKey(entry.repoFullName);
+    const version = entry.installedVersion.trim();
+    if (!key || !version) continue;
+
+    const existing = snapshot.repoRules[key];
+    if (existing?.installed_version?.trim() || existing?.local_target) {
+      continue;
+    }
+
+    snapshot = updateRepoInstalledVersion(accountKey, entry.repoFullName, version, {
+      installedAt: entry.installedAt,
+      localTarget: entry.localTarget,
+    });
+    appliedRepoKeys.push(key);
+  }
+
+  return { snapshot, appliedRepoKeys };
+};
+
 export const updateRepoMonitorHealthBatch = (
   accountKey: string | null | undefined,
   updates: Record<string, RepoMonitorHealth>,

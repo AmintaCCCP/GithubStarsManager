@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "La comparación se pausó debido al límite de tasa de la API de GitHub.",
     "retry-compare": "Reintentar comparación",
     "cancel-batch-ai": "Cancelar resumen"
+  },
+  "sidebar": {
+    "adoption-status-heading": "Estado de adopción",
+    "dedicated-workbench-heading": "Espacio especializado"
   }
 }

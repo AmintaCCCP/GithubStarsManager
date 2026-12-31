@@ -7,6 +7,7 @@ import { ReleaseTimeline } from './ReleaseTimeline';
 import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
 import { updateRepoMonitorHealthBatch } from '../services/releaseMonitorStorage';
+import { resetLocalAppScanCacheForTests } from '../features/releases/hooks/useLocalAppUpdater';
 import { useAppStore } from '../store/useAppStore';
 import { forceSyncToBackend } from '../services/autoSync';
 import { GitHubApiService } from '../services/githubApi';
@@ -2708,6 +2709,265 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
       } else {
         window.localStorage.setItem('gsm_release_monitor_v1:default', prevStorage);
       }
+    }
+  });
+
+  it('silently scans desktop local apps, auto-binds high-confidence matches, and populates Updatable Only', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const scanMock = vi.fn(async () => ({
+      ok: true,
+      apps: [
+        {
+          type: 'macos_app' as const,
+          display_name: 'Alpha',
+          bundle_id: 'com.owner.alpha',
+          install_path: '/Applications/Alpha.app',
+          version: '0.9.0',
+        },
+      ],
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      await waitFor(() => {
+        expect(scanMock).toHaveBeenCalledTimes(1);
+      });
+
+      // High-confidence auto-bind immediately makes owner/alpha v1.0.0 visible in Updatable Only
+      await waitFor(() => {
+        expect(screen.getByText(/0\.9\.0.*v1\.0\.0/)).toBeInTheDocument();
+      });
+      expect(screen.getByTestId('rescan-local-apps-btn')).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('shows low-confidence local app candidates in Updatable Only empty state without silent auto-binding', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const scanMock = vi.fn(async () => ({
+      ok: true,
+      apps: [
+        {
+          type: 'macos_app' as const,
+          display_name: 'Alpha Companion',
+          bundle_id: 'org.other.companion',
+          install_path: '/Applications/Alpha Companion.app',
+          version: '0.9.0',
+        },
+      ],
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('updatable-empty-candidates')).toBeInTheDocument();
+      });
+
+      // One-click confirm binds the candidate and immediately shows the updatable release
+      await user.click(screen.getByTestId('confirm-candidate-bind-owner/alpha'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('updatable-empty-candidates')).not.toBeInTheDocument();
+      });
+      expect(screen.getByText(/0\.9\.0.*v1\.0\.0/)).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('does not show local app candidates when Updatable Only is filtered to no results', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const scanMock = vi.fn(async () => ({
+      ok: true,
+      apps: [
+        {
+          type: 'macos_app' as const,
+          display_name: 'Alpha Companion',
+          bundle_id: 'org.other.companion',
+          install_path: '/Applications/Alpha Companion.app',
+          version: '0.9.0',
+        },
+      ],
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      storeState.releaseSearchQuery = 'no-such-release';
+      render(<ReleaseTimeline />);
+
+      await waitFor(() => {
+        expect(scanMock).toHaveBeenCalledTimes(1);
+      });
+      expect(screen.queryByTestId('updatable-empty-candidates')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('empty-rescan-local-apps-btn')).not.toBeInTheDocument();
+      expect(screen.getByText(/No matching results|无符合条件的结果/i)).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('hides rescan controls when no release repositories are subscribed', () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const scanMock = vi.fn(async () => ({ ok: true, apps: [] }));
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      storeState.repositories = [];
+      storeState.releaseSubscriptions = new Set<number>();
+      storeState.releases = [];
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      expect(screen.queryByTestId('rescan-local-apps-btn')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('empty-rescan-local-apps-btn')).not.toBeInTheDocument();
+      expect(scanMock).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('shows Web-appropriate empty state copy in Updatable Only mode without desktop rescan text', () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+
+    try {
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      expect(screen.queryByTestId('empty-rescan-local-apps-btn')).not.toBeInTheDocument();
+      expect(screen.queryByText(/重新扫描|Rescan/i)).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/No updatable local apps|暂无待更新的本机应用/i),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText(/No matching results|无符合条件的结果/i)).toBeInTheDocument();
+      expect(screen.getByText(/手动标记已安装版本|Mark an installed version/i)).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
     }
   });
 });
