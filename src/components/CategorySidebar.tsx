@@ -190,16 +190,14 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   );
 
   const handleToggleAdoptionExpanded = useCallback(() => {
-    setIsAdoptionExpanded((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(ADOPTION_SECTION_STORAGE_KEY, String(next));
-      } catch {
-        // Ignore storage write errors
-      }
-      return next;
-    });
-  }, []);
+    const next = !isAdoptionExpanded;
+    setIsAdoptionExpanded(next);
+    try {
+      window.localStorage.setItem(ADOPTION_SECTION_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [isAdoptionExpanded]);
 
   // 视口切换回桌面端时自动关闭移动端抽屉
   useEffect(() => {
@@ -744,7 +742,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                   </div>
                 </div>
 
-                <div className="mx-2 my-1.5 h-px bg-separator" />
+                <div className="mx-2 my-1.5 h-px shrink-0 bg-separator" />
 
                 <div className="app-side-section">
                   <div className="app-collection-row">
@@ -944,7 +942,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
               </div>
             </section>
 
-            <div className="mx-2 my-1 h-px bg-separator" />
+            <div className="mx-2 my-1 h-px shrink-0 bg-separator" />
 
             <section
               className="app-side-section mt-1!"
@@ -955,7 +953,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                 <button
                   type="button"
                   aria-expanded={isAdoptionExpanded}
-                  aria-controls="sidebar-adoption-status-list"
+                  aria-controls={isAdoptionExpanded ? 'sidebar-adoption-status-list' : undefined}
                   onClick={handleToggleAdoptionExpanded}
                   className="app-section-label app-side-group-label flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xs text-left text-label-sm font-medium text-tertiary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -973,6 +971,10 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                 <div id="sidebar-adoption-status-list" className="app-side-list">
                   {(['in_use', 'evaluating', 'inbox'] as const).map((statusOption) => {
                     const meta = ADOPTION_STATUS_META[statusOption];
+                    const dotClassName =
+                      meta.dotClassName === 'bg-tertiary' || statusOption === 'inbox'
+                        ? 'bg-slate-400 dark:bg-slate-500'
+                        : meta.dotClassName;
                     const count = adoptionQuickCounts[statusOption];
                     const isActive = activeAdoptionQuickView === statusOption;
                     return (
@@ -991,7 +993,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                       >
                         <span className="app-side-item-label">
                           <span
-                            className={`mx-1 size-2 shrink-0 rounded-full ${meta.dotClassName}`}
+                            className={`mx-1 size-2 shrink-0 rounded-full ${dotClassName}`}
                             aria-hidden="true"
                           />
                           <span className="truncate">
@@ -1008,7 +1010,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
 
             {onAiSkillsModeChange && (
               <>
-                <div className="mx-2 my-1 h-px bg-separator" />
+                <div className="mx-2 my-1 h-px shrink-0 bg-separator" />
                 <section
                   className="app-side-section mt-1!"
                   aria-label={t('repositories:sidebar.dedicated-workbench-heading')}
@@ -1045,7 +1047,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
               </>
             )}
 
-            <div className="mx-2 my-1 h-px bg-separator" />
+            <div className="mx-2 my-1 h-px shrink-0 bg-separator" />
 
             {/* Saved Smart Views Section */}
             {smartViews.length > 0 && (
@@ -1067,7 +1069,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                   <div className="app-side-list">
                     {smartViews.map((view) => {
                       const count = smartViewCounts.get(view.id) ?? 0;
-                      const isActiveView = activeSmartViewId === view.id;
+                      const isActiveView = !isAiSkillsActive && activeSmartViewId === view.id;
                       return (
                         <div
                           key={view.id}
@@ -1140,7 +1142,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     })}
                   </div>
                 </section>
-                <div className="mx-2 my-1 h-px bg-separator" />
+                <div className="mx-2 my-1 h-px shrink-0 bg-separator" />
               </>
             )}
 

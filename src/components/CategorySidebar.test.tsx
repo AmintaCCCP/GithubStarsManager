@@ -340,9 +340,10 @@ describe('CategorySidebar adoption status section', () => {
     expect(onCategorySelect).toHaveBeenCalledWith('all');
     expect(onAiSkillsModeChange).toHaveBeenCalledWith(false);
 
-    // Collapse via click and verify persistence
+    // Collapse via click and verify persistence and aria-controls cleanup
     await user.click(toggleButton);
     expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(toggleButton).not.toHaveAttribute('aria-controls');
     expect(within(adoptionRegion).queryByTestId('sidebar-adoption-in_use')).toBeNull();
     expect(window.localStorage.getItem('github-stars-sidebar-adoption-expanded')).toBe('false');
 
@@ -352,14 +353,85 @@ describe('CategorySidebar adoption status section', () => {
     const remountedRegion = screen.getByRole('region', { name: '采纳状态' });
     const remountedToggle = within(remountedRegion).getByRole('button', { name: '采纳状态' });
     expect(remountedToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(remountedToggle).not.toHaveAttribute('aria-controls');
     expect(within(remountedRegion).queryByTestId('sidebar-adoption-in_use')).toBeNull();
 
     // Keyboard interaction (Enter) expands the section and updates persistence
     remountedToggle.focus();
     await user.keyboard('{Enter}');
     expect(remountedToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(remountedToggle).toHaveAttribute('aria-controls', 'sidebar-adoption-status-list');
     expect(within(remountedRegion).getByTestId('sidebar-adoption-in_use')).toBeInTheDocument();
     expect(window.localStorage.getItem('github-stars-sidebar-adoption-expanded')).toBe('true');
+
+    // Keyboard interaction (Space) collapses and re-expands the section
+    await user.keyboard(' ');
+    expect(remountedToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(remountedToggle).not.toHaveAttribute('aria-controls');
+    expect(within(remountedRegion).queryByTestId('sidebar-adoption-in_use')).toBeNull();
+    expect(window.localStorage.getItem('github-stars-sidebar-adoption-expanded')).toBe('false');
+
+    await user.keyboard(' ');
+    expect(remountedToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(remountedToggle).toHaveAttribute('aria-controls', 'sidebar-adoption-status-list');
+    expect(within(remountedRegion).getByTestId('sidebar-adoption-in_use')).toBeInTheDocument();
+    expect(window.localStorage.getItem('github-stars-sidebar-adoption-expanded')).toBe('true');
+  });
+
+  it('uses a visible dot color class for inbox status and non-shrinking sidebar separators', () => {
+    stubViewport(1440);
+    renderSidebar([], { onAiSkillsModeChange: vi.fn() });
+
+    const inboxButton = screen.getByTestId('sidebar-adoption-inbox');
+    const inboxDot = inboxButton.querySelector('span[aria-hidden="true"]');
+    expect(inboxDot).not.toBeNull();
+    expect(inboxDot?.className).toContain('bg-slate-400');
+    expect(inboxDot?.className).not.toContain('bg-tertiary');
+
+    const sidebar = screen.getByLabelText('仓库分类');
+    const separators = Array.from(sidebar.querySelectorAll('.bg-separator'));
+    expect(separators.length).toBeGreaterThanOrEqual(3);
+    for (const separator of separators) {
+      expect(separator.className).toContain('shrink-0');
+    }
+  });
+
+  it('falls back safely to expanded state when localStorage throws or stores an invalid value', async () => {
+    const user = userEvent.setup();
+    stubViewport(1440);
+
+    // Invalid stored value falls back to expanded
+    window.localStorage.setItem('github-stars-sidebar-adoption-expanded', 'invalid');
+    const { unmount } = renderSidebar();
+    const initialToggle = within(screen.getByRole('region', { name: '采纳状态' })).getByRole(
+      'button',
+      { name: '采纳状态' },
+    );
+    expect(initialToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('sidebar-adoption-in_use')).toBeInTheDocument();
+    unmount();
+
+    // localStorage.getItem and setItem throwing do not crash render or toggle
+    const getItemSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage read blocked');
+    });
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage write blocked');
+    });
+
+    try {
+      renderSidebar();
+      const toggle = within(screen.getByRole('region', { name: '采纳状态' })).getByRole('button', {
+        name: '采纳状态',
+      });
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await user.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle).not.toHaveAttribute('aria-controls');
+    } finally {
+      getItemSpy.mockRestore();
+      setItemSpy.mockRestore();
+    }
   });
 });
 
@@ -399,6 +471,52 @@ describe('CategorySidebar dedicated workbench section', () => {
     expect(activeAiSkillsButton.className).toContain('bg-fill-selected!');
     // Category row should not stay highlighted while AI Skills workbench is active
     expect(screen.getByRole('button', { name: '分类B' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('keeps smart view items unpressed and unhighlighted when AI Skills workbench is active', () => {
+    stubViewport(1440);
+    storeState.smartViews = [
+      {
+        id: 'sv-1',
+        name: '活跃前端',
+        icon: 'sparkles',
+        categoryId: 'all',
+        filters: {},
+        createdAt: '2026-10-28T00:00:00.000Z',
+        updatedAt: '2026-10-28T00:00:00.000Z',
+      },
+    ];
+    storeState.activeSmartViewId = 'sv-1';
+
+    renderSidebar([], {
+      isAiSkillsActive: true,
+      onAiSkillsModeChange: vi.fn(),
+    });
+
+    expect(screen.getByTestId('sidebar-workbench-ai-skills')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const smartViewButton = screen.getByRole('button', { name: /^活跃前端\s*0$/ });
+    expect(smartViewButton).toHaveAttribute('aria-pressed', 'false');
+    expect(smartViewButton.closest('div')?.className).not.toContain('bg-fill-selected');
+  });
+
+  it('omits the dedicated workbench section and avoids adjacent duplicate separators when onAiSkillsModeChange is not provided', () => {
+    stubViewport(1440);
+    renderSidebar([], { onAiSkillsModeChange: undefined });
+
+    expect(screen.queryByTestId('sidebar-section-dedicated-workbench')).toBeNull();
+
+    const sidebar = screen.getByLabelText('仓库分类');
+    const body = sidebar.querySelector('.context-sidebar-body');
+    expect(body).not.toBeNull();
+    const children = Array.from((body as HTMLElement).children);
+    for (let i = 1; i < children.length; i++) {
+      const prevIsSeparator = children[i - 1].classList.contains('bg-separator');
+      const currIsSeparator = children[i].classList.contains('bg-separator');
+      expect(prevIsSeparator && currIsSeparator).toBe(false);
+    }
   });
 });
 
