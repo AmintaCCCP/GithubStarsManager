@@ -117,13 +117,14 @@
     "diff-preview-title": "設定差分のプレビュー · {{client}}",
     "one-click-setup": "ワンクリック設定",
     "open-config-dir": "フォルダを開く",
-    "outdated-clients-detected": "{{count}} 件のクライアントでトークンが古くなっています。",
     "redact-sensitive-desc": "MCP ツール応答とブリッジログ内のトークンや API キーを自動マスクします（既定でオン）。",
     "redact-sensitive-title": "機密フィールドのマスク",
     "redetect-clients": "再検出",
     "sync-all-outdated": "古いクライアントを一括同期",
     "token-reset-sync-prompt": "アクセストークンがリセットされました。連携済みクライアントを一括同期してください。",
-    "update-client-config": "設定を更新"
+    "update-client-config": "設定を更新",
+    "outdated-clients-detected_one": "{{count}} 件のクライアントでトークンが古くなっています。",
+    "outdated-clients-detected_other": "{{count}} 件のクライアントでトークンが古くなっています。"
   },
   "diagnosticLogsPanel": {
     "tab-data": "構造化データ",

@@ -117,13 +117,14 @@
     "diff-preview-title": "Vista previa de cambios · {{client}}",
     "one-click-setup": "Configurar en 1 clic",
     "open-config-dir": "Abrir carpeta",
-    "outdated-clients-detected": "{{count}} cliente(s) tienen un token desactualizado.",
     "redact-sensitive-desc": "Oculta automáticamente tokens, contraseñas y claves API en respuestas MCP y registros del puente.",
     "redact-sensitive-title": "Ocultar campos sensibles",
     "redetect-clients": "Redetectar",
     "sync-all-outdated": "Sincronizar desactualizados",
     "token-reset-sync-prompt": "El token fue restablecido. Sincroniza todos los clientes locales ahora.",
-    "update-client-config": "Actualizar configuración"
+    "update-client-config": "Actualizar configuración",
+    "outdated-clients-detected_one": "{{count}} cliente tiene un token desactualizado.",
+    "outdated-clients-detected_other": "{{count}} clientes tienen un token desactualizado."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Datos estructurados",

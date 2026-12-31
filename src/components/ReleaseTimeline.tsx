@@ -1199,73 +1199,84 @@ export const ReleaseTimeline: React.FC = () => {
     [repoRules, saveRepoRule],
   );
 
+  const {
+    probeTargetVersion: probeLocalTargetVersion,
+    applyUpdate: applyLocalUpdate,
+    runHook: runLocalUpdateHook,
+    rollbackUpdate: rollbackLocalUpdate,
+  } = localUpdater;
+
   const handleRefreshInstalledVersion = useCallback(
-    async (repoFullName: string, rule: RepoReleaseRule) => {
+    (repoFullName: string, rule: RepoReleaseRule) => {
       if (!rule.local_target) return;
-      const res = await localUpdater.probeTargetVersion(rule.local_target);
-      if (res.ok && res.version) {
-        handleMarkInstalled(repoFullName, res.version);
-      }
+      void probeLocalTargetVersion(rule.local_target).then((res) => {
+        if (res.ok && res.version) {
+          handleMarkInstalled(repoFullName, res.version);
+        }
+      });
     },
-    [localUpdater, handleMarkInstalled],
+    [probeLocalTargetVersion, handleMarkInstalled],
   );
 
   const handleInstallAsset = useCallback(
-    async (task: DesktopDownloadTask, rule?: RepoReleaseRule) => {
-      const runApply = async (opts?: {
-        quitRunningApp?: boolean;
-        forceSignatureOverride?: boolean;
-      }) =>
-        localUpdater.applyUpdate({
-          task: {
-            id: task.id,
-            repoFullName: task.repoFullName,
-            tagName: task.tagName,
-            assetName: task.fileName,
-            finalPath: task.filePath,
-            checksumStatus: task.checksumStatus,
-          },
-          rule,
-          ...opts,
-        });
+    (task: DesktopDownloadTask, rule?: RepoReleaseRule) => {
+      void (async () => {
+        const runApply = async (opts?: {
+          quitRunningApp?: boolean;
+          forceSignatureOverride?: boolean;
+        }) =>
+          applyLocalUpdate({
+            task: {
+              id: task.id,
+              repoFullName: task.repoFullName,
+              tagName: task.tagName,
+              assetName: task.fileName,
+              finalPath: task.filePath,
+              checksumStatus: task.checksumStatus,
+            },
+            rule,
+            ...opts,
+          });
 
-      let result = await runApply();
-      if (!result.ok && result.appRunning) {
-        const shouldQuit = await confirm(
-          t('localUpdater.app-running-title'),
-          t('localUpdater.app-running-message', {
-            app: rule?.local_target?.display_name || task.repoFullName,
-          }),
-          {
-            confirmText: t('localUpdater.quit-and-continue'),
-          },
-        );
-        if (!shouldQuit) return;
-        result = await runApply({ quitRunningApp: true });
-      }
-      if (!result.ok && result.requiresSignatureConfirmation) {
-        const shouldOverride = await confirm(
-          t('localUpdater.signature-mismatch-title'),
-          result.error || t('localUpdater.signature-mismatch-message'),
-          {
-            confirmText: t('localUpdater.force-continue'),
-            type: 'danger',
-          },
-        );
-        if (!shouldOverride) return;
-        result = await runApply({ forceSignatureOverride: true });
-      }
-      if (result.ok && (result.installedVersion || task.tagName)) {
-        handleMarkInstalled(task.repoFullName, result.installedVersion || task.tagName || '');
-      }
+        let result = await runApply();
+        if (!result.ok && result.appRunning) {
+          const shouldQuit = await confirm(
+            t('localUpdater.app-running-title'),
+            t('localUpdater.app-running-message', {
+              app: rule?.local_target?.display_name || task.repoFullName,
+            }),
+            {
+              confirmText: t('localUpdater.quit-and-continue'),
+            },
+          );
+          if (!shouldQuit) return;
+          result = await runApply({ quitRunningApp: true });
+        }
+        if (!result.ok && result.requiresSignatureConfirmation) {
+          const shouldOverride = await confirm(
+            t('localUpdater.signature-mismatch-title'),
+            result.error || t('localUpdater.signature-mismatch-message'),
+            {
+              confirmText: t('localUpdater.force-continue'),
+              type: 'danger',
+            },
+          );
+          if (!shouldOverride) return;
+          result = await runApply({ forceSignatureOverride: true });
+        }
+        if (result.ok && (result.installedVersion || task.tagName)) {
+          handleMarkInstalled(task.repoFullName, result.installedVersion || task.tagName || '');
+        }
+      })();
     },
-    [localUpdater, confirm, t, handleMarkInstalled],
+    [applyLocalUpdate, confirm, t, handleMarkInstalled],
   );
 
   const handleRunHookForAsset = useCallback(
-    async (task: DesktopDownloadTask, rule: RepoReleaseRule) => {
+    (task: DesktopDownloadTask, rule: RepoReleaseRule) => {
       if (!rule.post_download_hook?.enabled) return;
-      const result = await localUpdater.runHook({
+      const hook = rule.post_download_hook;
+      void runLocalUpdateHook({
         taskId: task.id,
         task: {
           repoFullName: task.repoFullName,
@@ -1274,32 +1285,35 @@ export const ReleaseTimeline: React.FC = () => {
           finalPath: task.filePath,
           checksumStatus: task.checksumStatus,
         },
-        hook: rule.post_download_hook,
+        hook,
+      }).then((result) => {
+        if (result.ok && task.tagName) {
+          handleMarkInstalled(task.repoFullName, task.tagName);
+        }
       });
-      if (result.ok && task.tagName) {
-        handleMarkInstalled(task.repoFullName, task.tagName);
-      }
     },
-    [localUpdater, handleMarkInstalled],
+    [runLocalUpdateHook, handleMarkInstalled],
   );
 
   const handleRollbackUpdate = useCallback(
-    async (repoFullName: string) => {
-      const ok = await confirm(
-        t('localUpdater.rollback-confirm-title'),
-        t('localUpdater.rollback-confirm-message', { repo: repoFullName }),
-        {
-          confirmText: t('localUpdater.rollback'),
-          type: 'danger',
-        },
-      );
-      if (!ok) return;
-      const res = await localUpdater.rollbackUpdate(repoFullName);
-      if (res.ok && res.restoredVersion) {
-        handleMarkInstalled(repoFullName, res.restoredVersion);
-      }
+    (repoFullName: string) => {
+      void (async () => {
+        const ok = await confirm(
+          t('localUpdater.rollback-confirm-title'),
+          t('localUpdater.rollback-confirm-message', { repo: repoFullName }),
+          {
+            confirmText: t('localUpdater.rollback'),
+            type: 'danger',
+          },
+        );
+        if (!ok) return;
+        const res = await rollbackLocalUpdate(repoFullName);
+        if (res.ok && res.restoredVersion) {
+          handleMarkInstalled(repoFullName, res.restoredVersion);
+        }
+      })();
     },
-    [localUpdater, confirm, t, handleMarkInstalled],
+    [rollbackLocalUpdate, confirm, t, handleMarkInstalled],
   );
 
   const isReleaseUnread = useCallback(
@@ -2692,12 +2706,10 @@ export const ReleaseTimeline: React.FC = () => {
         isRollingBack={localUpdater.rollingBackRepo === release.repository.full_name}
         updateLogsByTaskId={localUpdater.logsByTaskId}
         onMarkInstalled={handleMarkInstalled}
-        onRefreshInstalledVersion={(repoFullName, rule) =>
-          void handleRefreshInstalledVersion(repoFullName, rule)
-        }
-        onInstallAsset={(task, rule) => void handleInstallAsset(task, rule)}
-        onRunHookForAsset={(task, rule) => void handleRunHookForAsset(task, rule)}
-        onRollbackUpdate={(repoFullName) => void handleRollbackUpdate(repoFullName)}
+        onRefreshInstalledVersion={handleRefreshInstalledVersion}
+        onInstallAsset={handleInstallAsset}
+        onRunHookForAsset={handleRunHookForAsset}
+        onRollbackUpdate={handleRollbackUpdate}
       />
     );
   };

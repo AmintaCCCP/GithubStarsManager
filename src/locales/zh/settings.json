@@ -117,13 +117,14 @@
     "diff-preview-title": "预览配置变更 · {{client}}",
     "one-click-setup": "一键接入",
     "open-config-dir": "打开所在目录",
-    "outdated-clients-detected": "检测到 {{count}} 个已接入客户端的 Token 已过期。",
     "redact-sensitive-desc": "在 MCP 工具返回内容与桥接日志中自动脱敏 Token、密码、API Key 等敏感字段（默认开启）。",
     "redact-sensitive-title": "敏感字段脱敏",
     "redetect-clients": "重新检测",
     "sync-all-outdated": "一键同步过期客户端",
     "token-reset-sync-prompt": "访问 Token 已重置，建议立即批量同步已接入的本地 AI 客户端。",
-    "update-client-config": "更新配置"
+    "update-client-config": "更新配置",
+    "outdated-clients-detected_one": "检测到 {{count}} 个已接入客户端的 Token 已过期。",
+    "outdated-clients-detected_other": "检测到 {{count}} 个已接入客户端的 Token 已过期。"
   },
   "diagnosticLogsPanel": {
     "tab-data": "结构化数据",

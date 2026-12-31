@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { isElectron } from '../../../services/electronProxy';
 import { updateRepoInstalledVersion } from '../../../services/releaseMonitorStorage';
 import type {
@@ -198,23 +198,44 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
     [isDesktop, refreshBackups],
   );
 
-  return {
-    isDesktop,
-    scanningApps,
-    scannedApps,
-    probingVersion,
-    applyingTaskId,
-    runningHookTaskId,
-    rollingBackRepo,
-    logsByTaskId,
-    backupsByRepo,
-    scanApps,
-    probeTargetVersion,
-    selectLocalPath,
-    markInstalled,
-    refreshBackups,
-    applyUpdate,
-    runHook,
-    rollbackUpdate,
-  };
+  return useMemo(
+    () => ({
+      isDesktop,
+      scanningApps,
+      scannedApps,
+      probingVersion,
+      applyingTaskId,
+      runningHookTaskId,
+      rollingBackRepo,
+      logsByTaskId,
+      backupsByRepo,
+      scanApps,
+      probeTargetVersion,
+      selectLocalPath,
+      markInstalled,
+      refreshBackups,
+      applyUpdate,
+      runHook,
+      rollbackUpdate,
+    }),
+    [
+      isDesktop,
+      scanningApps,
+      scannedApps,
+      probingVersion,
+      applyingTaskId,
+      runningHookTaskId,
+      rollingBackRepo,
+      logsByTaskId,
+      backupsByRepo,
+      scanApps,
+      probeTargetVersion,
+      selectLocalPath,
+      markInstalled,
+      refreshBackups,
+      applyUpdate,
+      runHook,
+      rollbackUpdate,
+    ],
+  );
 }

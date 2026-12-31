@@ -117,13 +117,14 @@
     "diff-preview-title": "Aperçu des modifications · {{client}}",
     "one-click-setup": "Configurer en 1 clic",
     "open-config-dir": "Ouvrir le dossier",
-    "outdated-clients-detected": "{{count}} client(s) ont un jeton obsolète.",
     "redact-sensitive-desc": "Masque automatiquement les jetons, mots de passe et clés API dans les réponses MCP et journaux du pont.",
     "redact-sensitive-title": "Masquage des champs sensibles",
     "redetect-clients": "Redétecter",
     "sync-all-outdated": "Synchroniser les clients obsolètes",
     "token-reset-sync-prompt": "Le jeton a été réinitialisé. Synchronisez tous les clients IA locaux.",
-    "update-client-config": "Mettre à jour"
+    "update-client-config": "Mettre à jour",
+    "outdated-clients-detected_one": "{{count}} client a un jeton obsolète.",
+    "outdated-clients-detected_other": "{{count}} clients ont un jeton obsolète."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Données structurées",

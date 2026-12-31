@@ -117,13 +117,14 @@
     "diff-preview-title": "معاينة التغييرات · {{client}}",
     "one-click-setup": "إعداد بنقرة واحدة",
     "open-config-dir": "فتح المجلد",
-    "outdated-clients-detected": "يوجد {{count}} عميل برمز وصول قديم.",
     "redact-sensitive-desc": "إخفاء الرموز وكلمات المرور ومفاتيح API تلقائياً في استجابات MCP وسجلات الجسر.",
     "redact-sensitive-title": "إخفاء الحقول الحساسة",
     "redetect-clients": "إعادة الكشف",
     "sync-all-outdated": "مزامنة العملاء القديمة",
     "token-reset-sync-prompt": "تمت إعادة تعيين رمز الوصول. يُنصح بمزامنة العملاء المحليين الآن.",
-    "update-client-config": "تحديث الإعدادات"
+    "update-client-config": "تحديث الإعدادات",
+    "outdated-clients-detected_one": "يوجد عميل واحد ({{count}}) برمز وصول قديم.",
+    "outdated-clients-detected_other": "يوجد {{count}} عملاء برمز وصول قديم."
   },
   "diagnosticLogsPanel": {
     "tab-data": "بيانات منظمة",

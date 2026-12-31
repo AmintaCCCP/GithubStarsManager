@@ -117,13 +117,14 @@
     "diff-preview-title": "Konfigurations-Diff · {{client}}",
     "one-click-setup": "Ein-Klick-Einrichtung",
     "open-config-dir": "Ordner öffnen",
-    "outdated-clients-detected": "{{count}} Client(s) haben ein veraltetes Token.",
     "redact-sensitive-desc": "Maskiert automatisch Tokens, Passwörter und API-Schlüssel in MCP-Antworten und Bridge-Logs.",
     "redact-sensitive-title": "Sensible Felder schwärzen",
     "redetect-clients": "Neu erkennen",
     "sync-all-outdated": "Veraltete Clients synchronisieren",
     "token-reset-sync-prompt": "Das Token wurde zurückgesetzt. Synchronisiere jetzt alle lokalen KI-Clients.",
-    "update-client-config": "Konfiguration aktualisieren"
+    "update-client-config": "Konfiguration aktualisieren",
+    "outdated-clients-detected_one": "{{count}} Client hat ein veraltetes Token.",
+    "outdated-clients-detected_other": "{{count}} Clients haben ein veraltetes Token."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Strukturierte Daten",

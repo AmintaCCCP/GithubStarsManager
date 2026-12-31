@@ -1897,7 +1897,8 @@
     "ai-tags-filter": "AI 태그 필터",
     "all-skills-analyzed": "표시된 모든 Skill이 이미 분석되었습니다",
     "analyze-single": "이 Skill 분석",
-    "backups-available": "원클릭 롤백 가능한 백업 {{count}}개",
+    "backups-available_one": "원클릭 롤백 가능한 백업 {{count}}개",
+    "backups-available_other": "원클릭 롤백 가능한 백업 {{count}}개",
     "batch-ai-analyze": "일괄 AI 분석",
     "clear-search": "검색 지우기",
     "copied": "클립보드에 복사됨",
@@ -1922,7 +1923,8 @@
     "probe-starred": "Starred 저장소 탐색",
     "probing-progress": "저장소 탐색 중 ({{completed}}/{{total}}): {{repo}}",
     "quick-star-repo": "원본 저장소 Star: {{repo}}",
-    "remote-probe-complete": "원격 탐색 완료: AI Skill {{count}}개 발견",
+    "remote-probe-complete_one": "원격 탐색 완료: AI Skill {{count}}개 발견",
+    "remote-probe-complete_other": "원격 탐색 완료: AI Skill {{count}}개 발견",
     "remote-probe-failed": "Starred 저장소 탐색 실패",
     "rollback": "롤백",
     "rollback-confirm-message": "{{name}}을(를) 이전 백업으로 복원할까요?",
@@ -1947,6 +1949,7 @@
     "target-directory": "대상 디렉터리",
     "title": "AI Skills 워크벤치",
     "update-local": "로컬 복사본 업데이트",
-    "workspace-scan-complete": "워크스페이스 스캔 완료: 읽기 전용 Skill {{count}}개 발견"
+    "workspace-scan-complete_one": "워크스페이스 스캔 완료: 읽기 전용 Skill {{count}}개 발견",
+    "workspace-scan-complete_other": "워크스페이스 스캔 완료: 읽기 전용 Skill {{count}}개 발견"
   }
 }

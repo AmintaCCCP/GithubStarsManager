@@ -117,13 +117,14 @@
     "diff-preview-title": "Preview Config Diff · {{client}}",
     "one-click-setup": "One-Click Setup",
     "open-config-dir": "Open Config Folder",
-    "outdated-clients-detected": "{{count}} configured client(s) have an outdated token.",
     "redact-sensitive-desc": "Automatically mask tokens, passwords, and API keys in MCP tool responses and bridge logs (enabled by default).",
     "redact-sensitive-title": "Redact Sensitive Fields",
     "redetect-clients": "Redetect",
     "sync-all-outdated": "Sync Outdated Clients",
     "token-reset-sync-prompt": "Access token was reset. Sync all connected local AI clients now.",
-    "update-client-config": "Update Config"
+    "update-client-config": "Update Config",
+    "outdated-clients-detected_one": "{{count}} configured client has an outdated token.",
+    "outdated-clients-detected_other": "{{count}} configured clients have an outdated token."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Structured Data",

@@ -550,7 +550,7 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
                         },
                       }))
                     }
-                    placeholder="brew upgrade ripgrep"
+                    placeholder="brew upgrade ripgrep" // i18n-allow-literal
                     className="col-span-2 h-control font-mono text-caption"
                   />
                 </div>

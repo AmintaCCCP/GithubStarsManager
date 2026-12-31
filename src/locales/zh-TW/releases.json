@@ -750,7 +750,7 @@
     "hook-type-custom": "自訂指令",
     "install-blocked-checksum": "SHA-256 驗證失敗，已禁止自動安裝",
     "installed-version-label": "已安裝版本",
-    "installed-version-placeholder": "例如 v1.2.0",
+    "installed-version-placeholder": "範例：v1.2.0",
     "installed-vs-latest-badge": "已裝 {{installed}} → 最新 {{latest}}",
     "mark-as-installed": "標記已裝此版本",
     "no-apps-found": "未掃描到符合的本機應用程式",

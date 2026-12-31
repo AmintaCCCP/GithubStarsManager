@@ -117,13 +117,14 @@
     "diff-preview-title": "預覽設定變更 · {{client}}",
     "one-click-setup": "一鍵接入",
     "open-config-dir": "開啟所在目錄",
-    "outdated-clients-detected": "偵測到 {{count}} 個已接入用戶端的 Token 已過期。",
     "redact-sensitive-desc": "在 MCP 工具回傳內容與橋接日誌中自動遮罩 Token、密碼、API Key 等敏感欄位（預設開啟）。",
     "redact-sensitive-title": "敏感欄位脫敏",
     "redetect-clients": "重新偵測",
     "sync-all-outdated": "一鍵同步過期用戶端",
     "token-reset-sync-prompt": "存取 Token 已重設，建議立即批次同步已接入的本機 AI 用戶端。",
-    "update-client-config": "更新設定"
+    "update-client-config": "更新設定",
+    "outdated-clients-detected_one": "偵測到 {{count}} 個已接入用戶端的 Token 已過期。",
+    "outdated-clients-detected_other": "偵測到 {{count}} 個已接入用戶端的 Token 已過期。"
   },
   "diagnosticLogsPanel": {
     "tab-data": "結構化資料",

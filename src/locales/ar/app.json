@@ -1897,7 +1897,8 @@
     "ai-tags-filter": "وسوم الذكاء الاصطناعي",
     "all-skills-analyzed": "تم تحليل جميع المهارات الظاهرة بالفعل",
     "analyze-single": "تحليل هذه المهارة",
-    "backups-available": "تتوفر {{count}} نسخة احتياطية للاسترجاع بنقرة واحدة",
+    "backups-available_one": "تتوفر نسخة احتياطية واحدة ({{count}}) للاسترجاع بنقرة واحدة",
+    "backups-available_other": "تتوفر {{count}} نسخ احتياطية للاسترجاع بنقرة واحدة",
     "batch-ai-analyze": "تحليل جماعي بالذكاء الاصطناعي",
     "clear-search": "مسح البحث",
     "copied": "تم النسخ إلى الحافظة",
@@ -1922,7 +1923,8 @@
     "probe-starred": "استكشاف Starred",
     "probing-progress": "جارٍ فحص المستودعات ({{completed}}/{{total}}): {{repo}}",
     "quick-star-repo": "إضافة نجمة للمستودع {{repo}}",
-    "remote-probe-complete": "اكتمل الفحص: تم العثور على {{count}} مهارة",
+    "remote-probe-complete_one": "اكتمل الفحص: تم العثور على مهارة واحدة ({{count}})",
+    "remote-probe-complete_other": "اكتمل الفحص: تم العثور على {{count}} مهارات",
     "remote-probe-failed": "فشل فحص مستودعات Starred",
     "rollback": "استرجاع",
     "rollback-confirm-message": "هل تريد استعادة {{name}} إلى النسخة الاحتياطية السابقة؟",
@@ -1947,6 +1949,7 @@
     "target-directory": "المجلد الهدف",
     "title": "منصة مهارات AI",
     "update-local": "تحديث النسخة المحلية",
-    "workspace-scan-complete": "اكتمل الفحص: تم العثور على {{count}} مهارة للقراءة فقط"
+    "workspace-scan-complete_one": "اكتمل الفحص: تم العثور على مهارة واحدة للقراءة فقط ({{count}})",
+    "workspace-scan-complete_other": "اكتمل الفحص: تم العثور على {{count}} مهارات للقراءة فقط"
   }
 }

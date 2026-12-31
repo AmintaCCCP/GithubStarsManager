@@ -1897,7 +1897,8 @@
     "ai-tags-filter": "AI タグ絞り込み",
     "all-skills-analyzed": "表示中の Skills はすべて分析済みです",
     "analyze-single": "この Skill を分析",
-    "backups-available": "{{count}} 件のバックアップから復元可能",
+    "backups-available_one": "{{count}} 件のバックアップから復元可能",
+    "backups-available_other": "{{count}} 件のバックアップから復元可能",
     "batch-ai-analyze": "一括 AI 分析",
     "clear-search": "検索をクリア",
     "copied": "クリップボードにコピーしました",
@@ -1922,7 +1923,8 @@
     "probe-starred": "Starred を探索",
     "probing-progress": "リポジトリを探索中 ({{completed}}/{{total}}): {{repo}}",
     "quick-star-repo": "元リポジトリを Star: {{repo}}",
-    "remote-probe-complete": "リモート探索完了: {{count}} 件の AI Skill を発見",
+    "remote-probe-complete_one": "リモート探索完了: {{count}} 件の AI Skill を発見",
+    "remote-probe-complete_other": "リモート探索完了: {{count}} 件の AI Skill を発見",
     "remote-probe-failed": "Starred リポジトリの探索に失敗しました",
     "rollback": "ロールバック",
     "rollback-confirm-message": "{{name}} を直前のバックアップに戻しますか？",
@@ -1947,6 +1949,7 @@
     "target-directory": "保存先ディレクトリ",
     "title": "AI Skills ワークベンチ",
     "update-local": "ローカルを更新",
-    "workspace-scan-complete": "スキャン完了: 読み取り専用 Skill を {{count}} 件発見"
+    "workspace-scan-complete_one": "スキャン完了: 読み取り専用 Skill を {{count}} 件発見",
+    "workspace-scan-complete_other": "スキャン完了: 読み取り専用 Skill を {{count}} 件発見"
   }
 }
