@@ -6,11 +6,14 @@ import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import { useT } from '../i18n/useT';
 import { useDialog } from '../hooks/useDialog';
-import { estimateScenarioTokens } from '../features/skills/application/skillScenarios';
-import type { SkillScenarioProfile, UnifiedSkillItem } from '../types/aiSkills';
+import {
+  estimateScenarioTokens,
+  type SkillScenario,
+} from '../features/skills/application/skillScenarios';
+import type { UnifiedSkillItem } from '../types/aiSkills';
 
 export interface SkillScenarioEditDialogProps {
-  scenario: SkillScenarioProfile | null;
+  scenario: SkillScenario | null;
   allSkills: UnifiedSkillItem[];
   onClose: () => void;
   onSave: (

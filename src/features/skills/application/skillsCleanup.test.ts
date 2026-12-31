@@ -7,11 +7,8 @@ import {
   isValidCachedRemoteSkill,
 } from './skillsCleanup';
 import { isJunkSkillPath, validateSkillFrontmatter } from './skillsEngine';
-import type {
-  RemoteDiscoveredSkill,
-  SkillAiAnalysis,
-  SkillScenarioProfile,
-} from '../../../types/aiSkills';
+import type { RemoteDiscoveredSkill, SkillAiAnalysis } from '../../../types/aiSkills';
+import type { SkillScenario } from './skillScenarios';
 
 function makeRemote(overrides: Partial<RemoteDiscoveredSkill> = {}): RemoteDiscoveredSkill {
   return {
@@ -112,13 +109,14 @@ describe('skillsCleanup & junk filtering', () => {
     expect(Object.keys(aiRes.cleaned)).toEqual([valid.id]);
     expect(aiRes.removedCount).toBe(1);
 
-    const scenarios: SkillScenarioProfile[] = [
+    const scenarios: SkillScenario[] = [
       {
         id: 'sc-1',
         name: 'Dev',
         description: '',
         skillIds: [valid.id, junkVersion.id],
         enabled: true,
+        createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
       },
     ];

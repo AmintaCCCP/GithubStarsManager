@@ -38,15 +38,11 @@ import { useSkillScenarios } from '../features/skills/hooks/useSkillScenarios';
 import {
   estimateScenarioTokens,
   pickCardTags,
+  type SkillScenario,
 } from '../features/skills/application/skillScenarios';
 import { useTranslatedDescription } from '../hooks/useTranslatedDescription';
 import { useT } from '../i18n/useT';
-import type {
-  SkillDescriptionMode,
-  SkillScenarioProfile,
-  SkillSyncStatus,
-  UnifiedSkillItem,
-} from '../types/aiSkills';
+import type { SkillDescriptionMode, SkillSyncStatus, UnifiedSkillItem } from '../types/aiSkills';
 
 const STATUS_TABS: Array<'all' | SkillSyncStatus> = [
   'all',
@@ -297,7 +293,7 @@ export const AiSkillsWorkbench: React.FC = () => {
   // Scenario creation & edit dialog
   const [creatingScenario, setCreatingScenario] = useState(false);
   const [newScenarioName, setNewScenarioName] = useState('');
-  const [editingScenario, setEditingScenario] = useState<SkillScenarioProfile | null>(null);
+  const [editingScenario, setEditingScenario] = useState<SkillScenario | null>(null);
 
   // Local batch selection
   const [selectedBatchIds, setSelectedBatchIds] = useState<Set<string>>(new Set());

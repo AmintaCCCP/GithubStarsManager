@@ -297,6 +297,9 @@ describe('SkillPreviewDrawer (S1)', () => {
           entryFilePath: '/Users/tester/.claude/skills/code-review/SKILL.md',
           entryFileName: 'SKILL.md',
           enabled: true,
+          isManaged: true,
+          contentHash: 'hash-1',
+          updatedAt: '2026-04-01T00:00:00.000Z',
         },
       ],
     };

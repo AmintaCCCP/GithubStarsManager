@@ -1,7 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SkillScenarioEditDialog } from './SkillScenarioEditDialog';
-import type { SkillScenarioProfile, UnifiedSkillItem } from '../types/aiSkills';
+import type { SkillScenario } from '../features/skills/application/skillScenarios';
+import type { UnifiedSkillItem } from '../types/aiSkills';
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn().mockResolvedValue(true),
@@ -40,12 +41,13 @@ const SKILLS: UnifiedSkillItem[] = [
   },
 ];
 
-const SCENARIO: SkillScenarioProfile = {
+const SCENARIO: SkillScenario = {
   id: 'sc-1',
   name: 'Backend',
   description: 'Backend workflows',
   skillIds: ['skill-1'],
   enabled: true,
+  createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
 };
 

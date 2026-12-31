@@ -1175,12 +1175,12 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                         <div className="space-y-1">
                           {skill.remoteSources.map((src) => (
                             <div
-                              key={`${src.repoFullName}:${src.skillPath}`}
+                              key={`${src.repoFullName}:${src.rootPath || src.entryPath}`}
                               className="flex items-center justify-between gap-2 rounded bg-sunken/40 px-2.5 py-1.5 text-caption"
                             >
                               <span className="truncate font-mono text-secondary">
                                 {src.repoFullName}
-                                {src.skillPath ? ` / ${src.skillPath}` : ''}
+                                {src.rootPath ? ` / ${src.rootPath}` : ''}
                               </span>
                               {src.repoHtmlUrl && (
                                 <a
