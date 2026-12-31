@@ -39,6 +39,30 @@ const POOL_ARCHITECTURES = Object.freeze({
   'xcode-27': 'arm64',
 });
 
+// Explicit stability tiers for standard GitHub-hosted macOS runner pools:
+//   Tier 1: Intel (x64) GA pools (`macos-15-intel`, `macos-26-intel`)
+//   Tier 2: arm64 GA pools (`macos-15`, `macos-26`)
+//   Tier 3: Preview pools (`xcode-27`)
+const POOL_TIERS = Object.freeze({
+  'macos-15-intel': 1,
+  'macos-26-intel': 1,
+  'macos-15': 2,
+  'macos-26': 2,
+  'xcode-27': 3,
+});
+
+// Baseline score offset per stability tier. Combined with MAX_SUCCESS_BONUS
+// (15), a lower tier's successBonus can never overtake a healthy higher tier.
+// Ranking also keeps a healthy higher-tier pool ahead of lower tiers even when
+// archCongestionPenalty softens its score, while capacity cancellations (60)
+// or active queueing (40-80) across all pools in a higher tier still trigger
+// automatic downgrade to the next tier.
+const TIER_BASE_PENALTIES = Object.freeze({
+  1: 0,
+  2: 20,
+  3: 40,
+});
+
 // `macos-latest` currently targets `macos-26` (arm64). Aliasing ensures recent
 // `macos-latest` capacity cancellations immediately penalize `macos-26`.
 const LABEL_ALIASES = Object.freeze({
@@ -52,7 +76,9 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 5000;
 const JOB_FETCH_CONCURRENCY = 5;
 
 const CAPACITY_WAIT_THRESHOLD_MS = 3 * 60 * 1000; // 3 minutes
-const HIGH_QUEUE_LATENCY_SEC = 180; // 3 minutes
+const HIGH_QUEUE_LATENCY_SEC = 360; // 6 minutes (ignore routine 3-5 min waits)
+const MAX_SUCCESS_BONUS = 15;
+const MAX_LATENCY_PENALTY = 15;
 const ARCH_CONGESTION_FACTOR = 0.25;
 const MAX_ARCH_CONGESTION_PENALTY = 25;
 
@@ -62,6 +88,15 @@ function getPoolArchitecture(pool) {
   const trimmed = pool.trim().toLowerCase();
   if (POOL_ARCHITECTURES[trimmed]) return POOL_ARCHITECTURES[trimmed];
   return trimmed.endsWith('-intel') ? 'x64' : 'arm64';
+}
+
+/** Resolve the stability tier (1 = Intel GA, 2 = arm64 GA, 3 = preview) for a pool. */
+function getPoolTier(pool) {
+  if (typeof pool !== 'string') return 2;
+  const trimmed = pool.trim().toLowerCase();
+  if (POOL_TIERS[trimmed]) return POOL_TIERS[trimmed];
+  if (trimmed.startsWith('xcode-')) return 3;
+  return getPoolArchitecture(trimmed) === 'x64' ? 1 : 2;
 }
 
 /** Normalize a GitHub Actions runner label into a canonical candidate pool. */
@@ -173,12 +208,16 @@ function rankMacosPools(jobs, options = {}) {
   const archCapacityEvents = new Map();
   for (const pool of pools) {
     const arch = getPoolArchitecture(pool);
+    const tier = getPoolTier(pool);
+    const tierPenalty = TIER_BASE_PENALTIES[tier] ?? TIER_BASE_PENALTIES[2];
     if (!archCapacityEvents.has(arch)) {
       archCapacityEvents.set(arch, []);
     }
     statsByPool.set(pool, {
       pool,
       arch,
+      tier,
+      tierPenalty,
       queuedPenalty: 0,
       capacityPenalty: 0,
       archCongestionPenalty: 0,
@@ -277,7 +316,7 @@ function rankMacosPools(jobs, options = {}) {
         stats.successCount += 1;
         const waitSec = queueWaitMs !== null ? queueWaitMs / 1000 : 0;
         if (waitSec < HIGH_QUEUE_LATENCY_SEC) {
-          stats.successBonus = Math.min(30, stats.successBonus + 20 * weight);
+          stats.successBonus = Math.min(MAX_SUCCESS_BONUS, stats.successBonus + 10 * weight);
           if (eventMs !== null && eventMs > stats.latestHealthySuccessMs) {
             stats.latestHealthySuccessMs = eventMs;
           }
@@ -288,8 +327,9 @@ function rankMacosPools(jobs, options = {}) {
     if (queueWaitMs !== null) {
       const waitSec = queueWaitMs / 1000;
       if (waitSec >= HIGH_QUEUE_LATENCY_SEC) {
-        const penalty = Math.min(35, Math.floor((waitSec - 120) / 30) * 5) * weight;
-        stats.latencyPenalty += penalty;
+        const penalty =
+          Math.min(MAX_LATENCY_PENALTY, Math.floor((waitSec - 300) / 60) * 5) * weight;
+        stats.latencyPenalty = Math.min(MAX_LATENCY_PENALTY, stats.latencyPenalty + penalty);
       }
     }
   }
@@ -318,22 +358,37 @@ function rankMacosPools(jobs, options = {}) {
     }
     stats.archCongestionPenalty = Math.min(MAX_ARCH_CONGESTION_PENALTY, rawArchPenalty);
 
-    const score = Number(
+    const scoreWithoutArchCongestion = Number(
       (
         stats.successBonus -
+        stats.tierPenalty -
         stats.queuedPenalty -
         stats.capacityPenalty -
-        stats.archCongestionPenalty -
         stats.latencyPenalty
       ).toFixed(2),
     );
+    const score = Number((scoreWithoutArchCongestion - stats.archCongestionPenalty).toFixed(2));
+
+    // A pool is healthy for tier selection when its own score (excluding the
+    // soft sibling arch-congestion penalty) is at least what the next tier can
+    // achieve with a full success bonus. This keeps a lower tier from
+    // overtaking a healthy higher tier via successBonus/archCongestionPenalty
+    // while still allowing downgrade when every pool in the higher tier is
+    // genuinely degraded.
+    const nextTierPenalty = TIER_BASE_PENALTIES[stats.tier + 1];
+    const isHealthy =
+      nextTierPenalty === undefined ||
+      scoreWithoutArchCongestion >= MAX_SUCCESS_BONUS - nextTierPenalty;
 
     return {
       pool,
       arch: stats.arch,
+      tier: stats.tier,
+      isHealthy,
       score,
       defaultIndex,
       metrics: {
+        tierPenalty: stats.tierPenalty,
         queuedCount: stats.queuedCount,
         capacityFailureCount: stats.capacityFailureCount,
         successCount: stats.successCount,
@@ -347,11 +402,19 @@ function rankMacosPools(jobs, options = {}) {
   });
 
   ranked.sort((a, b) => {
+    if (a.isHealthy !== b.isHealthy) return a.isHealthy ? -1 : 1;
+    if (a.isHealthy && a.tier !== b.tier) return a.tier - b.tier;
     if (b.score !== a.score) return b.score - a.score;
     return a.defaultIndex - b.defaultIndex;
   });
 
-  return ranked.map(({ pool, arch, score, metrics }) => ({ pool, arch, score, metrics }));
+  return ranked.map(({ pool, arch, tier, score, metrics }) => ({
+    pool,
+    arch,
+    tier,
+    score,
+    metrics,
+  }));
 }
 
 /** Perform a bounded-timeout GitHub REST API JSON request. */
@@ -548,8 +611,11 @@ module.exports = {
   DEFAULT_LOOKBACK_MS,
   DEFAULT_MAX_RUNS,
   POOL_ARCHITECTURES,
+  POOL_TIERS,
+  TIER_BASE_PENALTIES,
   LABEL_ALIASES,
   getPoolArchitecture,
+  getPoolTier,
   normalizePoolLabel,
   resolvePoolForJob,
   hasCompletedStep,

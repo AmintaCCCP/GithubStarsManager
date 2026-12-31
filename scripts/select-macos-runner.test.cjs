@@ -12,7 +12,10 @@ const {
   DEFAULT_LOOKBACK_MS,
   DEFAULT_MAX_RUNS,
   POOL_ARCHITECTURES,
+  POOL_TIERS,
+  TIER_BASE_PENALTIES,
   getPoolArchitecture,
+  getPoolTier,
   normalizePoolLabel,
   resolvePoolForJob,
   hasCompletedStep,
@@ -145,15 +148,15 @@ test('rankMacosPools routes to xcode-27 and macos-26-intel when earlier pools ar
   ];
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
   assert.equal(ranked[0].pool, 'macos-26-intel');
-  assert.equal(ranked[1].pool, 'xcode-27');
+  const xcode27 = ranked.find((r) => r.pool === 'xcode-27');
   assert.ok(ranked[0].metrics.archCongestionPenalty > 0, 'x64 sibling should receive soft penalty');
   assert.equal(
-    ranked[1].metrics.archCongestionPenalty,
+    xcode27.metrics.archCongestionPenalty,
     25,
     'arm64 sibling should receive bounded arch congestion penalty from queued arm64 pools',
   );
-  assert.ok(ranked[0].score > ranked[1].score);
-  assert.ok(ranked[2].score < ranked[1].score);
+  assert.ok(ranked[0].score > xcode27.score);
+  assert.ok(ranked[ranked.length - 1].score < xcode27.score);
 });
 
 test('rankMacosPools promotes xcode-27 to primary when all GA pools are degraded', () => {
@@ -172,23 +175,103 @@ test('rankMacosPools promotes xcode-27 to primary when all GA pools are degraded
   assert.ok(ranked[0].score > ranked[1].score);
 });
 
-test('rankMacosPools rewards recent fast healthy success on xcode-27 or macos-26-intel', () => {
+test('rankMacosPools keeps Intel GA primary when macos-15-intel waits 5m and xcode-27 succeeds in 13s', () => {
+  // Reproduces runs 52709605014 (macos-15-intel 5m06s queue + success) and
+  // 52710243337 (xcode-27 13s queue + success).
   const jobs = [
+    {
+      labels: ['macos-15-intel'],
+      status: 'completed',
+      conclusion: 'success',
+      created_at: iso(-40 * MIN),
+      started_at: iso(-40 * MIN + 306 * 1000), // 5m06s queue wait
+      completed_at: iso(-25 * MIN),
+      steps: [{ name: 'Build', conclusion: 'success' }],
+    },
     {
       labels: [],
       name: 'Build macOS (xcode-27)',
       status: 'completed',
       conclusion: 'success',
       created_at: iso(-15 * MIN),
-      started_at: iso(-14 * MIN),
+      started_at: iso(-15 * MIN + 13 * 1000), // 13s queue wait
       completed_at: iso(-10 * MIN),
       steps: [{ name: 'Build', conclusion: 'success' }],
     },
   ];
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
-  assert.equal(ranked[0].pool, 'xcode-27');
-  assert.ok(ranked[0].score > 0);
-  assert.equal(ranked[1].pool, 'macos-15-intel');
+  const xcode27 = ranked.find((r) => r.pool === 'xcode-27');
+  assert.ok(
+    ranked[0].pool === 'macos-15-intel' || ranked[0].pool === 'macos-26-intel',
+    `expected Intel GA primary, got ${ranked[0].pool}`,
+  );
+  assert.equal(ranked[0].tier, 1);
+  assert.ok(xcode27.metrics.successBonus > 0, 'xcode-27 still records bounded successBonus');
+  assert.ok(
+    ranked[0].score > xcode27.score,
+    'lower-tier successBonus must not overtake healthy Intel GA pool',
+  );
+});
+
+test('rankMacosPools keeps healthy Intel GA sibling above Tier 2 after sibling capacity cancellation', () => {
+  const jobs = [
+    {
+      labels: ['macos-15-intel'],
+      status: 'completed',
+      conclusion: 'cancelled',
+      created_at: iso(-30 * MIN),
+      started_at: null,
+      completed_at: iso(-5 * MIN),
+      steps: [],
+    },
+    {
+      labels: ['macos-15'],
+      status: 'completed',
+      conclusion: 'success',
+      created_at: iso(-25 * MIN),
+      started_at: iso(-25 * MIN + 10 * 1000),
+      completed_at: iso(-24 * MIN),
+      steps: [{ name: 'Build', conclusion: 'success' }],
+    },
+  ];
+
+  const ranked = rankMacosPools(jobs, { nowMs: NOW });
+  assert.equal(ranked[0].pool, 'macos-26-intel');
+  assert.equal(ranked[0].tier, 1);
+  assert.ok(
+    ranked[0].metrics.archCongestionPenalty > 0,
+    'healthy sibling still records the soft arch congestion penalty',
+  );
+});
+
+test('rankMacosPools downgrades to healthy arm64 GA pool when all Intel GA pools suffer zero-step capacity cancellations', () => {
+  assert.deepEqual(POOL_TIERS, {
+    'macos-15-intel': 1,
+    'macos-26-intel': 1,
+    'macos-15': 2,
+    'macos-26': 2,
+    'xcode-27': 3,
+  });
+  assert.equal(getPoolTier('macos-15-intel'), 1);
+  assert.equal(getPoolTier('macos-15'), 2);
+  assert.equal(getPoolTier('xcode-27'), 3);
+  assert.ok(TIER_BASE_PENALTIES[1] < TIER_BASE_PENALTIES[2]);
+  assert.ok(TIER_BASE_PENALTIES[2] < TIER_BASE_PENALTIES[3]);
+
+  const jobs = ['macos-15-intel', 'macos-26-intel'].map((label) => ({
+    labels: [label],
+    status: 'completed',
+    conclusion: 'cancelled',
+    created_at: iso(-25 * MIN),
+    started_at: iso(-5 * MIN),
+    completed_at: iso(-5 * MIN),
+    steps: [],
+  }));
+  const ranked = rankMacosPools(jobs, { nowMs: NOW });
+  assert.equal(ranked[0].pool, 'macos-15');
+  assert.equal(ranked[0].tier, 2);
+  assert.equal(ranked[1].pool, 'macos-26');
+  assert.equal(ranked[2].pool, 'xcode-27');
 });
 
 test('rankMacosPools routes around actively queued and recently cancelled primary pool', () => {
@@ -240,8 +323,9 @@ test('rankMacosPools ignores mid-build PR concurrency cancellations with complet
   const ranked = rankMacosPools(jobs, { nowMs: NOW });
   const macos15 = ranked.find((r) => r.pool === 'macos-15');
   assert.equal(ranked[0].pool, 'macos-15-intel');
-  assert.equal(macos15.score, 0);
+  assert.equal(macos15.metrics.capacityPenalty, 0);
   assert.equal(macos15.metrics.capacityFailureCount, 0);
+  assert.equal(macos15.score, -TIER_BASE_PENALTIES[2]);
 });
 
 test('rankMacosPools penalizes high queue latency even when job eventually succeeds', () => {
@@ -435,8 +519,8 @@ test('selectMacosRunners fetches runs, skips currentRunId, and picks best primar
   });
 
   assert.equal(calls.length, 2, 'should only fetch runs list and non-current run jobs');
-  assert.equal(selection.primary, 'macos-26');
-  assert.equal(selection.fallback, 'macos-15-intel');
+  assert.equal(selection.primary, 'macos-15-intel');
+  assert.equal(selection.fallback, 'macos-26');
   assert.equal(selection.degraded, false);
 });
 
@@ -547,7 +631,7 @@ test('getPoolArchitecture maps default pools explicitly and infers custom pools 
   assert.equal(getPoolArchitecture(null), 'arm64');
 });
 
-test('selectMacosRunners deduplicates arm64 top-2 (macos-26 + xcode-27) by picking x64 fallback', async () => {
+test('selectMacosRunners deduplicates arm64 top-2 (macos-26 + macos-15) by picking x64 fallback when Intel pools are degraded', async () => {
   const fetchImpl = async (url) => {
     if (url.includes('/actions/workflows/')) {
       return {
@@ -563,6 +647,24 @@ test('selectMacosRunners deduplicates arm64 top-2 (macos-26 + xcode-27) by picki
         json: async () => ({
           jobs: [
             {
+              labels: ['macos-15-intel'],
+              status: 'completed',
+              conclusion: 'cancelled',
+              created_at: iso(-25 * MIN),
+              started_at: iso(-5 * MIN),
+              completed_at: iso(-5 * MIN),
+              steps: [],
+            },
+            {
+              labels: ['macos-26-intel'],
+              status: 'completed',
+              conclusion: 'cancelled',
+              created_at: iso(-25 * MIN),
+              started_at: iso(-5 * MIN),
+              completed_at: iso(-5 * MIN),
+              steps: [],
+            },
+            {
               labels: ['macos-26'],
               status: 'completed',
               conclusion: 'success',
@@ -572,7 +674,7 @@ test('selectMacosRunners deduplicates arm64 top-2 (macos-26 + xcode-27) by picki
               steps: [{ name: 'Build', conclusion: 'success' }],
             },
             {
-              labels: ['xcode-27'],
+              labels: ['macos-15'],
               status: 'completed',
               conclusion: 'success',
               created_at: iso(-20 * MIN),
@@ -596,7 +698,7 @@ test('selectMacosRunners deduplicates arm64 top-2 (macos-26 + xcode-27) by picki
   });
 
   assert.equal(selection.ranked[0].pool, 'macos-26');
-  assert.equal(selection.ranked[1].pool, 'xcode-27');
+  assert.equal(selection.ranked[1].pool, 'macos-15');
   assert.equal(selection.primary, 'macos-26');
   assert.equal(getPoolArchitecture(selection.primary), 'arm64');
   assert.equal(selection.fallback, 'macos-15-intel');
@@ -996,8 +1098,8 @@ test('rankMacosPools retains decayed capacity penalty for cancellations between 
   );
   assert.equal(
     ranked[0].pool,
-    'macos-15',
-    'uncongested arm64 pool should outrank x64 pools while x64 has 12h-old capacity cancellation',
+    'macos-26-intel',
+    'healthy Intel GA sibling should outrank degraded macos-15-intel and Tier 2 arm64 pools',
   );
   assert.equal(
     macos26.metrics.capacityFailureCount,
@@ -1048,19 +1150,34 @@ describe('build-desktop.yml workflow static regression checks', () => {
     );
   });
 
-  test('release job enforces 4-platform artifact completeness guard before checksum and publish', () => {
+  test('release job enforces 5-installer completeness guard, strict copy, and safe filename gate before checksum and publish', () => {
     const releaseBlock = extractJobBlock(workflowText, 'release');
 
+    const prepareIdx = releaseBlock.indexOf('name: Prepare release files');
     const verifyIdx = releaseBlock.indexOf('name: Verify all platform release artifacts exist');
     const checksumIdx = releaseBlock.indexOf('name: Generate SHA256SUMS.txt');
     const publishIdx = releaseBlock.indexOf('softprops/action-gh-release');
 
-    assert.ok(verifyIdx !== -1, 'release job must include per-platform artifact completeness step');
+    assert.ok(prepareIdx !== -1, 'release job must include Prepare release files step');
+    assert.ok(verifyIdx > prepareIdx, 'Prepare release files must run before completeness check');
     assert.ok(
       checksumIdx > verifyIdx,
       'artifact completeness check must run before SHA256SUMS.txt',
     );
     assert.ok(publishIdx > checksumIdx, 'SHA256SUMS.txt must run before publishing release');
+
+    const prepareSection = releaseBlock.slice(prepareIdx, verifyIdx);
+    assert.match(prepareSection, /set -euo pipefail/, 'Prepare release files must use strict mode');
+    assert.doesNotMatch(
+      prepareSection,
+      /2>\/dev\/null\s*\|\|\s*true/,
+      'Prepare release files must not mask copy errors with 2>/dev/null || true',
+    );
+    assert.match(
+      prepareSection,
+      /-path\s+\.\/release-files\s+-prune/,
+      'Prepare release files must prune ./release-files to avoid self-copy',
+    );
 
     const guardSection = releaseBlock.slice(verifyIdx, checksumIdx);
     assert.match(guardSection, /-name\s+'\*\.AppImage'/, 'must verify Linux .AppImage');
@@ -1070,7 +1187,24 @@ describe('build-desktop.yml workflow static regression checks', () => {
       'must verify Windows x64 .exe excluding *-arm64.exe',
     );
     assert.match(guardSection, /-name\s+'\*-arm64\.exe'/, 'must verify Windows ARM64 *-arm64.exe');
-    assert.match(guardSection, /-name\s+'\*\.dmg'/, 'must verify macOS .dmg');
+    assert.match(
+      guardSection,
+      /-name\s+'\*\.dmg'\s+!\s+-name\s+'\*-arm64\.dmg'/,
+      'must verify macOS x64 .dmg excluding *-arm64.dmg',
+    );
+    assert.match(guardSection, /-name\s+'\*-arm64\.dmg'/, 'must verify macOS ARM64 *-arm64.dmg');
+
+    const checksumSection = releaseBlock.slice(checksumIdx, publishIdx);
+    assert.match(
+      checksumSection,
+      /\[\[:space:\]\]/,
+      'Generate SHA256SUMS.txt must reject filenames with whitespace',
+    );
+    assert.match(
+      checksumSection,
+      /\^\[A-Za-z0-9\._-\]\+\$/,
+      'Generate SHA256SUMS.txt must enforce GitHub-safe filename regex ^[A-Za-z0-9._-]+$',
+    );
     assert.match(releaseBlock, /actions\/attest-build-provenance/, 'must retain build provenance');
     assert.match(
       releaseBlock,
@@ -1079,32 +1213,31 @@ describe('build-desktop.yml workflow static regression checks', () => {
     );
   });
 
-  test('build-macos and build-macos-fallback retain primary/fallback recovery and 60m/50m timeouts', () => {
+  test('build-macos converges to a single job without continue-on-error: true or build-macos-fallback', () => {
     const scopeBlock = extractJobBlock(workflowText, 'scope');
     const macosBlock = extractJobBlock(workflowText, 'build-macos');
-    const fallbackBlock = extractJobBlock(workflowText, 'build-macos-fallback');
     const statusBlock = extractJobBlock(workflowText, 'desktop-status');
     const releaseBlock = extractJobBlock(workflowText, 'release');
 
+    assert.doesNotMatch(
+      workflowText,
+      /^ {2}build-macos-fallback:\s*$/m,
+      'build-desktop.yml must not define build-macos-fallback job',
+    );
+    assert.doesNotMatch(
+      macosBlock,
+      /^\s{4}continue-on-error:\s*true$/m,
+      'build-macos must not use continue-on-error: true',
+    );
     assert.match(
       scopeBlock,
       /echo "primary=macos-15-intel"/,
-      'scope fallback defaults should prioritize Intel pool macos-15-intel',
-    );
-    assert.match(
-      scopeBlock,
-      /echo "fallback=macos-26-intel"/,
-      'scope fallback defaults should prioritize Intel fallback pool macos-26-intel',
+      'scope fallback default should prioritize Intel pool macos-15-intel',
     );
     assert.match(
       macosBlock,
-      /^\s{4}continue-on-error:\s*true$/m,
-      'build-macos must run with continue-on-error: true',
-    );
-    assert.match(
-      macosBlock,
-      /^\s{4}outputs:\n\s+ succeeded:\s+\$\{\{\s*steps\.status\.outputs\.succeeded\s*\}\}$/m,
-      'build-macos must expose steps.status.outputs.succeeded',
+      /^\s{4}continue-on-error:\s*false$/m,
+      'build-macos must run with continue-on-error: false',
     );
     assert.match(macosBlock, /^\s{4}timeout-minutes:\s*60$/m, 'build-macos timeout should be 60m');
     assert.match(
@@ -1117,73 +1250,115 @@ describe('build-desktop.yml workflow static regression checks', () => {
       /- name: Build and package macOS app\n\s+timeout-minutes:\s*50\n/,
       'build-macos build step should have 50m timeout',
     );
-    assert.match(
-      macosBlock,
-      /- name: Mark macOS build succeeded\n\s+id: status\n\s+if: success\(\)\n[\s\S]*?succeeded=true/,
-      'build-macos must mark succeeded=true only when the primary build succeeds',
-    );
-
-    assert.match(
-      fallbackBlock,
-      /^\s{4}needs:\s*\[scope,\s*web,\s*build-macos\]$/m,
-      'build-macos-fallback must wait for scope, web, and build-macos',
-    );
-    assert.match(
-      fallbackBlock,
-      /^\s{4}continue-on-error:\s*false$/m,
-      'build-macos-fallback must run with continue-on-error: false',
-    );
-    assert.match(
-      fallbackBlock,
-      /^\s{4}timeout-minutes:\s*60$/m,
-      'build-macos-fallback timeout should be 60m',
-    );
-    assert.match(
-      fallbackBlock,
-      /- name: Checkout code\n\s+timeout-minutes:\s*10\n/,
-      'build-macos-fallback Checkout code step should have 10m timeout',
-    );
-    assert.match(
-      fallbackBlock,
-      /- name: Build and package macOS app \(fallback pool\)\n\s+timeout-minutes:\s*50\n/,
-      'build-macos-fallback build step should have 50m timeout',
-    );
-    assert.match(
-      fallbackBlock,
-      /needs\.build-macos\.outputs\.succeeded != 'true'/,
-      'build-macos-fallback must only run when primary did not succeed',
-    );
 
     const statusNeedsMatch = statusBlock.match(/^\s{4}needs:\s*\[([^\]]+)\]/m);
     assert.ok(statusNeedsMatch, 'desktop-status must declare needs');
     const statusNeeds = statusNeedsMatch[1].split(',').map((s) => s.trim());
-    assert.deepEqual(statusNeeds, ['scope', 'web', 'build', 'build-macos', 'build-macos-fallback']);
+    assert.deepEqual(statusNeeds, ['scope', 'web', 'build', 'build-macos']);
     assert.match(
       statusBlock,
-      /MACOS_PRIMARY_SUCCEEDED:\s*\$\{\{\s*needs\.build-macos\.outputs\.succeeded\s*\}\}/,
-      'desktop-status must read build-macos.outputs.succeeded',
+      /MACOS_RESULT:\s*\$\{\{\s*needs\.build-macos\.result\s*\}\}/,
+      'desktop-status must read needs.build-macos.result',
     );
     assert.match(
       statusBlock,
-      /MACOS_FALLBACK_RESULT:\s*\$\{\{\s*needs\.build-macos-fallback\.result\s*\}\}/,
-      'desktop-status must read build-macos-fallback.result',
-    );
-    assert.match(
-      statusBlock,
-      /\[ "\$MACOS_PRIMARY_SUCCEEDED" = "true" \] \|\| \[ "\$MACOS_FALLBACK_RESULT" = "success" \]/,
-      'desktop-status must pass when primary succeeded OR fallback succeeded',
+      /\[ "\$MACOS_RESULT" = "success" \]/,
+      'desktop-status must gate macOS directly on needs.build-macos.result == success',
     );
 
     const releaseNeedsMatch = releaseBlock.match(/^\s{4}needs:\s*\[([^\]]+)\]/m);
     assert.ok(releaseNeedsMatch, 'release must declare needs');
     const releaseNeeds = releaseNeedsMatch[1].split(',').map((s) => s.trim());
-    assert.deepEqual(releaseNeeds, [
-      'scope',
-      'web',
-      'build',
-      'build-macos',
-      'build-macos-fallback',
-      'desktop-status',
-    ]);
+    assert.deepEqual(releaseNeeds, ['scope', 'web', 'build', 'build-macos', 'desktop-status']);
+  });
+
+  test('electron-builder.yml retains productName and defines space-free arch-qualified artifactName', () => {
+    const builderPath = path.resolve(__dirname, '..', 'electron-builder.yml');
+    const builderText = fs.readFileSync(builderPath, 'utf8');
+
+    assert.match(
+      builderText,
+      /^productName:\s*GitHub Stars Manager$/m,
+      'electron-builder.yml must preserve productName: GitHub Stars Manager',
+    );
+
+    const topArtifactMatch = builderText.match(
+      /^artifactName:[ \t]*['"]?([^'"\r\n]+)['"]?[ \t]*$/m,
+    );
+    assert.ok(topArtifactMatch, 'electron-builder.yml must define top-level artifactName');
+    assert.ok(
+      topArtifactMatch[1].includes('${arch}'),
+      'top-level artifactName must include ${arch}',
+    );
+    assert.doesNotMatch(topArtifactMatch[1], /\s/, 'top-level artifactName must not contain space');
+
+    const lines = builderText.split(/\r?\n/);
+    const nsisStart = lines.findIndex((line) => /^nsis:[ \t]*$/.test(line));
+    assert.notEqual(nsisStart, -1, 'electron-builder.yml must define an nsis section');
+
+    let nsisArtifactName = null;
+    for (let i = nsisStart + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (line.trim() !== '' && !/^[ \t]/.test(line)) break;
+      const match = line.match(/^[ \t]+artifactName:[ \t]*['"]?([^'"\r\n]+)['"]?[ \t]*$/);
+      if (match) {
+        nsisArtifactName = match[1];
+        break;
+      }
+    }
+    assert.ok(nsisArtifactName, 'electron-builder.yml must define nsis.artifactName');
+    assert.ok(nsisArtifactName.includes('${arch}'), 'nsis.artifactName must include ${arch}');
+    assert.doesNotMatch(nsisArtifactName, /\s/, 'nsis.artifactName must not contain space');
+  });
+
+  test('build-desktop-app action enforces macOS dual-arch DMG checks, Gatekeeper/codesign checks, and safe filename gate', () => {
+    const actionPath = path.resolve(
+      __dirname,
+      '..',
+      '.github',
+      'actions',
+      'build-desktop-app',
+      'action.yml',
+    );
+    const actionText = fs.readFileSync(actionPath, 'utf8');
+
+    const verifyIdx = actionText.indexOf('name: Verify packaged artifact');
+    const testIdx = actionText.indexOf('name: Test Electron app (Linux only)');
+    assert.ok(
+      verifyIdx !== -1 && testIdx > verifyIdx,
+      'action.yml must have Verify packaged artifact',
+    );
+
+    const verifySection = actionText.slice(verifyIdx, testIdx);
+    assert.match(
+      verifySection,
+      /-name\s+'\*\.dmg'\s+!\s+-name\s+'\*-arm64\.dmg'/,
+      'action.yml must verify macOS x64 DMG',
+    );
+    assert.match(
+      verifySection,
+      /-name\s+'\*-arm64\.dmg'/,
+      'action.yml must verify macOS ARM64 DMG',
+    );
+    assert.match(
+      verifySection,
+      /Fix Damaged App\.command/,
+      'action.yml must retain Fix Damaged App.command verification',
+    );
+    assert.match(
+      verifySection,
+      /codesign --verify --deep --strict/,
+      'action.yml must retain strict codesign verification',
+    );
+    assert.match(
+      verifySection,
+      /\[\[:space:\]\]/,
+      'action.yml must reject packaged filenames containing whitespace',
+    );
+    assert.match(
+      verifySection,
+      /\^\[A-Za-z0-9\._-\]\+\$/,
+      'action.yml must enforce GitHub-safe filename regex ^[A-Za-z0-9._-]+$',
+    );
   });
 });

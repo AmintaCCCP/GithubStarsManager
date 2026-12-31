@@ -24,6 +24,10 @@ function normalizeLookupName(name: string): string {
     .toLowerCase();
 }
 
+function normalizeGitHubAssetLookupName(name: string): string {
+  return normalizeLookupName(name).replace(/\s+/g, '.');
+}
+
 /**
  * 解析校验清单文本（支持 GNU `sha256sum`、BSD `SHA256 (file) = hash`、以及 `file: hash` 等常见格式）。
  * 返回以规范化文件名（小写 basename）为 key、64 位小写 hex 为 value 的映射。
@@ -80,6 +84,21 @@ export function lookupSha256InChecksumText(
   const key = normalizeLookupName(targetAssetName);
   const direct = parsed.get(key);
   if (direct) return direct;
+
+  // 回退匹配：GitHub Releases 上传含空格文件名时会自动将连续空白替换为点号，
+  // 兼容 v0.9.5–v0.9.7 历史发布及第三方含空格校验清单；若存在多个不同哈希冲突则拒绝猜测。
+  if (key) {
+    const fallbackKey = normalizeGitHubAssetLookupName(targetAssetName);
+    const matchedHashes = new Set<string>();
+    for (const [entryKey, hash] of parsed.entries()) {
+      if (normalizeGitHubAssetLookupName(entryKey) === fallbackKey) {
+        matchedHashes.add(hash);
+      }
+    }
+    if (matchedHashes.size === 1) {
+      return [...matchedHashes][0];
+    }
+  }
 
   if (allowSingleBareHash) {
     const nonEmptyLines = content
