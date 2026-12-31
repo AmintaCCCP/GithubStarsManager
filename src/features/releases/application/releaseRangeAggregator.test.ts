@@ -166,4 +166,86 @@ describe('extractReleaseRiskSignals', () => {
     expect(signals.securityIdentifiers).toEqual([]);
     expect(signals.breakingChanges).toEqual([]);
   });
+
+  it('ignores Chinese and English negated breaking-change statements and empty breaking sections', () => {
+    const zhNegated = makeRelease(
+      903,
+      'v3.1.0',
+      '2026-06-03T00:00:00Z',
+      [
+        '本次发布重点优化了构建性能，无破坏性变更，推荐所有项目平滑升级。',
+        '- 暂无破坏性变更',
+        '- 没有不兼容变更',
+        '- 非破坏性变更，仅优化内部实现',
+        '- 不含任何重大变更，也不涉及破坏性变更',
+        '- ⚠️ 暂无破坏性变更',
+        '',
+        '## 无破坏性变更',
+        '- 支持新的缓存策略',
+        '',
+        '### 破坏性变更：无',
+        '- 常规性能优化',
+        '',
+        '### 破坏性变更',
+        '- 暂无。',
+      ].join('\n'),
+    );
+
+    const zhSignals = extractReleaseRiskSignals(zhNegated);
+    expect(zhSignals.hasBreakingChange).toBe(false);
+    expect(zhSignals.breakingChanges).toEqual([]);
+
+    const enNegated = makeRelease(
+      904,
+      'v3.1.1',
+      '2026-06-04T00:00:00Z',
+      [
+        'This release includes no breaking changes and zero breaking changes for plugins.',
+        'Upgrade safely without breaking changes (no known breaking changes).',
+        '',
+        '### No Breaking Changes',
+        '- Improved startup time',
+        '',
+        '### Breaking Changes: None',
+        '- Internal refactor',
+        '',
+        '## Breaking Changes',
+        '- None.',
+        '- N/A',
+        '- *None*',
+        '- No breaking changes in this release.',
+      ].join('\n'),
+    );
+
+    const enSignals = extractReleaseRiskSignals(enNegated);
+    expect(enSignals.hasBreakingChange).toBe(false);
+    expect(enSignals.breakingChanges).toEqual([]);
+  });
+
+  it('preserves real breaking changes when mixed with negated phrases or empty items', () => {
+    const mixed = makeRelease(
+      905,
+      'v4.0.0',
+      '2026-06-05T00:00:00Z',
+      [
+        '## Breaking Changes',
+        '- No breaking changes for v3 users',
+        '- Removed legacy `prisma.$use` middleware API',
+        '- No breaking changes for CLI, but Node.js 18 support was dropped',
+        '',
+        '## Highlights',
+        '- 默认配置无破坏性变更，但 BREAKING CHANGE: 移除了旧版 v1 REST 接口',
+        '- ⚠️ 移除了已废弃的 `--legacy` 参数',
+      ].join('\n'),
+    );
+
+    const signals = extractReleaseRiskSignals(mixed);
+    expect(signals.hasBreakingChange).toBe(true);
+    expect(signals.breakingChanges.map((item) => item.text)).toEqual([
+      'Removed legacy `prisma.$use` middleware API',
+      'No breaking changes for CLI, but Node.js 18 support was dropped',
+      '默认配置无破坏性变更，但 BREAKING CHANGE: 移除了旧版 v1 REST 接口',
+      '⚠️ 移除了已废弃的 `--legacy` 参数',
+    ]);
+  });
 });

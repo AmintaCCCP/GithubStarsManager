@@ -30,6 +30,10 @@ import {
   previewRuleMatches,
   validateRepoReleaseRule,
 } from '../features/releases/application/releaseRuleEngine';
+import {
+  matchLocalAppsToRepos,
+  type LocalAppMatchCandidate,
+} from '../features/releases/application/localAppMatcher';
 import { useLocalAppUpdater } from '../features/releases/hooks/useLocalAppUpdater';
 
 export interface RepoReleaseRuleModalProps {
@@ -38,6 +42,7 @@ export interface RepoReleaseRuleModalProps {
   currentRule: RepoReleaseRule | undefined;
   globalIncludePreRelease: boolean;
   sampleReleases: Release[];
+  suggestedApps?: LocalAppMatchCandidate[];
   onClose: () => void;
   onSave: (repoFullName: string, rule: RepoReleaseRule) => void;
 }
@@ -48,6 +53,7 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
   currentRule,
   globalIncludePreRelease,
   sampleReleases,
+  suggestedApps,
   onClose,
   onSave,
 }) => {
@@ -83,6 +89,18 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
     if (!validation.valid) return [];
     return previewRuleMatches(sampleReleases.slice(0, 12), globalIncludePreRelease, draft);
   }, [sampleReleases, draft, globalIncludePreRelease, validation.valid]);
+
+  const effectiveSuggestedApps = useMemo(() => {
+    if (suggestedApps && suggestedApps.length > 0) return suggestedApps;
+    if (!isDesktop || !repoFullName || scannedApps.length === 0) return [];
+    const repoKey = repoFullName.trim().toLowerCase();
+    const matched = matchLocalAppsToRepos(scannedApps, [{ full_name: repoFullName }], {});
+    const combined = [
+      ...matched.autoBindable.filter((item) => item.repoKey === repoKey),
+      ...(matched.candidatesByRepo[repoKey] ?? []),
+    ];
+    return combined.slice(0, 3);
+  }, [suggestedApps, isDesktop, repoFullName, scannedApps]);
 
   const filteredApps = useMemo(() => {
     const q = appFilterQuery.trim().toLowerCase();
@@ -405,6 +423,58 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
                   {rel.tag_name}
                 </button>
               ))}
+            </div>
+          )}
+
+          {isDesktop && !draft.local_target && effectiveSuggestedApps.length > 0 && (
+            <div
+              className="space-y-1.5 rounded-md border border-subtle bg-paper p-2.5"
+              data-testid="repo-rule-suggested-apps"
+            >
+              <div className="text-caption font-medium text-foreground">
+                {t('localUpdater.suggested-matches-title')}
+              </div>
+              <div className="space-y-1">
+                {effectiveSuggestedApps.map((candidate) => (
+                  <div
+                    key={`${candidate.app.type}:${candidate.app.bundle_id || candidate.app.install_path || candidate.app.display_name}`}
+                    className="flex items-center justify-between gap-2 rounded-xs bg-sunken/70 px-2 py-1.5 text-caption"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-medium text-foreground">
+                          {candidate.app.display_name}
+                        </span>
+                        {candidate.app.version && (
+                          <span className="shrink-0 font-mono text-tertiary">
+                            {candidate.app.version}
+                          </span>
+                        )}
+                        <span className="shrink-0 rounded-xs bg-fill-hover px-1 py-px text-[10px] text-secondary">
+                          {candidate.confidence === 'conflict'
+                            ? t('localUpdater.conflict-badge')
+                            : t('localUpdater.low-confidence-badge')}
+                        </span>
+                      </div>
+                      {candidate.app.install_path && (
+                        <div className="truncate font-mono text-[11px] text-tertiary">
+                          {candidate.app.install_path}
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-6 shrink-0 px-2 text-caption"
+                      onClick={() => handleSelectScannedApp(candidate.app)}
+                      data-testid="repo-rule-confirm-suggested-app"
+                    >
+                      {t('localUpdater.confirm-bind')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

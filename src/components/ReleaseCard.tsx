@@ -467,7 +467,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                       </PopoverTrigger>
                       <PopoverContent
                         align="start"
-                        className="w-80 space-y-2 p-3"
+                        className="w-[min(24rem,calc(100vw-2rem))] max-h-72 overflow-y-auto overflow-x-hidden space-y-2 p-3"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center gap-1.5 text-label-sm font-semibold text-destructive">
@@ -479,16 +479,19 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                             {riskSignals.securityIdentifiers.map((id) => (
                               <span
                                 key={id}
-                                className="rounded-xs bg-destructive-tint px-1.5 py-0.5 font-mono text-caption text-destructive"
+                                className="max-w-full rounded-xs bg-destructive-tint px-1.5 py-0.5 font-mono text-caption text-destructive break-words [overflow-wrap:anywhere]"
                               >
                                 {id}
                               </span>
                             ))}
                           </div>
                         )}
-                        <ul className="space-y-1 text-caption text-secondary">
+                        <ul className="space-y-1 text-caption text-secondary break-words [overflow-wrap:anywhere] whitespace-normal [&_code]:break-words [&_code]:[overflow-wrap:anywhere] [&_code]:whitespace-normal">
                           {riskSignals.securityItems.slice(0, 5).map((item, idx) => (
-                            <li key={`${item.releaseId}-sec-${idx}`} className="leading-snug">
+                            <li
+                              key={`${item.releaseId}-sec-${idx}`}
+                              className="leading-snug break-words [overflow-wrap:anywhere] whitespace-normal"
+                            >
                               • {item.text}
                             </li>
                           ))}
@@ -520,16 +523,19 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                       </PopoverTrigger>
                       <PopoverContent
                         align="start"
-                        className="w-80 space-y-2 p-3"
+                        className="w-[min(24rem,calc(100vw-2rem))] max-h-72 overflow-y-auto overflow-x-hidden space-y-2 p-3"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="flex items-center gap-1.5 text-label-sm font-semibold text-warning-text">
                           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
                           <span>{t('releaseRisk.breaking-popover-title')}</span>
                         </div>
-                        <ul className="space-y-1 text-caption text-secondary">
+                        <ul className="space-y-1 text-caption text-secondary break-words [overflow-wrap:anywhere] whitespace-normal [&_code]:break-words [&_code]:[overflow-wrap:anywhere] [&_code]:whitespace-normal">
                           {riskSignals.breakingChanges.slice(0, 5).map((item, idx) => (
-                            <li key={`${item.releaseId}-brk-${idx}`} className="leading-snug">
+                            <li
+                              key={`${item.releaseId}-brk-${idx}`}
+                              className="leading-snug break-words [overflow-wrap:anywhere] whitespace-normal"
+                            >
                               • {item.text}
                             </li>
                           ))}

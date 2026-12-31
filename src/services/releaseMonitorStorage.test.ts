@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  applyAutoBoundLocalApps,
   loadReleaseMonitorSnapshot,
   saveRepoReleaseRule,
   updateRepoInstalledVersion,
@@ -154,5 +155,33 @@ describe('releaseMonitorStorage local updater fields', () => {
     expect(rule?.installed_at).toBeTruthy();
     expect(rule?.prerelease_mode).toBe('exclude');
     expect(rule?.local_target?.install_path).toBe('/usr/local/bin/tool');
+  });
+
+  it('applies high-confidence auto-bound local apps without overwriting manual rules', () => {
+    saveRepoReleaseRule('acct-1', 'owner/manual', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: 'v1.0.0',
+    });
+
+    const { snapshot, appliedRepoKeys } = applyAutoBoundLocalApps('acct-1', [
+      {
+        repoFullName: 'owner/manual',
+        installedVersion: 'v9.9.9',
+        localTarget: { type: 'macos_app', display_name: 'Manual', bundle_id: 'com.owner.manual' },
+      },
+      {
+        repoFullName: 'owner/auto',
+        installedVersion: 'v1.5.0',
+        localTarget: { type: 'macos_app', display_name: 'Auto', bundle_id: 'com.owner.auto' },
+      },
+    ]);
+
+    expect(appliedRepoKeys).toEqual(['owner/auto']);
+    expect(snapshot.repoRules['owner/manual']?.installed_version).toBe('v1.0.0');
+    expect(snapshot.repoRules['owner/manual']?.local_target).toBeUndefined();
+    expect(snapshot.repoRules['owner/auto']?.installed_version).toBe('v1.5.0');
+    expect(snapshot.repoRules['owner/auto']?.local_target?.bundle_id).toBe('com.owner.auto');
   });
 });

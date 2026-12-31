@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import type { ElectronLocalAppInfo } from '../../../types/electron-desktop-extensions';
+import type { RepoReleaseRule } from '../../../types/releaseMonitor';
+import { matchLocalAppsToRepos } from './localAppMatcher';
+
+describe('localAppMatcher', () => {
+  it('auto-binds high-confidence unique matches by bundle_id or exact non-generic name and path', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+        version: '2.59.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Zed',
+        bundle_id: 'dev.zed.Zed',
+        install_path: '/Applications/Zed.app',
+        version: '0.170.0',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'WezTerm',
+        install_path: 'C:\\Program Files\\WezTerm\\wezterm-gui.exe',
+        version: '20240203',
+      },
+    ];
+
+    const repos = [
+      { full_name: 'sindresorhus/caprine', name: 'caprine' },
+      { full_name: 'zed-industries/zed', name: 'zed' },
+      { full_name: 'wez/wezterm', name: 'wezterm' },
+    ];
+
+    const result = matchLocalAppsToRepos(apps, repos, {});
+    expect(result.autoBindable.map((item) => item.repoKey).sort()).toEqual([
+      'sindresorhus/caprine',
+      'wez/wezterm',
+      'zed-industries/zed',
+    ]);
+    expect(result.reviewCandidates).toEqual([]);
+  });
+
+  it('keeps low-confidence partial matches and generic names out of autoBindable', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Obsidian',
+        bundle_id: 'md.obsidian',
+        install_path: '/Applications/Obsidian.app',
+        version: '1.7.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Notes',
+        bundle_id: 'com.apple.Notes',
+        install_path: '/System/Applications/Notes.app',
+        version: '4.11',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Raycast',
+        bundle_id: 'com.raycast.macos',
+        install_path: '/Applications/Raycast.app',
+        // Missing version cannot be auto-bound as a version baseline
+      },
+    ];
+
+    const repos = [
+      { full_name: 'obsidianmd/obsidian-releases', name: 'obsidian-releases' },
+      { full_name: 'someone/notes', name: 'notes' },
+      { full_name: 'raycast/raycast', name: 'raycast' },
+    ];
+
+    const result = matchLocalAppsToRepos(apps, repos, {});
+    expect(result.autoBindable).toEqual([]);
+    expect(result.candidatesByRepo['obsidianmd/obsidian-releases']).toHaveLength(1);
+    expect(result.candidatesByRepo['obsidianmd/obsidian-releases'][0].confidence).toBe('low');
+    expect(result.candidatesByRepo['raycast/raycast']).toHaveLength(1);
+    expect(result.candidatesByRepo['raycast/raycast'][0].confidence).toBe('low');
+  });
+
+  it('demotes one-to-many and many-to-one high-confidence conflicts instead of auto-binding', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'WezTerm',
+        bundle_id: 'com.github.wez.wezterm',
+        install_path: '/Applications/WezTerm.app',
+        version: '20240101',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Zed',
+        bundle_id: 'dev.zed.Zed',
+        install_path: '/Applications/Zed.app',
+        version: '0.160.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Zed',
+        bundle_id: 'dev.zed.Zed-Preview',
+        install_path: '/Applications/Zed Preview.app',
+        version: '0.161.0',
+      },
+    ];
+
+    // Many-to-one: two repos match the same WezTerm app
+    // One-to-many: zed-industries/zed matches both Zed and Zed Preview? Let's test 1-to-many with 2 identical-repo installs
+    const appsWithDuplicateInstall: ElectronLocalAppInfo[] = [
+      ...apps.slice(0, 2),
+      {
+        type: 'executable',
+        display_name: 'Zed',
+        bundle_id: 'dev.zed.Zed',
+        install_path: '/Users/dev/Applications/Zed.app',
+        version: '0.161.0',
+      },
+    ];
+
+    const repos = [
+      { full_name: 'wez/wezterm', name: 'wezterm' },
+      { full_name: 'fork-user/wezterm', name: 'wezterm' },
+      { full_name: 'zed-industries/zed', name: 'zed' },
+    ];
+
+    const result = matchLocalAppsToRepos(appsWithDuplicateInstall, repos, {});
+    expect(result.autoBindable).toEqual([]);
+    expect(result.candidatesByRepo['wez/wezterm']?.[0].confidence).toBe('conflict');
+    expect(result.candidatesByRepo['fork-user/wezterm']?.[0].confidence).toBe('conflict');
+    expect(result.candidatesByRepo['zed-industries/zed']?.[0].confidence).toBe('conflict');
+  });
+
+  it('never overwrites repos that already have manual installed_version or local_target', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+        version: '2.59.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Zed',
+        bundle_id: 'dev.zed.Zed',
+        install_path: '/Applications/Zed.app',
+        version: '0.170.0',
+      },
+    ];
+
+    const repos = [
+      { full_name: 'sindresorhus/caprine', name: 'caprine' },
+      { full_name: 'zed-industries/zed', name: 'zed' },
+    ];
+
+    const existingRules: Record<string, RepoReleaseRule> = {
+      'sindresorhus/caprine': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: 'v2.58.0',
+      },
+      'zed-industries/zed': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        local_target: { type: 'manual', display_name: 'Custom Zed' },
+      },
+    };
+
+    const result = matchLocalAppsToRepos(apps, repos, existingRules);
+    expect(result.autoBindable).toEqual([]);
+    expect(result.reviewCandidates).toEqual([]);
+  });
+});
