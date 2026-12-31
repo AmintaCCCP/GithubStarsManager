@@ -485,4 +485,84 @@ description: Helps ship releases safely
       'update_available',
     );
   });
+
+  it('matches TextEncoder byte semantics for lone UTF-16 surrogates in Git Blob SHA-1', () => {
+    const expectedLoneHigh = computeGitBlobSha1('prefix \uFFFD suffix');
+    const expectedLoneLow = computeGitBlobSha1('low \uFFFD end');
+    const expectedEmoji = computeGitBlobSha1('emoji 🚀');
+    expect(computeGitBlobSha1('prefix \uD800 suffix')).toBe(expectedLoneHigh);
+    expect(computeGitBlobSha1('low \uDC00 end')).toBe(expectedLoneLow);
+
+    // Exercise the manual UTF-8 fallback used when TextEncoder is unavailable
+    const originalTextEncoder = globalThis.TextEncoder;
+    try {
+      // @ts-expect-error simulate environments without TextEncoder
+      globalThis.TextEncoder = undefined;
+      expect(computeGitBlobSha1('prefix \uD800 suffix')).toBe(expectedLoneHigh);
+      expect(computeGitBlobSha1('low \uDC00 end')).toBe(expectedLoneLow);
+      expect(computeGitBlobSha1('emoji 🚀')).toBe(expectedEmoji);
+    } finally {
+      globalThis.TextEncoder = originalTextEncoder;
+    }
+  });
+
+  it('keeps duplicate local skills matching the same remote under unique IDs', () => {
+    const remote: RemoteDiscoveredSkill = {
+      id: 'remote:acme/skills:.claude/skills/review',
+      name: 'Review',
+      slug: 'review',
+      description: 'Remote review skill',
+      repoFullName: 'acme/skills',
+      repoHtmlUrl: 'https://github.com/acme/skills',
+      defaultBranch: 'main',
+      commitSha: 'commit-1',
+      kind: 'claude_skill',
+      rootPath: '.claude/skills/review',
+      entryPath: '.claude/skills/review/SKILL.md',
+      files: [],
+    };
+    const baseLocal: LocalDiscoveredSkill = {
+      id: 'local:claude:review',
+      name: 'Review',
+      slug: 'review',
+      description: '',
+      rootId: 'claude',
+      rootLabel: 'Claude',
+      dirPath: '/tmp/claude/review',
+      entryFilePath: '/tmp/claude/review/SKILL.md',
+      entryFileName: 'SKILL.md',
+      contentHash: 'hash-a',
+      content: '# Review',
+      isManaged: false,
+      files: ['SKILL.md'],
+      meta: { source_repo: 'acme/skills', source_path: '.claude/skills/review' },
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const secondLocal: LocalDiscoveredSkill = {
+      ...baseLocal,
+      id: 'local:codex:review',
+      rootId: 'codex',
+      rootLabel: 'Codex',
+      dirPath: '/tmp/codex/review',
+      entryFilePath: '/tmp/codex/review/SKILL.md',
+    };
+
+    const analysis = {
+      skillId: remote.id,
+      description: 'AI summary',
+      tags: ['Review'],
+      language: 'en',
+      analyzedAt: '2026-01-01T00:00:00Z',
+    };
+    const unified = reconcileSkills([baseLocal, secondLocal], [remote], {
+      [remote.id]: analysis,
+    });
+
+    expect(unified).toHaveLength(2);
+    const ids = unified.map((item) => item.id);
+    expect(new Set(ids).size).toBe(2);
+    expect(ids[0]).toBe(remote.id);
+    expect(ids[1]).toContain('::');
+    expect(unified.every((item) => item.aiAnalysis?.description === 'AI summary')).toBe(true);
+  });
 });

@@ -19,6 +19,7 @@ export interface LocalDiscoveredSkill {
   description: string;
   rootId: string;
   rootLabel: string;
+  rootDir?: string;
   dirPath: string;
   entryFilePath: string;
   entryFileName: string;

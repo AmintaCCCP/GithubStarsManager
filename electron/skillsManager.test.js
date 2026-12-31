@@ -35,19 +35,24 @@ test('scanStandardSkillDirectories discovers standard Agent skills without works
   try {
     const claudeSkillDir = path.join(homeDir, '.claude', 'skills', 'code-review');
     const codexSkillDir = path.join(homeDir, '.codex', 'skills', 'refactor');
+    const lowercaseSkillDir = path.join(homeDir, '.agents', 'skills', 'lowercase');
     fs.mkdirSync(claudeSkillDir, { recursive: true });
     fs.mkdirSync(codexSkillDir, { recursive: true });
+    fs.mkdirSync(lowercaseSkillDir, { recursive: true });
     fs.writeFileSync(
       path.join(claudeSkillDir, 'SKILL.md'),
       '---\nname: Code Review\ndescription: Reviews PRs carefully\n---\n# Code Review\n',
       'utf8',
     );
     fs.writeFileSync(path.join(codexSkillDir, 'SKILL.md'), '# Refactor Helper\n', 'utf8');
+    fs.writeFileSync(path.join(claudeSkillDir, 'notes.md'), '# Supporting notes\n', 'utf8');
+    fs.writeFileSync(path.join(lowercaseSkillDir, 'skill.md'), '# Lowercase Entry\n', 'utf8');
 
     const discovered = await scanStandardSkillDirectories({ homedir: () => homeDir });
-    assert.equal(discovered.length, 2);
+    assert.equal(discovered.length, 3);
     assert.ok(discovered.some((item) => item.scope === 'claude' && item.name === 'Code Review'));
     assert.ok(discovered.some((item) => item.scope === 'codex' && item.name === 'Refactor Helper'));
+    assert.ok(discovered.some((item) => item.relativePath === 'lowercase/skill.md'));
   } finally {
     fs.rmSync(homeDir, { recursive: true, force: true });
   }
@@ -633,6 +638,251 @@ test('top-level single-file skill in standard root can be disabled, re-enabled, 
     });
     assert.equal(enableRes.ok, true);
     assert.equal(fs.readFileSync(topFile, 'utf8'), '# Top Level Skill\n');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('quarantine scan and mutations reject symlink escapes, out-of-root manifests, and unsafe file names', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-quarantine-hardening-'));
+  try {
+    const homeDir = path.join(tmpDir, 'home');
+    const claudeRoot = path.join(homeDir, '.claude', 'skills');
+    const disabledRoot = path.join(tmpDir, 'userData', 'skills-disabled');
+    const backupRoot = path.join(tmpDir, 'userData', 'skill-backups');
+    const outsideDir = path.join(tmpDir, 'outside');
+    fs.mkdirSync(claudeRoot, { recursive: true });
+    fs.mkdirSync(disabledRoot, { recursive: true });
+    fs.mkdirSync(outsideDir, { recursive: true });
+    fs.writeFileSync(path.join(outsideDir, 'SKILL.md'), '# Outside\n', 'utf8');
+
+    const manifestFor = (overrides) =>
+      JSON.stringify({
+        id: 'ignored-id',
+        entryKind: 'dir',
+        originalDir: path.join(claudeRoot, 'safe-skill'),
+        rootDir: claudeRoot,
+        scope: 'claude',
+        ...overrides,
+      });
+
+    // 1) Symlinked quarantine container pointing outside
+    fs.symlinkSync(
+      outsideDir,
+      path.join(disabledRoot, '2026-01-01T00-00-00-000Z-badcontainer'),
+      'dir',
+    );
+
+    // 2) Real container whose manifest restores outside allowed skill roots
+    const outsideTargetContainer = path.join(
+      disabledRoot,
+      '2026-01-01T00-00-00-000Z-outside-target',
+    );
+    fs.mkdirSync(path.join(outsideTargetContainer, 'skill'), { recursive: true });
+    fs.writeFileSync(
+      path.join(outsideTargetContainer, 'manifest.json'),
+      manifestFor({ originalDir: path.join(outsideDir, 'victim') }),
+    );
+    fs.writeFileSync(path.join(outsideTargetContainer, 'skill', 'SKILL.md'), '# Outside Target\n');
+
+    // 3) Symlinked payload directory escaping its container
+    const payloadLinkContainer = path.join(disabledRoot, '2026-01-01T00-00-00-000Z-payload-link');
+    fs.mkdirSync(payloadLinkContainer, { recursive: true });
+    fs.writeFileSync(
+      path.join(payloadLinkContainer, 'manifest.json'),
+      manifestFor({ originalDir: path.join(claudeRoot, 'payload-link-skill') }),
+    );
+    fs.symlinkSync(outsideDir, path.join(payloadLinkContainer, 'skill'), 'dir');
+
+    // 4) Symlinked manifest.json
+    const manifestLinkContainer = path.join(disabledRoot, '2026-01-01T00-00-00-000Z-manifest-link');
+    fs.mkdirSync(path.join(manifestLinkContainer, 'skill'), { recursive: true });
+    fs.symlinkSync(
+      path.join(outsideTargetContainer, 'manifest.json'),
+      path.join(manifestLinkContainer, 'manifest.json'),
+    );
+
+    // 5) Single-file entry with a traversal file name
+    const traversalContainer = path.join(disabledRoot, '2026-01-01T00-00-00-000Z-file-traversal');
+    fs.mkdirSync(path.join(traversalContainer, 'skill'), { recursive: true });
+    fs.writeFileSync(
+      path.join(traversalContainer, 'manifest.json'),
+      manifestFor({
+        entryKind: 'file',
+        entryFileName: '../escape.mdc',
+        originalDir: path.join(claudeRoot, 'file-skill'),
+      }),
+    );
+    fs.writeFileSync(path.join(traversalContainer, 'skill', 'escape.mdc'), '# Escape\n');
+
+    const scanned = await scanStandardSkillDirectories({
+      homedir: () => homeDir,
+      disabledRoot,
+    });
+    assert.equal(scanned.length, 0);
+
+    const enableCases = [
+      '2026-01-01T00-00-00-000Z-badcontainer',
+      '2026-01-01T00-00-00-000Z-outside-target',
+      '2026-01-01T00-00-00-000Z-file-traversal',
+    ];
+    for (const disabledId of enableCases) {
+      const res = await setSkillEnabled({
+        targets: [{ disabledId }],
+        enabled: true,
+        disabledRoot,
+        homedir: () => homeDir,
+      });
+      assert.equal(res.ok, false, `enable should fail for ${disabledId}`);
+      assert.equal(res.results[0].errorCode, 'UNSAFE_PATH');
+    }
+
+    const deleteCases = [
+      '2026-01-01T00-00-00-000Z-payload-link',
+      '2026-01-01T00-00-00-000Z-manifest-link',
+      '2026-01-01T00-00-00-000Z-outside-target',
+      '2026-01-01T00-00-00-000Z-file-traversal',
+    ];
+    for (const disabledId of deleteCases) {
+      const res = await deleteSkill({
+        targets: [{ disabledId }],
+        backupRoot,
+        disabledRoot,
+        homedir: () => homeDir,
+      });
+      assert.equal(res.ok, false, `delete should fail for ${disabledId}`);
+      assert.equal(res.results[0].errorCode, 'UNSAFE_PATH');
+    }
+
+    assert.equal(fs.readFileSync(path.join(outsideDir, 'SKILL.md'), 'utf8'), '# Outside\n');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('rollbackSkill refuses to overwrite an existing target when restoring a delete snapshot', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-delete-rollback-conflict-'));
+  try {
+    const homeDir = path.join(tmpDir, 'home');
+    const claudeRoot = path.join(homeDir, '.claude', 'skills');
+    const backupRoot = path.join(tmpDir, 'userData', 'skill-backups');
+    const demoDir = path.join(claudeRoot, 'demo');
+    fs.mkdirSync(demoDir, { recursive: true });
+    fs.writeFileSync(path.join(demoDir, 'SKILL.md'), '# Original\n', 'utf8');
+
+    const delDir = await deleteSkill({
+      targets: [{ dirPath: demoDir, relativePath: 'demo/SKILL.md' }],
+      backupRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(delDir.ok, true);
+
+    // Recreate the skill directory before rollback
+    fs.mkdirSync(demoDir, { recursive: true });
+    fs.writeFileSync(path.join(demoDir, 'SKILL.md'), '# Recreated\n', 'utf8');
+
+    const rollbackDir = await rollbackSkill({
+      snapshotId: delDir.snapshotIds[0],
+      backupRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(rollbackDir.ok, false);
+    assert.equal(rollbackDir.errorCode, 'TARGET_EXISTS');
+    assert.equal(fs.readFileSync(path.join(demoDir, 'SKILL.md'), 'utf8'), '# Recreated\n');
+
+    // Single-file skill in a standard root
+    const ruleFile = path.join(claudeRoot, 'top-skill.md');
+    fs.writeFileSync(ruleFile, '# Top Original\n', 'utf8');
+    const delFile = await deleteSkill({
+      targets: [{ dirPath: claudeRoot, filePath: ruleFile }],
+      backupRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(delFile.ok, true);
+
+    fs.writeFileSync(ruleFile, '# Top Recreated\n', 'utf8');
+    const rollbackFile = await rollbackSkill({
+      snapshotId: delFile.snapshotIds[0],
+      backupRoot,
+      homedir: () => homeDir,
+    });
+    assert.equal(rollbackFile.ok, false);
+    assert.equal(rollbackFile.errorCode, 'TARGET_EXISTS');
+    assert.equal(fs.readFileSync(ruleFile, 'utf8'), '# Top Recreated\n');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('readSkillTree enforces depth/entry limits and skips internal symlinked directories', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-tree-limits-'));
+  try {
+    const skillDir = path.join(tmpDir, 'skill');
+    const outsideDir = path.join(tmpDir, 'outside');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.mkdirSync(outsideDir, { recursive: true });
+    fs.writeFileSync(path.join(outsideDir, 'secret.txt'), 'top secret', 'utf8');
+    fs.symlinkSync(outsideDir, path.join(skillDir, 'linked-dir'), 'dir');
+
+    // Depth 7 file must be truncated away
+    const deepDir = path.join(skillDir, 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7');
+    fs.mkdirSync(deepDir, { recursive: true });
+    fs.writeFileSync(path.join(deepDir, 'deep.md'), '# Deep\n', 'utf8');
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '# Root\n', 'utf8');
+
+    const depthRes = await readSkillTree(skillDir);
+    assert.equal(depthRes.ok, true);
+    assert.equal(depthRes.truncated, true);
+    const serialized = JSON.stringify(depthRes.nodes);
+    assert.equal(serialized.includes('linked-dir'), false);
+    assert.equal(serialized.includes('deep.md'), false);
+
+    // Internal symlink read must be rejected
+    const symlinkFileRes = await readSkillFile(skillDir, 'linked-dir/secret.txt');
+    assert.equal(symlinkFileRes.ok, false);
+    assert.equal(symlinkFileRes.errorCode, 'SYMLINK_REJECTED');
+
+    // Entry cap: 260 files must truncate at 250 entries
+    const manyDir = path.join(tmpDir, 'many');
+    fs.mkdirSync(manyDir, { recursive: true });
+    for (let i = 0; i < 260; i += 1) {
+      fs.writeFileSync(path.join(manyDir, `f-${String(i).padStart(3, '0')}.md`), `# ${i}\n`);
+    }
+    const manyRes = await readSkillTree(manyDir);
+    assert.equal(manyRes.ok, true);
+    assert.equal(manyRes.truncated, true);
+    assert.ok(manyRes.fileCount <= 250);
+
+    // maxBytes option enforced before reading
+    const largeFile = path.join(skillDir, 'large.md');
+    fs.writeFileSync(largeFile, 'a'.repeat(2048), 'utf8');
+    const largeRes = await readSkillFile(skillDir, 'large.md', { maxBytes: 1024 });
+    assert.equal(largeRes.ok, false);
+    assert.equal(largeRes.errorCode, 'FILE_TOO_LARGE');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('listSkillBackups derives snapshot IDs from directory names instead of snapshot.json', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-backup-ids-'));
+  try {
+    const backupRoot = path.join(tmpDir, 'backups');
+    const snapshotDir = path.join(backupRoot, '2026-01-01T00-00-00-000Z-real');
+    fs.mkdirSync(snapshotDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(snapshotDir, 'snapshot.json'),
+      JSON.stringify({
+        id: '../forged-id',
+        targetPath: path.join(tmpDir, 'target.md'),
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }),
+      'utf8',
+    );
+
+    const backups = await listSkillBackups({ backupRoot });
+    assert.equal(backups.length, 1);
+    assert.equal(backups[0].id, '2026-01-01T00-00-00-000Z-real');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

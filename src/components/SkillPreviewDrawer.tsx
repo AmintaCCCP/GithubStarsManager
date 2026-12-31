@@ -114,8 +114,13 @@ function buildTreeFromPreviewFiles(files: SkillFileEntry[]): ElectronSkillTreeNo
 }
 
 function findFirstFilePath(nodes: ElectronSkillTreeNode[]): string | null {
+  const directEntry = nodes.find(
+    (node) => node.type === 'file' && node.name.toUpperCase() === 'SKILL.MD',
+  );
+  if (directEntry) return directEntry.relativePath;
+  const directFile = nodes.find((node) => node.type === 'file');
+  if (directFile) return directFile.relativePath;
   for (const node of nodes) {
-    if (node.type === 'file') return node.relativePath;
     if (node.children) {
       const nested = findFirstFilePath(node.children);
       if (nested) return nested;
@@ -136,6 +141,13 @@ function collectDirPaths(nodes: ElectronSkillTreeNode[], out = new Set<string>()
 
 function isMarkdownFile(filePath: string): boolean {
   return /\.(md|mdc|markdown)$/i.test(filePath);
+}
+
+function normalizeComparablePath(filePath?: string): string {
+  const normalized = String(filePath || '')
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '');
+  return /^[A-Za-z]:/.test(normalized) ? normalized.toLowerCase() : normalized;
 }
 
 function stripLeadingFrontmatter(content: string): string {
@@ -170,7 +182,10 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   const [targetRootId, setTargetRootId] = useState<string>('claude');
 
   // S1: Directory tree & on-demand file reading state
-  const [localTreeNodes, setLocalTreeNodes] = useState<ElectronSkillTreeNode[] | null>(null);
+  const [fetchedLocalTree, setFetchedLocalTree] = useState<{
+    skillId: string;
+    nodes: ElectronSkillTreeNode[];
+  } | null>(null);
   const [loadingTree, setLoadingTree] = useState(false);
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(new Set());
   const [selectedRelPath, setSelectedRelPath] = useState<string>('');
@@ -218,8 +233,13 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   skillRef.current = skill;
 
   // Reset state when switching skills
+  const isRootLevelLocalFile = Boolean(
+    skill?.local?.rootDir &&
+    normalizeComparablePath(skill.local.rootDir) === normalizeComparablePath(skill.local.dirPath),
+  );
+
   useEffect(() => {
-    setLocalTreeNodes(null);
+    setFetchedLocalTree(null);
     setSelectedRelPath('');
     fileContentCacheRef.current = {};
     setFileContentCache({});
@@ -228,6 +248,14 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
     setRawViewMode(false);
     const currentSkill = skillRef.current;
     const currentRoots = availableRootsRef.current;
+    const rootLevelFile = Boolean(
+      currentSkill?.local?.rootDir &&
+      normalizeComparablePath(currentSkill.local.rootDir) ===
+        normalizeComparablePath(currentSkill.local.dirPath),
+    );
+    if (rootLevelFile && currentSkill?.local?.entryFileName) {
+      setSelectedRelPath(currentSkill.local.entryFileName);
+    }
     const preferred =
       currentSkill?.local?.rootId && !currentSkill.local.isReadOnly
         ? currentSkill.local.rootId
@@ -242,8 +270,16 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   // Load full local directory tree via Electron IPC when viewing a local skill
   useEffect(() => {
     const localDir = skill?.local?.dirPath;
-    if (!isDesktop || !localDir || !window.electronAPI?.skills?.readSkillTree) {
-      setLocalTreeNodes(null);
+    const skillId = skill?.id;
+    if (
+      !isDesktop ||
+      !localDir ||
+      !skillId ||
+      isRootLevelLocalFile ||
+      !window.electronAPI?.skills?.readSkillTree
+    ) {
+      setFetchedLocalTree(null);
+      setLoadingTree(false);
       return;
     }
     let cancelled = false;
@@ -253,7 +289,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
       .then((res) => {
         if (cancelled) return;
         if (res.ok && Array.isArray(res.nodes) && res.nodes.length > 0) {
-          setLocalTreeNodes(res.nodes);
+          setFetchedLocalTree({ skillId, nodes: res.nodes });
           setExpandedDirs(collectDirPaths(res.nodes));
           const entryName = skill?.local?.entryFileName || '';
           const defaultFile =
@@ -262,11 +298,11 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
             '';
           setSelectedRelPath(defaultFile);
         } else {
-          setLocalTreeNodes(null);
+          setFetchedLocalTree(null);
         }
       })
       .catch(() => {
-        if (!cancelled) setLocalTreeNodes(null);
+        if (!cancelled) setFetchedLocalTree(null);
       })
       .finally(() => {
         if (!cancelled) setLoadingTree(false);
@@ -274,9 +310,30 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isDesktop, skill?.id, skill?.local?.dirPath, skill?.local?.entryFileName]);
+  }, [
+    isDesktop,
+    isRootLevelLocalFile,
+    skill?.id,
+    skill?.local?.dirPath,
+    skill?.local?.entryFileName,
+  ]);
 
   const remoteTreeNodes = useMemo(() => buildTreeFromPreviewFiles(previewFiles), [previewFiles]);
+
+  const localTreeNodes = useMemo<ElectronSkillTreeNode[] | null>(() => {
+    if (!skill?.local) return null;
+    if (isRootLevelLocalFile && skill.local.entryFileName) {
+      return [
+        {
+          name: skill.local.entryFileName,
+          relativePath: skill.local.entryFileName,
+          type: 'file',
+        },
+      ];
+    }
+    if (!fetchedLocalTree || fetchedLocalTree.skillId !== skill.id) return null;
+    return fetchedLocalTree.nodes;
+  }, [fetchedLocalTree, isRootLevelLocalFile, skill?.id, skill?.local]);
 
   const usingLocalTree = Boolean(localTreeNodes && localTreeNodes.length > 0);
   const treeNodes = usingLocalTree ? localTreeNodes! : remoteTreeNodes;
@@ -489,6 +546,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
             <button
               type="button"
               onClick={() => toggleDirExpanded(node.relativePath)}
+              aria-expanded={isExpanded}
               className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-caption text-secondary hover:bg-fill-hover"
               style={{ paddingLeft: `${depth * 12 + 6}px` }}
             >
@@ -516,6 +574,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
           key={node.relativePath}
           type="button"
           onClick={() => setSelectedRelPath(node.relativePath)}
+          aria-current={isSelected ? 'true' : undefined}
           className={`flex w-full items-center justify-between gap-1 rounded px-1.5 py-1 text-left text-caption transition-colors ${
             isSelected
               ? 'bg-accent-solid/15 font-medium text-accent-text'
@@ -583,7 +642,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={togglingEnabled}
+                        disabled={togglingEnabled || deletingSkill}
                         onClick={() => void handleToggleEnabled()}
                         data-testid="skill-toggle-enabled-btn"
                       >
@@ -605,7 +664,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                         size="sm"
                         variant="outline"
                         className="border-destructive/40 text-destructive hover:bg-destructive-tint/40"
-                        disabled={deletingSkill}
+                        disabled={deletingSkill || togglingEnabled}
                         title={t('aiSkills.delete-backup-hint')}
                         onClick={() => void handleDeleteSkill()}
                         data-testid="skill-delete-btn"
@@ -658,6 +717,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                   type="button"
                   size="sm"
                   variant={activeTab === 'preview' ? 'primary' : 'ghost'}
+                  aria-pressed={activeTab === 'preview'}
                   onClick={() => setActiveTab('preview')}
                 >
                   {t('aiSkills.tab-preview')}
@@ -667,6 +727,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                     type="button"
                     size="sm"
                     variant={activeTab === 'sync' ? 'primary' : 'ghost'}
+                    aria-pressed={activeTab === 'sync'}
                     onClick={() => setActiveTab('sync')}
                   >
                     <GitCompare className="size-3.5" />
@@ -772,6 +833,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                             size="sm"
                             variant="ghost"
                             className="h-6 px-2 text-caption"
+                            aria-pressed={rawViewMode}
                             onClick={() => setRawViewMode((v) => !v)}
                           >
                             <Code2 className="size-3" />

@@ -92,6 +92,9 @@ function encodeUtf8Bytes(input: string): Uint8Array {
         i += 1;
       }
     }
+    if (code >= 0xd800 && code <= 0xdfff) {
+      code = 0xfffd;
+    }
     if (code < 0x80) {
       bytes.push(code);
     } else if (code < 0x800) {
@@ -370,6 +373,7 @@ export function reconcileSkills(
     }
 
     if (matchedRemote) {
+      const remoteAlreadyMatched = matchedRemoteIds.has(matchedRemote.id);
       matchedRemoteIds.add(matchedRemote.id);
       const localModified =
         Boolean(local.meta?.content_hash) && local.meta?.content_hash !== local.contentHash;
@@ -405,8 +409,9 @@ export function reconcileSkills(
         status = 'update_available';
       }
 
-      const id = matchedRemote.id;
-      const aiAnalysis = aiAnalysisMap[id] ?? aiAnalysisMap[local.id];
+      const id = remoteAlreadyMatched ? `${matchedRemote.id}::${local.id}` : matchedRemote.id;
+      const aiAnalysis =
+        aiAnalysisMap[id] ?? aiAnalysisMap[matchedRemote.id] ?? aiAnalysisMap[local.id];
       unified.push({
         id,
         name: local.name || matchedRemote.name,

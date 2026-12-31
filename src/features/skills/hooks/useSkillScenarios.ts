@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildDefaultHeuristicScenarios,
   computeContextBudget,
@@ -13,6 +13,7 @@ import {
 } from '../../../services/skillsService';
 import { useDialog } from '../../../hooks/useDialog';
 import { useT } from '../../../i18n/useT';
+import { isAbortError } from '../../../utils/abortUtils';
 import type { AIConfig } from '../../../types';
 import type { UnifiedSkillItem } from '../../../types/aiSkills';
 import type { ElectronSkillMutationTarget } from '../../../types/electron-desktop-extensions';
@@ -36,13 +37,18 @@ export function useSkillScenarios({
   const { toast } = useDialog();
 
   const [scenarios, setScenarios] = useState<SkillScenario[]>(() => loadSkillScenarios());
+  const scenariosRef = useRef(scenarios);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
   const [classifyingScenarios, setClassifyingScenarios] = useState(false);
   const [togglingScenarioId, setTogglingScenarioId] = useState<string | null>(null);
+  const classifyAbortRef = useRef<AbortController | null>(null);
+  const classifySeqRef = useRef(0);
 
   const [aiRerankIds, setAiRerankIds] = useState<string[] | null>(null);
   const [aiRerankQuery, setAiRerankQuery] = useState<string>('');
   const [rerankingIntent, setRerankingIntent] = useState(false);
+  const rerankAbortRef = useRef<AbortController | null>(null);
+  const rerankSeqRef = useRef(0);
 
   const skillById = useMemo(() => new Map(unifiedSkills.map((s) => [s.id, s])), [unifiedSkills]);
 
@@ -50,38 +56,53 @@ export function useSkillScenarios({
 
   const contextBudget = useMemo(() => computeContextBudget(unifiedSkills), [unifiedSkills]);
 
-  const persistScenarios = useCallback((next: SkillScenario[]) => {
-    setScenarios(next);
-    saveSkillScenarios(next);
-  }, []);
+  const persistScenarios = useCallback(
+    (nextOrUpdater: SkillScenario[] | ((prev: SkillScenario[]) => SkillScenario[])) => {
+      const prev = scenariosRef.current;
+      const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(prev) : nextOrUpdater;
+      scenariosRef.current = next;
+      setScenarios(next);
+      saveSkillScenarios(next);
+    },
+    [],
+  );
+
+  useEffect(
+    () => () => {
+      classifyAbortRef.current?.abort();
+      classifyAbortRef.current = null;
+      rerankAbortRef.current?.abort();
+      rerankAbortRef.current = null;
+    },
+    [],
+  );
 
   // Sync scenario enabled visual state with actual local skill states
   useEffect(() => {
-    if (scenarios.length === 0 || unifiedSkills.length === 0) return;
-    setScenarios((prev) => {
-      let changed = false;
-      const updated = prev.map((sc) => {
-        const localMembers = sc.skillIds
-          .map((id) => skillById.get(id))
-          .filter((s): s is UnifiedSkillItem => Boolean(s?.local));
-        if (localMembers.length === 0) return sc;
-        const anyEnabled = localMembers.some((s) => s.local?.enabled !== false);
-        if (anyEnabled !== sc.enabled) {
-          changed = true;
-          return { ...sc, enabled: anyEnabled };
-        }
-        return sc;
-      });
-      if (changed) {
-        saveSkillScenarios(updated);
-        return updated;
-      }
-      return prev;
+    if (scenarios.length === 0 || skillById.size === 0) return;
+    const updated = scenarios.map((sc) => {
+      const localMembers = sc.skillIds
+        .map((id) => skillById.get(id))
+        .filter((s): s is UnifiedSkillItem => Boolean(s?.local));
+      if (localMembers.length === 0) return sc;
+      const anyEnabled = localMembers.some((s) => s.local?.enabled !== false);
+      return anyEnabled === sc.enabled ? sc : { ...sc, enabled: anyEnabled };
     });
-  }, [skillById, scenarios.length, unifiedSkills.length]);
+    if (updated.some((sc, index) => sc !== scenarios[index])) {
+      persistScenarios(updated);
+    }
+  }, [persistScenarios, scenarios, skillById]);
 
   const autoClassifyScenarios = useCallback(async () => {
     if (unifiedSkills.length === 0) return;
+    classifyAbortRef.current?.abort();
+    const controller = new AbortController();
+    classifyAbortRef.current = controller;
+    const seq = ++classifySeqRef.current;
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      classifyAbortRef.current === controller &&
+      seq === classifySeqRef.current;
     setClassifyingScenarios(true);
     try {
       let generated: SkillScenario[];
@@ -90,42 +111,56 @@ export function useSkillScenarios({
           skills: unifiedSkills,
           aiConfig: activeAiConfig,
           language,
+          signal: controller.signal,
         });
       } else {
         generated = buildDefaultHeuristicScenarios(unifiedSkills, undefined, language);
       }
-      const customScenarios = scenarios.filter((s) => s.isCustom);
+      if (!isCurrent()) return;
+      const customScenarios = scenariosRef.current.filter((s) => s.isCustom);
       persistScenarios([...generated, ...customScenarios]);
       toast(t('aiSkills.scenario-classify-success', { count: generated.length }), 'success');
     } catch (error) {
+      if (isAbortError(error, controller.signal) || !isCurrent()) return;
       console.error('Failed to classify skill scenarios:', error);
       const fallback = buildDefaultHeuristicScenarios(unifiedSkills, undefined, language);
-      const customScenarios = scenarios.filter((s) => s.isCustom);
+      const customScenarios = scenariosRef.current.filter((s) => s.isCustom);
       persistScenarios([...fallback, ...customScenarios]);
       toast(t('aiSkills.scenario-classify-fallback'), 'info');
     } finally {
-      setClassifyingScenarios(false);
+      if (isCurrent()) {
+        classifyAbortRef.current = null;
+        setClassifyingScenarios(false);
+      }
     }
-  }, [activeAiConfig, language, persistScenarios, scenarios, t, toast, unifiedSkills]);
+  }, [activeAiConfig, language, persistScenarios, t, toast, unifiedSkills]);
 
   const createCustomScenario = useCallback(
     (name: string, skillIds: string[] = []) => {
       const cleanName = name.trim();
       if (!cleanName) return;
       const now = new Date().toISOString();
+      const uniqueSkillIds = Array.from(new Set(skillIds));
+      const localMembers = uniqueSkillIds
+        .map((id) => skillById.get(id))
+        .filter((skill): skill is UnifiedSkillItem => Boolean(skill?.local));
+      const enabled =
+        localMembers.length === 0
+          ? true
+          : localMembers.some((skill) => skill.local?.enabled !== false);
       const created: SkillScenario = {
         id: `scenario-custom-${Date.now()}`,
         name: cleanName,
-        skillIds: Array.from(new Set(skillIds)),
-        enabled: true,
+        skillIds: uniqueSkillIds,
+        enabled,
         isCustom: true,
         createdAt: now,
         updatedAt: now,
       };
-      persistScenarios([...scenarios, created]);
+      persistScenarios((prev) => [...prev, created]);
       toast(t('aiSkills.scenario-created', { name: cleanName }), 'success');
     },
-    [persistScenarios, scenarios, t, toast],
+    [persistScenarios, skillById, t, toast],
   );
 
   const renameScenario = useCallback(
@@ -133,37 +168,42 @@ export function useSkillScenarios({
       const cleanName = nextName.trim();
       if (!cleanName) return;
       const now = new Date().toISOString();
-      persistScenarios(
-        scenarios.map((sc) =>
-          sc.id === scenarioId ? { ...sc, name: cleanName, updatedAt: now } : sc,
-        ),
+      persistScenarios((prev) =>
+        prev.map((sc) => (sc.id === scenarioId ? { ...sc, name: cleanName, updatedAt: now } : sc)),
       );
     },
-    [persistScenarios, scenarios],
+    [persistScenarios],
   );
 
   const updateScenarioSkills = useCallback(
     (scenarioId: string, skillIds: string[]) => {
       const now = new Date().toISOString();
-      persistScenarios(
-        scenarios.map((sc) =>
-          sc.id === scenarioId
-            ? { ...sc, skillIds: Array.from(new Set(skillIds)), updatedAt: now }
-            : sc,
-        ),
+      const uniqueSkillIds = Array.from(new Set(skillIds));
+      persistScenarios((prev) =>
+        prev.map((sc) => {
+          if (sc.id !== scenarioId) return sc;
+          const localMembers = uniqueSkillIds
+            .map((id) => skillById.get(id))
+            .filter((skill): skill is UnifiedSkillItem => Boolean(skill?.local));
+          const enabled =
+            localMembers.length === 0
+              ? sc.enabled
+              : localMembers.some((skill) => skill.local?.enabled !== false);
+          return { ...sc, skillIds: uniqueSkillIds, enabled, updatedAt: now };
+        }),
       );
     },
-    [persistScenarios, scenarios],
+    [persistScenarios, skillById],
   );
 
   const deleteScenario = useCallback(
     (scenarioId: string) => {
-      persistScenarios(scenarios.filter((sc) => sc.id !== scenarioId));
+      persistScenarios((prev) => prev.filter((sc) => sc.id !== scenarioId));
       if (activeScenarioId === scenarioId) {
         setActiveScenarioId(null);
       }
     },
-    [activeScenarioId, persistScenarios, scenarios],
+    [activeScenarioId, persistScenarios],
   );
 
   const toggleScenarioEnabled = useCallback(
@@ -187,14 +227,12 @@ export function useSkillScenarios({
 
       if (isDesktop && window.electronAPI?.skills?.setSkillEnabled && localTargets.length > 0) {
         setTogglingScenarioId(scenario.id);
-        let succeeded = false;
         try {
           const res = await window.electronAPI.skills.setSkillEnabled(localTargets, nextEnabled);
           if (!res.ok) {
             toast(res.error || t('aiSkills.scenario-toggle-failed'), 'error');
             return;
           }
-          succeeded = true;
           toast(
             nextEnabled
               ? t('aiSkills.scenario-enabled-toast', {
@@ -215,18 +253,17 @@ export function useSkillScenarios({
           await onLocalChanged().catch(() => {});
           setTogglingScenarioId(null);
         }
-        if (!succeeded) return;
       }
 
-      persistScenarios(
-        scenarios.map((sc) =>
+      persistScenarios((prev) =>
+        prev.map((sc) =>
           sc.id === scenario.id
             ? { ...sc, enabled: nextEnabled, updatedAt: new Date().toISOString() }
             : sc,
         ),
       );
     },
-    [isDesktop, onLocalChanged, persistScenarios, scenarios, skillById, t, toast],
+    [isDesktop, onLocalChanged, persistScenarios, skillById, t, toast],
   );
 
   const runAiIntentRerank = useCallback(
@@ -237,6 +274,14 @@ export function useSkillScenarios({
         toast(t('aiSkills.ai-config-required'), 'error');
         return;
       }
+      rerankAbortRef.current?.abort();
+      const controller = new AbortController();
+      rerankAbortRef.current = controller;
+      const seq = ++rerankSeqRef.current;
+      const isCurrent = () =>
+        !controller.signal.aborted &&
+        rerankAbortRef.current === controller &&
+        seq === rerankSeqRef.current;
       setRerankingIntent(true);
       try {
         const pool = candidates.length > 0 ? candidates : unifiedSkills;
@@ -244,21 +289,31 @@ export function useSkillScenarios({
           skills: pool,
           query: clean,
           aiConfig: activeAiConfig,
+          signal: controller.signal,
         });
+        if (!isCurrent()) return;
         setAiRerankIds(rankedIds);
         setAiRerankQuery(clean);
         toast(t('aiSkills.intent-rerank-success', { count: rankedIds.length }), 'success');
       } catch (error) {
+        if (isAbortError(error, controller.signal) || !isCurrent()) return;
         console.error('Failed to rerank skills by intent:', error);
         toast(t('aiSkills.intent-rerank-failed'), 'error');
       } finally {
-        setRerankingIntent(false);
+        if (isCurrent()) {
+          rerankAbortRef.current = null;
+          setRerankingIntent(false);
+        }
       }
     },
     [activeAiConfig, t, toast, unifiedSkills],
   );
 
   const clearAiRerank = useCallback(() => {
+    rerankAbortRef.current?.abort();
+    rerankAbortRef.current = null;
+    rerankSeqRef.current += 1;
+    setRerankingIntent(false);
     setAiRerankIds(null);
     setAiRerankQuery('');
   }, []);
@@ -301,6 +356,7 @@ export function useSkillScenarios({
     contextBudget,
     skillById,
     rerankingIntent,
+    aiRerankQuery,
     aiRerankActive: Boolean(aiRerankIds && aiRerankQuery),
     autoClassifyScenarios,
     createCustomScenario,

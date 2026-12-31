@@ -928,4 +928,220 @@ describe('useAiSkillsWorkbench', () => {
     expect(result.current.batchAnalyzing).toBe(false);
     expect(result.current.batchProgress).toBeNull();
   });
+
+  it('discards a stale duplicate single-skill analysis result', async () => {
+    mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
+    mocks.storeState.activeAIConfig = 'ai-1';
+    const localEntries = [
+      {
+        id: 'local:dup-1',
+        scope: 'claude' as const,
+        rootDir: '/Users/tester/.claude/skills',
+        filePath: '/Users/tester/.claude/skills/dup-1/SKILL.md',
+        relativePath: 'dup-1/SKILL.md',
+        fileName: 'SKILL.md',
+        name: 'Duplicate Analysis',
+        description: 'Desc',
+        managed: false,
+        enabled: true,
+        content: '# Duplicate Analysis',
+        contentHash: 'hash-dup',
+        sizeBytes: 20,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    scanLocalMock.mockResolvedValue({ ok: true, skills: localEntries });
+
+    const first = createDeferred<{
+      skillId: string;
+      description: string;
+      tags: string[];
+      language: string;
+      analyzedAt: string;
+      promptVersion: string;
+      contentHash: string;
+    }>();
+    const second = createDeferred<{
+      skillId: string;
+      description: string;
+      tags: string[];
+      language: string;
+      analyzedAt: string;
+      promptVersion: string;
+      contentHash: string;
+    }>();
+    mocks.analyzeSkillWithAi
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.unifiedSkills).toHaveLength(1));
+    const skill = result.current.unifiedSkills[0];
+
+    let firstRun!: Promise<unknown>;
+    let secondRun!: Promise<unknown>;
+    act(() => {
+      firstRun = result.current.analyzeSingleSkill(skill);
+    });
+    expect(result.current.analyzingSkillIds.has(skill.id)).toBe(true);
+    act(() => {
+      secondRun = result.current.analyzeSingleSkill(skill);
+    });
+
+    await act(async () => {
+      second.resolve({
+        skillId: skill.id,
+        description: 'Fresh analysis',
+        tags: ['Fresh'],
+        language: 'zh',
+        analyzedAt: '2026-01-02T00:00:00.000Z',
+        promptVersion: 'v2',
+        contentHash: 'fp:local:dup-1:# Duplicate Analysis',
+      });
+      await secondRun;
+    });
+    expect(result.current.unifiedSkills[0].aiAnalysis?.description).toBe('Fresh analysis');
+    expect(result.current.analyzingSkillIds.has(skill.id)).toBe(false);
+
+    await act(async () => {
+      first.resolve({
+        skillId: skill.id,
+        description: 'Stale analysis',
+        tags: ['Stale'],
+        language: 'zh',
+        analyzedAt: '2026-01-02T00:00:00.000Z',
+        promptVersion: 'v2',
+        contentHash: 'fp:local:dup-1:# Duplicate Analysis',
+      });
+      await firstRun;
+    });
+    expect(result.current.unifiedSkills[0].aiAnalysis?.description).toBe('Fresh analysis');
+    expect(result.current.analyzingSkillIds.has(skill.id)).toBe(false);
+  });
+
+  it('waits for the initial local scan before auto-resuming an interrupted batch', async () => {
+    localStorage.clear();
+    localStorage.setItem(
+      'gsm:ai-skills-batch-progress:v1',
+      JSON.stringify({
+        pendingIds: ['local:auto-1'],
+        failedIds: [],
+        total: 1,
+        completed: 0,
+        language: 'zh',
+      }),
+    );
+    mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
+    mocks.storeState.activeAIConfig = 'ai-1';
+    mocks.analyzeSkillWithAi.mockImplementation(async ({ skill }: { skill: UnifiedSkillItem }) => ({
+      skillId: skill.id,
+      description: 'Resumed',
+      tags: [],
+      language: 'zh',
+      analyzedAt: '2026-01-02T00:00:00.000Z',
+      promptVersion: 'v2',
+      contentHash: 'fp:local:auto-1:# Auto',
+    }));
+
+    const scanDeferred = createDeferred<{ ok: boolean; skills: unknown[] }>();
+    scanLocalMock.mockImplementationOnce(() => scanDeferred.promise);
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.scanningLocal).toBe(true));
+    expect(mocks.analyzeSkillWithAi).not.toHaveBeenCalled();
+    expect(localStorage.getItem('gsm:ai-skills-batch-progress:v1')).not.toBeNull();
+
+    await act(async () => {
+      scanDeferred.resolve({
+        ok: true,
+        skills: [
+          {
+            id: 'local:auto-1',
+            scope: 'claude',
+            rootDir: '/Users/tester/.claude/skills',
+            filePath: '/Users/tester/.claude/skills/auto-1/SKILL.md',
+            relativePath: 'auto-1/SKILL.md',
+            fileName: 'SKILL.md',
+            name: 'Auto Resume',
+            description: 'Desc',
+            managed: false,
+            enabled: true,
+            content: '# Auto',
+            contentHash: 'hash-auto',
+            sizeBytes: 6,
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      });
+    });
+
+    await waitFor(() => expect(mocks.analyzeSkillWithAi).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(localStorage.getItem('gsm:ai-skills-batch-progress:v1')).toBeNull());
+  });
+
+  it('clears a corrupt or empty batch checkpoint after the initial scan', async () => {
+    localStorage.clear();
+    localStorage.setItem(
+      'gsm:ai-skills-batch-progress:v1',
+      JSON.stringify({ pendingIds: [], total: 0, completed: 0, language: 'zh' }),
+    );
+    mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
+    mocks.storeState.activeAIConfig = 'ai-1';
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+    await waitFor(() => expect(localStorage.getItem('gsm:ai-skills-batch-progress:v1')).toBeNull());
+    expect(mocks.analyzeSkillWithAi).not.toHaveBeenCalled();
+  });
+
+  it('aborts an in-flight manual analysis on unmount without surfacing an error', async () => {
+    mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
+    mocks.storeState.activeAIConfig = 'ai-1';
+    scanLocalMock.mockResolvedValue({
+      ok: true,
+      skills: [
+        {
+          id: 'local:unmount-1',
+          scope: 'claude',
+          rootDir: '/Users/tester/.claude/skills',
+          filePath: '/Users/tester/.claude/skills/unmount-1/SKILL.md',
+          relativePath: 'unmount-1/SKILL.md',
+          fileName: 'SKILL.md',
+          name: 'Unmount Skill',
+          description: 'Desc',
+          managed: false,
+          enabled: true,
+          content: '# Unmount',
+          contentHash: 'hash-unmount',
+          sizeBytes: 9,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+
+    let capturedSignal: AbortSignal | undefined;
+    mocks.analyzeSkillWithAi.mockImplementationOnce((params: { signal?: AbortSignal }) => {
+      capturedSignal = params.signal;
+      return new Promise((_resolve, reject) => {
+        params.signal?.addEventListener('abort', () => {
+          reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+        });
+      });
+    });
+
+    const { result, unmount } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.unifiedSkills).toHaveLength(1));
+    const skill = result.current.unifiedSkills[0];
+
+    let analysisRun!: Promise<unknown>;
+    act(() => {
+      analysisRun = result.current.analyzeSingleSkill(skill);
+    });
+    expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+    await analysisRun;
+    expect(mocks.toast).not.toHaveBeenCalledWith('aiSkills.ai-analyze-failed', 'error');
+  });
 });

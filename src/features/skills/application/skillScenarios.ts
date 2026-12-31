@@ -591,7 +591,7 @@ export function buildDefaultHeuristicScenarios(
     for (const bucket of HEURISTIC_BUCKETS) {
       let hits = 0;
       for (const kw of bucket.keywords) {
-        if (text.includes(kw)) hits += 1;
+        if (matchesTerm(text, kw)) hits += 1;
       }
       if (hits > bestHits) {
         bestHits = hits;

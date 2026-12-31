@@ -157,4 +157,23 @@ describe('skillScenarios', () => {
     expect(aiParsed[0].name).toBe('前端开发');
     expect(aiParsed[0].skillIds).toEqual(['s1']);
   });
+
+  it('uses word boundaries for short heuristic keywords so "cider" does not match CI', () => {
+    const cider = makeSkill({
+      id: 'cider',
+      name: 'Cider Helper',
+      description: 'Cider recipes and cloud notes',
+    });
+    const scenarios = buildDefaultHeuristicScenarios([cider]);
+    expect(scenarios.some((s) => s.id === 'scenario-ci-release')).toBe(false);
+    expect(scenarios[0].id).toBe('scenario-general');
+
+    const deploy = makeSkill({
+      id: 'deploy',
+      name: 'CI Deployer',
+      description: 'Runs CI and deployment workflows',
+    });
+    const deployScenarios = buildDefaultHeuristicScenarios([deploy]);
+    expect(deployScenarios.some((s) => s.id === 'scenario-ci-release')).toBe(true);
+  });
 });

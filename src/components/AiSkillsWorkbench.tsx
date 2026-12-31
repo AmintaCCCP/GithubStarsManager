@@ -61,19 +61,29 @@ export const AiSkillsWorkbench: React.FC = () => {
   const [renameDraft, setRenameDraft] = useState('');
 
   // Combine status + tag filter with S3 scenario + intent search filter
-  const displayedSkills = useMemo(() => {
-    const base = wb.unifiedSkills.filter((item) => {
-      if (wb.statusFilter !== 'all' && item.status !== wb.statusFilter) return false;
-      if (wb.tagFilter) {
-        const tags = item.aiAnalysis?.tags ?? [];
-        if (!tags.some((tag) => tag.toLowerCase() === wb.tagFilter!.toLowerCase())) {
-          return false;
+  const statusAndTagFilteredSkills = useMemo(
+    () =>
+      wb.unifiedSkills.filter((item) => {
+        if (wb.statusFilter !== 'all' && item.status !== wb.statusFilter) return false;
+        if (wb.tagFilter) {
+          const tags = item.aiAnalysis?.tags ?? [];
+          if (!tags.some((tag) => tag.toLowerCase() === wb.tagFilter!.toLowerCase())) {
+            return false;
+          }
         }
-      }
-      return true;
-    });
-    return sc.applyScenarioAndIntentFilter(base, wb.searchQuery);
-  }, [wb.unifiedSkills, wb.statusFilter, wb.tagFilter, wb.searchQuery, sc]);
+        return true;
+      }),
+    [wb.unifiedSkills, wb.statusFilter, wb.tagFilter],
+  );
+  const scenarioScopedSkills = useMemo(
+    () => sc.applyScenarioAndIntentFilter(statusAndTagFilteredSkills, ''),
+    [sc, statusAndTagFilteredSkills],
+  );
+  const displayedSkills = useMemo(
+    () => sc.applyScenarioAndIntentFilter(scenarioScopedSkills, wb.searchQuery),
+    [sc, scenarioScopedSkills, wb.searchQuery],
+  );
+  const aiRerankActive = sc.aiRerankActive && sc.aiRerankQuery === wb.searchQuery.trim();
 
   const statusBadgeVariant = (status: SkillSyncStatus) => {
     switch (status) {
@@ -249,6 +259,7 @@ export const AiSkillsWorkbench: React.FC = () => {
               value={newScenarioName}
               onChange={(e) => setNewScenarioName(e.target.value)}
               placeholder={t('aiSkills.scenario-name-placeholder')}
+              aria-label={t('aiSkills.scenario-name-placeholder')}
               className="h-8 max-w-xs text-caption"
             />
             <Button type="submit" size="sm" variant="primary" className="h-8">
@@ -298,6 +309,7 @@ export const AiSkillsWorkbench: React.FC = () => {
                         type="text"
                         value={renameDraft}
                         onChange={(e) => setRenameDraft(e.target.value)}
+                        aria-label={t('aiSkills.rename-scenario')}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') handleRenameSubmit(scenario.id);
                           if (e.key === 'Escape') setRenamingScenarioId(null);
@@ -332,12 +344,13 @@ export const AiSkillsWorkbench: React.FC = () => {
                   {/* Independent [ON/OFF] Toggle Switch */}
                   <button
                     type="button"
-                    disabled={isToggling}
+                    disabled={sc.togglingScenarioId !== null}
                     onClick={() => void sc.toggleScenarioEnabled(scenario, !scenario.enabled)}
                     className={`rounded px-1.5 py-0.5 text-[11px] font-semibold transition-colors ${
                       scenario.enabled ? 'bg-success-tint text-success' : 'bg-sunken text-tertiary'
                     }`}
                     aria-pressed={scenario.enabled}
+                    aria-label={`${scenario.name} ${scenario.enabled ? t('aiSkills.toggle-on') : t('aiSkills.toggle-off')}`}
                     data-testid={`scenario-toggle-${scenario.id}`}
                   >
                     {isToggling
@@ -505,9 +518,9 @@ export const AiSkillsWorkbench: React.FC = () => {
             <Button
               type="button"
               size="sm"
-              variant={sc.aiRerankActive ? 'primary' : 'outline'}
+              variant={aiRerankActive ? 'primary' : 'outline'}
               disabled={sc.rerankingIntent}
-              onClick={() => void sc.runAiIntentRerank(wb.searchQuery, displayedSkills)}
+              onClick={() => void sc.runAiIntentRerank(wb.searchQuery, scenarioScopedSkills)}
               className="h-7 gap-1 px-2.5 text-caption"
               data-testid="ai-intent-rerank-btn"
             >
@@ -527,6 +540,7 @@ export const AiSkillsWorkbench: React.FC = () => {
                 type="button"
                 size="sm"
                 variant={wb.statusFilter === status ? 'primary' : 'ghost'}
+                aria-pressed={wb.statusFilter === status}
                 onClick={() => wb.setStatusFilter(status)}
                 className="h-7 gap-1 px-2.5 text-caption"
               >
@@ -579,6 +593,7 @@ export const AiSkillsWorkbench: React.FC = () => {
                 type="button"
                 size="sm"
                 variant={wb.tagFilter === tag ? 'primary' : 'outline'}
+                aria-pressed={wb.tagFilter === tag}
                 className="h-6 gap-1 px-2 text-caption"
                 onClick={() => wb.setTagFilter(wb.tagFilter === tag ? null : tag)}
               >

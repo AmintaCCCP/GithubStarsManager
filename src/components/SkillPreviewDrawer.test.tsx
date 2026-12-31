@@ -241,4 +241,46 @@ describe('SkillPreviewDrawer (S1)', () => {
       window.removeEventListener('gsm:skills-local-changed', eventListener);
     }
   });
+
+  it('previews a root-level local skill file without scanning the shared root directory', async () => {
+    const base = makeLocalSkill(true);
+    const rootLevelSkill: UnifiedSkillItem = {
+      ...base,
+      id: 'local:root-skill',
+      local: {
+        ...base.local!,
+        rootDir: '/Users/tester/.claude/skills',
+        dirPath: '/Users/tester/.claude/skills',
+        entryFilePath: '/Users/tester/.claude/skills/SKILL.md',
+        entryFileName: 'SKILL.md',
+      },
+    };
+
+    render(
+      <SkillPreviewDrawer
+        skill={rootLevelSkill}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent="# Root Level Skill"
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    expect((await screen.findAllByText('SKILL.md')).length).toBeGreaterThan(0);
+    expect(readSkillTreeMock).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('markdown-preview')).toBeTruthy();
+    expect(readSkillFileMock).not.toHaveBeenCalled();
+  });
 });
