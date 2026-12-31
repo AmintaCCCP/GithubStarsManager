@@ -267,7 +267,8 @@
     "refresh-progress-count": "{{completed}} / {{total}} Repositories geprüft",
     "refresh-current-repo": "Aktuelles Repository: {{repo}}",
     "refresh-found-updates_one": "{{count}} Update gefunden",
-    "refresh-found-updates_other": "{{count}} Updates gefunden"
+    "refresh-found-updates_other": "{{count}} Updates gefunden",
+    "updatable-filter": "Nur aktualisierbare"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Für diese Version gibt es keine herunterladbaren Assets.",
@@ -735,5 +736,42 @@
     "webhook-failed": "Webhook-Versand des Berichts fehlgeschlagen",
     "desktop-notification-title": "Periodischer Release-Bericht bereit",
     "desktop-notification-body": "{{total}} Releases: {{security}} Sicherheit, {{breaking}} Breaking Changes"
+  },
+  "localUpdater": {
+    "app-running-message": "{{app}} wird ausgeführt. Sanft beenden und Update fortsetzen?",
+    "app-running-title": "Anwendung läuft",
+    "bind-local-app": "Lokale App verknüpfen",
+    "force-continue": "Trotzdem fortfahren",
+    "hook-disabled-badge": "Deaktiviert",
+    "hook-enable-label": "Update-Befehl nach verifiziertem Download erlauben",
+    "hook-enabled-badge": "Aktiviert",
+    "hook-hint": "Platzhalter: {{filePath}}, {{tag}}, {{repo}}, {{assetName}}",
+    "hook-section-title": "Optionaler Post-Download-Befehl (Erweitert)",
+    "hook-type-custom": "Benutzerdefinierter Befehl",
+    "install-blocked-checksum": "SHA-256-Prüfung fehlgeschlagen; automatische Installation blockiert",
+    "installed-version-label": "Installierte Version",
+    "installed-version-placeholder": "z. B. v1.2.0",
+    "installed-vs-latest-badge": "Installiert {{installed}} → Neu {{latest}}",
+    "mark-as-installed": "Als installiert markieren",
+    "no-apps-found": "Keine passenden lokalen Anwendungen gefunden",
+    "open-installer": "Installer öffnen",
+    "probe-failed": "Lokale Version konnte nicht erkannt werden; bitte manuell eingeben",
+    "probe-success": "Lokale Version erkannt: {{version}}",
+    "quick-pick-label": "Installierte lokale Anwendung schnell wählen",
+    "quit-and-continue": "Beenden & fortfahren",
+    "refresh-version": "Lokale Version aktualisieren",
+    "rollback": "Zurücksetzen",
+    "rollback-confirm-message": "{{repo}} auf die Sicherung vor dem Update zurücksetzen?",
+    "rollback-confirm-title": "Auf vorherige Version zurücksetzen",
+    "rollback-previous": "Vorherige Version",
+    "run-update-command": "Update-Befehl ausführen",
+    "scanning-apps": "Lokale Anwendungen werden gescannt…",
+    "search-apps-placeholder": "Lokalen App-Namen oder Pfad suchen…",
+    "section-title": "Installierte lokale Version & Zielbindung",
+    "select-path": "Lokalen Pfad wählen",
+    "signature-mismatch-message": "Signatur oder Team-ID weicht von der installierten App ab. Nur bei vertrauenswürdigem Paket fortfahren.",
+    "signature-mismatch-title": "Signatur stimmt nicht überein",
+    "unbind-target": "Trennen",
+    "update-local-app": "Lokale App aktualisieren"
   }
 }

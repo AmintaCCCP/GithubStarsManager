@@ -267,7 +267,8 @@
     "refresh-progress-count": "{{completed}} / {{total}} repositorios comprobados",
     "refresh-current-repo": "Repositorio actual: {{repo}}",
     "refresh-found-updates_one": "{{count}} actualización encontrada",
-    "refresh-found-updates_other": "{{count}} actualizaciones encontradas"
+    "refresh-found-updates_other": "{{count}} actualizaciones encontradas",
+    "updatable-filter": "Solo actualizables"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "No hay recursos descargables para esta versión.",
@@ -735,5 +736,42 @@
     "webhook-failed": "Error al enviar el resumen a los webhooks",
     "desktop-notification-title": "Resumen periódico de lanzamientos listo",
     "desktop-notification-body": "{{total}} lanzamientos: {{security}} de seguridad, {{breaking}} incompatibles"
+  },
+  "localUpdater": {
+    "app-running-message": "{{app}} está en ejecución. ¿Cerrarla suavemente y continuar la actualización?",
+    "app-running-title": "Aplicación en ejecución",
+    "bind-local-app": "Vincular aplicación local",
+    "force-continue": "Continuar de todos modos",
+    "hook-disabled-badge": "Desactivado",
+    "hook-enable-label": "Permitir ejecutar comando de actualización tras descarga verificada",
+    "hook-enabled-badge": "Activado",
+    "hook-hint": "Variables: {{filePath}}, {{tag}}, {{repo}}, {{assetName}}",
+    "hook-section-title": "Hook de comando post-descarga (avanzado)",
+    "hook-type-custom": "Comando personalizado",
+    "install-blocked-checksum": "Error de verificación SHA-256; instalación automática bloqueada",
+    "installed-version-label": "Versión instalada",
+    "installed-version-placeholder": "p. ej. v1.2.0",
+    "installed-vs-latest-badge": "Instalada {{installed}} → Última {{latest}}",
+    "mark-as-installed": "Marcar como instalada",
+    "no-apps-found": "No se encontraron aplicaciones locales coincidentes",
+    "open-installer": "Abrir instalador",
+    "probe-failed": "No se pudo detectar la versión local; ingrésala manualmente",
+    "probe-success": "Versión local detectada: {{version}}",
+    "quick-pick-label": "Selección rápida de aplicación local instalada",
+    "quit-and-continue": "Cerrar y continuar",
+    "refresh-version": "Actualizar versión local",
+    "rollback": "Revertir",
+    "rollback-confirm-message": "¿Restaurar {{repo}} a su copia de seguridad anterior?",
+    "rollback-confirm-title": "Revertir a la versión anterior",
+    "rollback-previous": "Revertir versión anterior",
+    "run-update-command": "Ejecutar comando de actualización",
+    "scanning-apps": "Escaneando aplicaciones locales…",
+    "search-apps-placeholder": "Buscar nombre o ruta de aplicación local…",
+    "section-title": "Versión local instalada y destino vinculado",
+    "select-path": "Seleccionar ruta local",
+    "signature-mismatch-message": "La firma o Team ID difiere de la aplicación instalada. Confirma que confías en este paquete.",
+    "signature-mismatch-title": "Firma no coincidente",
+    "unbind-target": "Desvincular",
+    "update-local-app": "Actualizar aplicación local"
   }
 }

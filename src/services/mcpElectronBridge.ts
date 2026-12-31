@@ -116,11 +116,17 @@ async function pushLifecycle(epoch: number): Promise<void> {
   const state = useAppStore.getState();
   const { mcpConfig } = state;
   const host = normalizeMcpHost(mcpConfig.host);
+  const redactSensitive = mcpConfig.redactSensitive !== false;
+  const optionalRedact =
+    typeof mcpConfig.redactSensitive === 'boolean'
+      ? { redactSensitive: mcpConfig.redactSensitive }
+      : {};
   const configSignature = JSON.stringify([
     !!mcpConfig.enabled,
     host,
     mcpConfig.port,
     mcpConfig.token,
+    redactSensitive,
   ]);
   const hostPort = `${host}:${mcpConfig.port}`;
 
@@ -132,6 +138,7 @@ async function pushLifecycle(epoch: number): Promise<void> {
           host,
           port: mcpConfig.port,
           token: mcpConfig.token,
+          ...optionalRedact,
         });
         if (epoch !== bridgeEpoch) return;
         lastConfigSignature = configSignature;
@@ -149,6 +156,7 @@ async function pushLifecycle(epoch: number): Promise<void> {
         host,
         port: mcpConfig.port,
         token: mcpConfig.token,
+        ...optionalRedact,
       });
       if (epoch !== bridgeEpoch) return;
       lastConfigSignature = configSignature;

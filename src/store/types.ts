@@ -300,7 +300,7 @@ export interface AppActions {
 
   // Release Timeline View actions
   setReleaseViewMode: (mode: 'timeline' | 'repository') => void;
-  setReleaseShowMode: (mode: 'all' | 'unread') => void;
+  setReleaseShowMode: (mode: 'all' | 'unread' | 'updatable') => void;
   setReleaseLatestMode: (mode: 'all' | 'latest') => void;
   toggleReleaseSelectedFilter: (filterId: string) => void;
   clearReleaseSelectedFilters: () => void;

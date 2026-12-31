@@ -333,6 +333,9 @@ async function writeExporterBundleToDirectory({
 }
 
 module.exports = {
+  GSM_AUTO_END,
+  GSM_AUTO_START,
+  isManagedExportContent,
   validateExporterBundleFiles,
   writeExporterBundleToDirectory,
 };

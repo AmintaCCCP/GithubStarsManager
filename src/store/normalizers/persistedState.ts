@@ -363,7 +363,10 @@ export const normalizePersistedState = (
         : null,
     isAuthenticated: !!(resolvedUser && resolvedGithubToken),
     releaseViewMode: safePersisted.releaseViewMode || 'timeline',
-    releaseShowMode: safePersisted.releaseShowMode === 'unread' ? 'unread' : 'all',
+    releaseShowMode:
+      safePersisted.releaseShowMode === 'unread' || safePersisted.releaseShowMode === 'updatable'
+        ? safePersisted.releaseShowMode
+        : 'all',
     releaseLatestMode: safePersisted.releaseLatestMode === 'latest' ? 'latest' : 'all',
     releaseSelectedFilters: Array.isArray(safePersisted.releaseSelectedFilters)
       ? safePersisted.releaseSelectedFilters

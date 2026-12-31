@@ -267,7 +267,8 @@
     "refresh-progress-count": "Проверено {{completed}} / {{total}} репозиториев",
     "refresh-current-repo": "Текущий репозиторий: {{repo}}",
     "refresh-found-updates_one": "Найдено обновлений: {{count}}",
-    "refresh-found-updates_other": "Найдено обновлений: {{count}}"
+    "refresh-found-updates_other": "Найдено обновлений: {{count}}",
+    "updatable-filter": "Только обновляемые"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Для этого выпуска нет загружаемых ресурсов.",
@@ -735,5 +736,42 @@
     "webhook-failed": "Не удалось отправить дайджест в вебхуки",
     "desktop-notification-title": "Периодический дайджест релизов готов",
     "desktop-notification-body": "Всего {{total}} релизов: {{security}} безопасность, {{breaking}} критические"
+  },
+  "localUpdater": {
+    "app-running-message": "{{app}} сейчас запущено. Корректно закрыть его и продолжить обновление?",
+    "app-running-title": "Приложение запущено",
+    "bind-local-app": "Привязать локальное приложение",
+    "force-continue": "Всё равно продолжить",
+    "hook-disabled-badge": "Отключено",
+    "hook-enable-label": "Разрешить команду обновления после проверенной загрузки",
+    "hook-enabled-badge": "Включено",
+    "hook-hint": "Переменные: {{filePath}}, {{tag}}, {{repo}}, {{assetName}}",
+    "hook-section-title": "Команда после загрузки (дополнительно)",
+    "hook-type-custom": "Своя команда",
+    "install-blocked-checksum": "Проверка SHA-256 не пройдена; автоустановка заблокирована",
+    "installed-version-label": "Установленная версия",
+    "installed-version-placeholder": "напр. v1.2.0",
+    "installed-vs-latest-badge": "Установлена {{installed}} → Новая {{latest}}",
+    "mark-as-installed": "Отметить установленной",
+    "no-apps-found": "Подходящие локальные приложения не найдены",
+    "open-installer": "Открыть установщик",
+    "probe-failed": "Не удалось определить локальную версию; введите вручную",
+    "probe-success": "Обнаружена локальная версия: {{version}}",
+    "quick-pick-label": "Быстрый выбор установленного приложения",
+    "quit-and-continue": "Закрыть и продолжить",
+    "refresh-version": "Обновить локальную версию",
+    "rollback": "Откатить",
+    "rollback-confirm-message": "Восстановить {{repo}} из резервной копии до обновления?",
+    "rollback-confirm-title": "Откат к предыдущей версии",
+    "rollback-previous": "Откатить версию",
+    "run-update-command": "Выполнить команду обновления",
+    "scanning-apps": "Сканирование локальных приложений…",
+    "search-apps-placeholder": "Поиск локального приложения или пути…",
+    "section-title": "Установленная версия и локальная привязка",
+    "select-path": "Выбрать локальный путь",
+    "signature-mismatch-message": "Подпись или Team ID отличаются от установленного приложения. Продолжайте, только если доверяете пакету.",
+    "signature-mismatch-title": "Несовпадение подписи",
+    "unbind-target": "Отвязать",
+    "update-local-app": "Обновить приложение"
   }
 }

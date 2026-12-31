@@ -267,7 +267,8 @@
     "refresh-progress-count": "{{completed}} / {{total}} 件のリポジトリを確認済み",
     "refresh-current-repo": "現在のリポジトリ: {{repo}}",
     "refresh-found-updates_one": "{{count}} 件の更新を検出",
-    "refresh-found-updates_other": "{{count}} 件の更新を検出"
+    "refresh-found-updates_other": "{{count}} 件の更新を検出",
+    "updatable-filter": "更新可能のみ"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "このリリースにはダウンロード可能なアセットはありません。",
@@ -735,5 +736,42 @@
     "webhook-failed": "定期ダイジェストの Webhook 送信に失敗しました",
     "desktop-notification-title": "リリース定期ダイジェストが完了しました",
     "desktop-notification-body": "全 {{total}} 件: セキュリティ修正 {{security}} 件、破壊的変更 {{breaking}} 件"
+  },
+  "localUpdater": {
+    "app-running-message": "{{app}} は実行中です。終了してから更新を続行しますか？",
+    "app-running-title": "アプリが実行中",
+    "bind-local-app": "ローカルアプリを紐付け",
+    "force-continue": "このまま続行",
+    "hook-disabled-badge": "無効",
+    "hook-enable-label": "検証済みダウンロード後に更新コマンドの実行を許可",
+    "hook-enabled-badge": "有効",
+    "hook-hint": "プレースホルダー: {{filePath}}, {{tag}}, {{repo}}, {{assetName}}",
+    "hook-section-title": "ダウンロード後のコマンドフック（詳細）",
+    "hook-type-custom": "カスタムコマンド",
+    "install-blocked-checksum": "SHA-256 検証に失敗したため自動インストールを停止しました",
+    "installed-version-label": "インストール済みバージョン",
+    "installed-version-placeholder": "例: v1.2.0",
+    "installed-vs-latest-badge": "導入済 {{installed}} → 最新 {{latest}}",
+    "mark-as-installed": "導入済みとして記録",
+    "no-apps-found": "一致するローカルアプリが見つかりません",
+    "open-installer": "インストーラーを開く",
+    "probe-failed": "ローカルバージョンを検出できませんでした。手動で入力してください",
+    "probe-success": "ローカルバージョンを検出しました: {{version}}",
+    "quick-pick-label": "インストール済みアプリから選択",
+    "quit-and-continue": "終了して続行",
+    "refresh-version": "ローカルバージョンを再検出",
+    "rollback": "ロールバック",
+    "rollback-confirm-message": "{{repo}} を更新前のバックアップに戻しますか？",
+    "rollback-confirm-title": "前のバージョンにロールバック",
+    "rollback-previous": "前のバージョンに戻す",
+    "run-update-command": "更新コマンドを実行",
+    "scanning-apps": "ローカルアプリをスキャン中…",
+    "search-apps-placeholder": "ローカルアプリ名またはパスを検索…",
+    "section-title": "ローカル導入バージョンと対象バインド",
+    "select-path": "ローカルパスを選択",
+    "signature-mismatch-message": "新しいパッケージの署名または Team ID が現在のアプリと一致しません。信頼できる場合のみ続行してください。",
+    "signature-mismatch-title": "署名の不一致",
+    "unbind-target": "解除",
+    "update-local-app": "ローカルアプリを更新"
   }
 }

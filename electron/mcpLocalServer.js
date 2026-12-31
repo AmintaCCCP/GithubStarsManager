@@ -19,7 +19,33 @@ const {
   searchRepositories,
 } = require('./mcpDiscovery');
 
-const { redactUrl, sanitizeError } = require('./redact');
+const { maskSecret, redactInline, redactUrl, sanitizeError } = require('./redact');
+
+const MCP_SENSITIVE_KEY_RE =
+  /(?:^|_|-)(?:api_?key|password|passwd|pwd|secret|token|authorization|credentials|cookie)(?:$|_|-)/i;
+
+function redactMcpPayload(input, seen = new Set()) {
+  if (input === null || input === undefined) return input;
+  if (typeof input === 'string') return redactInline(input);
+  if (typeof input !== 'object') return input;
+  if (seen.has(input)) return '[Circular]';
+  seen.add(input);
+  if (Array.isArray(input)) {
+    const arr = input.map((v) => redactMcpPayload(v, seen));
+    seen.delete(input);
+    return arr;
+  }
+  const out = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (MCP_SENSITIVE_KEY_RE.test(key)) {
+      out[key] = typeof value === 'string' ? maskSecret(value) : '****';
+    } else {
+      out[key] = redactMcpPayload(value, seen);
+    }
+  }
+  seen.delete(input);
+  return out;
+}
 const MCP_BATCH_LIMIT = 50;
 const VECTOR_CANDIDATE_LIMIT = 50;
 
@@ -770,6 +796,19 @@ function createMcpLocalServer(getState) {
       const name = body?.params?.name;
       const args = body?.params?.arguments || {};
       const result = await callTool(name, args, snapshot);
+      const redactEnabled = getState()?.config?.redactSensitive !== false;
+      if (redactEnabled && result && Array.isArray(result.content)) {
+        const redactedContent = result.content.map((item) => {
+          if (!item || item.type !== 'text' || typeof item.text !== 'string') return item;
+          try {
+            const parsed = JSON.parse(item.text);
+            return { ...item, text: JSON.stringify(redactMcpPayload(parsed)) };
+          } catch {
+            return { ...item, text: redactInline(item.text) };
+          }
+        });
+        return { jsonrpc: '2.0', id, result: { ...result, content: redactedContent } };
+      }
       return { jsonrpc: '2.0', id, result };
     }
     return {

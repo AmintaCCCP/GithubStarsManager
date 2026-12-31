@@ -267,7 +267,8 @@
     "refresh-progress-count": "{{completed}} / {{total}}개 리포지토리 확인됨",
     "refresh-current-repo": "현재 리포지토리: {{repo}}",
     "refresh-found-updates_one": "업데이트 {{count}}건 발견",
-    "refresh-found-updates_other": "업데이트 {{count}}건 발견"
+    "refresh-found-updates_other": "업데이트 {{count}}건 발견",
+    "updatable-filter": "업데이트 가능만 보기"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "이 릴리스에는 다운로드 가능한 자산이 없습니다.",
@@ -735,5 +736,42 @@
     "webhook-failed": "정기 다이제스트 Webhook 전송에 실패했습니다",
     "desktop-notification-title": "정기 릴리스 다이제스트 완료",
     "desktop-notification-body": "총 {{total}}개 릴리스: 보안 수정 {{security}}개, 호환성 깨짐 {{breaking}}개"
+  },
+  "localUpdater": {
+    "app-running-message": "{{app}}이(가) 실행 중입니다. 종료 후 업데이트를 계속할까요?",
+    "app-running-title": "앱 실행 중",
+    "bind-local-app": "로컬 앱 연결",
+    "force-continue": "계속 진행",
+    "hook-disabled-badge": "비활성",
+    "hook-enable-label": "검증된 다운로드 후 업데이트 명령 실행 허용",
+    "hook-enabled-badge": "활성",
+    "hook-hint": "플레이스홀더: {{filePath}}, {{tag}}, {{repo}}, {{assetName}}",
+    "hook-section-title": "다운로드 후 명령 훅(고급)",
+    "hook-type-custom": "사용자 지정 명령",
+    "install-blocked-checksum": "SHA-256 검증 실패로 자동 설치가 차단되었습니다",
+    "installed-version-label": "설치된 버전",
+    "installed-version-placeholder": "예: v1.2.0",
+    "installed-vs-latest-badge": "설치됨 {{installed}} → 최신 {{latest}}",
+    "mark-as-installed": "이 버전 설치됨으로 표시",
+    "no-apps-found": "일치하는 로컬 앱을 찾지 못했습니다",
+    "open-installer": "설치 프로그램 열기",
+    "probe-failed": "로컬 버전을 감지하지 못했습니다. 직접 입력해 주세요",
+    "probe-success": "로컬 버전 감지됨: {{version}}",
+    "quick-pick-label": "설치된 로컬 앱 빠르게 선택",
+    "quit-and-continue": "종료 후 계속",
+    "refresh-version": "로컬 버전 새로고침",
+    "rollback": "롤백",
+    "rollback-confirm-message": "{{repo}}을(를) 업데이트 이전 백업으로 복원할까요?",
+    "rollback-confirm-title": "이전 버전으로 롤백",
+    "rollback-previous": "이전 버전 복원",
+    "run-update-command": "업데이트 명령 실행",
+    "scanning-apps": "로컬 앱 스캔 중…",
+    "search-apps-placeholder": "로컬 앱 이름 또는 경로 검색…",
+    "section-title": "로컬 설치 버전 및 대상 연결",
+    "select-path": "로컬 경로 선택",
+    "signature-mismatch-message": "새 패키지의 서명 또는 Team ID가 설치된 앱과 다릅니다. 신뢰할 수 있는 경우에만 계속하세요.",
+    "signature-mismatch-title": "서명 불일치",
+    "unbind-target": "연결 해제",
+    "update-local-app": "로컬 앱 업데이트"
   }
 }

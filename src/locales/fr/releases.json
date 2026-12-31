@@ -267,7 +267,8 @@
     "refresh-progress-count": "{{completed}} / {{total}} dépôts vérifiés",
     "refresh-current-repo": "Dépôt en cours : {{repo}}",
     "refresh-found-updates_one": "{{count}} mise à jour trouvée",
-    "refresh-found-updates_other": "{{count}} mises à jour trouvées"
+    "refresh-found-updates_other": "{{count}} mises à jour trouvées",
+    "updatable-filter": "Mises à jour uniquement"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "Il n'existe aucune ressource téléchargeable pour cette version.",
@@ -735,5 +736,42 @@
     "webhook-failed": "Échec de l’envoi de la synthèse aux webhooks",
     "desktop-notification-title": "Synthèse périodique prête",
     "desktop-notification-body": "{{total}} versions : {{security}} sécurité, {{breaking}} ruptures"
+  },
+  "localUpdater": {
+    "app-running-message": "{{app}} est en cours d’exécution. La fermer proprement et poursuivre la mise à jour ?",
+    "app-running-title": "Application en cours d’exécution",
+    "bind-local-app": "Lier une application locale",
+    "force-continue": "Continuer quand même",
+    "hook-disabled-badge": "Désactivé",
+    "hook-enable-label": "Autoriser la commande de mise à jour après téléchargement vérifié",
+    "hook-enabled-badge": "Activé",
+    "hook-hint": "Variables : {{filePath}}, {{tag}}, {{repo}}, {{assetName}}",
+    "hook-section-title": "Hook de commande post-téléchargement (avancé)",
+    "hook-type-custom": "Commande personnalisée",
+    "install-blocked-checksum": "Échec de la vérification SHA-256 ; installation automatique bloquée",
+    "installed-version-label": "Version installée",
+    "installed-version-placeholder": "ex. v1.2.0",
+    "installed-vs-latest-badge": "Installée {{installed}} → Dernière {{latest}}",
+    "mark-as-installed": "Marquer comme installée",
+    "no-apps-found": "Aucune application locale correspondante trouvée",
+    "open-installer": "Ouvrir l’installeur",
+    "probe-failed": "Impossible de détecter la version locale ; saisissez-la manuellement",
+    "probe-success": "Version locale détectée : {{version}}",
+    "quick-pick-label": "Sélection rapide d’une application locale installée",
+    "quit-and-continue": "Quitter et continuer",
+    "refresh-version": "Actualiser la version locale",
+    "rollback": "Restaurer",
+    "rollback-confirm-message": "Restaurer {{repo}} depuis sa sauvegarde précédente ?",
+    "rollback-confirm-title": "Revenir à la version précédente",
+    "rollback-previous": "Revenir à la précédente",
+    "run-update-command": "Exécuter la commande de mise à jour",
+    "scanning-apps": "Analyse des applications locales…",
+    "search-apps-placeholder": "Rechercher le nom ou le chemin d’une application…",
+    "section-title": "Version locale installée et cible liée",
+    "select-path": "Choisir un chemin local",
+    "signature-mismatch-message": "La signature ou le Team ID diffère de l’application installée. Confirmez la fiabilité de ce paquet.",
+    "signature-mismatch-title": "Signature différente",
+    "unbind-target": "Délier",
+    "update-local-app": "Mettre à jour l’application"
   }
 }

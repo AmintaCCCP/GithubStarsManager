@@ -13,6 +13,10 @@ import { SkipLinks } from './components/SkipLinks';
 import { SearchBar, RepositoriesHeaderActions } from './components/SearchBar';
 import { RepositoryList, type MobileRepositoryAnalysisActions } from './components/RepositoryList';
 import { CategorySidebar } from './components/CategorySidebar';
+
+const LazyAiSkillsWorkbench = React.lazy(() =>
+  import('./components/AiSkillsWorkbench').then((m) => ({ default: m.AiSkillsWorkbench })),
+);
 import { WorkspacePageHeader } from './components/WorkspacePageHeader';
 import { useIsMobile } from './hooks/useIsMobile';
 import { KeepAliveViewActiveContext, useKeepAliveViewActive } from './hooks/useKeepAliveViewActive';
@@ -216,6 +220,7 @@ const RepositoriesView = React.memo(
     }, [similarView?.active, hasActiveQueryOrFilter, exitSimilarView]);
 
     const [sidebarWidth, setSidebarWidth] = useState<number>(readPersistedSidebarWidth);
+    const [isAiSkillsView, setIsAiSkillsView] = useState(false);
     const workspaceRef = useRef<HTMLDivElement | null>(null);
     const isMobile = useIsMobile();
     const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -313,6 +318,8 @@ const RepositoriesView = React.memo(
           repositories={repositories}
           selectedCategory={selectedCategory}
           onCategorySelect={onCategorySelect}
+          isAiSkillsActive={isAiSkillsView}
+          onAiSkillsModeChange={setIsAiSkillsView}
           mobileOpen={mobileDrawerOpen}
           onMobileOpenChange={setMobileDrawerOpen}
         />
@@ -335,7 +342,11 @@ const RepositoriesView = React.memo(
           tabIndex={-1}
           className={`workspace-content app-workspace-content flex flex-col p-0! lg:py-2! lg:pr-2.5! lg:pl-0! focus:outline-none ${isMobile ? 'gap-0!' : ''}`}
         >
-          {isMobile ? (
+          {isAiSkillsView ? (
+            <LazyViewBoundary>
+              <LazyAiSkillsWorkbench />
+            </LazyViewBoundary>
+          ) : isMobile ? (
             <>
               <div className="sticky top-[44px] z-30 border-b border-subtle bg-navigator/95 px-3 pt-1.5 pb-2 backdrop-blur-sm">
                 <div className="mb-1.5 flex items-center justify-between gap-2">

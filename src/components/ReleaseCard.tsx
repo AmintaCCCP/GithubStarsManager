@@ -37,6 +37,7 @@ import {
   resolveExpectedSha256DetailsForAsset,
   useDesktopReleaseDownloads,
   useReleaseArtifactActions,
+  type DesktopDownloadTask,
 } from '../hooks/useReleaseArtifactActions';
 import { isTrustedGitHubAuthUrl } from '../utils/releaseDownloadLinks';
 import {
@@ -57,6 +58,8 @@ import {
   type ReleaseRiskSignals,
 } from '../features/releases/application/releaseRangeAggregator';
 import type { InstallablePlatform } from '../types/installableAsset';
+import type { RepoReleaseRule } from '../types/releaseMonitor';
+import type { LocalAppUpdateLog } from '../features/releases/hooks/useLocalAppUpdater';
 
 interface DownloadLink {
   name: string;
@@ -114,6 +117,19 @@ interface ReleaseCardProps {
   language: AppLanguage;
   formatFileSize: (bytes: number) => string;
   riskSignals?: ReleaseRiskSignals;
+  repoRule?: RepoReleaseRule;
+  isUpdatable?: boolean;
+  isDesktopApp?: boolean;
+  hasRollbackBackup?: boolean;
+  applyingTaskId?: string | null;
+  runningHookTaskId?: string | null;
+  isRollingBack?: boolean;
+  updateLogsByTaskId?: Record<string, LocalAppUpdateLog>;
+  onMarkInstalled?: (repoFullName: string, version: string) => void;
+  onRefreshInstalledVersion?: (repoFullName: string, rule: RepoReleaseRule) => void;
+  onInstallAsset?: (task: DesktopDownloadTask, rule?: RepoReleaseRule) => void;
+  onRunHookForAsset?: (task: DesktopDownloadTask, rule: RepoReleaseRule) => void;
+  onRollbackUpdate?: (repoFullName: string) => void;
 }
 
 const AssetCompatibilityBadge: React.FC<{
@@ -185,6 +201,19 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     language,
     formatFileSize,
     riskSignals: riskSignalsProp,
+    repoRule,
+    isUpdatable = false,
+    isDesktopApp = false,
+    hasRollbackBackup = false,
+    applyingTaskId = null,
+    runningHookTaskId = null,
+    isRollingBack = false,
+    updateLogsByTaskId,
+    onMarkInstalled,
+    onRefreshInstalledVersion,
+    onInstallAsset,
+    onRunHookForAsset,
+    onRollbackUpdate,
   }) => {
     const t = useT('releases');
 
@@ -382,6 +411,43 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                     <span className="text-label-sm text-secondary truncate max-w-[200px]">
                       {release.name}
                     </span>
+                  )}
+                  {isUpdatable && repoRule?.installed_version && (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xs border border-warning/40 bg-warning-tint/70 px-1.5 py-0.5 font-mono text-caption font-medium text-warning-text tabular-nums"
+                      data-testid="release-installed-vs-latest-badge"
+                    >
+                      {t('localUpdater.installed-vs-latest-badge', {
+                        installed: repoRule.installed_version,
+                        latest: release.tag_name,
+                      })}
+                    </span>
+                  )}
+                  {onMarkInstalled && (isUpdatable || repoRule?.installed_version) && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onMarkInstalled(release.repository.full_name, release.tag_name);
+                      }}
+                      className="relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xs border border-subtle bg-paper px-1.5 py-0.5 text-caption font-medium text-secondary transition-colors hover:border-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      data-testid="release-mark-installed-btn"
+                    >
+                      {t('localUpdater.mark-as-installed')}
+                    </button>
+                  )}
+                  {isDesktopApp && onRefreshInstalledVersion && repoRule?.local_target && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRefreshInstalledVersion(release.repository.full_name, repoRule);
+                      }}
+                      className="relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xs border border-subtle bg-paper px-1.5 py-0.5 text-caption text-tertiary transition-colors hover:border-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      data-testid="release-refresh-local-version-btn"
+                    >
+                      {t('localUpdater.refresh-version')}
+                    </button>
                   )}
                   {riskSignals.hasSecurityFix && securityBadgeText && (
                     <Popover>
@@ -939,6 +1005,51 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                     void desktopDownloads.revealInFolder(taskId)
                                   }
                                   onRedownload={triggerDesktopDownload}
+                                  onInstallUpdate={
+                                    isDesktopApp && desktopTask && onInstallAsset
+                                      ? () => onInstallAsset(desktopTask, repoRule)
+                                      : undefined
+                                  }
+                                  isInstallingUpdate={Boolean(
+                                    desktopTask && applyingTaskId === desktopTask.id,
+                                  )}
+                                  installButtonLabel={
+                                    /\.(pkg|exe|msi|deb|rpm)$/i.test(link.name)
+                                      ? t('localUpdater.open-installer')
+                                      : t('localUpdater.update-local-app')
+                                  }
+                                  onRunHook={
+                                    isDesktopApp &&
+                                    desktopTask &&
+                                    onRunHookForAsset &&
+                                    repoRule?.post_download_hook?.enabled &&
+                                    repoRule.post_download_hook.command.trim()
+                                      ? () => onRunHookForAsset(desktopTask, repoRule)
+                                      : undefined
+                                  }
+                                  isRunningHook={Boolean(
+                                    desktopTask && runningHookTaskId === desktopTask.id,
+                                  )}
+                                  onRollback={
+                                    isDesktopApp && hasRollbackBackup && onRollbackUpdate
+                                      ? () => onRollbackUpdate(release.repository.full_name)
+                                      : undefined
+                                  }
+                                  isRollingBack={isRollingBack}
+                                  onMarkInstalled={
+                                    onMarkInstalled
+                                      ? () =>
+                                          onMarkInstalled(
+                                            release.repository.full_name,
+                                            release.tag_name,
+                                          )
+                                      : undefined
+                                  }
+                                  updateLog={
+                                    desktopTask && updateLogsByTaskId
+                                      ? (updateLogsByTaskId[desktopTask.id] ?? null)
+                                      : null
+                                  }
                                   idleSlot={
                                     <>
                                       <AssetUpdatedTime

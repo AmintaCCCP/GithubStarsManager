@@ -150,6 +150,29 @@ function handleRecoveryIpc(channel, handler) {
   });
 }
 const { createMcpLocalServer } = require('./mcpLocalServer');
+const {
+  applyClientConfig: applyMcpClientConfig,
+  detectClients: detectMcpClients,
+  ensureBridgeScriptSynced,
+  previewClientConfig: previewMcpClientConfig,
+  testBridgeConnection: testMcpBridgeConnection,
+} = require('./mcpClientManager');
+const {
+  applyDownloadedUpdate,
+  listBackups: listLocalAppBackups,
+  probeLocalTargetVersion,
+  readMacOsAppInfo,
+  rollbackLastUpdate,
+  runPostDownloadHook,
+  scanInstalledApps,
+} = require('./localAppUpdater');
+const {
+  getDefaultSkillTargets,
+  installOrUpdateSkill,
+  listSkillBackups,
+  rollbackSkill,
+  scanStandardSkillDirectories,
+} = require('./skillsManager');
 const { applyMcpSnapshotPatch } = require('./mcpSnapshotPatch');
 const { readLocaleBundle } = require('./localeBundles');
 // 主进程出站请求的网络栈选择：npm undici@8 的 ProxyAgent（getFetchDispatcher）
@@ -3372,6 +3395,7 @@ let mcpConfig = {
   host: '127.0.0.1',
   port: 3927,
   token: '',
+  redactSensitive: true,
 };
 let mcpSnapshot = null;
 const mcpServer = createMcpLocalServer(() => ({
@@ -3395,6 +3419,7 @@ handleTrustedIpc('mcp:setConfig', async (_e, config) => {
         ? config.port
         : 3927,
     token: typeof config?.token === 'string' ? config.token : '',
+    redactSensitive: config?.redactSensitive !== false,
   };
   const addressChanged = mcpConfig.host !== previousHost || mcpConfig.port !== previousPort;
   if (!mcpConfig.enabled || addressChanged) {
@@ -3426,6 +3451,225 @@ handleTrustedIpc('mcp:start', async () => {
 });
 
 handleTrustedIpc('mcp:stop', async () => mcpServer.stop());
+
+handleTrustedIpc('mcp:detectClients', async () => {
+  try {
+    const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
+    const clients = detectMcpClients({ mcpConfig });
+    return { ok: true, clients, bridgePath };
+  } catch (err) {
+    return { ok: false, clients: [], error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('mcp:previewClientConfig', async (_e, clientId) => {
+  try {
+    const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
+    return previewMcpClientConfig({ clientId: String(clientId || ''), mcpConfig, bridgePath });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('mcp:applyClientConfig', async (_e, clientId) => {
+  try {
+    const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
+    return applyMcpClientConfig({ clientId: String(clientId || ''), mcpConfig, bridgePath });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('mcp:testBridgeConnection', async () => {
+  try {
+    const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
+    return await testMcpBridgeConnection({ mcpConfig, bridgePath });
+  } catch (err) {
+    return {
+      ok: false,
+      latencyMs: 0,
+      toolCount: 0,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+});
+
+handleTrustedIpc('mcp:openClientConfigDir', async (_e, dirPath) => {
+  try {
+    if (typeof dirPath !== 'string' || !dirPath.trim()) {
+      return { ok: false, error: 'Invalid directory path' };
+    }
+    const errMsg = await shell.openPath(dirPath);
+    return errMsg ? { ok: false, error: errMsg } : { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+// ── Local app version probing, verified direct update, rollback & command hooks ──
+function getLocalAppBackupRoot() {
+  return path.join(app.getPath('userData'), 'app-updater-backups');
+}
+
+handleTrustedIpc('localApps:scan', async () => {
+  try {
+    const apps = await scanInstalledApps();
+    return { ok: true, apps };
+  } catch (err) {
+    return { ok: false, apps: [], error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('localApps:probeVersion', async (_e, target) => {
+  try {
+    return await probeLocalTargetVersion(target);
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('localApps:selectPath', async (_e, mode) => {
+  const properties = ['openFile'];
+  const filters =
+    process.platform === 'darwin' && mode === 'app'
+      ? [{ name: 'macOS Applications', extensions: ['app'] }]
+      : undefined;
+  const result = await dialog.showOpenDialog(mainWindow || undefined, {
+    properties,
+    filters,
+  });
+  if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+    return { ok: true, canceled: true };
+  }
+  const filePath = result.filePaths[0];
+  if (process.platform === 'darwin' && filePath.endsWith('.app')) {
+    const appInfo = await readMacOsAppInfo(filePath);
+    return { ok: true, canceled: false, filePath, appInfo: appInfo || undefined };
+  }
+  return { ok: true, canceled: false, filePath };
+});
+
+handleTrustedIpc('localApps:applyUpdate', async (_e, request) => {
+  try {
+    return await applyDownloadedUpdate({
+      task: request?.task,
+      rule: request?.rule,
+      backupRoot: getLocalAppBackupRoot(),
+      forceSignatureOverride: Boolean(request?.forceSignatureOverride),
+      quitRunningApp: Boolean(request?.quitRunningApp),
+      openPathFn: (p) => shell.openPath(p),
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('localApps:rollback', async (_e, request) => {
+  try {
+    return await rollbackLastUpdate({
+      backupRoot: getLocalAppBackupRoot(),
+      repoFullName: request?.repoFullName,
+      backupId: request?.backupId,
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('localApps:listBackups', async (_e, repoFullName) => {
+  try {
+    const backups = await listLocalAppBackups({
+      backupRoot: getLocalAppBackupRoot(),
+      repoFullName,
+    });
+    return { ok: true, backups };
+  } catch {
+    return { ok: false, backups: [] };
+  }
+});
+
+handleTrustedIpc('localApps:runHook', async (_e, request) => {
+  try {
+    return await runPostDownloadHook({
+      task: request?.task,
+      hook: request?.hook,
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      exitCode: -1,
+      stdout: '',
+      stderr: err instanceof Error ? err.message : String(err),
+    };
+  }
+});
+
+// ── AI Skills standard local discovery, safe managed install & rollback ──
+function getSkillBackupRoot() {
+  return path.join(app.getPath('userData'), 'skill-backups');
+}
+
+handleTrustedIpc('skills:scanLocal', async (_e, options) => {
+  try {
+    const skills = await scanStandardSkillDirectories({
+      workspaceRoots: Array.isArray(options?.workspaceRoots) ? options.workspaceRoots : [],
+    });
+    return { ok: true, skills };
+  } catch (err) {
+    return { ok: false, skills: [], error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('skills:getTargets', async () => {
+  return { ok: true, targets: getDefaultSkillTargets() };
+});
+
+handleTrustedIpc('skills:installOrUpdate', async (_e, request) => {
+  try {
+    return await installOrUpdateSkill({
+      targetDir: request?.targetDir,
+      relativePath: request?.relativePath,
+      content: request?.content,
+      sourceRepo: request?.sourceRepo,
+      forceOverwrite: Boolean(request?.forceOverwrite),
+      backupRoot: getSkillBackupRoot(),
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('skills:rollback', async (_e, snapshotId) => {
+  try {
+    return await rollbackSkill({
+      snapshotId: String(snapshotId || ''),
+      backupRoot: getSkillBackupRoot(),
+    });
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
+
+handleTrustedIpc('skills:listBackups', async () => {
+  try {
+    const backups = await listSkillBackups({ backupRoot: getSkillBackupRoot() });
+    return { ok: true, backups };
+  } catch {
+    return { ok: false, backups: [] };
+  }
+});
+
+handleTrustedIpc('skills:openDir', async (_e, dirPath) => {
+  try {
+    if (typeof dirPath !== 'string' || !dirPath.trim()) {
+      return { ok: false, error: 'Invalid directory path' };
+    }
+    const errMsg = await shell.openPath(dirPath);
+    return errMsg ? { ok: false, error: errMsg } : { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+});
 
 // ── Trusted local plugin host (discovery, lifecycle, and restricted IPC) ──
 let pluginManager = null;
