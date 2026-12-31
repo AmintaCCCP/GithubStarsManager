@@ -144,11 +144,17 @@ function extractBundleSegments(bundleId: string | undefined): string[] {
 }
 
 export function getStableLocalAppKey(app: ElectronLocalAppInfo): string {
-  const identity =
-    app.bundle_id?.trim().toLowerCase() ||
-    app.install_path?.trim().toLowerCase() ||
-    app.registry_key?.trim().toLowerCase() ||
-    app.display_name.trim().toLowerCase();
+  const bundleId = app.bundle_id?.trim().toLowerCase() || '';
+  const installPath = app.install_path?.trim().toLowerCase() || '';
+  const registryKey = app.registry_key?.trim().toLowerCase() || '';
+  const displayName = app.display_name.trim().toLowerCase();
+  if (bundleId && installPath) {
+    return `${app.type}:${bundleId}@${installPath}`;
+  }
+  if (bundleId && registryKey) {
+    return `${app.type}:${bundleId}@${registryKey}`;
+  }
+  const identity = bundleId || installPath || registryKey || displayName;
   return `${app.type}:${identity}`;
 }
 
@@ -194,16 +200,29 @@ function evaluatePair(
   const hasVersion = Boolean(app.version?.trim());
   const isGenericName = GENERIC_APP_NAMES.has(repoCompact);
 
-  const bundleHasOwner =
+  const isOwnerSegment = (segment: string): boolean =>
     ownerCompact.length >= 2 &&
-    meaningfulBundleSegments.some(
-      (segment) =>
-        segment === ownerCompact ||
-        (ownerCompact.length >= 4 &&
-          segment.length >= 4 &&
-          (ownerCompact.startsWith(segment) || segment.startsWith(ownerCompact))),
-    );
-  const bundleHasRepo = repoCompact.length >= 3 && meaningfulBundleSegments.includes(repoCompact);
+    (segment === ownerCompact ||
+      (ownerCompact.length >= 4 &&
+        segment.length >= 4 &&
+        (ownerCompact.startsWith(segment) || segment.startsWith(ownerCompact))));
+
+  const ownerSegmentIndices: number[] = [];
+  const repoSegmentIndices: number[] = [];
+  meaningfulBundleSegments.forEach((segment, idx) => {
+    if (isOwnerSegment(segment)) {
+      ownerSegmentIndices.push(idx);
+    }
+    if (repoCompact.length >= 3 && segment === repoCompact) {
+      repoSegmentIndices.push(idx);
+    }
+  });
+
+  const bundleHasOwner = ownerSegmentIndices.length > 0;
+  const bundleHasRepo = repoSegmentIndices.length > 0;
+  const bundleHasDistinctOwnerAndRepo = ownerSegmentIndices.some((ownerIdx) =>
+    repoSegmentIndices.some((repoIdx) => ownerIdx !== repoIdx),
+  );
 
   const exactDisplayMatch = displayCompact.length >= 2 && displayCompact === repoCompact;
   const exactPathBaseMatch = pathBaseCompact.length >= 2 && pathBaseCompact === repoCompact;
@@ -211,8 +230,8 @@ function evaluatePair(
     repoCompact.length >= 4 &&
     pathTokens.some((token) => token === repoCompact || token.startsWith(`${repoCompact}gui`));
 
-  // Tier 1 (High): reverse-DNS bundle_id matches both owner and repo
-  if (bundleHasOwner && bundleHasRepo) {
+  // Tier 1 (High): reverse-DNS bundle_id matches owner and repo on distinct segments
+  if (bundleHasDistinctOwnerAndRepo) {
     return {
       repoFullName,
       repoKey,

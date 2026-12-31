@@ -58,6 +58,8 @@ export interface ScanLocalAppsOptions {
 export function useLocalAppUpdater(accountKey: string | null | undefined) {
   const isDesktop = isElectron() && Boolean(window.electronAPI?.localApps);
   const mountedRef = useRef(true);
+  const accountKeyRef = useRef(accountKey);
+  accountKeyRef.current = accountKey;
   const userModifiedRepoKeysRef = useRef<Set<string>>(new Set());
   const [scanningApps, setScanningApps] = useState(false);
   const [scannedApps, setScannedApps] = useState<ElectronLocalAppInfo[]>(() =>
@@ -122,15 +124,15 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       const runPromise = (async (): Promise<ElectronLocalAppInfo[]> => {
         try {
           const res = await localAppsApi.scan();
-          const apps = res.ok && Array.isArray(res.apps) ? res.apps : [];
-          if (res.ok) {
-            localAppScanCache.apps = apps;
+          if (res.ok && Array.isArray(res.apps)) {
+            localAppScanCache.apps = res.apps;
             localAppScanCache.scannedAt = Date.now();
+            return res.apps;
           }
-          return apps;
+          return localAppScanCache.scannedAt > 0 ? localAppScanCache.apps : [];
         } catch (error) {
           console.error('Failed to scan local apps:', error);
-          return [];
+          return localAppScanCache.scannedAt > 0 ? localAppScanCache.apps : [];
         } finally {
           localAppScanCache.inFlight = null;
         }
@@ -170,12 +172,16 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           localTarget: toLocalAppTarget(candidate.app),
         }));
 
-      if (eligibleEntries.length === 0) {
+      if (eligibleEntries.length === 0 || accountKeyRef.current !== accountKey) {
         return { matchResult, appliedRepoKeys: [] };
       }
 
       const { snapshot, appliedRepoKeys } = applyAutoBoundLocalApps(accountKey, eligibleEntries);
-      if (appliedRepoKeys.length > 0 && mountedRef.current) {
+      if (
+        appliedRepoKeys.length > 0 &&
+        mountedRef.current &&
+        accountKeyRef.current === accountKey
+      ) {
         setAutoBoundRules((prev) => {
           const next = { ...prev };
           for (const key of appliedRepoKeys) {
@@ -207,7 +213,7 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
         return null;
       }
       const apps = await scanApps(options);
-      if (!mountedRef.current) return null;
+      if (!mountedRef.current || accountKeyRef.current !== accountKey) return null;
       const { matchResult, appliedRepoKeys } = autoBindHighConfidenceApps(
         apps,
         repositories,
@@ -215,7 +221,7 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       );
       return { apps, matchResult, appliedRepoKeys };
     },
-    [isDesktop, scanApps, autoBindHighConfidenceApps],
+    [accountKey, isDesktop, scanApps, autoBindHighConfidenceApps],
   );
 
   const clearAutoBoundRule = useCallback((repoFullName: string) => {

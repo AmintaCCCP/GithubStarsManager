@@ -175,4 +175,81 @@ describe('localAppMatcher', () => {
     expect(result.autoBindable).toEqual([]);
     expect(result.reviewCandidates).toEqual([]);
   });
+
+  it('does not auto-bind Tier 1 when a single bundle segment matches both owner and repo', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Mail',
+        bundle_id: 'com.apple.mail',
+        install_path: '/System/Applications/Mail.app',
+        version: '16.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Notes',
+        bundle_id: 'com.apple.Notes',
+        install_path: '/System/Applications/Notes.app',
+        version: '4.11',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Visual Studio Code',
+        bundle_id: 'com.microsoft.code',
+        install_path: '/Applications/Visual Studio Code.app',
+        version: '1.95.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Apple Utility',
+        bundle_id: 'com.apple.mytool',
+        install_path: '/Applications/Apple Utility.app',
+        version: '1.2.0',
+      },
+    ];
+
+    const repos = [
+      { full_name: 'mail/mail', name: 'mail' },
+      { full_name: 'notes/notes', name: 'notes' },
+      { full_name: 'code/code', name: 'code' },
+      { full_name: 'mytools/mytool', name: 'mytool' },
+    ];
+
+    const result = matchLocalAppsToRepos(apps, repos, {});
+    expect(result.autoBindable).toEqual([]);
+    expect(result.candidatesByRepo['mail/mail']?.[0]?.confidence).toBe('low');
+    expect(result.candidatesByRepo['notes/notes']?.[0]?.confidence).toBe('low');
+    expect(result.candidatesByRepo['code/code']?.[0]?.confidence).toBe('low');
+    expect(result.candidatesByRepo['mytools/mytool']?.[0]?.confidence).toBe('low');
+  });
+
+  it('treats multiple installations with the same bundle_id but different install_path as a conflict', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+        version: '2.58.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Users/dev/Applications/Caprine.app',
+        version: '2.59.0',
+      },
+    ];
+
+    const repos = [{ full_name: 'sindresorhus/caprine', name: 'caprine' }];
+    const result = matchLocalAppsToRepos(apps, repos, {});
+
+    expect(result.autoBindable).toEqual([]);
+    expect(result.candidatesByRepo['sindresorhus/caprine']).toHaveLength(2);
+    expect(
+      result.candidatesByRepo['sindresorhus/caprine']?.every(
+        (candidate) => candidate.confidence === 'conflict',
+      ),
+    ).toBe(true);
+  });
 });

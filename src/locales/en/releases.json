@@ -762,6 +762,7 @@
     "no-apps-found": "No matching local applications found",
     "no-updatable-releases": "No updatable local apps",
     "no-updatable-releases-hint": "No locally installed apps behind the latest release were found. Rescan or link a local app in repository rules.",
+    "no-updatable-releases-web-hint": "No tracked installed versions are behind the latest release. Mark an installed version in repository rules or on a release card.",
     "open-installer": "Open Installer",
     "probe-failed": "Could not detect local version; enter it manually",
     "probe-success": "Detected local version: {{version}}",

@@ -2833,4 +2833,34 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
       localStorage.clear();
     }
   });
+
+  it('shows Web-appropriate empty state copy in Updatable Only mode without desktop rescan text', () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: undefined,
+    });
+
+    try {
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      expect(screen.queryByTestId('empty-rescan-local-apps-btn')).not.toBeInTheDocument();
+      expect(screen.queryByText(/重新扫描|Rescan/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/手动标记已安装版本|Mark an installed version/i)).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
 });

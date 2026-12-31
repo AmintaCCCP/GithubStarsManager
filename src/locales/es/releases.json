@@ -762,6 +762,7 @@
     "no-apps-found": "No se encontraron aplicaciones locales coincidentes",
     "no-updatable-releases": "No hay aplicaciones locales actualizables",
     "no-updatable-releases-hint": "No se detectaron aplicaciones locales desactualizadas. Vuelve a escanear o vincula una aplicación en las reglas del repositorio.",
+    "no-updatable-releases-web-hint": "No hay versiones instaladas registradas por detrás del último lanzamiento. Marca una versión instalada en las reglas del repositorio o en una tarjeta de lanzamiento.",
     "open-installer": "Abrir instalador",
     "probe-failed": "No se pudo detectar la versión local; ingrésala manualmente",
     "probe-success": "Versión local detectada: {{version}}",

@@ -762,6 +762,7 @@
     "no-apps-found": "一致するローカルアプリが見つかりません",
     "no-updatable-releases": "更新可能なローカルアプリはありません",
     "no-updatable-releases-hint": "最新リリースより古いローカルアプリは検出されませんでした。再スキャンするかリポジトリルールから関連付けてください。",
+    "no-updatable-releases-web-hint": "最新 Release より古い登録済みバージョンはありません。リポジトリルールまたは Release カードからインストール済みバージョンを手動で記録できます。",
     "open-installer": "インストーラーを開く",
     "probe-failed": "ローカルバージョンを検出できませんでした。手動で入力してください",
     "probe-success": "ローカルバージョンを検出しました: {{version}}",

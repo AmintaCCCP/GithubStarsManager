@@ -187,4 +187,78 @@ describe('useLocalAppUpdater', () => {
     );
     expect(persisted['obsidianmd/obsidian-releases']).toBeUndefined();
   });
+
+  it('discards stale async scan results when accountKey switches mid-scan', async () => {
+    const deferred: {
+      resolve?: (value: { ok: boolean; apps: ElectronLocalAppInfo[] }) => void;
+    } = {};
+    const scanMock = vi.fn(
+      () =>
+        new Promise<{ ok: boolean; apps: ElectronLocalAppInfo[] }>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+    );
+    installDesktopLocalAppsMock(scanMock);
+
+    const { result, rerender } = renderHook(
+      ({ account }: { account: string }) => useLocalAppUpdater(account),
+      { initialProps: { account: 'acct-a' } },
+    );
+
+    const reposA = [{ full_name: 'sindresorhus/caprine', name: 'caprine' }];
+    let syncPromise!: ReturnType<typeof result.current.syncLocalAppsInBackground>;
+    act(() => {
+      syncPromise = result.current.syncLocalAppsInBackground(reposA, {});
+    });
+
+    // Switch account before the scan resolves (keep-alive container keeps hook mounted)
+    rerender({ account: 'acct-b' });
+    expect(result.current.autoBoundRules).toEqual({});
+
+    await act(async () => {
+      deferred.resolve?.({ ok: true, apps: mockApps });
+      const res = await syncPromise;
+      expect(res).toBeNull();
+    });
+
+    // Account B state must not be polluted by Account A's stale scan result
+    expect(result.current.autoBoundRules).toEqual({});
+    expect(loadReleaseMonitorSnapshot('acct-b').repoRules).toEqual({});
+    expect(loadReleaseMonitorSnapshot('acct-a').repoRules).toEqual({});
+  });
+
+  it('preserves cached scannedApps when a forced rescan fails or throws', async () => {
+    const scanMock = vi
+      .fn<() => Promise<{ ok: boolean; apps: ElectronLocalAppInfo[] }>>()
+      .mockResolvedValueOnce({ ok: true, apps: mockApps })
+      .mockResolvedValueOnce({ ok: false, apps: [] })
+      .mockRejectedValueOnce(new Error('IPC scan failed'));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    installDesktopLocalAppsMock(scanMock);
+    const { result } = renderHook(() => useLocalAppUpdater('acct-cache-preserve'));
+
+    try {
+      await act(async () => {
+        await result.current.scanApps();
+      });
+      expect(result.current.scannedApps).toHaveLength(2);
+
+      // Forced rescan returns ok: false -> keeps previous cached apps
+      await act(async () => {
+        const apps = await result.current.scanApps({ force: true });
+        expect(apps).toHaveLength(2);
+      });
+      expect(result.current.scannedApps).toHaveLength(2);
+
+      // Forced rescan throws -> still keeps previous cached apps
+      await act(async () => {
+        const apps = await result.current.scanApps({ force: true });
+        expect(apps).toHaveLength(2);
+      });
+      expect(result.current.scannedApps).toHaveLength(2);
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
+  });
 });

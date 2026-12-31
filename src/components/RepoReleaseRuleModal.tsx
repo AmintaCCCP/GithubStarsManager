@@ -31,6 +31,7 @@ import {
   validateRepoReleaseRule,
 } from '../features/releases/application/releaseRuleEngine';
 import {
+  getStableLocalAppKey,
   matchLocalAppsToRepos,
   type LocalAppMatchCandidate,
 } from '../features/releases/application/localAppMatcher';
@@ -437,7 +438,7 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
               <div className="space-y-1">
                 {effectiveSuggestedApps.map((candidate) => (
                   <div
-                    key={`${candidate.app.type}:${candidate.app.bundle_id || candidate.app.install_path || candidate.app.display_name}`}
+                    key={getStableLocalAppKey(candidate.app)}
                     className="flex items-center justify-between gap-2 rounded-xs bg-sunken/70 px-2 py-1.5 text-caption"
                   >
                     <div className="min-w-0">
@@ -450,11 +451,13 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
                             {candidate.app.version}
                           </span>
                         )}
-                        <span className="shrink-0 rounded-xs bg-fill-hover px-1 py-px text-[10px] text-secondary">
-                          {candidate.confidence === 'conflict'
-                            ? t('localUpdater.conflict-badge')
-                            : t('localUpdater.low-confidence-badge')}
-                        </span>
+                        {candidate.confidence !== 'high' && (
+                          <span className="shrink-0 rounded-xs bg-fill-hover px-1 py-px text-[10px] text-secondary">
+                            {candidate.confidence === 'conflict'
+                              ? t('localUpdater.conflict-badge')
+                              : t('localUpdater.low-confidence-badge')}
+                          </span>
+                        )}
                       </div>
                       {candidate.app.install_path && (
                         <div className="truncate font-mono text-[11px] text-tertiary">

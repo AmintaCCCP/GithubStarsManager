@@ -47,9 +47,11 @@ const BREAKING_LINE_NON_EMOJI_RE =
 const ZH_NEGATED_BREAKING_RE =
   /(?:无|暂无|没有|非|不含|不包含|未包含|不存在|不涉及)\s*(?:任何|已知)?\s*(?:重大|显著)?\s*(?:破坏性变更|不兼容变更|重大变更)/g;
 const EN_NEGATED_BREAKING_RE =
-  /(?<![a-z-])(?:no|without|zero|none|not(?:\s+a)?)\s+(?:known\s+|major\s+|significant\s+)?(?:breaking|major)\s+changes?(?![a-z])/gi;
+  /(?<![a-z-])(?:no|without|zero|none|not(?:\s+a)?)\s+(?:any\s+)?(?:(?:known|major|significant)\s+)?(?:breaking|major)\s+changes?(?![a-z])/gi;
 const EMPTY_BREAKING_DECLARATION_RE =
   /^(?:无|暂无|没有|暂无变更|无变更|none|n\/a|na|nil|null|nothing|-+|—+|–+)$/i;
+const SUFFIX_NEGATED_BREAKING_LINE_RE =
+  /^(?:(?:本版本|此版本|本次更新|本次发布|this\s+release|upgrade|update)\s*)?(?:breaking[\s_-]*changes?|破坏性变更|不兼容变更|重大变更)\s*(?:[:：\-—–]\s*|\(\s*|（\s*)(?:无|暂无|没有|暂无变更|无变更|none|n\/a|na|nil|null|nothing)\s*(?:\)|）)?$/i;
 const CONTRAST_BREAKING_RE =
   /(?:但是|不过|除了|除外|但|(?<![a-z])(?:but|however|except)(?![a-z]))/i;
 const CVE_RE = /\bCVE-\d{4}-\d{4,}\b/gi;
@@ -83,7 +85,13 @@ function isEmptyOrNegatedBreakingSectionLine(rawLine: string): boolean {
   const cleaned = cleanBulletText(rawLine);
   if (!cleaned) return true;
   const plain = stripMarkdownDecorations(cleaned);
-  if (!plain || EMPTY_BREAKING_DECLARATION_RE.test(plain)) return true;
+  if (
+    !plain ||
+    EMPTY_BREAKING_DECLARATION_RE.test(plain) ||
+    (SUFFIX_NEGATED_BREAKING_LINE_RE.test(plain) && !CONTRAST_BREAKING_RE.test(plain))
+  ) {
+    return true;
+  }
 
   const stripped = stripNegatedBreakingPhrases(cleaned);
   if (stripped === cleaned) return false;
@@ -97,6 +105,10 @@ function isEmptyOrNegatedBreakingSectionLine(rawLine: string): boolean {
 
 function matchesPositiveBreakingLine(trimmedLine: string): boolean {
   if (!BREAKING_LINE_RE.test(trimmedLine)) return false;
+  const plain = stripMarkdownDecorations(cleanBulletText(trimmedLine));
+  if (plain && SUFFIX_NEGATED_BREAKING_LINE_RE.test(plain) && !CONTRAST_BREAKING_RE.test(plain)) {
+    return false;
+  }
   const stripped = stripNegatedBreakingPhrases(trimmedLine);
   if (stripped === trimmedLine) return true;
   // 存在否定短语时，仅当剥离否定短语后仍存在明确的非纯 emoji 破坏性标记才视为真实破坏性变更

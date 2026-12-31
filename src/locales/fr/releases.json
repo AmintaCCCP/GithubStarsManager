@@ -762,6 +762,7 @@
     "no-apps-found": "Aucune application locale correspondante trouvée",
     "no-updatable-releases": "Aucune application locale à mettre à jour",
     "no-updatable-releases-hint": "Aucune application locale plus ancienne que la dernière release détectée. Relancez une analyse ou associez une application dans les règles du dépôt.",
+    "no-updatable-releases-web-hint": "Aucune version installée enregistrée n'est en retard sur la dernière version. Indiquez une version installée dans les règles du dépôt ou sur une carte de version.",
     "open-installer": "Ouvrir l’installeur",
     "probe-failed": "Impossible de détecter la version locale ; saisissez-la manuellement",
     "probe-success": "Version locale détectée : {{version}}",

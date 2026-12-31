@@ -58,6 +58,7 @@ import { useLocalAppUpdater } from '../features/releases/hooks/useLocalAppUpdate
 import { usePeriodicReleaseDigest } from '../features/releases/hooks/usePeriodicReleaseDigest';
 import { extractReleaseRiskSignals } from '../features/releases/application/releaseRangeAggregator';
 import {
+  getStableLocalAppKey,
   matchLocalAppsToRepos,
   toLocalAppTarget,
   type LocalAppMatchCandidate,
@@ -3141,7 +3142,9 @@ export const ReleaseTimeline: React.FC = () => {
                             updatableCount === 0
                           ? localAppMatchResult.reviewCandidates.length > 0
                             ? t('localUpdater.confirm-candidates-hint')
-                            : t('localUpdater.no-updatable-releases-hint')
+                            : isDesktopLocalUpdater
+                              ? t('localUpdater.no-updatable-releases-hint')
+                              : t('localUpdater.no-updatable-releases-web-hint')
                           : deviceEmptyState
                             ? t('releaseTimeline.no-assets-for-device', {
                                 device: currentSystemFilter.label,
@@ -3162,7 +3165,7 @@ export const ReleaseTimeline: React.FC = () => {
                       >
                         {localAppMatchResult.reviewCandidates.slice(0, 5).map((candidate) => (
                           <div
-                            key={`${candidate.repoKey}:${candidate.app.bundle_id || candidate.app.install_path || candidate.app.display_name}`}
+                            key={`${candidate.repoKey}:${getStableLocalAppKey(candidate.app)}`}
                             className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-paper px-3 py-2 text-caption"
                           >
                             <div className="min-w-0">

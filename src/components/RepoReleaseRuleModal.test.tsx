@@ -153,4 +153,67 @@ describe('RepoReleaseRuleModal unsaved-changes guard', () => {
       });
     }
   });
+
+  it('does not render low-confidence or conflict badge for high-confidence suggested apps', () => {
+    const originalElectronAPI = window.electronAPI;
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({ ok: true, apps: [] })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      render(
+        <DialogProvider>
+          <RepoReleaseRuleModal
+            isOpen
+            repoFullName="sindresorhus/caprine"
+            currentRule={DEFAULT_REPO_RELEASE_RULE}
+            globalIncludePreRelease={false}
+            sampleReleases={[]}
+            suggestedApps={[
+              {
+                repoFullName: 'sindresorhus/caprine',
+                repoKey: 'sindresorhus/caprine',
+                app: {
+                  type: 'macos_app',
+                  display_name: 'Caprine',
+                  bundle_id: 'com.sindresorhus.caprine',
+                  install_path: '/Applications/Caprine.app',
+                  version: '2.59.0',
+                },
+                confidence: 'high',
+                reason: 'bundle_owner_repo',
+                score: 100,
+              },
+            ]}
+            onClose={vi.fn()}
+            onSave={vi.fn()}
+          />
+        </DialogProvider>,
+      );
+
+      const container = screen.getByTestId('repo-rule-suggested-apps');
+      expect(container).toBeInTheDocument();
+      expect(container).toHaveTextContent('Caprine');
+      expect(container).not.toHaveTextContent(/候选匹配|Candidate|多个候选|Multiple matches/i);
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+    }
+  });
 });

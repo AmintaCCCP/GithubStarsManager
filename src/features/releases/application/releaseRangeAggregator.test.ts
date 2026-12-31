@@ -248,4 +248,47 @@ describe('extractReleaseRiskSignals', () => {
       '⚠️ 移除了已废弃的 `--legacy` 参数',
     ]);
   });
+
+  it('ignores suffix-negated non-heading lines and "without any breaking change" phrases', () => {
+    const suffixNegated = makeRelease(
+      906,
+      'v4.1.0',
+      '2026-06-06T00:00:00Z',
+      [
+        '## Highlights',
+        '- 破坏性变更：无',
+        '- 不兼容变更: 暂无',
+        '- Breaking change: None',
+        '**Breaking Change**: N/A',
+        '- **Breaking Changes**: None.',
+        'Upgrade safely without any breaking change across plugins.',
+        'Without any known breaking changes for existing configs.',
+      ].join('\n'),
+    );
+
+    const signals = extractReleaseRiskSignals(suffixNegated);
+    expect(signals.hasBreakingChange).toBe(false);
+    expect(signals.breakingChanges).toEqual([]);
+
+    const realAndContrast = makeRelease(
+      907,
+      'v4.2.0',
+      '2026-06-07T00:00:00Z',
+      [
+        '## Highlights',
+        '- 破坏性变更：无',
+        '- 破坏性变更：移除了旧版同步协议',
+        '- Breaking change: dropped Node.js 18 support',
+        '- 破坏性变更：无，但 BREAKING CHANGE: 移除了 v1 兼容层',
+      ].join('\n'),
+    );
+
+    const realSignals = extractReleaseRiskSignals(realAndContrast);
+    expect(realSignals.hasBreakingChange).toBe(true);
+    expect(realSignals.breakingChanges.map((item) => item.text)).toEqual([
+      '破坏性变更：移除了旧版同步协议',
+      'Breaking change: dropped Node.js 18 support',
+      '破坏性变更：无，但 BREAKING CHANGE: 移除了 v1 兼容层',
+    ]);
+  });
 });

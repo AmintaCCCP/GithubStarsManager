@@ -762,6 +762,7 @@
     "no-apps-found": "Keine passenden lokalen Anwendungen gefunden",
     "no-updatable-releases": "Keine aktualisierbaren lokalen Apps",
     "no-updatable-releases-hint": "Es wurden keine lokal installierten Apps mit älterer Version gefunden. Scannen Sie erneut oder verknüpfen Sie eine App in den Repository-Regeln.",
+    "no-updatable-releases-web-hint": "Keine erfassten installierten Versionen liegen hinter dem neuesten Release. Markieren Sie eine installierte Version in den Repository-Regeln oder auf einer Release-Karte.",
     "open-installer": "Installer öffnen",
     "probe-failed": "Lokale Version konnte nicht erkannt werden; bitte manuell eingeben",
     "probe-success": "Lokale Version erkannt: {{version}}",

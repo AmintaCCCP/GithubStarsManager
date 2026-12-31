@@ -762,6 +762,7 @@
     "no-apps-found": "未扫描到匹配的本机应用",
     "no-updatable-releases": "暂无待更新的本机应用",
     "no-updatable-releases-hint": "未检测到低于最新 Release 的本机已安装应用，可手动重新扫描或在仓库规则中关联本机应用。",
+    "no-updatable-releases-web-hint": "暂无已标记且低于最新 Release 的版本，可在仓库规则或 Release 卡片中手动标记已安装版本。",
     "open-installer": "打开安装程序",
     "probe-failed": "未能探测到本机版本，请手动填写",
     "probe-success": "已探测到本机版本：{{version}}",
