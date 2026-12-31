@@ -166,4 +166,196 @@ describe('extractReleaseRiskSignals', () => {
     expect(signals.securityIdentifiers).toEqual([]);
     expect(signals.breakingChanges).toEqual([]);
   });
+
+  it('ignores Chinese and English negated breaking-change statements and empty breaking sections', () => {
+    const zhNegated = makeRelease(
+      903,
+      'v3.1.0',
+      '2026-06-03T00:00:00Z',
+      [
+        '本次发布重点优化了构建性能，无破坏性变更，推荐所有项目平滑升级。',
+        '- 暂无破坏性变更',
+        '- 没有不兼容变更',
+        '- 非破坏性变更，仅优化内部实现',
+        '- 不含任何重大变更，也不涉及破坏性变更',
+        '- ⚠️ 暂无破坏性变更',
+        '',
+        '## 无破坏性变更',
+        '- 支持新的缓存策略',
+        '',
+        '### 破坏性变更：无',
+        '- 常规性能优化',
+        '',
+        '### 破坏性变更',
+        '- 暂无。',
+      ].join('\n'),
+    );
+
+    const zhSignals = extractReleaseRiskSignals(zhNegated);
+    expect(zhSignals.hasBreakingChange).toBe(false);
+    expect(zhSignals.breakingChanges).toEqual([]);
+
+    const enNegated = makeRelease(
+      904,
+      'v3.1.1',
+      '2026-06-04T00:00:00Z',
+      [
+        'This release includes no breaking changes and zero breaking changes for plugins.',
+        'Upgrade safely without breaking changes (no known breaking changes).',
+        '',
+        '### No Breaking Changes',
+        '- Improved startup time',
+        '',
+        '### Breaking Changes: None',
+        '- Internal refactor',
+        '',
+        '## Breaking Changes',
+        '- None.',
+        '- N/A',
+        '- *None*',
+        '- No breaking changes in this release.',
+      ].join('\n'),
+    );
+
+    const enSignals = extractReleaseRiskSignals(enNegated);
+    expect(enSignals.hasBreakingChange).toBe(false);
+    expect(enSignals.breakingChanges).toEqual([]);
+  });
+
+  it('preserves real breaking changes when mixed with negated phrases or empty items', () => {
+    const mixed = makeRelease(
+      905,
+      'v4.0.0',
+      '2026-06-05T00:00:00Z',
+      [
+        '## Breaking Changes',
+        '- No breaking changes for v3 users',
+        '- Removed legacy `prisma.$use` middleware API',
+        '- No breaking changes for CLI, but Node.js 18 support was dropped',
+        '',
+        '## Highlights',
+        '- 默认配置无破坏性变更，但 BREAKING CHANGE: 移除了旧版 v1 REST 接口',
+        '- ⚠️ 移除了已废弃的 `--legacy` 参数',
+      ].join('\n'),
+    );
+
+    const signals = extractReleaseRiskSignals(mixed);
+    expect(signals.hasBreakingChange).toBe(true);
+    expect(signals.breakingChanges.map((item) => item.text)).toEqual([
+      'Removed legacy `prisma.$use` middleware API',
+      'No breaking changes for CLI, but Node.js 18 support was dropped',
+      '默认配置无破坏性变更，但 BREAKING CHANGE: 移除了旧版 v1 REST 接口',
+      '⚠️ 移除了已废弃的 `--legacy` 参数',
+    ]);
+  });
+
+  it('ignores suffix-negated non-heading lines and "without any breaking change" phrases', () => {
+    const suffixNegated = makeRelease(
+      906,
+      'v4.1.0',
+      '2026-06-06T00:00:00Z',
+      [
+        '## Highlights',
+        '- 破坏性变更：无',
+        '- 不兼容变更: 暂无',
+        '- Breaking change: None',
+        '**Breaking Change**: N/A',
+        '- **Breaking Changes**: None.',
+        'Upgrade safely without any breaking change across plugins.',
+        'Without any known breaking changes for existing configs.',
+      ].join('\n'),
+    );
+
+    const signals = extractReleaseRiskSignals(suffixNegated);
+    expect(signals.hasBreakingChange).toBe(false);
+    expect(signals.breakingChanges).toEqual([]);
+
+    const realAndContrast = makeRelease(
+      907,
+      'v4.2.0',
+      '2026-06-07T00:00:00Z',
+      [
+        '## Highlights',
+        '- 破坏性变更：无',
+        '- 破坏性变更：移除了旧版同步协议',
+        '- Breaking change: dropped Node.js 18 support',
+        '- 破坏性变更：无，但 BREAKING CHANGE: 移除了 v1 兼容层',
+      ].join('\n'),
+    );
+
+    const realSignals = extractReleaseRiskSignals(realAndContrast);
+    expect(realSignals.hasBreakingChange).toBe(true);
+    expect(realSignals.breakingChanges.map((item) => item.text)).toEqual([
+      '破坏性变更：移除了旧版同步协议',
+      'Breaking change: dropped Node.js 18 support',
+      '破坏性变更：无，但 BREAKING CHANGE: 移除了 v1 兼容层',
+    ]);
+  });
+
+  it('handles negated headings and declarations with punctuation, no/zero, and list phrasing', () => {
+    const release = makeRelease(
+      908,
+      'v4.3.0',
+      '2026-06-08T00:00:00Z',
+      [
+        '### Breaking Changes: None.',
+        '- Internal refactor',
+        '### **Breaking Changes**: No',
+        '- Routine cleanup',
+        '### Breaking Changes: 0',
+        '- Documentation update',
+        '### 破坏性变更：无。',
+        '- 性能优化',
+        '### Breaking Changes: None of the above',
+        '- Documentation update',
+        '## Breaking Changes',
+        '- Breaking changes: No',
+        '- Breaking changes: 0',
+        '- None of the above',
+        '- Removed legacy API',
+        '## Highlights',
+        '- Breaking change: No',
+        '- Breaking change: 0',
+        '- No bug fixes or breaking changes.',
+        '- None of these are breaking changes.',
+        '- Without introducing breaking changes.',
+        '- 不会带来任何破坏性变更',
+        '- 没有发现破坏性变更',
+        '- 不包括破坏性变更',
+        '- Breaking change: No, but removed legacy API',
+      ].join('\n'),
+    );
+
+    const signals = extractReleaseRiskSignals(release);
+    expect(signals.breakingChanges.map((item) => item.text)).toEqual([
+      'Removed legacy API',
+      'Breaking change: No, but removed legacy API',
+    ]);
+  });
+
+  it('handles closing ATX hashes and verb/passive negated breaking-change declarations', () => {
+    const release = makeRelease(
+      909,
+      'v4.4.0',
+      '2026-06-09T00:00:00Z',
+      [
+        '### Breaking Changes: None ###',
+        '- Internal refactor',
+        '### **Breaking Changes**: None ###',
+        '- Documentation update',
+        '## Highlights',
+        '- This release does not include any breaking change.',
+        '- Breaking change is not included in this release.',
+        '- 本次更新未引入任何破坏性变更。',
+        '- 未产生破坏性变更',
+        '## Notes',
+        '- Breaking change: removed old API',
+      ].join('\n'),
+    );
+
+    const signals = extractReleaseRiskSignals(release);
+    expect(signals.breakingChanges.map((item) => item.text)).toEqual([
+      'Breaking change: removed old API',
+    ]);
+  });
 });

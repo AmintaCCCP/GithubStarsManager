@@ -885,5 +885,78 @@ describe('ReleaseCard asset updated indicator', () => {
         screen.queryByRole('button', { name: /破坏性变更|Breaking Change/i }),
       ).not.toBeInTheDocument();
     });
+
+    it('does not render breaking badge when release notes only state there are no breaking changes', () => {
+      renderCard({
+        release: makeRelease(7773, {
+          body: '本次发布优化了缓存策略，无破坏性变更，推荐平滑升级。\n\n## Breaking Changes\n- None.',
+        }),
+      });
+
+      expect(
+        screen.queryByRole('button', { name: /破坏性变更|Breaking Change/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('applies responsive width, vertical scroll cap, and anywhere-wrapping classes to breaking and security popovers', async () => {
+      const longUrl =
+        'https://www.prisma.io/docs/orm/more/upgrade-guides/upgrading-versions/upgrading-to-prisma-6#breaking-changes-in-client-runtime-superlongtokenwithoutspaces';
+      renderCard({
+        release: makeRelease(7774, {
+          body: [
+            '## Security',
+            `- Patched CVE-2026-55555 see ${longUrl}`,
+            '',
+            '## Breaking Changes',
+            `- Run \`npx prisma migrate deploy --schema=./prisma/schema.prisma --preview-feature --url=${longUrl}\``,
+          ].join('\n'),
+        }),
+      });
+
+      const breakingBtn = screen.getByRole('button', { name: /破坏性变更|Breaking Change/i });
+      fireEvent.click(breakingBtn);
+
+      const breakingItem = await screen.findByText((content) =>
+        content.includes('npx prisma migrate deploy'),
+      );
+      const breakingList = breakingItem.closest('ul');
+      const breakingPopover = breakingList?.parentElement;
+      expect(breakingPopover).toHaveClass(
+        'w-[min(24rem,calc(100vw-2rem))]',
+        'max-h-72',
+        'overflow-y-auto',
+        'overflow-x-hidden',
+      );
+      expect(breakingList).toHaveClass(
+        'break-words',
+        '[overflow-wrap:anywhere]',
+        'whitespace-normal',
+      );
+      expect(breakingItem).toHaveClass(
+        'break-words',
+        '[overflow-wrap:anywhere]',
+        'whitespace-normal',
+      );
+
+      const securityBtn = screen.getByRole('button', { name: /安全修复|Security Fix/i });
+      fireEvent.click(securityBtn);
+
+      const securityItem = await screen.findByText((content) =>
+        content.includes('Patched CVE-2026-55555'),
+      );
+      const securityList = securityItem.closest('ul');
+      const securityPopover = securityList?.parentElement;
+      expect(securityPopover).toHaveClass(
+        'w-[min(24rem,calc(100vw-2rem))]',
+        'max-h-72',
+        'overflow-y-auto',
+        'overflow-x-hidden',
+      );
+      expect(securityList).toHaveClass(
+        'break-words',
+        '[overflow-wrap:anywhere]',
+        'whitespace-normal',
+      );
+    });
   });
 });

@@ -58,6 +58,12 @@ import { useLocalAppUpdater } from '../features/releases/hooks/useLocalAppUpdate
 import { usePeriodicReleaseDigest } from '../features/releases/hooks/usePeriodicReleaseDigest';
 import { extractReleaseRiskSignals } from '../features/releases/application/releaseRangeAggregator';
 import {
+  getStableLocalAppKey,
+  matchLocalAppsToRepos,
+  toLocalAppTarget,
+  type LocalAppMatchCandidate,
+} from '../features/releases/application/localAppMatcher';
+import {
   hasCustomRepoRule,
   isReleaseNewerThanInstalled,
   shouldIncludeRelease,
@@ -398,6 +404,19 @@ export const ReleaseTimeline: React.FC = () => {
   const currentUser = useAppStore((state) => state.user);
   const { confirm, toast } = useDialog();
   const localUpdater = useLocalAppUpdater(currentUser ? String(currentUser.id) : null);
+  const effectiveRepoRules = useMemo(
+    () => ({ ...repoRules, ...localUpdater.autoBoundRules }),
+    [repoRules, localUpdater.autoBoundRules],
+  );
+  const effectiveRepoRulesRef = useRef(effectiveRepoRules);
+  effectiveRepoRulesRef.current = effectiveRepoRules;
+  const handleSaveRepoRule = useCallback(
+    (repoFullName: string, rule: RepoReleaseRule) => {
+      localUpdater.clearAutoBoundRule(repoFullName);
+      saveRepoRule(repoFullName, rule);
+    },
+    [localUpdater, saveRepoRule],
+  );
   const handleRefreshRef = useRef(handleRefresh);
   handleRefreshRef.current = handleRefresh;
 
@@ -460,6 +479,64 @@ export const ReleaseTimeline: React.FC = () => {
     [subscribedRepositories, releaseSubscriptions, releaseSourceSettings],
   );
   const activeReleaseRepoCount = resolvedReleaseSources.repositories.length;
+
+  const { syncLocalAppsInBackground, isDesktop: isDesktopLocalUpdater, scannedApps } = localUpdater;
+  useEffect(() => {
+    if (
+      !isViewActive ||
+      !isDesktopLocalUpdater ||
+      resolvedReleaseSources.repositories.length === 0
+    ) {
+      return;
+    }
+    void syncLocalAppsInBackground(resolvedReleaseSources.repositories, effectiveRepoRules);
+  }, [
+    isViewActive,
+    isDesktopLocalUpdater,
+    releaseShowMode,
+    resolvedReleaseSources.repositories,
+    effectiveRepoRules,
+    syncLocalAppsInBackground,
+  ]);
+
+  const localAppMatchResult = useMemo(
+    () =>
+      isDesktopLocalUpdater && scannedApps.length > 0
+        ? matchLocalAppsToRepos(
+            scannedApps,
+            resolvedReleaseSources.repositories,
+            effectiveRepoRules,
+          )
+        : { autoBindable: [], candidatesByRepo: {}, reviewCandidates: [] },
+    [isDesktopLocalUpdater, scannedApps, resolvedReleaseSources.repositories, effectiveRepoRules],
+  );
+
+  const handleManualRescanLocalApps = useCallback(() => {
+    if (!isDesktopLocalUpdater || resolvedReleaseSources.repositories.length === 0) return;
+    void syncLocalAppsInBackground(
+      resolvedReleaseSources.repositories,
+      effectiveRepoRulesRef.current,
+      { force: true },
+    );
+  }, [isDesktopLocalUpdater, resolvedReleaseSources.repositories, syncLocalAppsInBackground]);
+
+  const handleConfirmCandidateMatch = useCallback(
+    (candidate: LocalAppMatchCandidate) => {
+      const existing = effectiveRepoRules[candidate.repoKey];
+      const installedVersion = candidate.app.version?.trim() || existing?.installed_version || '';
+      const nextRule: RepoReleaseRule = {
+        prerelease_mode: existing?.prerelease_mode ?? 'inherit',
+        version_include_regex: existing?.version_include_regex ?? '',
+        version_exclude_regex: existing?.version_exclude_regex ?? '',
+        installed_version: installedVersion,
+        installed_at: installedVersion ? new Date().toISOString() : existing?.installed_at,
+        local_target: toLocalAppTarget(candidate.app),
+        post_download_hook: existing?.post_download_hook,
+      };
+      handleSaveRepoRule(candidate.repoFullName, nextRule);
+    },
+    [effectiveRepoRules, handleSaveRepoRule],
+  );
 
   const errorSourceCount = useMemo(
     () =>
@@ -563,9 +640,9 @@ export const ReleaseTimeline: React.FC = () => {
       releases.filter((release) => {
         if (!releaseBelongsToResolvedSources(release, resolvedReleaseSources)) return false;
         const repoKey = normalizeRepoKey(release.repository.full_name);
-        return shouldIncludeRelease(release, includePreRelease, repoRules[repoKey]);
+        return shouldIncludeRelease(release, includePreRelease, effectiveRepoRules[repoKey]);
       }),
-    [releases, resolvedReleaseSources, repoRules, includePreRelease],
+    [releases, resolvedReleaseSources, effectiveRepoRules, includePreRelease],
   );
 
   const ruleModalSampleReleases = useMemo(() => {
@@ -940,13 +1017,13 @@ export const ReleaseTimeline: React.FC = () => {
     }
     const keys = new Set<string>();
     for (const [repoKey, latest] of latestByRepo) {
-      const installed = repoRules[repoKey]?.installed_version;
+      const installed = effectiveRepoRules[repoKey]?.installed_version;
       if (installed && isReleaseNewerThanInstalled(latest.tag_name, installed)) {
         keys.add(repoKey);
       }
     }
     return keys;
-  }, [subscribedReleases, repoRules]);
+  }, [subscribedReleases, effectiveRepoRules]);
 
   const updatableCount = updatableRepoKeys.size;
 
@@ -958,7 +1035,7 @@ export const ReleaseTimeline: React.FC = () => {
     if (releaseShowMode === 'updatable') {
       return latestModeReleases.filter(({ release }) => {
         const repoKey = getDerivedReleaseData(release).lowerRepoKey;
-        const installed = repoRules[repoKey]?.installed_version;
+        const installed = effectiveRepoRules[repoKey]?.installed_version;
         return (
           updatableRepoKeys.has(repoKey) && isReleaseNewerThanInstalled(release.tag_name, installed)
         );
@@ -967,7 +1044,7 @@ export const ReleaseTimeline: React.FC = () => {
     return latestModeReleases;
     // snapshotVersion 触发快照更新后重算；readReleases 不在此处以避免标记已读立即消失
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestModeReleases, releaseShowMode, snapshotVersion, updatableRepoKeys, repoRules]);
+  }, [latestModeReleases, releaseShowMode, snapshotVersion, updatableRepoKeys, effectiveRepoRules]);
 
   const unreadCount = useMemo(() => {
     return subscribedReleases.filter((r) => !readReleases.has(r.id)).length;
@@ -1184,7 +1261,7 @@ export const ReleaseTimeline: React.FC = () => {
   const handleMarkInstalled = useCallback(
     (repoFullName: string, version: string) => {
       const repoKey = normalizeRepoKey(repoFullName);
-      const existing = repoRules[repoKey];
+      const existing = effectiveRepoRules[repoKey];
       const nextRule: RepoReleaseRule = {
         prerelease_mode: existing?.prerelease_mode ?? 'inherit',
         version_include_regex: existing?.version_include_regex ?? '',
@@ -1194,9 +1271,9 @@ export const ReleaseTimeline: React.FC = () => {
         local_target: existing?.local_target,
         post_download_hook: existing?.post_download_hook,
       };
-      saveRepoRule(repoFullName, nextRule);
+      handleSaveRepoRule(repoFullName, nextRule);
     },
-    [repoRules, saveRepoRule],
+    [effectiveRepoRules, handleSaveRepoRule],
   );
 
   const {
@@ -1731,6 +1808,23 @@ export const ReleaseTimeline: React.FC = () => {
           </span>
         )}
       </Button>
+      {isDesktopLocalUpdater && releaseShowMode === 'updatable' && activeReleaseRepoCount > 0 && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleManualRescanLocalApps}
+          disabled={localUpdater.scanningApps}
+          className="gap-1.5"
+          title={t('localUpdater.rescan-local-apps')}
+          data-testid="rescan-local-apps-btn"
+        >
+          <RefreshCw
+            className={`size-3.5 ${localUpdater.scanningApps ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          <span>{t('localUpdater.rescan-local-apps')}</span>
+        </Button>
+      )}
       {activeReleaseRepoCount > 0 && (
         <div className="flex items-center gap-1.5">
           <Button
@@ -2254,7 +2348,7 @@ export const ReleaseTimeline: React.FC = () => {
                 const repoKey = normalizeRepoKey(repoName);
                 const count = releaseCountByRepoName.get(repoKey) ?? 0;
                 const health = repoHealth[repoKey];
-                const hasCustomRule = hasCustomRepoRule(repoRules[repoKey]);
+                const hasCustomRule = hasCustomRepoRule(effectiveRepoRules[repoKey]);
                 const sourceLabels = formatReleaseSourceLabels(entry.sources, language);
                 const healthTooltip =
                   health?.monitor_status === 'error' && health.last_error_message
@@ -2472,11 +2566,18 @@ export const ReleaseTimeline: React.FC = () => {
       <RepoReleaseRuleModal
         isOpen={ruleModalRepo !== null}
         repoFullName={ruleModalRepo}
-        currentRule={ruleModalRepo ? repoRules[normalizeRepoKey(ruleModalRepo)] : undefined}
+        currentRule={
+          ruleModalRepo ? effectiveRepoRules[normalizeRepoKey(ruleModalRepo)] : undefined
+        }
         globalIncludePreRelease={includePreRelease}
         sampleReleases={ruleModalSampleReleases}
+        suggestedApps={
+          ruleModalRepo
+            ? localAppMatchResult.candidatesByRepo[normalizeRepoKey(ruleModalRepo)]
+            : undefined
+        }
         onClose={() => setRuleModalRepo(null)}
-        onSave={saveRepoRule}
+        onSave={handleSaveRepoRule}
       />
       <ReleaseSourceUnsubscribeModal
         isOpen={unsubscribeTarget !== null}
@@ -2727,7 +2828,7 @@ export const ReleaseTimeline: React.FC = () => {
     const isFullContent = fullContentReleases.has(release.id);
     const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
     const repoKey = normalizeRepoKey(release.repository.full_name);
-    const repoRule = repoRules[repoKey];
+    const repoRule = effectiveRepoRules[repoKey];
     const isUpdatable =
       Boolean(repoRule?.installed_version) &&
       isReleaseNewerThanInstalled(release.tag_name, repoRule?.installed_version);
@@ -3023,21 +3124,120 @@ export const ReleaseTimeline: React.FC = () => {
                     <h2 className="app-empty-title">
                       {releaseShowMode === 'unread' && unreadCount === 0
                         ? t('releaseTimeline.no-unread-releases')
-                        : t('releaseTimeline.no-matching-results')}
+                        : releaseShowMode === 'updatable' &&
+                            !hasMarkReadScopeFilter &&
+                            updatableCount === 0
+                          ? localAppMatchResult.reviewCandidates.length > 0
+                            ? t('localUpdater.confirm-candidates-title')
+                            : isDesktopLocalUpdater
+                              ? t('localUpdater.no-updatable-releases')
+                              : t('releaseTimeline.no-matching-results')
+                          : t('releaseTimeline.no-matching-results')}
                     </h2>
                     <p className="app-empty-description">
                       {releaseShowMode === 'unread' && unreadCount === 0
                         ? t('releaseTimeline.all-releases-have-been-marked-as-read')
-                        : deviceEmptyState
-                          ? t('releaseTimeline.no-assets-for-device', {
-                              device: currentSystemFilter.label,
-                            })
-                          : effectiveFilterIds.length > 0
-                            ? t('releaseTimeline.no-assets-match-the-current-filters-try-differen')
-                            : t('releaseTimeline.no-matching-releases-found')}
+                        : releaseShowMode === 'updatable' &&
+                            !hasMarkReadScopeFilter &&
+                            updatableCount === 0
+                          ? localAppMatchResult.reviewCandidates.length > 0
+                            ? t('localUpdater.confirm-candidates-hint')
+                            : isDesktopLocalUpdater
+                              ? t('localUpdater.no-updatable-releases-hint')
+                              : t('localUpdater.no-updatable-releases-web-hint')
+                          : deviceEmptyState
+                            ? t('releaseTimeline.no-assets-for-device', {
+                                device: currentSystemFilter.label,
+                              })
+                            : effectiveFilterIds.length > 0
+                              ? t(
+                                  'releaseTimeline.no-assets-match-the-current-filters-try-differen',
+                                )
+                              : t('releaseTimeline.no-matching-releases-found')}
                     </p>
                   </div>
+                  {releaseShowMode === 'updatable' &&
+                    isDesktopLocalUpdater &&
+                    !hasMarkReadScopeFilter &&
+                    updatableCount === 0 &&
+                    localAppMatchResult.reviewCandidates.length > 0 && (
+                      <div
+                        className="mt-3 w-full max-w-lg space-y-1.5 text-left"
+                        data-testid="updatable-empty-candidates"
+                      >
+                        {localAppMatchResult.reviewCandidates.slice(0, 5).map((candidate) => (
+                          <div
+                            key={`${candidate.repoKey}:${getStableLocalAppKey(candidate.app)}`}
+                            className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-paper px-3 py-2 text-caption"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="truncate font-mono font-medium text-foreground">
+                                  {candidate.repoFullName}
+                                </span>
+                                <span className="shrink-0 rounded-xs bg-fill-hover px-1 py-px text-[10px] text-secondary">
+                                  {candidate.confidence === 'conflict'
+                                    ? t('localUpdater.conflict-badge')
+                                    : t('localUpdater.low-confidence-badge')}
+                                </span>
+                              </div>
+                              <div className="truncate text-tertiary">
+                                {candidate.app.display_name}
+                                {candidate.app.version ? ` (${candidate.app.version})` : ''}
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                className="h-7 px-2 text-caption"
+                                onClick={() => handleConfirmCandidateMatch(candidate)}
+                                aria-label={`${t('localUpdater.confirm-bind')}: ${
+                                  candidate.repoFullName
+                                } (${candidate.app.display_name})`}
+                                data-testid={`confirm-candidate-bind-${candidate.repoKey}`}
+                              >
+                                {t('localUpdater.confirm-bind')}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-caption"
+                                onClick={() => setRuleModalRepo(candidate.repoFullName)}
+                                aria-label={`${t('localUpdater.bind-local-app-action')}: ${
+                                  candidate.repoFullName
+                                }`}
+                              >
+                                {t('localUpdater.bind-local-app-action')}
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                    {releaseShowMode === 'updatable' &&
+                      isDesktopLocalUpdater &&
+                      activeReleaseRepoCount > 0 &&
+                      !hasMarkReadScopeFilter &&
+                      updatableCount === 0 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={localUpdater.scanningApps}
+                          onClick={handleManualRescanLocalApps}
+                          className="gap-1.5"
+                          data-testid="empty-rescan-local-apps-btn"
+                        >
+                          <RefreshCw
+                            className={`size-3.5 ${localUpdater.scanningApps ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>{t('localUpdater.rescan-local-apps')}</span>
+                        </Button>
+                      )}
                     {deviceEmptyState && (
                       <Button
                         type="button"
