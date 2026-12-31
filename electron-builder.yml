@@ -9,6 +9,7 @@
 # devDependencies，由 vite 在构建期打包进 dist/。
 appId: com.github-stars-manager.app
 productName: GitHub Stars Manager
+artifactName: '${name}-${version}-${arch}.${ext}'
 copyright: Copyright © 2024 GitHub Stars Manager
 
 protocols:
@@ -63,6 +64,7 @@ win:
   requestedExecutionLevel: asInvoker
 
 nsis:
+  artifactName: '${name}-setup-${version}-${arch}.${ext}'
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
