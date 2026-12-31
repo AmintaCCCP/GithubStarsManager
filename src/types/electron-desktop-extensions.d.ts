@@ -260,10 +260,36 @@ export interface ElectronLocalSkillEntry {
   remoteSha?: string;
   baseContentHash?: string;
   managed: boolean;
+  enabled?: boolean;
+  disabledId?: string;
+  disabledAt?: string;
+  originalDir?: string;
   content: string;
   contentHash: string;
   sizeBytes: number;
   updatedAt: string;
+}
+
+export interface ElectronSkillTreeNode {
+  name: string;
+  relativePath: string;
+  type: 'dir' | 'file';
+  ext?: string;
+  sizeBytes?: number;
+  tooLarge?: boolean;
+  children?: ElectronSkillTreeNode[];
+}
+
+export interface ElectronSkillMutationTarget {
+  dirPath: string;
+  filePath?: string;
+  fileName?: string;
+  rootDir?: string;
+  scope?: string;
+  relativePath?: string;
+  name?: string;
+  sourceRepo?: string;
+  disabledId?: string;
 }
 
 export interface ElectronSkillTargetDir {
@@ -274,9 +300,12 @@ export interface ElectronSkillTargetDir {
 
 export interface ElectronSkillBackupEntry {
   id: string;
+  type?: 'file' | 'directory';
   targetPath: string;
   relativePath: string;
   sourceRepo: string;
+  fileCount?: number;
+  reason?: string;
   createdAt: string;
 }
 
@@ -302,11 +331,70 @@ export interface ElectronSkillsBridge {
     errorCode?: string;
     error?: string;
   }>;
-  rollback: (
-    snapshotId: string,
-  ) => Promise<{ ok: boolean; targetPath?: string; snapshotId?: string; error?: string }>;
+  rollback: (snapshotId: string) => Promise<{
+    ok: boolean;
+    targetPath?: string;
+    snapshotId?: string;
+    type?: string;
+    error?: string;
+  }>;
   listBackups: () => Promise<{ ok: boolean; backups: ElectronSkillBackupEntry[] }>;
   openDir: (dirPath: string) => Promise<{ ok: boolean; error?: string }>;
+  readSkillTree?: (skillDir: string) => Promise<{
+    ok: boolean;
+    rootDir?: string;
+    nodes: ElectronSkillTreeNode[];
+    fileCount?: number;
+    truncated?: boolean;
+    errorCode?: string;
+    error?: string;
+  }>;
+  readSkillFile?: (
+    skillDir: string,
+    relativePath: string,
+  ) => Promise<{
+    ok: boolean;
+    relativePath?: string;
+    content?: string;
+    sizeBytes?: number;
+    ext?: string;
+    errorCode?: string;
+    error?: string;
+  }>;
+  setSkillEnabled?: (
+    targets: ElectronSkillMutationTarget | ElectronSkillMutationTarget[],
+    enabled: boolean,
+  ) => Promise<{
+    ok: boolean;
+    results: Array<{
+      ok: boolean;
+      enabled?: boolean;
+      disabledId?: string;
+      dirPath?: string;
+      originalDir?: string;
+      targetPath?: string;
+      errorCode?: string;
+      error?: string;
+    }>;
+    succeeded?: number;
+    failed?: number;
+    errorCode?: string;
+    error?: string;
+  }>;
+  deleteSkill?: (targets: ElectronSkillMutationTarget | ElectronSkillMutationTarget[]) => Promise<{
+    ok: boolean;
+    results: Array<{
+      ok: boolean;
+      dirPath?: string;
+      snapshotId?: string;
+      fileCount?: number;
+      errorCode?: string;
+      error?: string;
+    }>;
+    snapshotIds: string[];
+    errorCode?: string;
+    error?: string;
+  }>;
 }
 
 declare module '../services/electronProxy' {

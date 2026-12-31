@@ -4,10 +4,12 @@ import { useAppStore } from '../../../store/useAppStore';
 import { isElectron } from '../../../services/electronProxy';
 import {
   analyzeSkillWithAi,
+  computeSkillContentFingerprint,
   loadCachedRemoteSkills,
   loadRemoteSkillFiles,
   loadSkillAiAnalyses,
   probeStarredRepositoriesForSkills,
+  SKILL_AI_PROMPT_VERSION,
   starSkillSourceRepo,
 } from '../../../services/skillsService';
 import {
@@ -40,6 +42,83 @@ const SCOPE_LABELS: Record<ElectronLocalSkillEntry['scope'], string> = {
   workspace: 'Workspace',
 };
 
+const BATCH_CHECKPOINT_STORAGE_KEY = 'gsm:ai-skills-batch-progress:v1';
+const BATCH_CONCURRENCY = 2;
+
+export interface BatchAnalysisCheckpoint {
+  pendingIds: string[];
+  failedIds: string[];
+  total: number;
+  completed: number;
+  language: string;
+}
+
+function loadBatchCheckpoint(): BatchAnalysisCheckpoint | null {
+  try {
+    const raw = localStorage.getItem(BATCH_CHECKPOINT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<BatchAnalysisCheckpoint> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (!Array.isArray(parsed.pendingIds) || typeof parsed.total !== 'number') return null;
+    if (!Number.isFinite(parsed.total) || parsed.total <= 0) return null;
+    const pendingIds = Array.from(
+      new Set(
+        parsed.pendingIds.filter(
+          (id): id is string => typeof id === 'string' && id.trim().length > 0,
+        ),
+      ),
+    );
+    if (pendingIds.length === 0) return null;
+    const failedIds = Array.isArray(parsed.failedIds)
+      ? Array.from(
+          new Set(
+            parsed.failedIds.filter(
+              (id): id is string => typeof id === 'string' && id.trim().length > 0,
+            ),
+          ),
+        )
+      : [];
+    const completedRaw = typeof parsed.completed === 'number' ? parsed.completed : 0;
+    const total = Math.max(pendingIds.length, Math.floor(parsed.total));
+    const completed = Number.isFinite(completedRaw)
+      ? Math.min(total, Math.max(0, Math.floor(completedRaw)))
+      : 0;
+    return {
+      pendingIds,
+      failedIds,
+      total,
+      completed,
+      language: typeof parsed.language === 'string' ? parsed.language.trim() : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveBatchCheckpoint(checkpoint: BatchAnalysisCheckpoint | null): void {
+  try {
+    if (!checkpoint) {
+      localStorage.removeItem(BATCH_CHECKPOINT_STORAGE_KEY);
+    } else {
+      localStorage.setItem(BATCH_CHECKPOINT_STORAGE_KEY, JSON.stringify(checkpoint));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function needsIncrementalAnalysis(skill: UnifiedSkillItem, language: string): boolean {
+  const existing = skill.aiAnalysis;
+  if (!existing) return true;
+  if (existing.language !== language) return true;
+  if (existing.promptVersion !== SKILL_AI_PROMPT_VERSION) return true;
+  if (existing.contentHash) {
+    const currentHash = computeSkillContentFingerprint(skill);
+    if (existing.contentHash !== currentHash) return true;
+  }
+  return false;
+}
+
 function mapElectronSkillToLocal(entry: ElectronLocalSkillEntry): LocalDiscoveredSkill {
   const dirPath = entry.filePath.replace(/[\\/][^\\/]+$/, '') || entry.rootDir;
   const slug =
@@ -54,6 +133,7 @@ function mapElectronSkillToLocal(entry: ElectronLocalSkillEntry): LocalDiscovere
     description: entry.description || '',
     rootId: entry.scope,
     rootLabel: SCOPE_LABELS[entry.scope] || entry.scope,
+    rootDir: entry.rootDir,
     dirPath,
     entryFilePath: entry.filePath,
     entryFileName: entry.fileName,
@@ -61,6 +141,10 @@ function mapElectronSkillToLocal(entry: ElectronLocalSkillEntry): LocalDiscovere
     content: entry.content,
     isManaged: entry.managed,
     isReadOnly: entry.scope === 'workspace',
+    enabled: entry.enabled !== false,
+    disabledId: entry.disabledId,
+    disabledAt: entry.disabledAt,
+    originalDir: entry.originalDir,
     files: [entry.relativePath],
     meta: entry.sourceRepo
       ? {
@@ -106,6 +190,7 @@ export function useAiSkillsWorkbench() {
   );
 
   const [scanningLocal, setScanningLocal] = useState(false);
+  const [localScanReady, setLocalScanReady] = useState(!isDesktop);
   const [probingRemote, setProbingRemote] = useState(false);
   const [probeProgress, setProbeProgress] = useState<{
     completed: number;
@@ -114,6 +199,12 @@ export function useAiSkillsWorkbench() {
   } | null>(null);
   const [analyzingSkillIds, setAnalyzingSkillIds] = useState<Set<string>>(new Set());
   const [batchAnalyzing, setBatchAnalyzing] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{
+    completed: number;
+    total: number;
+    failedIds: string[];
+    interrupted?: boolean;
+  } | null>(null);
   const [syncingSkillId, setSyncingSkillId] = useState<string | null>(null);
   const [rollingBackSlug, setRollingBackSlug] = useState<string | null>(null);
   const [starringRepo, setStarringRepo] = useState<string | null>(null);
@@ -133,19 +224,38 @@ export function useAiSkillsWorkbench() {
   const previewAbortRef = useRef<AbortController | null>(null);
   const previewRequestSeqRef = useRef(0);
   const previewFilesSkillIdRef = useRef<string | null>(null);
+  const scanRequestSeqRef = useRef(0);
+  const analyzeSeqRef = useRef(new Map<string, number>());
+  const manualAnalyzeAbortRef = useRef(new Map<string, AbortController>());
+  const batchAbortRef = useRef<AbortController | null>(null);
+  const batchResumeAttemptedRef = useRef(false);
+  const mountedRef = useRef(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    const manualControllers = manualAnalyzeAbortRef.current;
+    return () => {
+      mountedRef.current = false;
       probeAbortRef.current?.abort();
       probeAbortRef.current = null;
       previewAbortRef.current?.abort();
       previewAbortRef.current = null;
-    },
-    [],
-  );
+      for (const controller of manualControllers.values()) {
+        controller.abort();
+      }
+      manualControllers.clear();
+      batchAbortRef.current?.abort();
+      batchAbortRef.current = null;
+    };
+  }, []);
 
   const scanLocal = useCallback(async () => {
-    if (!isDesktop || !window.electronAPI?.skills) return;
+    if (!isDesktop || !window.electronAPI?.skills) {
+      setLocalScanReady(true);
+      return;
+    }
+    const requestSeq = ++scanRequestSeqRef.current;
+    const isCurrent = () => requestSeq === scanRequestSeqRef.current && mountedRef.current;
     setScanningLocal(true);
     try {
       const [scanRes, targetsRes] = await Promise.all([
@@ -154,6 +264,7 @@ export function useAiSkillsWorkbench() {
         ),
         window.electronAPI.skills.getTargets(),
       ]);
+      if (!isCurrent()) return;
       if (scanRes.ok) {
         const mapped = (scanRes.skills ?? []).map(mapElectronSkillToLocal);
         setLocalSkills(mapped.filter((s) => s.rootId !== 'workspace'));
@@ -165,7 +276,10 @@ export function useAiSkillsWorkbench() {
     } catch (error) {
       console.error('Failed to scan local skills:', error);
     } finally {
-      setScanningLocal(false);
+      if (isCurrent()) {
+        setScanningLocal(false);
+        setLocalScanReady(true);
+      }
     }
   }, [isDesktop, workspaceDir]);
 
@@ -173,6 +287,17 @@ export function useAiSkillsWorkbench() {
     if (isDesktop) {
       void scanLocal();
     }
+  }, [isDesktop, scanLocal]);
+
+  useEffect(() => {
+    if (!isDesktop || typeof window === 'undefined') return;
+    const handleLocalChanged = () => {
+      void scanLocal();
+    };
+    window.addEventListener('gsm:skills-local-changed', handleLocalChanged);
+    return () => {
+      window.removeEventListener('gsm:skills-local-changed', handleLocalChanged);
+    };
   }, [isDesktop, scanLocal]);
 
   const scanWorkspace = useCallback(async () => {
@@ -298,10 +423,14 @@ export function useAiSkillsWorkbench() {
               const backupRes = await window.electronAPI.skills.listBackups();
               if (!isCurrent()) return;
               if (backupRes.ok && Array.isArray(backupRes.backups)) {
+                const slug = skill.slug;
+                const slugPrefix = `${slug}/`;
                 const matching = backupRes.backups.filter(
                   (b) =>
                     b.targetPath === skill.local?.entryFilePath ||
-                    b.relativePath.includes(skill.slug),
+                    b.targetPath === skill.local?.dirPath ||
+                    b.relativePath === slug ||
+                    b.relativePath.startsWith(slugPrefix),
                 );
                 setBackups(matching);
               }
@@ -344,6 +473,16 @@ export function useAiSkillsWorkbench() {
 
   const selectSkill = useCallback(
     (skill: UnifiedSkillItem | null) => {
+      if (!skill) {
+        previewAbortRef.current?.abort();
+        previewAbortRef.current = null;
+        previewRequestSeqRef.current += 1;
+        previewFilesSkillIdRef.current = null;
+        setLoadingPreview(false);
+        setPreviewFiles([]);
+        setLocalEntryContent('');
+        setBackups([]);
+      }
       setSelectedSkillId(skill ? skill.id : null);
       if (skill) {
         void loadSkillPreview(skill);
@@ -353,11 +492,29 @@ export function useAiSkillsWorkbench() {
   );
 
   const analyzeSingleSkill = useCallback(
-    async (skill: UnifiedSkillItem, overrideContent?: string) => {
+    async (
+      skill: UnifiedSkillItem,
+      overrideContent?: string,
+      options?: { silentToast?: boolean; signal?: AbortSignal },
+    ) => {
       if (!activeAiConfig) {
-        toast(t('aiSkills.ai-config-required'), 'error');
+        if (!options?.silentToast) {
+          toast(t('aiSkills.ai-config-required'), 'error');
+        }
         return null;
       }
+      const externalSignal = options?.signal;
+      manualAnalyzeAbortRef.current.get(skill.id)?.abort();
+      let manualController: AbortController | null = null;
+      if (!externalSignal) {
+        manualController = new AbortController();
+        manualAnalyzeAbortRef.current.set(skill.id, manualController);
+      }
+      const signal = externalSignal ?? manualController?.signal;
+      const sequence = (analyzeSeqRef.current.get(skill.id) ?? 0) + 1;
+      analyzeSeqRef.current.set(skill.id, sequence);
+      const isCurrent = () =>
+        mountedRef.current && analyzeSeqRef.current.get(skill.id) === sequence;
       setAnalyzingSkillIds((prev) => new Set(prev).add(skill.id));
       try {
         let content = overrideContent ?? '';
@@ -365,7 +522,11 @@ export function useAiSkillsWorkbench() {
           content = skill.local.content;
         }
         if (!content && skill.remote && githubToken) {
-          const loaded = await loadRemoteSkillFiles({ skill: skill.remote, githubToken });
+          const loaded = await loadRemoteSkillFiles({
+            skill: skill.remote,
+            githubToken,
+            signal,
+          });
           content = loaded.map((f) => f.content || '').join('\n\n');
         }
         const analysis = await analyzeSkillWithAi({
@@ -373,44 +534,222 @@ export function useAiSkillsWorkbench() {
           content: content || skill.description,
           aiConfig: activeAiConfig,
           language,
+          signal,
         });
+        if (!isCurrent()) return null;
         setAiAnalyses((prev) => ({ ...prev, [analysis.skillId]: analysis }));
-        toast(t('aiSkills.ai-analyze-success'), 'success');
+        if (!options?.silentToast) {
+          toast(t('aiSkills.ai-analyze-success'), 'success');
+        }
         return analysis;
       } catch (error) {
+        if (isAbortError(error, signal) || !isCurrent()) {
+          return null;
+        }
         console.error('Failed to analyze skill:', error);
-        toast(t('aiSkills.ai-analyze-failed'), 'error');
+        if (!options?.silentToast) {
+          toast(t('aiSkills.ai-analyze-failed'), 'error');
+        }
         return null;
       } finally {
-        setAnalyzingSkillIds((prev) => {
-          const next = new Set(prev);
-          next.delete(skill.id);
-          return next;
-        });
+        if (manualController && manualAnalyzeAbortRef.current.get(skill.id) === manualController) {
+          manualAnalyzeAbortRef.current.delete(skill.id);
+        }
+        if (isCurrent()) {
+          analyzeSeqRef.current.delete(skill.id);
+          setAnalyzingSkillIds((prev) => {
+            const next = new Set(prev);
+            next.delete(skill.id);
+            return next;
+          });
+        }
       }
     },
     [activeAiConfig, githubToken, language, t, toast],
   );
 
-  const analyzeBatchSkills = useCallback(async () => {
-    if (!activeAiConfig) {
-      toast(t('aiSkills.ai-config-required'), 'error');
-      return;
-    }
-    const targets = filteredSkills.filter((s) => !s.aiAnalysis).slice(0, 10);
-    if (targets.length === 0) {
-      toast(t('aiSkills.all-skills-analyzed'), 'info');
-      return;
-    }
-    setBatchAnalyzing(true);
-    try {
-      for (const skill of targets) {
-        await analyzeSingleSkill(skill);
+  const runBatchQueue = useCallback(
+    async (
+      targets: UnifiedSkillItem[],
+      initialCompleted = 0,
+      initialTotal?: number,
+      initialFailed: string[] = [],
+    ) => {
+      if (!activeAiConfig || targets.length === 0) return;
+      batchAbortRef.current?.abort();
+      const controller = new AbortController();
+      batchAbortRef.current = controller;
+
+      const total = initialTotal ?? targets.length;
+      let completed = initialCompleted;
+      const pendingSet = new Set(targets.map((s) => s.id));
+      const failedSet = new Set<string>(initialFailed);
+
+      const persistProgress = () => {
+        saveBatchCheckpoint({
+          pendingIds: Array.from(pendingSet),
+          failedIds: Array.from(failedSet),
+          total,
+          completed,
+          language,
+        });
+        setBatchProgress({
+          completed,
+          total,
+          failedIds: Array.from(failedSet),
+          interrupted: false,
+        });
+      };
+
+      setBatchAnalyzing(true);
+      persistProgress();
+
+      const queue = [...targets];
+      const worker = async () => {
+        while (queue.length > 0 && !controller.signal.aborted) {
+          const nextSkill = queue.shift();
+          if (!nextSkill) break;
+          const result = await analyzeSingleSkill(nextSkill, undefined, {
+            silentToast: true,
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted || batchAbortRef.current !== controller) {
+            break;
+          }
+          pendingSet.delete(nextSkill.id);
+          if (result) {
+            completed += 1;
+            failedSet.delete(nextSkill.id);
+          } else {
+            failedSet.add(nextSkill.id);
+          }
+          persistProgress();
+        }
+      };
+
+      try {
+        const workerCount = Math.min(BATCH_CONCURRENCY, targets.length);
+        await Promise.all(Array.from({ length: workerCount }, () => worker()));
+      } finally {
+        const isCurrentController = batchAbortRef.current === controller;
+        const wasAborted = controller.signal.aborted;
+        if (isCurrentController) {
+          batchAbortRef.current = null;
+          setBatchAnalyzing(false);
+          if (wasAborted) {
+            setBatchProgress((prev) => (prev ? { ...prev, interrupted: true } : prev));
+          } else {
+            saveBatchCheckpoint(null);
+            const failedList = Array.from(failedSet);
+            if (failedList.length > 0) {
+              setBatchProgress({
+                completed,
+                total,
+                failedIds: failedList,
+                interrupted: false,
+              });
+              toast(
+                t('aiSkills.batch-partial-failed', {
+                  completed,
+                  total,
+                  failed: failedList.length,
+                }),
+                'warning',
+              );
+            } else {
+              setBatchProgress(null);
+              toast(t('aiSkills.batch-analyze-complete', { count: completed }), 'success');
+            }
+          }
+        }
       }
-    } finally {
-      setBatchAnalyzing(false);
+    },
+    [activeAiConfig, analyzeSingleSkill, language, t, toast],
+  );
+
+  const analyzeBatchSkills = useCallback(
+    async (options?: {
+      forceRerun?: boolean;
+      skillIds?: string[];
+      skills?: UnifiedSkillItem[];
+    }) => {
+      if (!activeAiConfig) {
+        toast(t('aiSkills.ai-config-required'), 'error');
+        return;
+      }
+      const candidatePool = Array.isArray(options?.skills) ? options.skills : filteredSkills;
+      let targets: UnifiedSkillItem[];
+      if (Array.isArray(options?.skillIds) && options.skillIds.length > 0) {
+        const idSet = new Set(options.skillIds);
+        targets = unifiedSkills.filter((s) => idSet.has(s.id));
+      } else if (options?.forceRerun) {
+        targets = candidatePool;
+      } else {
+        targets = candidatePool.filter((s) => needsIncrementalAnalysis(s, language));
+      }
+      if (analyzingSkillIds.size > 0) {
+        targets = targets.filter((s) => !analyzingSkillIds.has(s.id));
+      }
+      if (targets.length === 0) {
+        toast(t('aiSkills.all-skills-analyzed'), 'info');
+        return;
+      }
+      await runBatchQueue(targets);
+    },
+    [
+      activeAiConfig,
+      analyzingSkillIds,
+      filteredSkills,
+      language,
+      runBatchQueue,
+      t,
+      toast,
+      unifiedSkills,
+    ],
+  );
+
+  const cancelBatchAnalyze = useCallback(() => {
+    batchAbortRef.current?.abort();
+    batchAbortRef.current = null;
+    saveBatchCheckpoint(null);
+    setBatchAnalyzing(false);
+    setBatchProgress((prev) => (prev ? { ...prev, interrupted: true } : null));
+  }, []);
+
+  const dismissBatchProgress = useCallback(() => {
+    setBatchProgress(null);
+  }, []);
+
+  const retryFailedBatchSkills = useCallback(async () => {
+    if (!batchProgress || batchProgress.failedIds.length === 0) return;
+    await analyzeBatchSkills({ skillIds: batchProgress.failedIds });
+  }, [analyzeBatchSkills, batchProgress]);
+
+  // Auto-resume interrupted batch analysis from localStorage checkpoint
+  useEffect(() => {
+    if (batchResumeAttemptedRef.current || batchAnalyzing || !activeAiConfig || !localScanReady) {
+      return;
     }
-  }, [activeAiConfig, analyzeSingleSkill, filteredSkills, t, toast]);
+    if (unifiedSkills.length === 0) {
+      saveBatchCheckpoint(null);
+      batchResumeAttemptedRef.current = true;
+      return;
+    }
+    const checkpoint = loadBatchCheckpoint();
+    if (!checkpoint) {
+      saveBatchCheckpoint(null);
+      batchResumeAttemptedRef.current = true;
+      return;
+    }
+    const pendingSet = new Set(checkpoint.pendingIds);
+    const remaining = unifiedSkills.filter((s) => pendingSet.has(s.id));
+    batchResumeAttemptedRef.current = true;
+    if (remaining.length === 0) {
+      saveBatchCheckpoint(null);
+      return;
+    }
+    void runBatchQueue(remaining, checkpoint.completed, checkpoint.total, checkpoint.failedIds);
+  }, [activeAiConfig, batchAnalyzing, localScanReady, runBatchQueue, unifiedSkills]);
 
   const installOrSyncSkill = useCallback(
     async (skill: UnifiedSkillItem, targetRootId: string) => {
@@ -579,6 +918,12 @@ export function useAiSkillsWorkbench() {
     probeProgress,
     analyzingSkillIds,
     batchAnalyzing,
+    batchProgress,
+    cancelBatchAnalyze,
+    dismissBatchProgress,
+    retryFailedBatchSkills,
+    activeAiConfig,
+    language,
     syncingSkillId,
     rollingBackSlug,
     starringRepo,

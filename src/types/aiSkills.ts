@@ -19,6 +19,7 @@ export interface LocalDiscoveredSkill {
   description: string;
   rootId: string;
   rootLabel: string;
+  rootDir?: string;
   dirPath: string;
   entryFilePath: string;
   entryFileName: string;
@@ -26,6 +27,10 @@ export interface LocalDiscoveredSkill {
   content?: string;
   isManaged: boolean;
   isReadOnly?: boolean;
+  enabled?: boolean;
+  disabledId?: string;
+  disabledAt?: string;
+  originalDir?: string;
   files: string[];
   meta?: {
     source_repo?: string;
@@ -59,6 +64,8 @@ export interface SkillAiAnalysis {
   tags: string[];
   language: string;
   analyzedAt: string;
+  contentHash?: string;
+  promptVersion?: string;
 }
 
 export interface UnifiedSkillItem {

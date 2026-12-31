@@ -1,0 +1,286 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { SkillPreviewDrawer } from './SkillPreviewDrawer';
+import type { UnifiedSkillItem } from '../types/aiSkills';
+
+const mocks = vi.hoisted(() => ({
+  toast: vi.fn(),
+  confirm: vi.fn().mockResolvedValue(true),
+}));
+
+vi.mock('../hooks/useDialog', () => ({
+  useDialog: () => ({
+    toast: mocks.toast,
+    confirm: mocks.confirm,
+  }),
+}));
+
+vi.mock('../i18n/useT', () => ({
+  useT: () => (key: string) => key,
+}));
+
+vi.mock('./MarkdownRenderer', () => ({
+  default: ({ content }: { content: string }) => (
+    <div data-testid="markdown-preview">{content}</div>
+  ),
+}));
+
+function makeLocalSkill(enabled = true): UnifiedSkillItem {
+  return {
+    id: 'local:demo',
+    name: 'Code Review Helper',
+    slug: 'code-review',
+    description: 'Reviews PRs',
+    status: 'local_only',
+    local: {
+      id: 'local:demo',
+      name: 'Code Review Helper',
+      slug: 'code-review',
+      description: 'Reviews PRs',
+      rootId: 'claude',
+      rootLabel: 'Claude Code (~/.claude/skills)',
+      dirPath: '/Users/tester/.claude/skills/code-review',
+      entryFilePath: '/Users/tester/.claude/skills/code-review/SKILL.md',
+      entryFileName: 'SKILL.md',
+      contentHash: 'abc',
+      content: '# Code Review Helper',
+      isManaged: false,
+      isReadOnly: false,
+      enabled,
+      files: ['code-review/SKILL.md'],
+      updatedAt: '2026-01-01T00:00:00Z',
+    },
+  };
+}
+
+describe('SkillPreviewDrawer (S1)', () => {
+  const originalElectronAPI = window.electronAPI;
+  let readSkillTreeMock: ReturnType<typeof vi.fn>;
+  let readSkillFileMock: ReturnType<typeof vi.fn>;
+  let setSkillEnabledMock: ReturnType<typeof vi.fn>;
+  let deleteSkillMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    mocks.toast.mockClear();
+    mocks.confirm.mockReset().mockResolvedValue(true);
+    readSkillTreeMock = vi.fn().mockResolvedValue({
+      ok: true,
+      nodes: [
+        { name: 'SKILL.md', relativePath: 'SKILL.md', type: 'file', ext: '.md', sizeBytes: 20 },
+        {
+          name: 'scripts',
+          relativePath: 'scripts',
+          type: 'dir',
+          children: [
+            {
+              name: 'check.sh',
+              relativePath: 'scripts/check.sh',
+              type: 'file',
+              ext: '.sh',
+              sizeBytes: 32,
+            },
+          ],
+        },
+      ],
+    });
+    readSkillFileMock = vi.fn().mockResolvedValue({
+      ok: true,
+      relativePath: 'scripts/check.sh',
+      content: '#!/bin/sh\necho ok',
+      sizeBytes: 18,
+    });
+    setSkillEnabledMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, results: [{ ok: true }], succeeded: 1, failed: 0 });
+    deleteSkillMock = vi
+      .fn()
+      .mockResolvedValue({ ok: true, results: [{ ok: true }], snapshotIds: ['snap-1'] });
+
+    window.electronAPI = {
+      skills: {
+        scanLocal: vi.fn(),
+        getTargets: vi.fn(),
+        installOrUpdate: vi.fn(),
+        rollback: vi.fn(),
+        listBackups: vi.fn(),
+        openDir: vi.fn(),
+        readSkillTree: readSkillTreeMock,
+        readSkillFile: readSkillFileMock,
+        setSkillEnabled: setSkillEnabledMock,
+        deleteSkill: deleteSkillMock,
+      },
+    } as unknown as typeof window.electronAPI;
+  });
+
+  afterEach(() => {
+    window.electronAPI = originalElectronAPI;
+  });
+
+  it('renders dual-pane directory tree and loads nested files on demand', async () => {
+    render(
+      <SkillPreviewDrawer
+        skill={makeLocalSkill(true)}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent="# Code Review Helper"
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(readSkillTreeMock).toHaveBeenCalled());
+    expect(await screen.findByText('check.sh')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('check.sh'));
+    await waitFor(() =>
+      expect(readSkillFileMock).toHaveBeenCalledWith(
+        '/Users/tester/.claude/skills/code-review',
+        'scripts/check.sh',
+      ),
+    );
+    expect(await screen.findByText(/echo ok/)).toBeTruthy();
+    // Loading indicator must clear after file content resolves (regression test for cache-dep deadlock)
+    expect(screen.queryByText('aiSkills.loading-preview')).toBeNull();
+
+    // Switching back to SKILL.md and then back to cached check.sh renders immediately without re-fetching
+    fireEvent.click(screen.getByText('SKILL.md'));
+    expect(await screen.findByTestId('markdown-preview')).toBeTruthy();
+    fireEvent.click(screen.getByText('check.sh'));
+    expect(await screen.findByText(/echo ok/)).toBeTruthy();
+    expect(screen.queryByText('aiSkills.loading-preview')).toBeNull();
+    expect(readSkillFileMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('strips leading YAML frontmatter in rendered Markdown preview while preserving raw source', async () => {
+    const contentWithFrontmatter = '---\nname: Demo\ndescription: Test\n---\n# Real Heading\nBody';
+    render(
+      <SkillPreviewDrawer
+        skill={makeLocalSkill(true)}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent={contentWithFrontmatter}
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    const rendered = await screen.findByTestId('markdown-preview');
+    expect(rendered.textContent).toContain('# Real Heading');
+    expect(rendered.textContent).not.toContain('name: Demo');
+
+    // Toggle raw source view -> shows full YAML frontmatter
+    fireEvent.click(screen.getByText('aiSkills.view-source'));
+    expect(await screen.findByText(/name: Demo/)).toBeTruthy();
+  });
+
+  it('toggles enable/disable and deletes with backup confirmation, dispatching local-changed event', async () => {
+    const onSkillMutated = vi.fn();
+    const onClose = vi.fn();
+    const eventListener = vi.fn();
+    window.addEventListener('gsm:skills-local-changed', eventListener);
+
+    try {
+      render(
+        <SkillPreviewDrawer
+          skill={makeLocalSkill(true)}
+          onClose={onClose}
+          isDesktop={true}
+          roots={[]}
+          previewFiles={[]}
+          localEntryContent="# Code Review Helper"
+          loadingPreview={false}
+          backups={[]}
+          isAnalyzing={false}
+          isSyncing={false}
+          isRollingBack={false}
+          isStarring={false}
+          onAnalyze={vi.fn()}
+          onInstallOrSync={vi.fn()}
+          onRollback={vi.fn()}
+          onOpenDir={vi.fn()}
+          onQuickStar={vi.fn()}
+          onSkillMutated={onSkillMutated}
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId('skill-toggle-enabled-btn'));
+      await waitFor(() =>
+        expect(setSkillEnabledMock).toHaveBeenCalledWith(expect.any(Object), false),
+      );
+      expect(onSkillMutated).toHaveBeenCalledTimes(1);
+      expect(eventListener).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByTestId('skill-delete-btn'));
+      await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
+      await waitFor(() => expect(deleteSkillMock).toHaveBeenCalled());
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(eventListener).toHaveBeenCalledTimes(2);
+    } finally {
+      window.removeEventListener('gsm:skills-local-changed', eventListener);
+    }
+  });
+
+  it('previews a root-level local skill file without scanning the shared root directory', async () => {
+    const base = makeLocalSkill(true);
+    const rootLevelSkill: UnifiedSkillItem = {
+      ...base,
+      id: 'local:root-skill',
+      local: {
+        ...base.local!,
+        rootDir: '/Users/tester/.claude/skills',
+        dirPath: '/Users/tester/.claude/skills',
+        entryFilePath: '/Users/tester/.claude/skills/SKILL.md',
+        entryFileName: 'SKILL.md',
+      },
+    };
+
+    render(
+      <SkillPreviewDrawer
+        skill={rootLevelSkill}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent="# Root Level Skill"
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    expect((await screen.findAllByText('SKILL.md')).length).toBeGreaterThan(0);
+    expect(readSkillTreeMock).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('markdown-preview')).toBeTruthy();
+    expect(readSkillFileMock).not.toHaveBeenCalled();
+  });
+});

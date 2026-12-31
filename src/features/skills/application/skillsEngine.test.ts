@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   collectAvailableSkillTags,
+  computeGitBlobSha1,
   computeSkillLineDiff,
   filterUnifiedSkills,
   groupRemoteSkillAssets,
@@ -415,5 +416,153 @@ description: Helps ship releases safely
     const diff = computeSkillLineDiff('line1\nold\nline3', 'line1\nnew\nline3');
     expect(diff.some((l) => l.type === 'remove' && l.text === 'old')).toBe(true);
     expect(diff.some((l) => l.type === 'add' && l.text === 'new')).toBe(true);
+  });
+
+  it('computes exact Git Blob SHA-1 matching git hash-object for ASCII and UTF-8 content', () => {
+    // git printf "hello world\n" | git hash-object --stdin => 3b18e512dba79e4c8300dd08aeb37f8e728b8dad
+    expect(computeGitBlobSha1('hello world\n')).toBe('3b18e512dba79e4c8300dd08aeb37f8e728b8dad');
+    // Multi-byte UTF-8 content produces stable 40-char lowercase hex SHA-1
+    const zhSha = computeGitBlobSha1('# 技能说明\n');
+    expect(zhSha).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it('detects update_available for unmanaged local skills via Git Blob SHA-1 comparison', () => {
+    const v1Content = '# Unmanaged Skill v1\n';
+    const v2Content = '# Unmanaged Skill v2\n';
+    const v1Sha = computeGitBlobSha1(v1Content);
+    const v2Sha = computeGitBlobSha1(v2Content);
+
+    const local: LocalDiscoveredSkill = {
+      id: 'local:unmanaged',
+      name: 'Unmanaged Skill',
+      slug: 'unmanaged-skill',
+      description: '',
+      rootId: 'claude',
+      rootLabel: 'Claude',
+      dirPath: '/tmp/unmanaged-skill',
+      entryFilePath: '/tmp/unmanaged-skill/SKILL.md',
+      entryFileName: 'SKILL.md',
+      contentHash: 'hash-v1',
+      content: v1Content,
+      isManaged: false,
+      files: ['SKILL.md'],
+      meta: null,
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+
+    const makeRemote = (entrySha: string): RemoteDiscoveredSkill => ({
+      id: 'remote:acme/skills:.claude/skills/unmanaged-skill',
+      name: 'Unmanaged Skill',
+      slug: 'unmanaged-skill',
+      description: '',
+      repoFullName: 'acme/skills',
+      repoHtmlUrl: 'https://github.com/acme/skills',
+      defaultBranch: 'main',
+      commitSha: 'commit-1',
+      kind: 'claude_skill',
+      rootPath: '.claude/skills/unmanaged-skill',
+      entryPath: '.claude/skills/unmanaged-skill/SKILL.md',
+      files: [
+        {
+          path: '.claude/skills/unmanaged-skill/SKILL.md',
+          relativePath: 'SKILL.md',
+          sha: entrySha,
+        },
+      ],
+    });
+
+    // Matching blob SHA-1 => synced
+    expect(reconcileSkills([local], [makeRemote(v1Sha)])[0].status).toBe('synced');
+    // Different blob SHA-1 => update_available
+    expect(reconcileSkills([local], [makeRemote(v2Sha)])[0].status).toBe('update_available');
+
+    // Unmanaged local skill with frontmatter source_repo (no remote_sha) also uses SHA-1 comparison
+    const localWithSourceRepo: LocalDiscoveredSkill = {
+      ...local,
+      meta: { source_repo: 'acme/skills' },
+    };
+    expect(reconcileSkills([localWithSourceRepo], [makeRemote(v2Sha)])[0].status).toBe(
+      'update_available',
+    );
+  });
+
+  it('matches TextEncoder byte semantics for lone UTF-16 surrogates in Git Blob SHA-1', () => {
+    const expectedLoneHigh = computeGitBlobSha1('prefix \uFFFD suffix');
+    const expectedLoneLow = computeGitBlobSha1('low \uFFFD end');
+    const expectedEmoji = computeGitBlobSha1('emoji 🚀');
+    expect(computeGitBlobSha1('prefix \uD800 suffix')).toBe(expectedLoneHigh);
+    expect(computeGitBlobSha1('low \uDC00 end')).toBe(expectedLoneLow);
+
+    // Exercise the manual UTF-8 fallback used when TextEncoder is unavailable
+    const originalTextEncoder = globalThis.TextEncoder;
+    try {
+      // @ts-expect-error simulate environments without TextEncoder
+      globalThis.TextEncoder = undefined;
+      expect(computeGitBlobSha1('prefix \uD800 suffix')).toBe(expectedLoneHigh);
+      expect(computeGitBlobSha1('low \uDC00 end')).toBe(expectedLoneLow);
+      expect(computeGitBlobSha1('emoji 🚀')).toBe(expectedEmoji);
+    } finally {
+      globalThis.TextEncoder = originalTextEncoder;
+    }
+  });
+
+  it('keeps duplicate local skills matching the same remote under unique IDs', () => {
+    const remote: RemoteDiscoveredSkill = {
+      id: 'remote:acme/skills:.claude/skills/review',
+      name: 'Review',
+      slug: 'review',
+      description: 'Remote review skill',
+      repoFullName: 'acme/skills',
+      repoHtmlUrl: 'https://github.com/acme/skills',
+      defaultBranch: 'main',
+      commitSha: 'commit-1',
+      kind: 'claude_skill',
+      rootPath: '.claude/skills/review',
+      entryPath: '.claude/skills/review/SKILL.md',
+      files: [],
+    };
+    const baseLocal: LocalDiscoveredSkill = {
+      id: 'local:claude:review',
+      name: 'Review',
+      slug: 'review',
+      description: '',
+      rootId: 'claude',
+      rootLabel: 'Claude',
+      dirPath: '/tmp/claude/review',
+      entryFilePath: '/tmp/claude/review/SKILL.md',
+      entryFileName: 'SKILL.md',
+      contentHash: 'hash-a',
+      content: '# Review',
+      isManaged: false,
+      files: ['SKILL.md'],
+      meta: { source_repo: 'acme/skills', source_path: '.claude/skills/review' },
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const secondLocal: LocalDiscoveredSkill = {
+      ...baseLocal,
+      id: 'local:codex:review',
+      rootId: 'codex',
+      rootLabel: 'Codex',
+      dirPath: '/tmp/codex/review',
+      entryFilePath: '/tmp/codex/review/SKILL.md',
+    };
+
+    const analysis = {
+      skillId: remote.id,
+      description: 'AI summary',
+      tags: ['Review'],
+      language: 'en',
+      analyzedAt: '2026-01-01T00:00:00Z',
+    };
+    const unified = reconcileSkills([baseLocal, secondLocal], [remote], {
+      [remote.id]: analysis,
+    });
+
+    expect(unified).toHaveLength(2);
+    const ids = unified.map((item) => item.id);
+    expect(new Set(ids).size).toBe(2);
+    expect(ids[0]).toBe(remote.id);
+    expect(ids[1]).toContain('::');
+    expect(unified.every((item) => item.aiAnalysis?.description === 'AI summary')).toBe(true);
   });
 });

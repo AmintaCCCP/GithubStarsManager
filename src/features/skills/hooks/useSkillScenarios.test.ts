@@ -1,0 +1,237 @@
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SkillScenario } from '../application/skillScenarios';
+import type { UnifiedSkillItem } from '../../../types/aiSkills';
+
+const mocks = vi.hoisted(() => ({
+  toast: vi.fn(),
+  classifySkillsToScenariosWithAi: vi.fn(),
+  rerankSkillsByIntentWithAi: vi.fn(),
+}));
+
+vi.mock('../../../hooks/useDialog', () => ({
+  useDialog: () => ({ toast: mocks.toast, confirm: vi.fn().mockResolvedValue(true) }),
+}));
+
+vi.mock('../../../i18n/useT', () => ({
+  useT: () => (key: string) => key,
+}));
+
+vi.mock('../../../services/skillsService', () => ({
+  classifySkillsToScenariosWithAi: mocks.classifySkillsToScenariosWithAi,
+  rerankSkillsByIntentWithAi: mocks.rerankSkillsByIntentWithAi,
+}));
+
+import { useSkillScenarios } from './useSkillScenarios';
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function makeLocalSkill(id: string, enabled: boolean): UnifiedSkillItem {
+  return {
+    id,
+    name: `Skill ${id}`,
+    slug: `skill-${id}`,
+    description: '',
+    status: 'local_only',
+    local: {
+      id,
+      name: `Skill ${id}`,
+      slug: `skill-${id}`,
+      description: '',
+      rootId: 'claude',
+      rootLabel: 'Claude',
+      dirPath: `/tmp/${id}`,
+      entryFilePath: `/tmp/${id}/SKILL.md`,
+      entryFileName: 'SKILL.md',
+      contentHash: `hash-${id}`,
+      content: '# Skill',
+      isManaged: false,
+      enabled,
+      files: ['SKILL.md'],
+      updatedAt: '2026-01-01T00:00:00Z',
+    },
+  };
+}
+
+function makeScenario(id: string, skillIds: string[], enabled = true): SkillScenario {
+  return {
+    id,
+    name: id,
+    skillIds,
+    enabled,
+    isCustom: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  };
+}
+
+describe('useSkillScenarios', () => {
+  const originalElectronAPI = window.electronAPI;
+
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.toast.mockClear();
+    mocks.classifySkillsToScenariosWithAi.mockReset();
+    mocks.rerankSkillsByIntentWithAi.mockReset();
+    window.electronAPI = undefined;
+  });
+
+  afterEach(() => {
+    window.electronAPI = originalElectronAPI;
+  });
+
+  it('discards a stale AI classification result after a newer classification starts', async () => {
+    const first = createDeferred<SkillScenario[]>();
+    const second = createDeferred<SkillScenario[]>();
+    let firstSignal: AbortSignal | undefined;
+    mocks.classifySkillsToScenariosWithAi
+      .mockImplementationOnce((params: { signal?: AbortSignal }) => {
+        firstSignal = params.signal;
+        return first.promise;
+      })
+      .mockImplementationOnce(() => second.promise);
+
+    const skills = [makeLocalSkill('s1', true)];
+    const { result } = renderHook(() =>
+      useSkillScenarios({
+        unifiedSkills: skills,
+        isDesktop: false,
+        activeAiConfig: { id: 'ai-1' } as never,
+        language: 'en',
+        onLocalChanged: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
+
+    let firstRun!: Promise<void>;
+    let secondRun!: Promise<void>;
+    act(() => {
+      firstRun = result.current.autoClassifyScenarios();
+    });
+    expect(result.current.classifyingScenarios).toBe(true);
+    act(() => {
+      secondRun = result.current.autoClassifyScenarios();
+    });
+    expect(firstSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      second.resolve([makeScenario('new-scenario', ['s1'])]);
+      await secondRun;
+    });
+    await act(async () => {
+      first.resolve([makeScenario('old-scenario', ['s1'])]);
+      await firstRun;
+    });
+
+    expect(result.current.scenarios.map((s) => s.id)).toEqual(['new-scenario']);
+    expect(result.current.classifyingScenarios).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.scenario-classify-success', 'success');
+  });
+
+  it('clears stale AI rerank results and aborts in-flight requests', async () => {
+    const deferred = createDeferred<string[]>();
+    let capturedSignal: AbortSignal | undefined;
+    mocks.rerankSkillsByIntentWithAi.mockImplementationOnce((params: { signal?: AbortSignal }) => {
+      capturedSignal = params.signal;
+      return deferred.promise;
+    });
+
+    const skills = [makeLocalSkill('s1', true), makeLocalSkill('s2', true)];
+    const { result } = renderHook(() =>
+      useSkillScenarios({
+        unifiedSkills: skills,
+        isDesktop: false,
+        activeAiConfig: { id: 'ai-1' } as never,
+        language: 'en',
+        onLocalChanged: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
+
+    let run!: Promise<void>;
+    act(() => {
+      run = result.current.runAiIntentRerank('review', skills);
+    });
+    expect(result.current.rerankingIntent).toBe(true);
+
+    act(() => {
+      result.current.clearAiRerank();
+    });
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(result.current.rerankingIntent).toBe(false);
+    expect(result.current.aiRerankActive).toBe(false);
+
+    await act(async () => {
+      deferred.resolve(['s1']);
+      await run;
+    });
+    expect(result.current.aiRerankActive).toBe(false);
+    expect(result.current.aiRerankQuery).toBe('');
+  });
+
+  it('derives scenario enabled state from local members on create and update', () => {
+    const skills = [makeLocalSkill('enabled-skill', true), makeLocalSkill('disabled-skill', false)];
+    const { result } = renderHook(() =>
+      useSkillScenarios({
+        unifiedSkills: skills,
+        isDesktop: false,
+        activeAiConfig: null,
+        language: 'en',
+        onLocalChanged: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
+
+    act(() => {
+      result.current.createCustomScenario('Mixed', ['enabled-skill', 'disabled-skill']);
+    });
+    expect(result.current.scenarios[0].enabled).toBe(true);
+
+    act(() => {
+      result.current.createCustomScenario('Only Disabled', ['disabled-skill']);
+    });
+    expect(result.current.scenarios[1].enabled).toBe(false);
+
+    act(() => {
+      result.current.updateScenarioSkills(result.current.scenarios[0].id, ['disabled-skill']);
+    });
+    expect(result.current.scenarios[0].enabled).toBe(false);
+  });
+
+  it('does not flip scenario enabled state when IPC setSkillEnabled fails', async () => {
+    const setSkillEnabled = vi.fn().mockResolvedValue({ ok: false, error: 'disk error' });
+    window.electronAPI = { skills: { setSkillEnabled } } as unknown as typeof window.electronAPI;
+    const onLocalChanged = vi.fn().mockResolvedValue(undefined);
+
+    const skills = [makeLocalSkill('s1', true)];
+    const { result } = renderHook(() =>
+      useSkillScenarios({
+        unifiedSkills: skills,
+        isDesktop: true,
+        activeAiConfig: null,
+        language: 'en',
+        onLocalChanged,
+      }),
+    );
+
+    act(() => {
+      result.current.createCustomScenario('My Scenario', ['s1']);
+    });
+    const scenario = result.current.scenarios[0];
+    expect(scenario.enabled).toBe(true);
+
+    await act(async () => {
+      await result.current.toggleScenarioEnabled(scenario, false);
+    });
+
+    expect(setSkillEnabled).toHaveBeenCalledTimes(1);
+    expect(result.current.scenarios[0].enabled).toBe(true);
+    expect(result.current.togglingScenarioId).toBeNull();
+    expect(mocks.toast).toHaveBeenCalledWith('disk error', 'error');
+  });
+});
