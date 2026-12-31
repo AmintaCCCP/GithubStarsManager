@@ -633,7 +633,7 @@
       "id": 501001,
       "tag_name": "v0.14.2",
       "name": "v0.14.2",
-      "body": "### Bug fixes\n\n- Fix model pull retry loop on flaky networks\n- Reduce memory usage during batch embedding\n\n### New\n\n- Add `ollama ps --json` output",
+      "body": "### Security Fixes\n\n- Harden archive manifest extraction to prevent path traversal (CVE-2026-41205 / GHSA-demo-9541-x8k2)\n\n### Bug fixes\n\n- Fix model pull retry loop on flaky networks\n- Reduce memory usage during batch embedding\n\n### New\n\n- Add `ollama ps --json` output",
       "published_at": "2026-10-28T09:15:00Z",
       "html_url": "https://github.com/ollama/ollama/releases/tag/v0.14.2",
       "assets": [
@@ -685,7 +685,7 @@
       "id": 501003,
       "tag_name": "v7.4.0",
       "name": "v7.4.0",
-      "body": "### Features\n\n- Environment API (experimental)\n- Rolldown-vite becomes the default bundler on new scaffolds",
+      "body": "### BREAKING CHANGE\n\n- Drop Node.js 18 support; minimum runtime is now Node.js 20.19+\n\n### Features\n\n- Environment API (experimental)\n- Rolldown-vite becomes the default bundler on new scaffolds",
       "published_at": "2026-10-26T08:00:00Z",
       "html_url": "https://github.com/vitejs/vite/releases/tag/v7.4.0",
       "assets": [],
@@ -974,6 +974,59 @@
       }
     }
   ],
+  "gistSyncConfig": {
+    "manifestGistId": "demo-sync-manifest-00",
+    "ownerLogin": "demo-reviewer",
+    "requiresInitialPull": false,
+    "encryptionEnabled": true,
+    "lastSyncedAt": "2026-10-31T08:45:00.000Z",
+    "lastManifestUpdatedAt": "2026-10-31T08:45:00.000Z",
+    "modules": {
+      "settings": {
+        "gistId": "demo-sync-settings-01",
+        "hash": "a1b2c3d4e5f60001",
+        "updatedAt": "2026-10-31T08:45:00.000Z",
+        "encoding": "encrypted",
+        "compressed": true,
+        "encrypted": true,
+        "files": ["gsm-sync.settings.enc.json"],
+        "itemCount": 24,
+        "byteLength": 18420
+      },
+      "annotations": {
+        "gistId": "demo-sync-annotations-02",
+        "hash": "b2c3d4e5f6070002",
+        "updatedAt": "2026-10-31T08:45:00.000Z",
+        "encoding": "encrypted",
+        "compressed": true,
+        "encrypted": true,
+        "files": ["gsm-sync.annotations.enc.json"],
+        "itemCount": 42,
+        "byteLength": 26150
+      },
+      "aiAnalysis": {
+        "gistId": "demo-sync-ai-03",
+        "hash": "c3d4e5f607080003",
+        "updatedAt": "2026-10-31T08:45:00.000Z",
+        "encoding": "encrypted",
+        "compressed": true,
+        "encrypted": true,
+        "files": ["gsm-sync.ai-analysis.enc.json"],
+        "itemCount": 36,
+        "byteLength": 41280
+      }
+    }
+  },
+  "periodicDigest": {
+    "enabled": true,
+    "cadence": "weekly",
+    "time": "09:00",
+    "weekday": 1,
+    "includeUnreadOnly": false,
+    "deliverToWebhooks": true,
+    "deliverDesktopNotification": true,
+    "lastGeneratedAt": "2026-10-31T08:00:00.000Z"
+  },
   "currentView": "repositories",
   "selectedCategory": "all",
   "themeMode": "light",

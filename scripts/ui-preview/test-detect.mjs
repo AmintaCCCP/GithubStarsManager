@@ -287,6 +287,11 @@ check(
   ['settings-general'],
 );
 check(
+  'bookmarklet wizard card maps to general scene',
+  classifyPath('src/components/settings/BookmarkletWizardCard.tsx'),
+  ['settings-general'],
+);
+check(
   'appearance panel maps to appearance scene',
   classifyPath('src/components/settings/AppearancePanel.tsx'),
   ['settings-appearance'],
@@ -686,6 +691,21 @@ check(
   'release source settings modal maps only to its dialog variant',
   classifyPath('src/components/ReleaseSourceSettingsModal.tsx'),
   ['releases-source-settings'],
+);
+check(
+  'release periodic digest drawer maps only to its drawer variant',
+  classifyPath('src/components/ReleasePeriodicDigestDrawer.tsx'),
+  ['releases-periodic-digest'],
+);
+check(
+  'release monitor drawer maps only to its drawer variant',
+  classifyPath('src/components/ReleaseMonitorDrawer.tsx'),
+  ['releases-monitor-drawer'],
+);
+check(
+  'fork card spans forks view and branch manage variant',
+  classifyPath('src/components/ForkCard.tsx'),
+  ['forks', 'forks-branch-manage'],
 );
 check(
   'external discovery feeds modal maps only to its dialog variant',

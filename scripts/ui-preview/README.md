@@ -127,31 +127,40 @@ is skipped with a warning while the base screenshot still publishes.
 Covered states (the click target is resolved from the built bundle's zh locale
 where possible, so renamed strings keep working):
 
-| Variant spec                          | State                                                   |
-| ------------------------------------- | ------------------------------------------------------- |
-| `settings-general-token-guide`        | Token-guide dialog (General tab)                        |
-| `login-token-finegrained`             | Token permissions' fine-grained tab (login)             |
-| `settings-plugins-marketplace`        | Plugin marketplace dialog                               |
-| `settings-plugins-sources`            | Plugin sources dialog (chained on the open marketplace) |
-| `settings-plugins-icon-picker`        | Plugin icon picker (first installed plugin)             |
-| `settings-star-sync-push-modal`       | Push-categories modal                                   |
-| `settings-ai-config-form`             | AI provider add/edit form                               |
-| `settings-webdav-config-form`         | WebDAV add/edit form                                    |
-| `settings-vector-search-deploy-guide` | Deploy guide expanded + manual tab                      |
-| `repositories-edit-modal`             | Edit-repository modal (first card)                      |
-| `repositories-release-sheet`          | Release sheet (first card)                              |
-| `repositories-release-sheet-notes`    | Release sheet's notes tab                               |
-| `repositories-chat-sheet`             | Repository chat sheet (first card)                      |
-| `repositories-chat-history-sheet`     | Global chat history sheet                               |
-| `repositories-readme-modal`           | Readme modal (first card body click)                    |
-| `repositories-category-edit-modal`    | Add-category modal (sidebar)                            |
-| `repositories-batch-star-import`      | Batch star import dialog                                |
-| `repositories-add-account-modal`      | Add-account modal (account switcher menu)               |
-| `gists-gist-detail`                   | Gist detail modal (first gist card)                     |
-| `gists-new-gist`                      | New-gist editor                                         |
-| `releases-filter-modal`               | Asset filter modal (new filter)                         |
-| `releases-source-settings`            | Release source settings modal                           |
-| `discovery-external-feeds-modal`      | External discovery feeds modal (manage channels menu)   |
+| Variant spec                          | State                                                    |
+| ------------------------------------- | -------------------------------------------------------- |
+| `settings-general-token-guide`        | Token-guide dialog (General tab)                         |
+| `login-token-finegrained`             | Token permissions' fine-grained tab (login)              |
+| `settings-plugins-marketplace`        | Plugin marketplace dialog                                |
+| `settings-plugins-sources`            | Plugin sources dialog (chained on the open marketplace)  |
+| `settings-plugins-icon-picker`        | Plugin icon picker (first installed plugin)              |
+| `settings-star-sync-push-modal`       | Push-categories modal                                    |
+| `settings-ai-config-form`             | AI provider add/edit form                                |
+| `settings-webdav-config-form`         | WebDAV add/edit form                                     |
+| `settings-vector-search-deploy-guide` | Deploy guide expanded + manual tab                       |
+| `repositories-edit-modal`             | Edit-repository modal (first card)                       |
+| `repositories-release-sheet`          | Release sheet (first card)                               |
+| `repositories-release-sheet-notes`    | Release sheet's notes tab                                |
+| `repositories-release-sheet-health`   | Release sheet's health overview tab                      |
+| `repositories-watch-inbox`            | Header watch inbox sheet                                 |
+| `repositories-ahead-fork-explorer`    | Active/ahead fork explorer modal (first card, >50 forks) |
+| `repositories-filters`                | Advanced filters panel expanded                          |
+| `repositories-graph`                  | Repository relationship graph view                       |
+| `repositories-star-analytics`         | Star analytics & hygiene cleanup modal                   |
+| `repositories-chat-sheet`             | Repository chat sheet (first card)                       |
+| `repositories-chat-history-sheet`     | Global chat history sheet                                |
+| `repositories-readme-modal`           | Readme modal (first card body click)                     |
+| `repositories-category-edit-modal`    | Add-category modal (sidebar)                             |
+| `repositories-batch-star-import`      | Batch star import dialog                                 |
+| `repositories-add-account-modal`      | Add-account modal (account switcher menu)                |
+| `gists-gist-detail`                   | Gist detail modal (first gist card)                      |
+| `gists-new-gist`                      | New-gist editor                                          |
+| `releases-filter-modal`               | Asset filter modal (new filter)                          |
+| `releases-source-settings`            | Release source settings modal                            |
+| `releases-periodic-digest`            | Periodic AI release digest drawer                        |
+| `releases-monitor-drawer`             | Release monitor, webhooks & schedule drawer              |
+| `forks-branch-manage`                 | Fork card branch management dialog                       |
+| `discovery-external-feeds-modal`      | External discovery feeds modal (manage channels menu)    |
 
 Deliberately NOT covered, and why: destructive confirmations (plugin
 uninstall, data deletion, WebDAV/category deletes, unstar, plugin enable —
@@ -166,8 +175,12 @@ log entries).
 
 To change what the previews show, edit `fixtures/demo-state.json` — a plain
 snapshot of the app's persisted state shape (repositories, gists, releases,
-forks, starred gists, subscription status…). It contains no real credentials;
-avatars are inline SVG data URIs so screenshots are fully hermetic.
+forks, starred gists, `gistSyncConfig`, `periodicDigest`, subscription
+status…). `seed.mjs` also populates standalone offline IndexedDB databases
+(`github-stars-local-snippets` and `github-stars-gist-folders`) as well as
+release monitor and periodic digest `localStorage` snapshots when `shoot.mjs`
+seeds a scene. All demo data is purely fictional and offline with zero real
+credentials; avatars are inline SVG data URIs so screenshots are fully hermetic.
 
 Views that fetch on mount are kept offline by an in-page mock: `shoot.mjs`
 answers `api.github.com` calls from the fixture (repo details, search, gists,

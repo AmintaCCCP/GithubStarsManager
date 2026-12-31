@@ -283,6 +283,24 @@ const VARIANT_ACTIONS = {
     readySelector: '[role="dialog"]',
     fullPage: false,
   },
+  'releases-periodic-digest': {
+    steps: [{ clickLocaleKey: 'releases:periodicDigest.toolbar-button' }],
+    readySelector: '[role="dialog"]',
+    settleMs: 600,
+    fullPage: false,
+  },
+  'releases-monitor-drawer': {
+    steps: [{ clickLocaleKey: 'releases:releaseMonitor.drawer-button' }],
+    readySelector: '[role="dialog"]',
+    settleMs: 600,
+    fullPage: false,
+  },
+  'forks-branch-manage': {
+    steps: [{ clickLocaleKey: 'releases:forkCard.manage-branches' }],
+    readySelector: '[role="dialog"]',
+    settleMs: 600,
+    fullPage: false,
+  },
   'discovery-external-feeds-modal': {
     steps: [
       { clickLocaleKey: 'discovery:discoverySidebar.manage-channels' },
@@ -1488,9 +1506,238 @@ async function shootScene(browser, baseState, scene, url, outDir, localeResolver
       seedState.githubToken = '';
       seedState.user = null;
     }
+    const accountScope =
+      typeof baseState.user?.id === 'number' ? String(baseState.user.id) : 'default';
+    const auxDemoData = scene.loginScreen
+      ? null
+      : {
+          localSnippets: [
+            {
+              id: 'local-snippet-docker-compose',
+              description: '本地离线片段：生产环境 Docker Compose 健康检查模板',
+              public: false,
+              html_url: '',
+              created_at: '2026-10-12T08:20:00Z',
+              updated_at: '2026-10-31T08:10:00Z',
+              localUpdatedAt: '2026-10-31T08:10:00Z',
+              storageScope: 'local',
+              comments: 0,
+              files: {
+                'docker-compose.healthcheck.yml': {
+                  filename: 'docker-compose.healthcheck.yml',
+                  type: 'text/yaml',
+                  language: 'YAML',
+                  size: 486,
+                  content:
+                    'services:\n  api:\n    image: ghcr.io/demo/service:latest\n    healthcheck:\n      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]\n      interval: 15s\n      timeout: 3s\n      retries: 3\n',
+                },
+              },
+            },
+            {
+              id: 'local-snippet-git-bisect',
+              description: '本地离线片段：Git Bisect 自动化定位回归脚本',
+              public: false,
+              html_url: '',
+              created_at: '2026-10-05T14:15:00Z',
+              updated_at: '2026-10-29T17:40:00Z',
+              localUpdatedAt: '2026-10-29T17:40:00Z',
+              storageScope: 'local',
+              comments: 0,
+              files: {
+                'bisect-run.sh': {
+                  filename: 'bisect-run.sh',
+                  type: 'text/x-shellscript',
+                  language: 'Shell',
+                  size: 312,
+                  content:
+                    '#!/usr/bin/env bash\nset -euo pipefail\ngit bisect start HEAD v0.9.0\ngit bisect run npm run test:run -- --bail\n',
+                },
+              },
+            },
+          ],
+          gistFolderSnapshot: {
+            folders: [
+              {
+                id: 'folder-eng',
+                name: '工程效率',
+                parentId: null,
+                sortOrder: 0,
+                createdAt: '2026-09-01T08:00:00Z',
+                updatedAt: '2026-10-20T08:00:00Z',
+              },
+              {
+                id: 'folder-frontend',
+                name: '前端与样式',
+                parentId: 'folder-eng',
+                sortOrder: 0,
+                createdAt: '2026-09-02T08:00:00Z',
+                updatedAt: '2026-10-21T08:00:00Z',
+              },
+              {
+                id: 'folder-testing',
+                name: '测试与自动化',
+                parentId: 'folder-eng',
+                sortOrder: 1,
+                createdAt: '2026-09-05T08:00:00Z',
+                updatedAt: '2026-10-22T08:00:00Z',
+              },
+              {
+                id: 'folder-ops',
+                name: '运维与部署',
+                parentId: null,
+                sortOrder: 1,
+                createdAt: '2026-09-10T08:00:00Z',
+                updatedAt: '2026-10-25T08:00:00Z',
+              },
+            ],
+            snippetFolderMap: {
+              gist102: 'folder-frontend',
+              gist103: 'folder-testing',
+              gist104: 'folder-frontend',
+              'local-snippet-docker-compose': 'folder-ops',
+              'local-snippet-git-bisect': 'folder-testing',
+            },
+          },
+          releaseMonitorKey: `gsm:release-monitor:v1:${accountScope}`,
+          releaseMonitorSnapshot: {
+            config: {
+              enabled: true,
+              intervalMinutes: 30,
+              desktopNotificationEnabled: true,
+              aggregateSummary: true,
+              quietHours: {
+                enabled: true,
+                start: '23:00',
+                end: '08:00',
+                webhookPolicy: 'digest_after',
+              },
+              webhooks: [
+                {
+                  id: 'wh-local-lan',
+                  name: '局域网通知网关',
+                  type: 'generic',
+                  url: 'http://192.168.1.50:8787/hooks/releases',
+                  enabled: true,
+                },
+                {
+                  id: 'wh-discord-ops',
+                  name: 'Discord Ops 频道',
+                  type: 'discord',
+                  url: 'https://discord.com/api/webhooks/000000000000000000/demo-placeholder-token',
+                  enabled: true,
+                },
+              ],
+            },
+            repoRules: {},
+            repoHealth: {},
+            failedDeliveries: [
+              {
+                id: 'fail-demo-1',
+                webhookId: 'wh-local-lan',
+                webhookName: '局域网通知网关',
+                webhookType: 'generic',
+                repoFullName: 'ollama/ollama',
+                tagName: 'v0.14.2',
+                error: 'HTTP 502 Bad Gateway',
+                errorCategory: 'server_error',
+                statusCode: 502,
+                failedAt: '2026-10-31T08:12:00.000Z',
+                payload: {
+                  event: 'release.published',
+                  repository: 'ollama/ollama',
+                  tag: 'v0.14.2',
+                },
+              },
+            ],
+          },
+          periodicDigestConfigKey: `gsm:release-periodic-digest-config:v1:${accountScope}`,
+          periodicDigestConfig: baseState.periodicDigest ?? {
+            enabled: true,
+            cadence: 'weekly',
+            time: '09:00',
+            weekday: 1,
+            includeUnreadOnly: false,
+            deliverToWebhooks: true,
+            deliverDesktopNotification: true,
+            lastGeneratedAt: '2026-10-31T08:00:00.000Z',
+          },
+          periodicDigestLatestKey: `gsm:release-periodic-digest-latest:v1:${accountScope}`,
+          periodicDigestLatest: {
+            id: 'digest-demo-weekly-1',
+            cadence: 'weekly',
+            generatedAt: '2026-10-31T08:00:00.000Z',
+            periodStart: '2026-10-24T08:00:00.000Z',
+            periodEnd: '2026-10-31T08:00:00.000Z',
+            source: 'ai',
+            markdown:
+              '## 本周 Release 周期简报（2026-10-24 ~ 2026-10-31）\n\n### 安全修复（高优先级）\n- **ollama/ollama `v0.14.2`**：修复归档清单导入时的路径穿越风险（`CVE-2026-41205` / `GHSA-demo-9541-x8k2`），建议尽快升级本地推理节点。\n\n### 破坏性变更\n- **vitejs/vite `v7.4.0`**：**BREAKING CHANGE** 停止支持 Node.js 18，最低运行环境提升至 Node.js 20.19+；新脚手架默认启用 Rolldown-vite。\n\n### 常规特性更新\n- **microsoft/playwright `v1.58.0`**：优化 Trace Viewer 性能并新增 `expect.toHaveAccessibleDescription` 断言。',
+            stats: {
+              totalReleases: 3,
+              repoCount: 3,
+              securityFixCount: 1,
+              breakingChangeCount: 1,
+            },
+            entries: [
+              {
+                releaseId: 501001,
+                repoFullName: 'ollama/ollama',
+                tagName: 'v0.14.2',
+                releaseName: 'v0.14.2',
+                publishedAt: '2026-10-28T09:15:00Z',
+                htmlUrl: 'https://github.com/ollama/ollama/releases/tag/v0.14.2',
+                hasSecurityFix: true,
+                hasBreakingChange: false,
+                cveIds: ['CVE-2026-41205'],
+                ghsaIds: ['GHSA-demo-9541-x8k2'],
+                securityIdentifiers: ['CVE-2026-41205', 'GHSA-demo-9541-x8k2'],
+                securityHighlights: [
+                  'Harden archive manifest extraction to prevent path traversal (CVE-2026-41205 / GHSA-demo-9541-x8k2)',
+                ],
+                breakingHighlights: [],
+                bodyExcerpt: 'Security Fixes: CVE-2026-41205 / GHSA-demo-9541-x8k2',
+              },
+              {
+                releaseId: 501003,
+                repoFullName: 'vitejs/vite',
+                tagName: 'v7.4.0',
+                releaseName: 'v7.4.0',
+                publishedAt: '2026-10-26T08:00:00Z',
+                htmlUrl: 'https://github.com/vitejs/vite/releases/tag/v7.4.0',
+                hasSecurityFix: false,
+                hasBreakingChange: true,
+                cveIds: [],
+                ghsaIds: [],
+                securityIdentifiers: [],
+                securityHighlights: [],
+                breakingHighlights: [
+                  'Drop Node.js 18 support; minimum runtime is now Node.js 20.19+',
+                ],
+                bodyExcerpt: 'BREAKING CHANGE: Drop Node.js 18 support',
+              },
+              {
+                releaseId: 501004,
+                repoFullName: 'microsoft/playwright',
+                tagName: 'v1.58.0',
+                releaseName: 'v1.58.0',
+                publishedAt: '2026-10-30T16:20:00Z',
+                htmlUrl: 'https://github.com/microsoft/playwright/releases/tag/v1.58.0',
+                hasSecurityFix: false,
+                hasBreakingChange: false,
+                cveIds: [],
+                ghsaIds: [],
+                securityIdentifiers: [],
+                securityHighlights: [],
+                breakingHighlights: [],
+                bodyExcerpt: 'Trace viewer performance improvements',
+              },
+            ],
+            webhookDeliveredAt: '2026-10-31T08:00:12.000Z',
+          },
+        };
     const seeded = await page.evaluate(seedPersistedState, {
       state: seedState,
       version: PERSIST_VERSION,
+      aux: auxDemoData,
     });
     if (!seeded.indexedDB) {
       console.warn(`  (${scene.name}) IndexedDB unavailable; seeded via localStorage fallback`);
