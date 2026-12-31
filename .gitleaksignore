@@ -1,0 +1,3 @@
+# False positive in commit d95001bd: public GitHub repo slug fixture in unit test
+# (refactored in a subsequent commit; fingerprint kept so commit-range and full-history scans pass).
+d95001bd46277d8ac35a2f47e423dbc126980afc:src/components/RepoReleaseRuleModal.test.tsx:generic-api-key:188

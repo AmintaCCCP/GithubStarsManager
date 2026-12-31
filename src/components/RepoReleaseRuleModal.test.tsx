@@ -173,19 +173,21 @@ describe('RepoReleaseRuleModal unsaved-changes guard', () => {
       },
     });
 
+    const targetRepo = 'sindresorhus/caprine';
+
     try {
       render(
         <DialogProvider>
           <RepoReleaseRuleModal
             isOpen
-            repoFullName="sindresorhus/caprine"
+            repoFullName={targetRepo}
             currentRule={DEFAULT_REPO_RELEASE_RULE}
             globalIncludePreRelease={false}
             sampleReleases={[]}
             suggestedApps={[
               {
-                repoFullName: 'sindresorhus/caprine',
-                repoKey: 'sindresorhus/caprine',
+                repoFullName: targetRepo,
+                repoKey: targetRepo,
                 app: {
                   type: 'macos_app',
                   display_name: 'Caprine',
