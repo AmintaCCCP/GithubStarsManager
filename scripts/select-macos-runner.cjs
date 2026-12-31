@@ -52,9 +52,11 @@ const POOL_TIERS = Object.freeze({
 });
 
 // Baseline score offset per stability tier. Combined with MAX_SUCCESS_BONUS
-// (15), a lower tier's successBonus can never overtake a healthy higher tier,
-// while capacity cancellations (60) or active queueing (40-80) across all
-// pools in a higher tier still trigger automatic downgrade to the next tier.
+// (15), a lower tier's successBonus can never overtake a healthy higher tier.
+// Ranking also keeps a healthy higher-tier pool ahead of lower tiers even when
+// archCongestionPenalty softens its score, while capacity cancellations (60)
+// or active queueing (40-80) across all pools in a higher tier still trigger
+// automatic downgrade to the next tier.
 const TIER_BASE_PENALTIES = Object.freeze({
   1: 0,
   2: 20,
@@ -356,21 +358,33 @@ function rankMacosPools(jobs, options = {}) {
     }
     stats.archCongestionPenalty = Math.min(MAX_ARCH_CONGESTION_PENALTY, rawArchPenalty);
 
-    const score = Number(
+    const scoreWithoutArchCongestion = Number(
       (
         stats.successBonus -
         stats.tierPenalty -
         stats.queuedPenalty -
         stats.capacityPenalty -
-        stats.archCongestionPenalty -
         stats.latencyPenalty
       ).toFixed(2),
     );
+    const score = Number((scoreWithoutArchCongestion - stats.archCongestionPenalty).toFixed(2));
+
+    // A pool is healthy for tier selection when its own score (excluding the
+    // soft sibling arch-congestion penalty) is at least what the next tier can
+    // achieve with a full success bonus. This keeps a lower tier from
+    // overtaking a healthy higher tier via successBonus/archCongestionPenalty
+    // while still allowing downgrade when every pool in the higher tier is
+    // genuinely degraded.
+    const nextTierPenalty = TIER_BASE_PENALTIES[stats.tier + 1];
+    const isHealthy =
+      nextTierPenalty === undefined ||
+      scoreWithoutArchCongestion >= MAX_SUCCESS_BONUS - nextTierPenalty;
 
     return {
       pool,
       arch: stats.arch,
       tier: stats.tier,
+      isHealthy,
       score,
       defaultIndex,
       metrics: {
@@ -388,6 +402,8 @@ function rankMacosPools(jobs, options = {}) {
   });
 
   ranked.sort((a, b) => {
+    if (a.isHealthy !== b.isHealthy) return a.isHealthy ? -1 : 1;
+    if (a.isHealthy && a.tier !== b.tier) return a.tier - b.tier;
     if (b.score !== a.score) return b.score - a.score;
     return a.defaultIndex - b.defaultIndex;
   });

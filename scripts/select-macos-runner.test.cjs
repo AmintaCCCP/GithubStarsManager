@@ -213,6 +213,37 @@ test('rankMacosPools keeps Intel GA primary when macos-15-intel waits 5m and xco
   );
 });
 
+test('rankMacosPools keeps healthy Intel GA sibling above Tier 2 after sibling capacity cancellation', () => {
+  const jobs = [
+    {
+      labels: ['macos-15-intel'],
+      status: 'completed',
+      conclusion: 'cancelled',
+      created_at: iso(-30 * MIN),
+      started_at: null,
+      completed_at: iso(-5 * MIN),
+      steps: [],
+    },
+    {
+      labels: ['macos-15'],
+      status: 'completed',
+      conclusion: 'success',
+      created_at: iso(-25 * MIN),
+      started_at: iso(-25 * MIN + 10 * 1000),
+      completed_at: iso(-24 * MIN),
+      steps: [{ name: 'Build', conclusion: 'success' }],
+    },
+  ];
+
+  const ranked = rankMacosPools(jobs, { nowMs: NOW });
+  assert.equal(ranked[0].pool, 'macos-26-intel');
+  assert.equal(ranked[0].tier, 1);
+  assert.ok(
+    ranked[0].metrics.archCongestionPenalty > 0,
+    'healthy sibling still records the soft arch congestion penalty',
+  );
+});
+
 test('rankMacosPools downgrades to healthy arm64 GA pool when all Intel GA pools suffer zero-step capacity cancellations', () => {
   assert.deepEqual(POOL_TIERS, {
     'macos-15-intel': 1,

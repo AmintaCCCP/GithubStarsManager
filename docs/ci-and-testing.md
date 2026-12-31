@@ -200,11 +200,11 @@ flowchart LR
 
 `score = successBonus - tierPenalty - queuedPenalty - capacityPenalty - latencyPenalty - archCongestionPenalty`
 
-- **稳定性分层基线扣分（`tierPenalty`）**：第一层 `0`、第二层 `20`、第三层 `40`。与上限为 `15` 的 `successBonus` 配合，确保低层池的单次或多次快速成功永远无法反超健康的高层池。
+- **稳定性分层基线扣分（`tierPenalty`）**：第一层 `0`、第二层 `20`、第三层 `40`。与上限为 `15` 的 `successBonus` 配合，并按“健康池优先、健康池内层级优先、同层按综合分排序”的规则排序，确保低层池的成功加分或同架构拥堵软惩罚永远无法反超健康的高层池。
 - **排队惩罚（`queuedPenalty`）**：仍在 `queued` 状态的作业施加 `40` 起步、每排队 2 分钟加 `10`、上限 `80` 的惩罚。
 - **容量与断连失败惩罚（`capacityPenalty`）**：未完成任何步骤即被 `cancelled` 或 `failure` 且等待 ≥3 分钟（或未启动）的作业，以及因运行器通信中断/失联导致异常失败的作业，均视为运行器池基础设施故障并施加降权惩罚（`60 * weight`，若该池此后已有更近期的健康成功构建，旧惩罚减半以便恢复回流），促使后续构建优先避开故障池；已完成部分步骤后被取消的作业视为 PR 并发覆盖，不予惩罚。
 - **高排队延迟惩罚（`latencyPenalty`）**：启动前排队阈值提升至 **≥360 秒（6 分钟）**，避免 3–5 分钟常规排队导致健康 Intel GA 池被降权；超过阈值后按分钟阶梯扣分且总上限为 `15`。
-- **同架构拥堵惩罚（`archCongestionPenalty`）**：根据同一 CPU 架构（arm64 或 x64）下其他候选池的排队与容量惩罚按系数 `0.25` 传导扣分（上限 `25`），促使选池在同架构整体拥堵时跨架构分散。
+- **同架构拥堵惩罚（`archCongestionPenalty`）**：根据同一 CPU 架构（arm64 或 x64）下其他候选池的排队与容量惩罚按系数 `0.25` 传导扣分（上限 `25`），促使选池在同架构整体拥堵时同层分散；该软惩罚不会让低层池反超健康的高层池。
 - **健康成功加分（`successBonus`）**：排队 <360 秒且 `success` 的作业加 `10 * weight`（上限 `15`），仅用于同层优选与故障恢复，无法跨层反超。
 
 脚本保持零外部依赖与向后兼容输出（`primary`、`fallback`、`ranked`）；若 GitHub API 失败、限流或超时，脚本按默认池序安全降级（`primary=macos-15-intel`）并始终以退出码 `0` 结束，工作流脚本不可用或异常退出时由 `write_defaults` 兜底输出 `primary=macos-15-intel`。
