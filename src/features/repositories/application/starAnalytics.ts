@@ -5,6 +5,7 @@ import {
   type Repository,
 } from '../../../types';
 import { getAICategory, getDefaultCategory } from '../../../utils/categoryUtils';
+import { resolveRepositoryUrl } from '../../../utils/repositoryCardActions';
 
 export interface DistributionBucket {
   key: string;
@@ -64,6 +65,17 @@ export function isTombstonedRepository(repo: Pick<Repository, 'star_status'>): b
 
 export function isActiveStarredRepository(repo: Pick<Repository, 'star_status'>): boolean {
   return !isTombstonedRepository(repo);
+}
+
+/**
+ * 解析仓库的 GitHub 页面地址：优先使用有效的 html_url（http/https），
+ * 缺失或无效时回退到由 full_name 构造的标准 https://github.com/{full_name}。
+ * 复用 repositoryCardActions 中的安全解析逻辑（拒绝 `.`/`..` 路径段并编码各路径段）。
+ */
+export function resolveRepositoryGitHubUrl(
+  repo: Pick<Repository, 'html_url' | 'full_name'>,
+): string | null {
+  return resolveRepositoryUrl(repo) || null;
 }
 
 /**

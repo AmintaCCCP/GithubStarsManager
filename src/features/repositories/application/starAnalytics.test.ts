@@ -7,6 +7,7 @@ import {
   hasLocalRepositoryAssets,
   isActiveStarredRepository,
   isTombstonedRepository,
+  resolveRepositoryGitHubUrl,
 } from './starAnalytics';
 
 function makeRepo(overrides: Partial<Repository> = {}): Repository {
@@ -122,5 +123,70 @@ describe('starAnalytics', () => {
     expect(md).toContain('org/vanished');
     expect(md).toContain('Important migration notes');
     expect(md).toContain('Great tool');
+  });
+
+  it('resolves repository GitHub URL from html_url or falls back to full_name', () => {
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: 'https://github.com/owner/demo',
+        full_name: 'owner/demo',
+      }),
+    ).toBe('https://github.com/owner/demo');
+
+    // Allows custom / GitHub Enterprise / local HTTP(S) hosts without SSRF restrictions
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: 'http://localhost:3000/org/internal-tool',
+        full_name: 'org/internal-tool',
+      }),
+    ).toBe('http://localhost:3000/org/internal-tool');
+
+    // Falls back to https://github.com/{full_name} when html_url is missing, empty, whitespace, or invalid
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: '',
+        full_name: 'owner/fallback-repo',
+      }),
+    ).toBe('https://github.com/owner/fallback-repo');
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: '   ',
+        full_name: '/owner/trimmed-repo/',
+      }),
+    ).toBe('https://github.com/owner/trimmed-repo');
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: 'not-a-valid-url',
+        full_name: 'owner/malformed-url',
+      }),
+    ).toBe('https://github.com/owner/malformed-url');
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: 'javascript:alert(1)',
+        full_name: 'owner/unsafe-scheme',
+      }),
+    ).toBe('https://github.com/owner/unsafe-scheme');
+
+    // Encodes path segments in the fallback URL
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: '',
+        full_name: 'owner/repo name',
+      }),
+    ).toBe('https://github.com/owner/repo%20name');
+
+    // Returns null when both html_url and full_name are unusable
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: '',
+        full_name: 'invalid-name-without-slash',
+      }),
+    ).toBeNull();
+    expect(
+      resolveRepositoryGitHubUrl({
+        html_url: '',
+        full_name: 'owner/..',
+      }),
+    ).toBeNull();
   });
 });

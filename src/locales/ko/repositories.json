@@ -664,7 +664,10 @@
     "command-view-archive": "아카이브 보기",
     "section-adoption-status": "채택 상태 분포",
     "explore-active-forks": "활성 Fork 탐색",
-    "find-similar-repos": "유사 저장소 찾기"
+    "find-similar-repos": "유사 저장소 찾기",
+    "view-on-github": "GitHub에서 보기",
+    "view-on-github-repo": "GitHub에서 {{repo}} 보기",
+    "no-description": "설명 없음"
   },
   "starGraph": {
     "loading": "스타 관계 그래프를 불러오는 중…",

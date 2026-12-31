@@ -664,7 +664,10 @@
     "command-view-archive": "アーカイブを表示",
     "section-adoption-status": "採用ステータス分布",
     "explore-active-forks": "アクティブなForkを探索",
-    "find-similar-repos": "類似リポジトリを検索"
+    "find-similar-repos": "類似リポジトリを検索",
+    "view-on-github": "GitHub で表示",
+    "view-on-github-repo": "GitHub で {{repo}} を表示",
+    "no-description": "説明なし"
   },
   "starGraph": {
     "loading": "スター関係グラフを読み込み中…",

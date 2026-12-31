@@ -29,6 +29,7 @@ import { Checkbox } from './ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import {
   computeStarAnalytics,
+  resolveRepositoryGitHubUrl,
   type StarHygieneCandidate,
 } from '../features/repositories/application/starAnalytics';
 import {
@@ -283,9 +284,12 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
             {candidates.map((candidate) => {
               const checked = selectedIds.has(candidate.repo.id);
               const disabled = !checked && isAtBatchLimit;
+              const description = (candidate.repo.description ?? '').trim();
+              const githubUrl = resolveRepositoryGitHubUrl(candidate.repo);
               return (
-                <label
+                <div
                   key={candidate.repo.id}
+                  data-testid={`cleanup-modal-candidate-row-${candidate.repo.id}`}
                   title={
                     disabled
                       ? t('starAnalytics.batch-limit-item-disabled', {
@@ -293,57 +297,99 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
                         })
                       : undefined
                   }
-                  className={`flex items-start gap-2.5 rounded-lg border border-subtle bg-raised p-2.5 transition-colors ${
-                    disabled
-                      ? 'cursor-not-allowed opacity-60'
-                      : 'cursor-pointer hover:bg-fill-hover'
+                  className={`flex items-start justify-between gap-2 rounded-lg border border-subtle bg-raised p-2.5 transition-colors ${
+                    disabled ? 'opacity-60' : 'hover:bg-fill-hover'
                   }`}
                 >
-                  <Checkbox
-                    checked={checked}
-                    disabled={disabled}
-                    onCheckedChange={() => toggleItem(candidate.repo.id)}
-                    aria-label={candidate.repo.full_name}
-                    className="mt-0.5"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-mono text-label-sm font-medium text-foreground">
-                        {candidate.repo.full_name}
-                      </span>
-                      {(candidate.reason === 'archived' || candidate.reason === 'both') && (
-                        <Badge
-                          variant="outline"
-                          className="border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber"
+                  <label
+                    className={`flex min-w-0 flex-1 items-start gap-2.5 ${
+                      disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                    }`}
+                  >
+                    <Checkbox
+                      checked={checked}
+                      disabled={disabled}
+                      onCheckedChange={() => toggleItem(candidate.repo.id)}
+                      aria-label={candidate.repo.full_name}
+                      className="mt-0.5 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span
+                          className="min-w-0 truncate font-mono text-label-sm font-medium text-foreground"
+                          title={candidate.repo.full_name}
                         >
-                          <Archive className="mr-1 size-3" aria-hidden="true" />
-                          {t('starAnalytics.badge-archived')}
-                        </Badge>
-                      )}
-                      {(candidate.reason === 'stale' || candidate.reason === 'both') && (
-                        <Badge variant="outline" className="text-caption">
-                          <Clock className="mr-1 size-3" aria-hidden="true" />
-                          {t('starAnalytics.badge-stale-months', {
-                            months: candidate.monthsSincePush,
-                          })}
-                        </Badge>
-                      )}
-                      {candidate.hasLocalAssets && (
-                        <Badge
-                          variant="secondary"
-                          className="bg-accent-tint text-caption text-accent-text"
+                          {candidate.repo.full_name}
+                        </span>
+                        {(candidate.reason === 'archived' || candidate.reason === 'both') && (
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 whitespace-nowrap border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber"
+                          >
+                            <Archive className="mr-1 size-3" aria-hidden="true" />
+                            {t('starAnalytics.badge-archived')}
+                          </Badge>
+                        )}
+                        {(candidate.reason === 'stale' || candidate.reason === 'both') && (
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 whitespace-nowrap text-caption"
+                          >
+                            <Clock className="mr-1 size-3" aria-hidden="true" />
+                            {t('starAnalytics.badge-stale-months', {
+                              months: candidate.monthsSincePush,
+                            })}
+                          </Badge>
+                        )}
+                        {candidate.hasLocalAssets && (
+                          <Badge
+                            variant="secondary"
+                            className="shrink-0 whitespace-nowrap bg-accent-tint text-caption text-accent-text"
+                          >
+                            {t('starAnalytics.badge-has-local-notes')}
+                          </Badge>
+                        )}
+                      </div>
+                      {description ? (
+                        <p
+                          className="mt-1 line-clamp-2 break-words text-caption leading-relaxed text-secondary"
+                          title={description}
+                          data-testid={`cleanup-modal-candidate-description-${candidate.repo.id}`}
                         >
-                          {t('starAnalytics.badge-has-local-notes')}
-                        </Badge>
+                          {description}
+                        </p>
+                      ) : (
+                        <p
+                          className="mt-1 text-caption italic text-tertiary"
+                          data-testid={`cleanup-modal-candidate-no-description-${candidate.repo.id}`}
+                        >
+                          {t('starAnalytics.no-description')}
+                        </p>
+                      )}
+                      {candidate.repo.custom_notes && (
+                        <p className="mt-1 line-clamp-1 text-caption text-tertiary">
+                          {candidate.repo.custom_notes}
+                        </p>
                       )}
                     </div>
-                    {candidate.repo.custom_notes && (
-                      <p className="mt-1 line-clamp-1 text-caption text-secondary">
-                        {candidate.repo.custom_notes}
-                      </p>
-                    )}
-                  </div>
-                </label>
+                  </label>
+                  {githubUrl && (
+                    <a
+                      href={githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      title={t('starAnalytics.view-on-github')}
+                      aria-label={t('starAnalytics.view-on-github-repo', {
+                        repo: candidate.repo.full_name,
+                      })}
+                      data-testid={`cleanup-modal-open-github-${candidate.repo.id}`}
+                      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-accent-tint/70 hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                    >
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -1053,47 +1099,70 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    {analytics.hygieneCandidates.slice(0, visibleHygieneCount).map((candidate) => (
-                      <div
-                        key={candidate.repo.id}
-                        data-testid={`hygiene-candidate-row-${candidate.repo.id}`}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-subtle bg-raised px-3 py-2 transition-colors hover:bg-fill-hover"
-                      >
-                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                          <Checkbox
-                            checked={selectedHygieneIds.has(candidate.repo.id)}
-                            onCheckedChange={() => toggleHygieneSelection(candidate.repo.id)}
-                            aria-label={candidate.repo.full_name}
-                            className="shrink-0"
-                          />
-                          <span
-                            className="min-w-0 flex-1 truncate font-mono text-label-sm text-foreground"
-                            title={candidate.repo.full_name}
-                          >
-                            {candidate.repo.full_name}
-                          </span>
-                        </label>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {(candidate.reason === 'archived' || candidate.reason === 'both') && (
-                            <Badge
-                              variant="outline"
-                              className="shrink-0 whitespace-nowrap border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber"
-                            >
-                              {t('starAnalytics.badge-archived')}
-                            </Badge>
-                          )}
-                          {(candidate.reason === 'stale' || candidate.reason === 'both') && (
-                            <Badge
-                              variant="outline"
-                              className="shrink-0 whitespace-nowrap text-caption"
-                            >
-                              {t('starAnalytics.badge-stale-months', {
-                                months: candidate.monthsSincePush,
-                              })}
-                            </Badge>
-                          )}
-                          {(onExploreForks || onFindSimilar) && (
-                            <div className="flex shrink-0 items-center gap-0.5 border-l border-subtle pl-1.5">
+                    {analytics.hygieneCandidates.slice(0, visibleHygieneCount).map((candidate) => {
+                      const description = (candidate.repo.description ?? '').trim();
+                      const githubUrl = resolveRepositoryGitHubUrl(candidate.repo);
+                      return (
+                        <div
+                          key={candidate.repo.id}
+                          data-testid={`hygiene-candidate-row-${candidate.repo.id}`}
+                          className="flex items-start justify-between gap-3 rounded-lg border border-subtle bg-raised px-3 py-2.5 transition-colors hover:bg-fill-hover"
+                        >
+                          <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                            <Checkbox
+                              checked={selectedHygieneIds.has(candidate.repo.id)}
+                              onCheckedChange={() => toggleHygieneSelection(candidate.repo.id)}
+                              aria-label={candidate.repo.full_name}
+                              className="mt-0.5 shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                  className="min-w-0 truncate font-mono text-label-sm font-medium text-foreground"
+                                  title={candidate.repo.full_name}
+                                >
+                                  {candidate.repo.full_name}
+                                </span>
+                                {(candidate.reason === 'archived' ||
+                                  candidate.reason === 'both') && (
+                                  <Badge
+                                    variant="outline"
+                                    className="shrink-0 whitespace-nowrap border-status-amber/40 bg-warning-tint/60 text-caption text-status-amber"
+                                  >
+                                    {t('starAnalytics.badge-archived')}
+                                  </Badge>
+                                )}
+                                {(candidate.reason === 'stale' || candidate.reason === 'both') && (
+                                  <Badge
+                                    variant="outline"
+                                    className="shrink-0 whitespace-nowrap text-caption"
+                                  >
+                                    {t('starAnalytics.badge-stale-months', {
+                                      months: candidate.monthsSincePush,
+                                    })}
+                                  </Badge>
+                                )}
+                              </div>
+                              {description ? (
+                                <p
+                                  className="mt-1 line-clamp-2 break-words text-caption leading-relaxed text-secondary"
+                                  title={description}
+                                  data-testid={`hygiene-candidate-description-${candidate.repo.id}`}
+                                >
+                                  {description}
+                                </p>
+                              ) : (
+                                <p
+                                  className="mt-1 text-caption italic text-tertiary"
+                                  data-testid={`hygiene-candidate-no-description-${candidate.repo.id}`}
+                                >
+                                  {t('starAnalytics.no-description')}
+                                </p>
+                              )}
+                            </div>
+                          </label>
+                          {(onExploreForks || onFindSimilar || githubUrl) && (
+                            <div className="flex shrink-0 items-center gap-0.5 self-start">
                               {onExploreForks && (
                                 <Tooltip>
                                   <TooltipTrigger asChild>
@@ -1140,11 +1209,27 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                                   </TooltipContent>
                                 </Tooltip>
                               )}
+                              {githubUrl && (
+                                <a
+                                  href={githubUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  title={t('starAnalytics.view-on-github')}
+                                  aria-label={t('starAnalytics.view-on-github-repo', {
+                                    repo: candidate.repo.full_name,
+                                  })}
+                                  data-testid={`hygiene-open-github-${candidate.repo.id}`}
+                                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-tertiary transition-colors hover:bg-accent-tint/70 hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                                >
+                                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                                </a>
+                              )}
                             </div>
                           )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
 
                     <div className="flex items-center justify-between pt-2 text-caption text-secondary tabular-nums">
                       <span data-testid="hygiene-shown-count">

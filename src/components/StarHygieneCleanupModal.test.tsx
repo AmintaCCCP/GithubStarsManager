@@ -380,4 +380,168 @@ describe('StarHygieneCleanupModal', () => {
     expect(onFindSimilar).toHaveBeenCalledWith(longRepo);
     expect(checkbox).not.toBeChecked();
   });
+
+  it('renders repo descriptions with graceful empty-state fallback and View on GitHub link without toggling checkbox', () => {
+    const longDescription =
+      'A comprehensive toolkit for managing legacy starred repositories with automated dependency inspection, archive detection, and batch governance workflows across large collections.';
+
+    const repoWithDesc = makeRepo({
+      id: 101,
+      full_name: 'acme/with-description',
+      description: longDescription,
+      html_url: 'https://github.com/acme/with-description',
+      archived: true,
+      pushed_at: '2021-01-01T00:00:00Z',
+    });
+    const repoWithoutDesc = makeRepo({
+      id: 102,
+      full_name: 'acme/no-description',
+      description: null,
+      html_url: '',
+      archived: false,
+      pushed_at: '2021-06-01T00:00:00Z',
+    });
+    const repoBlankDesc = makeRepo({
+      id: 103,
+      full_name: 'acme/blank-description',
+      description: '   ',
+      html_url: 'not-a-url',
+      archived: false,
+      pushed_at: '2021-05-01T00:00:00Z',
+    });
+    const repoUnresolvableUrl = makeRepo({
+      id: 104,
+      full_name: 'invalid-single-segment',
+      description: 'Has description but no valid URL',
+      html_url: '',
+      archived: false,
+      pushed_at: '2021-04-01T00:00:00Z',
+    });
+
+    render(
+      <TooltipProvider>
+        <StarAnalyticsOverviewSheet
+          isOpen
+          initialTab="hygiene"
+          onOpenChange={vi.fn()}
+          repositories={[repoWithDesc, repoWithoutDesc, repoBlankDesc, repoUnresolvableUrl]}
+          allCategories={categories}
+          onFilterByLanguage={vi.fn()}
+          onFilterByLicense={vi.fn()}
+          onFilterByCategory={vi.fn()}
+          onFilterUnanalyzed={vi.fn()}
+          onOpenCleanupModal={vi.fn()}
+          onExportTombstones={vi.fn()}
+          onDeleteTombstone={vi.fn()}
+          onExploreForks={vi.fn()}
+          onFindSimilar={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    // Repo with long description: clamped to 2 lines with full title tooltip
+    const descEl = screen.getByTestId('hygiene-candidate-description-101');
+    expect(descEl).toHaveTextContent(longDescription);
+    expect(descEl).toHaveAttribute('title', longDescription);
+    expect(descEl).toHaveClass('line-clamp-2');
+
+    // Repo with null / whitespace description: graceful muted empty-state
+    const noDescNull = screen.getByTestId('hygiene-candidate-no-description-102');
+    expect(noDescNull).toHaveTextContent(/暂无描述|No description/i);
+    const noDescBlank = screen.getByTestId('hygiene-candidate-no-description-103');
+    expect(noDescBlank).toHaveTextContent(/暂无描述|No description/i);
+
+    // View on GitHub link: uses html_url when valid
+    const link101 = screen.getByTestId('hygiene-open-github-101');
+    expect(link101).toHaveAttribute('href', 'https://github.com/acme/with-description');
+    expect(link101).toHaveAttribute('target', '_blank');
+    expect(link101).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link101).toHaveAttribute('title');
+    expect(link101).toHaveAttribute('aria-label', expect.stringMatching(/acme\/with-description/));
+
+    // View on GitHub link: falls back to https://github.com/{full_name} when html_url is empty or malformed
+    expect(screen.getByTestId('hygiene-open-github-102')).toHaveAttribute(
+      'href',
+      'https://github.com/acme/no-description',
+    );
+    expect(screen.getByTestId('hygiene-open-github-103')).toHaveAttribute(
+      'href',
+      'https://github.com/acme/blank-description',
+    );
+    expect(screen.queryByTestId('hygiene-open-github-104')).not.toBeInTheDocument();
+
+    // Clicking View on GitHub must NOT toggle the row checkbox
+    const checkbox101 = screen.getByRole('checkbox', { name: 'acme/with-description' });
+    expect(checkbox101).not.toBeChecked();
+    fireEvent.click(link101);
+    expect(checkbox101).not.toBeChecked();
+  });
+
+  it('renders description, empty state, and View on GitHub link inside StarHygieneCleanupModal without toggling checkbox', () => {
+    const candidates: StarHygieneCandidate[] = [
+      {
+        repo: makeRepo({
+          id: 201,
+          full_name: 'org/modal-described',
+          description: 'Modal candidate description',
+          html_url: 'https://github.com/org/modal-described',
+          archived: true,
+        }),
+        reason: 'archived',
+        monthsSincePush: 28,
+        hasLocalAssets: false,
+        preselected: false,
+      },
+      {
+        repo: makeRepo({
+          id: 202,
+          full_name: 'org/modal-empty',
+          description: '',
+          html_url: '',
+          archived: false,
+        }),
+        reason: 'stale',
+        monthsSincePush: 30,
+        hasLocalAssets: false,
+        preselected: false,
+      },
+    ];
+
+    render(
+      <StarHygieneCleanupModal
+        isOpen
+        onClose={vi.fn()}
+        candidates={candidates}
+        runState={{
+          isRunning: false,
+          preserveLocalNotes: true,
+          completedCount: 0,
+          totalCount: 0,
+          items: [],
+        }}
+        onStartCleanup={vi.fn()}
+        onCancelCleanup={vi.fn()}
+      />,
+    );
+
+    const desc201 = screen.getByTestId('cleanup-modal-candidate-description-201');
+    expect(desc201).toHaveTextContent('Modal candidate description');
+    expect(desc201).toHaveAttribute('title', 'Modal candidate description');
+
+    const empty202 = screen.getByTestId('cleanup-modal-candidate-no-description-202');
+    expect(empty202).toHaveTextContent(/暂无描述|No description/i);
+
+    const link201 = screen.getByTestId('cleanup-modal-open-github-201');
+    expect(link201).toHaveAttribute('href', 'https://github.com/org/modal-described');
+    expect(link201).toHaveAttribute('target', '_blank');
+    expect(link201).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const link202 = screen.getByTestId('cleanup-modal-open-github-202');
+    expect(link202).toHaveAttribute('href', 'https://github.com/org/modal-empty');
+
+    const checkbox201 = screen.getByRole('checkbox', { name: 'org/modal-described' });
+    expect(checkbox201).not.toBeChecked();
+    fireEvent.click(link201);
+    expect(checkbox201).not.toBeChecked();
+  });
 });

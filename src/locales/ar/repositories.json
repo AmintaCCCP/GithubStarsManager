@@ -664,7 +664,10 @@
     "command-view-archive": "عرض الأرشيف",
     "section-adoption-status": "توزيع حالات الاعتماد",
     "explore-active-forks": "استكشاف التفريعات النشطة",
-    "find-similar-repos": "البحث عن مستودعات مشابهة"
+    "find-similar-repos": "البحث عن مستودعات مشابهة",
+    "view-on-github": "عرض على GitHub",
+    "view-on-github-repo": "عرض {{repo}} على GitHub",
+    "no-description": "لا يوجد وصف"
   },
   "starGraph": {
     "loading": "جارٍ تحميل مخطط علاقات النجوم…",

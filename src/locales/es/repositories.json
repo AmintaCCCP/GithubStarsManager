@@ -664,7 +664,10 @@
     "command-view-archive": "Ver archivo",
     "section-adoption-status": "Distribución de estado de adopción",
     "explore-active-forks": "Explorar forks activos",
-    "find-similar-repos": "Buscar repositorios similares"
+    "find-similar-repos": "Buscar repositorios similares",
+    "view-on-github": "Ver en GitHub",
+    "view-on-github-repo": "Ver {{repo}} en GitHub",
+    "no-description": "Sin descripción"
   },
   "starGraph": {
     "loading": "Cargando grafo de relaciones…",
