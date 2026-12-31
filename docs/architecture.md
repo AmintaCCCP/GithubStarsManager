@@ -72,7 +72,7 @@ flowchart TD
 关键约束要点：
 
 - **禁止横向穿透**：一个 Feature 的 `hooks/**` 不得直接导入另一 Feature 的 `hooks/**`，跨 Feature 协作应通过 `src/store/selectors.ts` 或 `src/hooks/**` 共享 Hook 完成（例如全局命令面板模块位于 `src/features/command-palette/`，仓库卡片 10 项内置快捷操作在 `src/types/repositoryCardActions.ts` 中统一声明，含 `copyLink`、`findSimilar` 与 `exploreForks`）。
-- **基础设施例外**：无远程调用且不直接变更 Store 的纯工具/本地存储模块（如 `logger`、`electronProxy`、`indexedDbStorage`、`mcpElectronBridge`、`aiRequestLimiter`、`discoveryAnalysisStorage`、`gistTagStorage`、`releaseMonitorStorage`、`forkMonitorStorage` 及各 `src/services/*Storage.ts`）允许在任意层导入；业务服务（包括 `updateService`、`translateService`、`githubApi`、`backendAdapter`、`releaseWebhookService` 等）则禁止在 View 层直接导入。
+- **基础设施例外**：无远程调用且不直接变更 Store 的纯工具/本地存储模块（如 `logger`、`electronProxy`、`indexedDbStorage`、`mcpElectronBridge`、`aiRequestLimiter`、`discoveryAnalysisStorage`、`gistTagStorage`、`localSnippetStorage`［独立 IndexedDB `github-stars-local-snippets`，回退键 `gsm:local-snippets:v1`］、`gistFolderStorage`［独立 IndexedDB `github-stars-gist-folders`，回退键 `gsm:gist-folders:v1`］、`releaseMonitorStorage`、`forkMonitorStorage` 及各 `src/services/*Storage.ts`）允许在任意层导入，统一接入 `trackIdbWrite` 写入追踪与多账号 Profile 清理；业务服务（包括 `updateService`、`translateService`、`githubApi`、`backendAdapter`、`releaseWebhookService` 等）则禁止在 View 层直接导入。
 - **页面级 ViewModel Selector**：`src/store/selectors.ts` 中的整页聚合 Selector 仅限对应页面的编排 Hook 订阅，局部组件应使用窄 Selector 以避免多余重渲染。
 
 ### 3.2 单一持久化 Store 与 v18 分片机制
@@ -81,9 +81,10 @@ flowchart TD
 
 `src/store/persistence/storage.ts` 实现的 `debouncedPersistStorage` 采用**分片持久化**策略：
 
-- **判脏与局部写入**：通过 `buildShardViews` 与 `findDirtyShards`（`src/store/persistence/shards.ts`）按分片与字段类型判脏——`core` 分片以及 `accountWorkspaces` 内的 `WORKSPACE_VALUE_FIELDS`（含 `smartViews` 等轻量值字段）采用 `smallValueEqual` 按内容相等判脏，避免每次 `partialize` 重建小对象导致误判脏；仅重数据分片与 `WORKSPACE_REFERENCE_FIELDS` 采用 `Object.is` 引用判脏，从而只序列化真正发生变化的分片并写入对应的分片键与元信息键。
+- **判脏与局部写入**：通过 `buildShardViews` 与 `findDirtyShards`（`src/store/persistence/shards.ts`）按分片与字段类型判脏——`core` 分片（含 `gistSyncConfig` 等轻量配置）以及 `accountWorkspaces` 内的 `WORKSPACE_VALUE_FIELDS`（含 `smartViews` 等轻量值字段）采用 `smallValueEqual` 按内容相等判脏，避免每次 `partialize` 重建小对象导致误判脏；仅重数据分片与 `WORKSPACE_REFERENCE_FIELDS` 采用 `Object.is` 引用判脏，从而只序列化真正发生变化的分片并写入对应的分片键与元信息键。
 - **防抖与空闲调度**：默认写入防抖 `1000ms`、空闲回调超时 `3000ms`（`requestIdleCallback`），并在 `pagehide` / `visibilitychange` 时绕过节流立即冲刷（flush）。
-- **大分片节流**：单个分片体积超过 `5 MiB`（`SHARD_SIZE_WARN_BYTES`）时，空闲期写入受 `60s` 最小间隔限制，防止大仓库集合反复 `JSON.stringify` 阻塞主线程。
+- **大分片节流与 Release 持久化瘦身**：单个分片体积超过 `5 MiB`（`SHARD_SIZE_WARN_BYTES`）时，空闲期写入受 `60s` 最小间隔限制，防止大仓库集合反复 `JSON.stringify` 阻塞主线程；此外，`src/utils/releaseCompaction.ts` 在落盘前将单条 Release 正文裁剪至 `MAX_PERSISTED_RELEASE_BODY_LENGTH = 64 * 1024`（64 KiB）并剔除冗余资产元数据，控制 `releases` 分片与备份体积。
+- **健康度富化缓存与 HTTP 202 短 TTL 保护**：`src/services/repositoryHealthEnrichmentCache.ts` 为仓库健康度信号（`commit_activity`、开源协议、社区健康文件等）提供本地缓存；当 GitHub 返回 HTTP `202`（统计计算中）时采用 `2` 分钟短 TTL（`COMMIT_ACTIVITY_COMPUTING_TTL_MS`）避免长时间缓存空状态，并在局部字段更新时保护已有时间戳与其余字段不被覆盖。
 - **水合安全保护**：若启动水合阶段发生 IndexedDB 读取异常（`hydratedIncomplete`），存储层拒绝后续落盘，避免默认值覆盖磁盘上完好的真实分片。
 
 ### 3.3 不可破坏的三项持久化契约（ADR 0001）
@@ -132,12 +133,13 @@ flowchart LR
 
 ### 形态特性对照
 
-| 维度               | 纯前端 SPA                               | Docker 分离模式                              | Docker 全栈模式                                     | Electron 桌面端                                      |
-| ------------------ | ---------------------------------------- | -------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------- |
-| **默认主存储**     | 浏览器 IndexedDB                         | 后端 SQLite（前端 IndexedDB 为本地缓存）     | 后端 SQLite（前端 IndexedDB 为本地缓存）            | 本地 IndexedDB（可选同步至后端 SQLite）              |
-| **多账号隔离**     | 前端 `profileStorage` 作用域键           | `X-GSM-Profile` → `profiles/<id>.db`         | `X-GSM-Profile` → `profiles/<id>.db`                | 前端 Profile 作用域 + 按 Profile 隔离的 `x-auth.enc` |
-| **敏感凭据保护**   | 仅浏览器本地/内存（`xTweetAuth` 仅内存） | 服务端 AES-256 加密落盘（`ENCRYPTION_KEY`）  | 服务端 AES-256 加密落盘（`ENCRYPTION_KEY`）         | 系统级 `safeStorage` 加密（`x-auth.enc`）            |
-| **代理与防 CORS**  | 依赖浏览器直连                           | Express 代理路由（`/api/proxy/*`）           | Express 代理路由（`/api/proxy/*`）                  | 主进程 IPC 代发（`set-proxy`、`webdav-request` 等）  |
-| **MCP 服务**       | 不适用                                   | 后端 Streamable HTTP `/mcp` + SSE `/mcp/sse` | 后端 Streamable HTTP `/mcp` + SSE `/mcp/sse`        | 主进程内置轻量只读本地 MCP HTTP 服务                 |
-| **静态资源与 CSP** | 由静态托管服务提供                       | Nginx 托管静态资源并代理后端                 | Express 通过 `STATIC_DIR` 托管并动态注入 Helmet CSP | 本地 `dist/index.html`（`loadFile`）                 |
-| **语义搜索**       | 直连 Cloudflare Worker                   | 前端或服务端对接 Cloudflare Worker           | 前端或服务端对接 Cloudflare Worker                  | 渲染进程或本地 MCP 对接 Cloudflare Worker            |
+| 维度               | 纯前端 SPA                                                    | Docker 分离模式                                   | Docker 全栈模式                                     | Electron 桌面端                                                           |
+| ------------------ | ------------------------------------------------------------- | ------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| **默认主存储**     | 浏览器 IndexedDB                                              | 后端 SQLite（前端 IndexedDB 为本地缓存）          | 后端 SQLite（前端 IndexedDB 为本地缓存）            | 本地 IndexedDB（可选同步至后端 SQLite）                                   |
+| **多账号隔离**     | 前端 `profileStorage` 作用域键                                | `X-GSM-Profile` → `profiles/<id>.db`              | `X-GSM-Profile` → `profiles/<id>.db`                | 前端 Profile 作用域 + 按 Profile 隔离的 `x-auth.enc`                      |
+| **敏感凭据保护**   | 仅浏览器本地/内存（`xTweetAuth` 仅内存）                      | 服务端 AES-256 加密落盘（`ENCRYPTION_KEY`）       | 服务端 AES-256 加密落盘（`ENCRYPTION_KEY`）         | 系统级 `safeStorage` 加密（`x-auth.enc`）                                 |
+| **代理与防 CORS**  | 依赖浏览器直连                                                | Express 代理路由（`/api/proxy/*`）                | Express 代理路由（`/api/proxy/*`）                  | 主进程 IPC 代发（`set-proxy`、`webdav-request` 等）                       |
+| **MCP 服务**       | 不适用                                                        | 后端 Streamable HTTP `/mcp` + SSE `/mcp/sse`      | 后端 Streamable HTTP `/mcp` + SSE `/mcp/sse`        | 主进程内置轻量只读本地 MCP HTTP 服务                                      |
+| **云端跨设备同步** | 可选 **GitHub Secret Gist 零服务端多模块同步** 或 WebDAV 备份 | 后端 SQLite 同步 + 可选 Secret Gist / WebDAV 备份 | 后端 SQLite 同步 + 可选 Secret Gist / WebDAV 备份   | 可选后端 SQLite、**GitHub Secret Gist 零服务端多模块同步** 或 WebDAV 备份 |
+| **静态资源与 CSP** | 由静态托管服务提供                                            | Nginx 托管静态资源并代理后端                      | Express 通过 `STATIC_DIR` 托管并动态注入 Helmet CSP | 本地 `dist/index.html`（`loadFile`）                                      |
+| **语义搜索**       | 直连 Cloudflare Worker                                        | 前端或服务端对接 Cloudflare Worker                | 前端或服务端对接 Cloudflare Worker                  | 渲染进程或本地 MCP 对接 Cloudflare Worker                                 |
