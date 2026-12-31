@@ -279,7 +279,7 @@ jobs:
     timeout-minutes: 20
     # Atomic full-platform release gate: publish ONLY when `desktop-status`
     # succeeds (which requires `scope`, `web` including tag version check,
-    # `build` for Linux + Windows x64/ARM64, and at least one macOS build to
+    # `build` for Linux + Windows x64/ARM64, and `build-macos` (x64/ARM64) to
     # pass). If any platform fails or is cancelled, this job is skipped so the
     # pre-created Draft Release stays unpublished (`draft: true`); maintainers
     # can use GitHub Actions "Re-run failed jobs" to finish the missing

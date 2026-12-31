@@ -1251,7 +1251,9 @@ describe('build-desktop.yml workflow static regression checks', () => {
       'electron-builder.yml must preserve productName: GitHub Stars Manager',
     );
 
-    const topArtifactMatch = builderText.match(/^artifactName:\s*['"]?([^'"\n]+)['"]?$/m);
+    const topArtifactMatch = builderText.match(
+      /^artifactName:[ \t]*['"]?([^'"\r\n]+)['"]?[ \t]*$/m,
+    );
     assert.ok(topArtifactMatch, 'electron-builder.yml must define top-level artifactName');
     assert.ok(
       topArtifactMatch[1].includes('${arch}'),
@@ -1260,14 +1262,14 @@ describe('build-desktop.yml workflow static regression checks', () => {
     assert.doesNotMatch(topArtifactMatch[1], /\s/, 'top-level artifactName must not contain space');
 
     const lines = builderText.split(/\r?\n/);
-    const nsisStart = lines.findIndex((line) => /^nsis:\s*$/.test(line));
+    const nsisStart = lines.findIndex((line) => /^nsis:[ \t]*$/.test(line));
     assert.notEqual(nsisStart, -1, 'electron-builder.yml must define an nsis section');
 
     let nsisArtifactName = null;
     for (let i = nsisStart + 1; i < lines.length; i += 1) {
       const line = lines[i];
       if (line.trim() !== '' && !/^[ \t]/.test(line)) break;
-      const match = line.match(/^[ \t]+artifactName:\s*['"]?([^'"\n]+)['"]?$/);
+      const match = line.match(/^[ \t]+artifactName:[ \t]*['"]?([^'"\r\n]+)['"]?[ \t]*$/);
       if (match) {
         nsisArtifactName = match[1];
         break;
