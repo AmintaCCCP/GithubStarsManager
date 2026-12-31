@@ -123,8 +123,8 @@
     "sync-all-outdated": "Синхронизировать устаревшие",
     "token-reset-sync-prompt": "Токен сброшен. Синхронизируйте подключённые локальные ИИ-клиенты.",
     "update-client-config": "Обновить конфиг",
-    "outdated-clients-detected_one": "У {{count}} клиента устарел токен.",
-    "outdated-clients-detected_other": "У {{count}} клиентов устарел токен."
+    "outdated-clients-detected_one": "У {{count}} клиента устарели настройки или токен.",
+    "outdated-clients-detected_other": "У {{count}} клиентов устарели настройки или токен."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Структурированные данные",

@@ -104,6 +104,22 @@ function writeJsonLine(obj) {
   process.stdout.write(`${JSON.stringify(obj)}\n`);
 }
 
+function isJsonRpcNotification(message) {
+  return Boolean(
+    message &&
+    typeof message === 'object' &&
+    !Array.isArray(message) &&
+    !Object.prototype.hasOwnProperty.call(message, 'id'),
+  );
+}
+
+function isNotificationPayload(message) {
+  if (Array.isArray(message)) {
+    return message.length > 0 && message.every(isJsonRpcNotification);
+  }
+  return isJsonRpcNotification(message);
+}
+
 function main() {
   const opts = parseArgs(process.argv);
   const rl = readline.createInterface({
@@ -130,13 +146,11 @@ function main() {
         return;
       }
 
-      const isNotification =
-        parsedMsg &&
-        typeof parsedMsg === 'object' &&
-        !Object.prototype.hasOwnProperty.call(parsedMsg, 'id');
+      const isNotification = isNotificationPayload(parsedMsg);
 
       try {
         const response = await postJsonRpc(opts.url, opts.token, trimmed);
+        if (isNotification) return;
         if (response.statusCode === 202 || response.statusCode === 204 || !response.body.trim()) {
           return;
         }
@@ -149,10 +163,10 @@ function main() {
           }
           if (errPayload && errPayload.jsonrpc === '2.0') {
             writeJsonLine(errPayload);
-          } else if (!isNotification) {
+          } else {
             writeJsonLine({
               jsonrpc: '2.0',
-              id: parsedMsg.id ?? null,
+              id: parsedMsg && typeof parsedMsg === 'object' ? (parsedMsg.id ?? null) : null,
               error: {
                 code: -32000,
                 message: redactLogText(
@@ -176,7 +190,7 @@ function main() {
         if (!isNotification) {
           writeJsonLine({
             jsonrpc: '2.0',
-            id: parsedMsg.id ?? null,
+            id: parsedMsg && typeof parsedMsg === 'object' ? (parsedMsg.id ?? null) : null,
             error: {
               code: -32001,
               message: `Bridge transport error: ${safeMsg}`,
@@ -198,4 +212,4 @@ if (require.main === module) {
   main();
 }
 
-module.exports = { parseArgs, redactLogText };
+module.exports = { isJsonRpcNotification, isNotificationPayload, parseArgs, redactLogText };

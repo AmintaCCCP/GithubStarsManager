@@ -2,6 +2,7 @@ import { createGitHubApiService } from './githubApiFactory';
 import { repositoryChatCache } from './repositoryChatCache';
 import { AIService } from './aiService';
 import { groupRemoteSkillAssets } from '../features/skills/application/skillsEngine';
+import { createAbortError, isAbortError } from '../utils/abortUtils';
 import type { AIConfig, Repository } from '../types';
 import type {
   RemoteDiscoveredSkill,
@@ -90,6 +91,9 @@ export async function probeStarredRepositoriesForSkills(params: {
   signal?: AbortSignal;
   onProgress?: (progress: { completed: number; total: number; repoFullName: string }) => void;
 }): Promise<RemoteDiscoveredSkill[]> {
+  if (params.signal?.aborted) {
+    throw createAbortError();
+  }
   const api = createGitHubApiService(params.githubToken);
   const candidates = [...params.repositories]
     .sort((a, b) => {
@@ -104,7 +108,9 @@ export async function probeStarredRepositoriesForSkills(params: {
   let completed = 0;
 
   for (const repo of candidates) {
-    if (params.signal?.aborted) break;
+    if (params.signal?.aborted) {
+      throw createAbortError();
+    }
     const [owner, name] = repo.full_name.split('/');
     if (!owner || !name) {
       completed += 1;
@@ -112,11 +118,20 @@ export async function probeStarredRepositoriesForSkills(params: {
     }
     const branch = repo.default_branch || 'main';
     params.onProgress?.({ completed, total: candidates.length, repoFullName: repo.full_name });
+    if (params.signal?.aborted) {
+      throw createAbortError();
+    }
     try {
       const cacheKeySha = `${branch}:${repo.pushed_at || repo.updated_at || 'latest'}`;
       let tree = await repositoryChatCache.getTree(repo.full_name, cacheKeySha);
+      if (params.signal?.aborted) {
+        throw createAbortError();
+      }
       if (!tree) {
         tree = await api.getRepositoryTree(owner, name, branch, params.signal);
+        if (params.signal?.aborted) {
+          throw createAbortError();
+        }
         await repositoryChatCache.putTree(repo.full_name, cacheKeySha, tree);
       }
       const grouped = groupRemoteSkillAssets({
@@ -128,12 +143,21 @@ export async function probeStarredRepositoriesForSkills(params: {
         entries: tree.entries,
       });
       discovered.push(...grouped);
-    } catch {
+    } catch (error) {
+      if (isAbortError(error, params.signal)) {
+        throw createAbortError();
+      }
       // Skip inaccessible or empty repositories gracefully
+    }
+    if (params.signal?.aborted) {
+      throw createAbortError();
     }
     completed += 1;
   }
 
+  if (params.signal?.aborted) {
+    throw createAbortError();
+  }
   saveCachedRemoteSkills(discovered);
   return discovered;
 }
@@ -143,20 +167,31 @@ export async function loadRemoteSkillFiles(params: {
   githubToken: string;
   signal?: AbortSignal;
 }): Promise<SkillFileEntry[]> {
-  const api = createGitHubApiService(params.githubToken);
   const [owner, name] = params.skill.repoFullName.split('/');
-  if (!owner || !name) return params.skill.files;
+  if (!owner || !name) {
+    throw new Error(`Invalid skill repository name: ${params.skill.repoFullName}`);
+  }
+  if (params.signal?.aborted) {
+    throw createAbortError();
+  }
+  const api = createGitHubApiService(params.githubToken);
 
   const loaded: SkillFileEntry[] = [];
+  const failures: string[] = [];
   for (const file of params.skill.files) {
-    if (params.signal?.aborted) break;
+    if (params.signal?.aborted) {
+      throw createAbortError();
+    }
     try {
       let cached = await repositoryChatCache.getFile(
         params.skill.repoFullName,
         params.skill.commitSha,
         file.path,
       );
-      if (!cached) {
+      if (params.signal?.aborted) {
+        throw createAbortError();
+      }
+      if (!cached || typeof cached.content !== 'string') {
         cached = await api.getRepositoryFile(
           owner,
           name,
@@ -164,11 +199,21 @@ export async function loadRemoteSkillFiles(params: {
           params.skill.defaultBranch,
           params.signal,
         );
-        await repositoryChatCache.putFile(
-          params.skill.repoFullName,
-          params.skill.commitSha,
-          cached,
-        );
+        if (params.signal?.aborted) {
+          throw createAbortError();
+        }
+        try {
+          await repositoryChatCache.putFile(
+            params.skill.repoFullName,
+            params.skill.commitSha,
+            cached,
+          );
+        } catch {
+          // Cache write failures must not fail a successfully fetched file.
+        }
+      }
+      if (!cached || typeof cached.content !== 'string') {
+        throw new Error('Remote skill file returned no content');
       }
       loaded.push({
         ...file,
@@ -176,9 +221,19 @@ export async function loadRemoteSkillFiles(params: {
         sha: cached.sha || file.sha,
         size: cached.size ?? file.size,
       });
-    } catch {
-      loaded.push(file);
+    } catch (error) {
+      if (isAbortError(error, params.signal)) {
+        throw createAbortError();
+      }
+      const detail = error instanceof Error ? error.message : String(error);
+      failures.push(`${file.relativePath || file.path}: ${detail}`);
     }
+  }
+  if (params.signal?.aborted) {
+    throw createAbortError();
+  }
+  if (failures.length > 0) {
+    throw new Error(`Failed to load ${failures.length} skill file(s): ${failures.join('; ')}`);
   }
   return loaded;
 }

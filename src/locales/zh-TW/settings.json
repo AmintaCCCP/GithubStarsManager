@@ -123,8 +123,8 @@
     "sync-all-outdated": "一鍵同步過期用戶端",
     "token-reset-sync-prompt": "存取 Token 已重設，建議立即批次同步已接入的本機 AI 用戶端。",
     "update-client-config": "更新設定",
-    "outdated-clients-detected_one": "偵測到 {{count}} 個已接入用戶端的 Token 已過期。",
-    "outdated-clients-detected_other": "偵測到 {{count}} 個已接入用戶端的 Token 已過期。"
+    "outdated-clients-detected_one": "偵測到 {{count}} 個已接入用戶端的設定或 Token 已過期。",
+    "outdated-clients-detected_other": "偵測到 {{count}} 個已接入用戶端的設定或 Token 已過期。"
   },
   "diagnosticLogsPanel": {
     "tab-data": "結構化資料",

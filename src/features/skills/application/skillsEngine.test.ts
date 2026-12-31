@@ -225,6 +225,192 @@ description: Helps ship releases safely
     expect(filtered[0].slug).toBe('synced');
   });
 
+  it('matches source_repo skills only within the same repository and never falls back across repos', () => {
+    const localSkills: LocalDiscoveredSkill[] = [
+      {
+        id: 'local:review',
+        name: 'Review',
+        slug: 'review',
+        description: '',
+        rootId: 'claude',
+        rootLabel: 'Claude',
+        dirPath: '/tmp/review',
+        entryFilePath: '/tmp/review/SKILL.md',
+        entryFileName: 'SKILL.md',
+        contentHash: 'hash-1',
+        isManaged: true,
+        files: ['SKILL.md'],
+        meta: {
+          source_repo: 'acme/skills',
+          source_path: '.claude/skills/review',
+          remote_sha: 'sha-1',
+          content_hash: 'hash-1',
+        },
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ];
+    const remoteSkills: RemoteDiscoveredSkill[] = [
+      {
+        id: 'remote:other/skills:.claude/skills/review',
+        name: 'Review',
+        slug: 'review',
+        description: 'Same slug, different repo',
+        repoFullName: 'other/skills',
+        repoHtmlUrl: 'https://github.com/other/skills',
+        defaultBranch: 'main',
+        commitSha: 'sha-2',
+        kind: 'claude_skill',
+        rootPath: '.claude/skills/review',
+        entryPath: '.claude/skills/review/SKILL.md',
+        files: [],
+      },
+    ];
+
+    const reconciled = reconcileSkills(localSkills, remoteSkills);
+    expect(reconciled.find((item) => item.local)?.status).toBe('local_only');
+    expect(reconciled.find((item) => item.remote)?.status).toBe('remote_only');
+  });
+
+  it('allows same-repo slug matching when source_path is stale', () => {
+    const localSkills: LocalDiscoveredSkill[] = [
+      {
+        id: 'local:review',
+        name: 'Review',
+        slug: 'review',
+        description: '',
+        rootId: 'claude',
+        rootLabel: 'Claude',
+        dirPath: '/tmp/review',
+        entryFilePath: '/tmp/review/SKILL.md',
+        entryFileName: 'SKILL.md',
+        contentHash: 'hash-1',
+        isManaged: true,
+        files: ['SKILL.md'],
+        meta: {
+          source_repo: 'acme/skills',
+          source_path: '.claude/skills/old-location',
+          remote_sha: 'sha-old',
+          content_hash: 'hash-1',
+        },
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ];
+    const remoteSkills: RemoteDiscoveredSkill[] = [
+      {
+        id: 'remote:acme/skills:.claude/skills/review',
+        name: 'Review',
+        slug: 'review',
+        description: 'Moved within repo',
+        repoFullName: 'acme/skills',
+        repoHtmlUrl: 'https://github.com/acme/skills',
+        defaultBranch: 'main',
+        commitSha: 'sha-new',
+        kind: 'claude_skill',
+        rootPath: '.claude/skills/review',
+        entryPath: '.claude/skills/review/SKILL.md',
+        files: [],
+      },
+    ];
+
+    const reconciled = reconcileSkills(localSkills, remoteSkills);
+    expect(reconciled).toHaveLength(1);
+    expect(reconciled[0].status).toBe('update_available');
+    expect(reconciled[0].remote?.id).toBe('remote:acme/skills:.claude/skills/review');
+  });
+
+  it('matches no-source_repo local skills by slug only when the slug is unique remotely', () => {
+    const createLocal = (id: string, slug: string): LocalDiscoveredSkill => ({
+      id,
+      name: slug,
+      slug,
+      description: '',
+      rootId: 'claude',
+      rootLabel: 'Claude',
+      dirPath: `/tmp/${slug}`,
+      entryFilePath: `/tmp/${slug}/SKILL.md`,
+      entryFileName: 'SKILL.md',
+      contentHash: 'hash-local',
+      isManaged: false,
+      files: ['SKILL.md'],
+      meta: null,
+      updatedAt: '2026-01-01T00:00:00Z',
+    });
+    const createRemote = (repo: string, slug: string): RemoteDiscoveredSkill => ({
+      id: `remote:${repo}:${slug}`,
+      name: slug,
+      slug,
+      description: '',
+      repoFullName: repo,
+      repoHtmlUrl: `https://github.com/${repo}`,
+      defaultBranch: 'main',
+      commitSha: 'sha-1',
+      kind: 'claude_skill',
+      rootPath: `.claude/skills/${slug}`,
+      entryPath: `.claude/skills/${slug}/SKILL.md`,
+      files: [],
+    });
+
+    const unique = reconcileSkills(
+      [createLocal('local:unique', 'unique-skill')],
+      [createRemote('acme/skills', 'unique-skill')],
+    );
+    expect(unique).toHaveLength(1);
+    expect(unique[0].status).toBe('synced');
+
+    const ambiguous = reconcileSkills(
+      [createLocal('local:duplicate', 'duplicate-skill')],
+      [
+        createRemote('acme/skills', 'duplicate-skill'),
+        createRemote('other/skills', 'duplicate-skill'),
+      ],
+    );
+    expect(ambiguous.find((item) => item.local)?.status).toBe('local_only');
+    expect(ambiguous.filter((item) => item.remote)).toHaveLength(2);
+  });
+
+  it('treats remote_sha changes as update_available and content_hash changes as local_modified', () => {
+    const localBase: LocalDiscoveredSkill = {
+      id: 'local:review',
+      name: 'Review',
+      slug: 'review',
+      description: '',
+      rootId: 'claude',
+      rootLabel: 'Claude',
+      dirPath: '/tmp/review',
+      entryFilePath: '/tmp/review/SKILL.md',
+      entryFileName: 'SKILL.md',
+      contentHash: 'hash-base',
+      isManaged: true,
+      files: ['SKILL.md'],
+      meta: {
+        source_repo: 'acme/skills',
+        source_path: '.claude/skills/review',
+        remote_sha: 'sha-1',
+        content_hash: 'hash-base',
+      },
+      updatedAt: '2026-01-01T00:00:00Z',
+    };
+    const remote: RemoteDiscoveredSkill = {
+      id: 'remote:acme/skills:.claude/skills/review',
+      name: 'Review',
+      slug: 'review',
+      description: '',
+      repoFullName: 'acme/skills',
+      repoHtmlUrl: 'https://github.com/acme/skills',
+      defaultBranch: 'main',
+      commitSha: 'sha-2',
+      kind: 'claude_skill',
+      rootPath: '.claude/skills/review',
+      entryPath: '.claude/skills/review/SKILL.md',
+      files: [],
+    };
+
+    expect(reconcileSkills([localBase], [remote])[0].status).toBe('update_available');
+    expect(
+      reconcileSkills([{ ...localBase, contentHash: 'hash-edited' }], [remote])[0].status,
+    ).toBe('local_modified');
+  });
+
   it('computes line diffs between local and remote content', () => {
     const diff = computeSkillLineDiff('line1\nold\nline3', 'line1\nnew\nline3');
     expect(diff.some((l) => l.type === 'remove' && l.text === 'old')).toBe(true);

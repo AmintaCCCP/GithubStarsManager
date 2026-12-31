@@ -145,6 +145,54 @@ test('blocks overwriting unmanaged files and leaves no partial output', async ()
   });
 });
 
+test('allowUnmanagedOverwrite permits only the unmanaged-content check to be bypassed', async () => {
+  await withTempDir(async (targetDir) => {
+    fs.writeFileSync(path.join(targetDir, 'notes.md'), 'my personal notes', 'utf8');
+
+    await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'notes.md', content: 'generated' }],
+      allowUnmanagedOverwrite: true,
+    });
+    assert.equal(fs.readFileSync(path.join(targetDir, 'notes.md'), 'utf8'), 'generated');
+  });
+});
+
+test('allowUnmanagedOverwrite still rejects symlinked parent directories and final symlinks', async () => {
+  await withTempDir(async (baseDir) => {
+    const vaultDir = path.join(baseDir, 'vault');
+    const outsideDir = path.join(baseDir, 'outside');
+    const outsideFile = path.join(baseDir, 'outside.md');
+    fs.mkdirSync(vaultDir);
+    fs.mkdirSync(outsideDir);
+    fs.symlinkSync(outsideDir, path.join(vaultDir, 'linked'));
+    fs.writeFileSync(outsideFile, 'outside', 'utf8');
+    fs.symlinkSync(outsideFile, path.join(vaultDir, 'linked.md'));
+
+    await assert.rejects(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir: vaultDir,
+          files: [{ relativePath: 'linked/pwn.md', content: 'escaped' }],
+          allowUnmanagedOverwrite: true,
+        }),
+      { code: 'PLUGIN_EXPORT_UNSAFE_PATH' },
+    );
+    assert.equal(fs.existsSync(path.join(outsideDir, 'pwn.md')), false);
+
+    await assert.rejects(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir: vaultDir,
+          files: [{ relativePath: 'linked.md', content: 'escaped' }],
+          allowUnmanagedOverwrite: true,
+        }),
+      { code: 'PLUGIN_EXPORT_UNSAFE_PATH' },
+    );
+    assert.equal(fs.readFileSync(outsideFile, 'utf8'), 'outside');
+  });
+});
+
 test('preserves manual notes after GSM:AUTO-END when overwriting managed files', async () => {
   await withTempDir(async (targetDir) => {
     const existing = [

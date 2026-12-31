@@ -256,6 +256,9 @@ export interface ElectronLocalSkillEntry {
   name: string;
   description: string;
   sourceRepo?: string;
+  sourcePath?: string;
+  remoteSha?: string;
+  baseContentHash?: string;
   managed: boolean;
   content: string;
   contentHash: string;
@@ -287,6 +290,8 @@ export interface ElectronSkillsBridge {
     relativePath: string;
     content: string;
     sourceRepo?: string;
+    sourcePath?: string;
+    remoteSha?: string;
     forceOverwrite?: boolean;
   }) => Promise<{
     ok: boolean;

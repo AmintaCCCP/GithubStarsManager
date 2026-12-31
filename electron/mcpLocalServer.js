@@ -19,10 +19,32 @@ const {
   searchRepositories,
 } = require('./mcpDiscovery');
 
-const { maskSecret, redactInline, redactUrl, sanitizeError } = require('./redact');
+const {
+  maskSecret,
+  redactInline: baseRedactInline,
+  redactUrl,
+  sanitizeError,
+} = require('./redact');
 
 const MCP_SENSITIVE_KEY_RE =
-  /(?:^|_|-)(?:api_?key|password|passwd|pwd|secret|token|authorization|credentials|cookie)(?:$|_|-)/i;
+  /(?:^|[_-])(?:api[_-]?key|password|passwd|pwd|secret|token|authorization|credentials|cookie)(?:$|[_-])|(?:ApiKey|Password|Passwd|Secret|Token|Authorization|Credentials|Cookie)$/i;
+const MCP_INLINE_KEY_VALUE_RE =
+  /(?<![A-Za-z0-9])(password|passwd|pwd|secret|token|api[_-]?key)(\s*[:=]\s*)\S+/gi;
+const AWS_ACCESS_KEY_RE = /\b(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z])/g;
+const GOOGLE_API_KEY_RE = /\bAIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g;
+
+function redactInline(text) {
+  const parts = String(text ?? '').split(/((?:https?|socks[45]?h?):\/\/[^\s"'<>]+)/gi);
+  return parts
+    .map((part, index) => {
+      if (index % 2 === 1) return redactUrl(part);
+      return baseRedactInline(part)
+        .replace(MCP_INLINE_KEY_VALUE_RE, (_match, key, separator) => `${key}${separator}***`)
+        .replace(AWS_ACCESS_KEY_RE, (match) => maskSecret(match))
+        .replace(GOOGLE_API_KEY_RE, (match) => maskSecret(match));
+    })
+    .join('');
+}
 
 function redactMcpPayload(input, seen = new Set()) {
   if (input === null || input === undefined) return input;
@@ -765,11 +787,14 @@ function createMcpLocalServer(getState) {
 
   async function handleJsonRpc(body, snapshot) {
     const method = body?.method;
-    const id = body?.id ?? null;
+    const isNotification =
+      !body || typeof body !== 'object' || !Object.prototype.hasOwnProperty.call(body, 'id');
+    const id = isNotification ? null : body.id;
+    const respond = (payload) => (isNotification ? null : payload);
     const vectorInfo = getVectorAvailability(snapshot);
 
     if (method === 'initialize') {
-      return {
+      return respond({
         jsonrpc: '2.0',
         id,
         result: {
@@ -777,20 +802,20 @@ function createMcpLocalServer(getState) {
           capabilities: { tools: {} },
           serverInfo: { name: 'github-stars-manager', version: MCP_SERVER_VERSION },
         },
-      };
+      });
     }
     if (method === 'notifications/initialized' || method === 'initialized') {
       return null; // notification
     }
     if (method === 'ping') {
-      return { jsonrpc: '2.0', id, result: {} };
+      return respond({ jsonrpc: '2.0', id, result: {} });
     }
     if (method === 'tools/list') {
-      return {
+      return respond({
         jsonrpc: '2.0',
         id,
         result: { tools: getMcpToolDefinitions(vectorInfo.available) },
-      };
+      });
     }
     if (method === 'tools/call') {
       const name = body?.params?.name;
@@ -807,15 +832,19 @@ function createMcpLocalServer(getState) {
             return { ...item, text: redactInline(item.text) };
           }
         });
-        return { jsonrpc: '2.0', id, result: { ...result, content: redactedContent } };
+        return respond({
+          jsonrpc: '2.0',
+          id,
+          result: { ...result, content: redactedContent },
+        });
       }
-      return { jsonrpc: '2.0', id, result };
+      return respond({ jsonrpc: '2.0', id, result });
     }
-    return {
+    return respond({
       jsonrpc: '2.0',
       id,
       error: { code: -32601, message: `Method not found: ${method}` },
-    };
+    });
   }
 
   function authOk(req, token) {
@@ -942,7 +971,7 @@ function createMcpLocalServer(getState) {
             // MCP SSE: acknowledge POST with 202; actual result rides the SSE stream
             res.writeHead(202).end();
           } catch (err) {
-            lastError = sanitizeError(err).message;
+            lastError = redactInline(sanitizeError(err).message);
             res.writeHead(400, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Invalid JSON-RPC' }));
           }
@@ -984,20 +1013,25 @@ function createMcpLocalServer(getState) {
         try {
           const raw = Buffer.concat(chunks).toString('utf8');
           const body = raw ? JSON.parse(raw) : {};
-          const messages = Array.isArray(body) ? body : [body];
+          const isBatch = Array.isArray(body);
+          const messages = isBatch ? body : [body];
           const responses = [];
           for (const msg of messages) {
             const out = await handleJsonRpc(msg, current.snapshot);
             if (out) responses.push(out);
           }
+          if (responses.length === 0) {
+            res.writeHead(202).end();
+            return;
+          }
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          if (Array.isArray(body)) {
+          if (isBatch) {
             res.end(JSON.stringify(responses));
           } else {
-            res.end(JSON.stringify(responses[0] || { jsonrpc: '2.0', result: {} }));
+            res.end(JSON.stringify(responses[0]));
           }
         } catch (err) {
-          lastError = sanitizeError(err).message;
+          lastError = redactInline(sanitizeError(err).message);
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Invalid JSON-RPC' }));
         }
@@ -1006,7 +1040,7 @@ function createMcpLocalServer(getState) {
 
     await new Promise((resolve, reject) => {
       server.once('error', (err) => {
-        lastError = sanitizeError(err).message;
+        lastError = redactInline(sanitizeError(err).message);
         server = null;
         reject(err);
       });
@@ -1047,4 +1081,10 @@ function createMcpLocalServer(getState) {
   return { start, stop, getStatus };
 }
 
-module.exports = { createMcpLocalServer, getMcpToolDefinitions, getMcpToolAvailability };
+module.exports = {
+  createMcpLocalServer,
+  getMcpToolDefinitions,
+  getMcpToolAvailability,
+  redactInline,
+  redactMcpPayload,
+};

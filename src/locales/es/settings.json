@@ -123,8 +123,8 @@
     "sync-all-outdated": "Sincronizar desactualizados",
     "token-reset-sync-prompt": "El token fue restablecido. Sincroniza todos los clientes locales ahora.",
     "update-client-config": "Actualizar configuración",
-    "outdated-clients-detected_one": "{{count}} cliente tiene un token desactualizado.",
-    "outdated-clients-detected_other": "{{count}} clientes tienen un token desactualizado."
+    "outdated-clients-detected_one": "{{count}} cliente tiene una configuración o un token desactualizados.",
+    "outdated-clients-detected_other": "{{count}} clientes tienen una configuración o un token desactualizados."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Datos estructurados",

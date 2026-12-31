@@ -16,6 +16,7 @@ const MAX_SKILL_FILE_BYTES = 128 * 1024;
 const MAX_SCAN_DEPTH = 4;
 const MAX_LOCAL_SKILLS = 300;
 const SKILL_BASENAMES = new Set(['SKILL.md', 'AGENTS.md', '.cursorrules', 'CLAUDE.md', 'mcp.json']);
+const SNAPSHOT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 function sha256Text(content) {
   return crypto
@@ -69,7 +70,8 @@ function isSkillAssetFile(fileName, relativePosixPath) {
 }
 
 function parseQuickMeta(content, filePath) {
-  const fm = String(content || '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  const rawContent = String(content || '');
+  const fm = rawContent.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   let name = '';
   let description = '';
   let sourceRepo = '';
@@ -83,8 +85,18 @@ function parseQuickMeta(content, filePath) {
     description = readField('description');
     sourceRepo = readField('source_repo') || readField('repo') || '';
   }
+  const readMarker = (markerName) => {
+    const match = rawContent.match(
+      new RegExp(`^[ \\t]*<!-- GSM:${markerName}(?:[ \\t]+([^\\r\\n]*?))?[ \\t]*-->[ \\t]*$`, 'm'),
+    );
+    return match && match[1] ? match[1].trim() : '';
+  };
+  sourceRepo = readMarker('SOURCE-REPO') || sourceRepo;
+  const sourcePath = readMarker('SOURCE-PATH');
+  const remoteSha = readMarker('REMOTE-SHA');
+  const baseHash = readMarker('BASE-HASH');
   if (!name) {
-    const heading = String(content || '').match(/^#\s+(.+)$/m);
+    const heading = rawContent.match(/^#\s+(.+)$/m);
     if (heading) {
       name = heading[1].trim();
     } else {
@@ -92,7 +104,21 @@ function parseQuickMeta(content, filePath) {
       name = base.toUpperCase() === 'SKILL.MD' ? path.basename(path.dirname(filePath)) : base;
     }
   }
-  return { name, description, sourceRepo };
+  return { name, description, sourceRepo, sourcePath, remoteSha, baseHash };
+}
+
+function stripManagedSkillContent(content) {
+  const lines = String(content || '').split(/(?<=\n)/);
+  const kept = [];
+  for (const line of lines) {
+    const withoutEnding = line.replace(/\r?\n$/, '');
+    const trimmed = withoutEnding.trim();
+    if (trimmed === GSM_AUTO_START || trimmed === GSM_AUTO_END || trimmed.startsWith('<!-- GSM:')) {
+      continue;
+    }
+    kept.push(line);
+  }
+  return kept.join('').trimEnd();
 }
 
 /**
@@ -163,6 +189,7 @@ async function scanStandardSkillDirectories(options = {}) {
       seenPaths.add(canonical);
 
       const meta = parseQuickMeta(content, fullPath);
+      const managed = isManagedExportContent(content);
       results.push({
         id: `local:${sha256Text(canonical).slice(0, 16)}`,
         scope,
@@ -173,9 +200,12 @@ async function scanStandardSkillDirectories(options = {}) {
         name: meta.name,
         description: meta.description,
         sourceRepo: meta.sourceRepo || undefined,
-        managed: isManagedExportContent(content),
+        sourcePath: meta.sourcePath || undefined,
+        remoteSha: meta.remoteSha || undefined,
+        baseContentHash: meta.baseHash || undefined,
+        managed,
         content,
-        contentHash: sha256Text(content),
+        contentHash: sha256Text(managed ? stripManagedSkillContent(content) : content),
         sizeBytes: stat.size,
         updatedAt: stat.mtime.toISOString(),
       });
@@ -196,17 +226,27 @@ async function scanStandardSkillDirectories(options = {}) {
   return results;
 }
 
-function wrapManagedSkillContent(content, relativePath, sourceRepo) {
+function wrapManagedSkillContent(content, relativePath, sourceRepo, sourcePath, remoteSha) {
+  const rawInput = String(content ?? '');
   const ext = path.extname(relativePath).toLowerCase();
   if (ext === '.json') {
     // Keep JSON valid without HTML comments
-    return content;
+    return rawInput;
   }
-  if (isManagedExportContent(content)) {
-    return content;
+  if (isManagedExportContent(rawInput)) {
+    return rawInput;
   }
-  const sourceMeta = sourceRepo ? `<!-- GSM:SOURCE-REPO ${sourceRepo} -->\n` : '';
-  return `${GSM_AUTO_START}\n${sourceMeta}${content.trimEnd()}\n${GSM_AUTO_END}\n`;
+  const rawContent = rawInput.trimEnd();
+  const markerValue = (value) =>
+    String(value ?? '')
+      .replace(/[\r\n]+/g, ' ')
+      .trim();
+  const markers = [];
+  if (markerValue(sourceRepo)) markers.push(`<!-- GSM:SOURCE-REPO ${markerValue(sourceRepo)} -->`);
+  if (markerValue(sourcePath)) markers.push(`<!-- GSM:SOURCE-PATH ${markerValue(sourcePath)} -->`);
+  if (markerValue(remoteSha)) markers.push(`<!-- GSM:REMOTE-SHA ${markerValue(remoteSha)} -->`);
+  markers.push(`<!-- GSM:BASE-HASH ${sha256Text(rawContent)} -->`);
+  return `${GSM_AUTO_START}\n${markers.join('\n')}\n${rawContent}\n${GSM_AUTO_END}\n`;
 }
 
 async function listSkillBackups({ backupRoot }) {
@@ -242,6 +282,8 @@ async function installOrUpdateSkill({
   relativePath,
   content,
   sourceRepo,
+  sourcePath,
+  remoteSha,
   forceOverwrite = false,
   backupRoot,
 }) {
@@ -316,33 +358,26 @@ async function installOrUpdateSkill({
     );
   }
 
-  const finalContent = wrapManagedSkillContent(String(content ?? ''), normalizedRel, sourceRepo);
+  const finalContent = wrapManagedSkillContent(
+    String(content ?? ''),
+    normalizedRel,
+    sourceRepo,
+    sourcePath,
+    remoteSha,
+  );
 
-  // If forceOverwrite on an unmanaged file, write atomically after safety checks above;
-  // otherwise delegate directly to exporterBundleWriter for managed files & new files.
-  if (existingContent !== null && !isManagedExportContent(existingContent) && forceOverwrite) {
-    await fsp.mkdir(path.dirname(destinationPath), { recursive: true });
-    const tempPath = `${destinationPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    try {
-      await fsp.writeFile(tempPath, finalContent, 'utf8');
-      await fsp.rename(tempPath, destinationPath);
-    } catch (err) {
-      await fsp.rm(tempPath, { force: true }).catch(() => {});
-      return { ok: false, errorCode: 'WRITE_FAILED', error: err.message || String(err) };
-    }
-  } else {
-    try {
-      await writeExporterBundleToDirectory({
-        targetDir: realTargetDir,
-        files: [{ relativePath: normalizedRel, content: finalContent }],
-      });
-    } catch (err) {
-      return {
-        ok: false,
-        errorCode: err.code || 'WRITE_FAILED',
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
+  try {
+    await writeExporterBundleToDirectory({
+      targetDir: realTargetDir,
+      files: [{ relativePath: normalizedRel, content: finalContent }],
+      allowUnmanagedOverwrite: Boolean(forceOverwrite),
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      errorCode: err.code || 'WRITE_FAILED',
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 
   return {
@@ -353,27 +388,74 @@ async function installOrUpdateSkill({
   };
 }
 
-async function rollbackSkill({ snapshotId, backupRoot }) {
-  if (!snapshotId || !backupRoot) {
+function isPathStrictlyInside(rootDir, candidatePath) {
+  const relative = path.relative(rootDir, candidatePath);
+  return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+function realPathIfExists(candidatePath) {
+  try {
+    return fs.realpathSync(candidatePath);
+  } catch {
+    return candidatePath;
+  }
+}
+
+async function rollbackSkill({ snapshotId, backupRoot, homedir }) {
+  if (
+    typeof snapshotId !== 'string' ||
+    !SNAPSHOT_ID_RE.test(snapshotId) ||
+    snapshotId.includes('..') ||
+    !backupRoot
+  ) {
     return { ok: false, errorCode: 'INVALID_SNAPSHOT', error: 'Snapshot ID is required' };
   }
-  const snapshotDir = path.join(backupRoot, path.basename(snapshotId));
+  const resolvedBackupRoot = path.resolve(backupRoot);
+  const snapshotDir = path.resolve(resolvedBackupRoot, snapshotId);
+  if (
+    path.dirname(snapshotDir) !== resolvedBackupRoot ||
+    !isPathStrictlyInside(resolvedBackupRoot, snapshotDir)
+  ) {
+    return { ok: false, errorCode: 'INVALID_SNAPSHOT', error: 'Snapshot ID escapes backup root' };
+  }
   const metaPath = path.join(snapshotDir, 'snapshot.json');
   const contentPath = path.join(snapshotDir, 'content.bak');
   try {
     const meta = JSON.parse(await fsp.readFile(metaPath, 'utf8'));
+    if (typeof meta.targetPath !== 'string' || !meta.targetPath.trim()) {
+      return { ok: false, errorCode: 'UNSAFE_PATH', error: 'Snapshot target path is invalid' };
+    }
+    const targetPath = path.resolve(meta.targetPath);
+    const canonicalTargetPath = realPathIfExists(targetPath);
+    const allowedRoots = getDefaultSkillTargets({ homedir }).map((target) =>
+      path.resolve(target.dirPath),
+    );
+    const isAllowedTarget = allowedRoots.some((rootDir) => {
+      if (isPathStrictlyInside(rootDir, targetPath)) return true;
+      const canonicalRootDir = realPathIfExists(rootDir);
+      return (
+        canonicalRootDir !== rootDir && isPathStrictlyInside(canonicalRootDir, canonicalTargetPath)
+      );
+    });
+    if (!isAllowedTarget) {
+      return {
+        ok: false,
+        errorCode: 'UNSAFE_PATH',
+        error: 'Snapshot target path is outside allowed skill directories',
+      };
+    }
     const previousContent = await fsp.readFile(contentPath, 'utf8');
-    const lstat = await fsp.lstat(meta.targetPath).catch(() => null);
+    const lstat = await fsp.lstat(targetPath).catch(() => null);
     if (lstat && (lstat.isSymbolicLink() || !lstat.isFile())) {
       return { ok: false, errorCode: 'UNSAFE_PATH', error: 'Refusing to rollback onto symlink' };
     }
-    await fsp.mkdir(path.dirname(meta.targetPath), { recursive: true });
-    const tempPath = `${meta.targetPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    await fsp.mkdir(path.dirname(targetPath), { recursive: true });
+    const tempPath = `${targetPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
     await fsp.writeFile(tempPath, previousContent, 'utf8');
-    await fsp.rename(tempPath, meta.targetPath);
+    await fsp.rename(tempPath, targetPath);
     return {
       ok: true,
-      targetPath: meta.targetPath,
+      targetPath,
       snapshotId,
     };
   } catch (err) {
@@ -389,7 +471,9 @@ module.exports = {
   getDefaultSkillTargets,
   installOrUpdateSkill,
   listSkillBackups,
+  parseQuickMeta,
   rollbackSkill,
   scanStandardSkillDirectories,
   sha256Text,
+  wrapManagedSkillContent,
 };

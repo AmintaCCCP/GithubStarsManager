@@ -41,6 +41,10 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       const apps = res.ok && Array.isArray(res.apps) ? res.apps : [];
       setScannedApps(apps);
       return apps;
+    } catch (error) {
+      console.error('Failed to scan local apps:', error);
+      setScannedApps([]);
+      return [];
     } finally {
       setScanningApps(false);
     }
@@ -54,6 +58,12 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       setProbingVersion(true);
       try {
         return await window.electronAPI.localApps.probeVersion(target);
+      } catch (error) {
+        console.error('Failed to probe local app version:', error);
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
       } finally {
         setProbingVersion(false);
       }
@@ -64,7 +74,12 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
   const selectLocalPath = useCallback(
     async (mode: 'app' | 'executable' = 'executable') => {
       if (!isDesktop || !window.electronAPI?.localApps) return null;
-      return window.electronAPI.localApps.selectPath(mode);
+      try {
+        return await window.electronAPI.localApps.selectPath(mode);
+      } catch (error) {
+        console.error('Failed to select local path:', error);
+        return null;
+      }
     },
     [isDesktop],
   );
@@ -81,10 +96,15 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
   const refreshBackups = useCallback(
     async (repoFullName: string): Promise<ElectronLocalAppBackup[]> => {
       if (!isDesktop || !window.electronAPI?.localApps) return [];
-      const res = await window.electronAPI.localApps.listBackups(repoFullName);
-      const list = res.ok && Array.isArray(res.backups) ? res.backups : [];
-      setBackupsByRepo((prev) => ({ ...prev, [repoFullName.toLowerCase()]: list }));
-      return list;
+      try {
+        const res = await window.electronAPI.localApps.listBackups(repoFullName);
+        const list = res.ok && Array.isArray(res.backups) ? res.backups : [];
+        setBackupsByRepo((prev) => ({ ...prev, [repoFullName.toLowerCase()]: list }));
+        return list;
+      } catch (error) {
+        console.error('Failed to refresh local app backups:', error);
+        return [];
+      }
     },
     [isDesktop],
   );
@@ -131,6 +151,17 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           }));
         }
         return res;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error('Failed to apply local app update:', error);
+        setLogsByTaskId((prev) => ({
+          ...prev,
+          [request.task.id]: {
+            status: 'error',
+            message,
+          },
+        }));
+        return { ok: false, errorCode: 'IPC_ERROR', error: message };
       } finally {
         setApplyingTaskId(null);
       }
@@ -172,6 +203,26 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           },
         }));
         return res;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error('Failed to run post-download hook:', error);
+        setLogsByTaskId((prev) => ({
+          ...prev,
+          [request.taskId]: {
+            status: 'error',
+            message,
+            stdout: '',
+            stderr: message,
+            exitCode: -1,
+          },
+        }));
+        return {
+          ok: false,
+          exitCode: -1,
+          stdout: '',
+          stderr: message,
+          errorCode: 'IPC_ERROR',
+        };
       } finally {
         setRunningHookTaskId(null);
       }
@@ -191,6 +242,12 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           void refreshBackups(repoFullName);
         }
         return res;
+      } catch (error) {
+        console.error('Failed to rollback local app update:', error);
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
       } finally {
         setRollingBackRepo(null);
       }

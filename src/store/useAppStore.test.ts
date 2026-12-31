@@ -1452,6 +1452,19 @@ describe('useAppStore persisted-state historical fixtures', () => {
     });
   });
 
+  it('round-trips redactSensitive through setMcpConfig, partialize, migration, and hydration', async () => {
+    useAppStore.getState().setMcpConfig({ redactSensitive: false });
+    expect(useAppStore.getState().mcpConfig.redactSensitive).toBe(false);
+
+    const snapshot = partializeState();
+    const migrated = await migrateSnapshot(snapshot);
+    const normalized = normalizePersistedState(migrated, useAppStore.getInitialState());
+    expect(normalized.mcpConfig).toMatchObject({ redactSensitive: false });
+
+    useAppStore.getState().setMcpConfig({ redactSensitive: true });
+    expect(useAppStore.getState().mcpConfig.redactSensitive).toBe(true);
+  });
+
   it('maps legacy daily-dev channels into the most-dev schema and restores the trending channel', async () => {
     const migrated = await migrateSnapshot(
       buildPersistedSnapshot({

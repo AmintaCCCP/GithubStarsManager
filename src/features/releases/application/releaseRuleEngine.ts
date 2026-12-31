@@ -208,7 +208,10 @@ export function hasCustomRepoRule(rule?: RepoReleaseRule): boolean {
     Boolean(rule.version_exclude_regex?.trim()) ||
     Boolean(rule.installed_version?.trim()) ||
     Boolean(rule.local_target) ||
-    Boolean(rule.post_download_hook?.enabled && rule.post_download_hook.command?.trim())
+    Boolean(
+      rule.post_download_hook &&
+      (rule.post_download_hook.enabled || rule.post_download_hook.command?.trim()),
+    )
   );
 }
 
@@ -279,15 +282,14 @@ export function compareReleaseVersions(
     }
     if (typeof left === 'number') return -1;
     if (typeof right === 'number') return 1;
-    return left.localeCompare(right);
+    return left < right ? -1 : 1;
   }
   return 0;
 }
 
 /**
  * Returns true when `latestTag` is strictly newer than `installedVersion`.
- * Falls back to case-insensitive inequality if version strings are non-semver
- * and neither matches the other's normalized form.
+ * Returns false when either version cannot be compared.
  */
 export function isReleaseNewerThanInstalled(
   latestTag: string | null | undefined,
@@ -302,6 +304,5 @@ export function isReleaseNewerThanInstalled(
     return compared > 0;
   }
 
-  const normalize = (v: string) => v.replace(/^v/i, '').trim().toLowerCase();
-  return normalize(latest) !== normalize(installed);
+  return false;
 }

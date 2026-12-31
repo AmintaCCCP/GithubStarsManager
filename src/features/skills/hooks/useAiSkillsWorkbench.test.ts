@@ -1,6 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UnifiedSkillItem } from '../../../types/aiSkills';
+import type {
+  RemoteDiscoveredSkill,
+  SkillFileEntry,
+  UnifiedSkillItem,
+} from '../../../types/aiSkills';
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -11,17 +15,17 @@ const mocks = vi.hoisted(() => ({
   probeStarredRepositoriesForSkills: vi.fn(),
   analyzeSkillWithAi: vi.fn(),
   starSkillSourceRepo: vi.fn(),
+  storeState: {
+    repositories: [] as unknown[],
+    githubToken: 'ghp_test_token',
+    language: 'zh',
+    aiConfigs: [] as unknown[],
+    activeAIConfig: null as string | null,
+  },
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
-  useAppStore: (selector: (s: unknown) => unknown) =>
-    selector({
-      repositories: [],
-      githubToken: 'ghp_test_token',
-      language: 'zh',
-      aiConfigs: [],
-      activeAIConfig: null,
-    }),
+  useAppStore: (selector: (s: unknown) => unknown) => selector(mocks.storeState),
 }));
 
 vi.mock('../../../services/electronProxy', () => ({
@@ -50,6 +54,51 @@ vi.mock('../../../services/skillsService', () => ({
 
 import { useAiSkillsWorkbench } from './useAiSkillsWorkbench';
 
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function createRemoteSkill(overrides: Partial<RemoteDiscoveredSkill> = {}): RemoteDiscoveredSkill {
+  return {
+    id: 'remote:acme/skills:.claude/skills/code-review',
+    name: 'Code Review',
+    slug: 'code-review',
+    description: 'Reviews pull requests',
+    repoFullName: 'acme/skills',
+    repoHtmlUrl: 'https://github.com/acme/skills',
+    defaultBranch: 'main',
+    commitSha: 'abc123',
+    kind: 'claude_skill',
+    rootPath: '.claude/skills/code-review',
+    entryPath: '.claude/skills/code-review/SKILL.md',
+    files: [],
+    ...overrides,
+  };
+}
+
+function createUnifiedRemoteSkill(
+  remote: RemoteDiscoveredSkill,
+  overrides: Partial<UnifiedSkillItem> = {},
+): UnifiedSkillItem {
+  return {
+    id: remote.id,
+    slug: remote.slug,
+    name: remote.name,
+    description: remote.description,
+    status: 'remote_only',
+    sourceRepo: remote.repoFullName,
+    sourcePath: remote.rootPath,
+    remote,
+    ...overrides,
+  };
+}
+
 describe('useAiSkillsWorkbench', () => {
   const originalElectronAPI = window.electronAPI;
   let scanLocalMock: ReturnType<typeof vi.fn>;
@@ -62,6 +111,14 @@ describe('useAiSkillsWorkbench', () => {
     mocks.toast.mockClear();
     mocks.confirm.mockReset().mockResolvedValue(true);
     mocks.loadRemoteSkillFiles.mockReset();
+    mocks.probeStarredRepositoriesForSkills.mockReset();
+    mocks.analyzeSkillWithAi.mockReset();
+    mocks.loadCachedRemoteSkills.mockReset().mockReturnValue([]);
+    mocks.loadSkillAiAnalyses.mockReset().mockReturnValue({});
+    mocks.storeState.repositories = [];
+    mocks.storeState.githubToken = 'ghp_test_token';
+    mocks.storeState.aiConfigs = [];
+    mocks.storeState.activeAIConfig = null;
 
     scanLocalMock = vi.fn().mockResolvedValue({ ok: true, skills: [] });
     getTargetsMock = vi.fn().mockResolvedValue({
@@ -176,6 +233,8 @@ describe('useAiSkillsWorkbench', () => {
       relativePath: 'code-review/SKILL.md',
       content: '# Code Review\n',
       sourceRepo: 'acme/skills',
+      sourcePath: '.claude/skills/code-review',
+      remoteSha: 'abc123',
       forceOverwrite: false,
     });
     expect(installOrUpdateMock).toHaveBeenNthCalledWith(2, {
@@ -183,6 +242,8 @@ describe('useAiSkillsWorkbench', () => {
       relativePath: 'code-review/scripts/lint.sh',
       content: '#!/usr/bin/env bash\necho ok\n',
       sourceRepo: 'acme/skills',
+      sourcePath: '.claude/skills/code-review',
+      remoteSha: 'abc123',
       forceOverwrite: false,
     });
   });
@@ -251,6 +312,8 @@ describe('useAiSkillsWorkbench', () => {
     expect(callArg.targetDir).toBe('/Users/tester/.claude/skills');
     expect(callArg.relativePath).toBe('code-review/SKILL.md');
     expect(callArg.targetDir).not.toContain('/code-review');
+    expect(callArg.sourcePath).toBe('.claude/skills/code-review');
+    expect(callArg.remoteSha).toBe('def456');
   });
 
   it('calls localApps.selectPath with directory mode in scanWorkspace', async () => {
@@ -265,5 +328,439 @@ describe('useAiSkillsWorkbench', () => {
     expect(scanLocalMock).toHaveBeenCalledWith({
       workspaceRoots: ['/Users/tester/workspace/my-project'],
     });
+  });
+
+  it('maps Electron source metadata into local skill meta with base content hash fallback', async () => {
+    scanLocalMock.mockResolvedValue({
+      ok: true,
+      skills: [
+        {
+          id: 'local:base-hash',
+          scope: 'claude',
+          rootDir: '/Users/tester/.claude/skills',
+          filePath: '/Users/tester/.claude/skills/review/SKILL.md',
+          relativePath: 'review/SKILL.md',
+          fileName: 'SKILL.md',
+          name: 'review',
+          description: 'Review skill',
+          sourceRepo: 'acme/skills',
+          sourcePath: '.claude/skills/review',
+          remoteSha: 'sha-1',
+          baseContentHash: 'base-hash',
+          managed: true,
+          content: '# Review',
+          contentHash: 'wrapped-hash',
+          sizeBytes: 8,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'local:content-hash',
+          scope: 'codex',
+          rootDir: '/Users/tester/.codex/skills',
+          filePath: '/Users/tester/.codex/skills/lint/SKILL.md',
+          relativePath: 'lint/SKILL.md',
+          fileName: 'SKILL.md',
+          name: 'lint',
+          description: 'Lint skill',
+          sourceRepo: 'acme/skills',
+          managed: true,
+          content: '# Lint',
+          contentHash: 'current-hash',
+          sizeBytes: 6,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.unifiedSkills).toHaveLength(2));
+
+    const baseHashSkill = result.current.unifiedSkills.find(
+      (item) => item.local?.id === 'local:base-hash',
+    );
+    expect(baseHashSkill?.local?.meta).toEqual({
+      source_repo: 'acme/skills',
+      source_path: '.claude/skills/review',
+      remote_sha: 'sha-1',
+      content_hash: 'base-hash',
+    });
+
+    const contentHashSkill = result.current.unifiedSkills.find(
+      (item) => item.local?.id === 'local:content-hash',
+    );
+    expect(contentHashSkill?.local?.meta).toEqual({
+      source_repo: 'acme/skills',
+      source_path: undefined,
+      remote_sha: undefined,
+      content_hash: 'current-hash',
+    });
+  });
+
+  it('ignores stale preview responses when switching skills', async () => {
+    const backupsA = createDeferred<{ ok: boolean; backups: unknown[] }>();
+    const backupsB = createDeferred<{ ok: boolean; backups: unknown[] }>();
+    const filesA = createDeferred<SkillFileEntry[]>();
+    const filesB = createDeferred<SkillFileEntry[]>();
+    listBackupsMock
+      .mockImplementationOnce(() => backupsA.promise)
+      .mockImplementationOnce(() => backupsB.promise);
+    mocks.loadRemoteSkillFiles.mockImplementation(({ skill }: { skill: RemoteDiscoveredSkill }) =>
+      skill.id === remoteB.id ? filesB.promise : filesA.promise,
+    );
+
+    const remoteA = createRemoteSkill({
+      id: 'remote:acme/skills:.claude/skills/a',
+      slug: 'a',
+      name: 'A',
+      rootPath: '.claude/skills/a',
+      entryPath: '.claude/skills/a/SKILL.md',
+    });
+    const remoteB = createRemoteSkill({
+      id: 'remote:acme/skills:.claude/skills/b',
+      slug: 'b',
+      name: 'B',
+      rootPath: '.claude/skills/b',
+      entryPath: '.claude/skills/b/SKILL.md',
+    });
+    const localA = {
+      id: 'local:a',
+      name: 'A',
+      slug: 'a',
+      description: '',
+      rootId: 'claude',
+      rootLabel: 'Claude',
+      dirPath: '/tmp/a',
+      entryFilePath: '/tmp/a/SKILL.md',
+      entryFileName: 'SKILL.md',
+      contentHash: 'hash-a',
+      content: 'Local A',
+      isManaged: true,
+      files: ['SKILL.md'],
+      meta: null,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const localB = {
+      ...localA,
+      id: 'local:b',
+      name: 'B',
+      slug: 'b',
+      dirPath: '/tmp/b',
+      entryFilePath: '/tmp/b/SKILL.md',
+      content: 'Local B',
+    };
+    const skillA = createUnifiedRemoteSkill(remoteA, { local: localA });
+    const skillB = createUnifiedRemoteSkill(remoteB, { local: localB });
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    act(() => result.current.selectSkill(skillA));
+    act(() => result.current.selectSkill(skillB));
+
+    await act(async () => {
+      backupsB.resolve({
+        ok: true,
+        backups: [
+          {
+            id: 'backup-b',
+            targetPath: '/tmp/b/SKILL.md',
+            relativePath: 'b/SKILL.md',
+            sourceRepo: 'acme/skills',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      });
+    });
+    await act(async () => {
+      filesB.resolve([
+        {
+          path: '.claude/skills/b/SKILL.md',
+          relativePath: 'SKILL.md',
+          content: 'Remote B',
+        },
+      ]);
+    });
+
+    await waitFor(() => expect(result.current.previewFiles[0]?.content).toBe('Remote B'));
+    await waitFor(() => expect(result.current.backups[0]?.id).toBe('backup-b'));
+    expect(result.current.localEntryContent).toBe('Local B');
+    expect(result.current.loadingPreview).toBe(false);
+
+    await act(async () => {
+      backupsA.resolve({
+        ok: true,
+        backups: [
+          {
+            id: 'backup-a',
+            targetPath: '/tmp/a/SKILL.md',
+            relativePath: 'a/SKILL.md',
+            sourceRepo: 'acme/skills',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      });
+      filesA.resolve([
+        {
+          path: '.claude/skills/a/SKILL.md',
+          relativePath: 'SKILL.md',
+          content: 'Remote A',
+        },
+      ]);
+    });
+
+    expect(result.current.previewFiles[0]?.content).toBe('Remote B');
+    expect(result.current.backups[0]?.id).toBe('backup-b');
+    expect(result.current.localEntryContent).toBe('Local B');
+    expect(result.current.loadingPreview).toBe(false);
+  });
+
+  it('ignores a stale remote preview response that resolves after the newer skill', async () => {
+    const filesA = createDeferred<SkillFileEntry[]>();
+    const filesB = createDeferred<SkillFileEntry[]>();
+    const remoteA = createRemoteSkill({
+      id: 'remote:acme/skills:.claude/skills/a',
+      slug: 'a',
+      name: 'A',
+      rootPath: '.claude/skills/a',
+      entryPath: '.claude/skills/a/SKILL.md',
+    });
+    const remoteB = createRemoteSkill({
+      id: 'remote:acme/skills:.claude/skills/b',
+      slug: 'b',
+      name: 'B',
+      rootPath: '.claude/skills/b',
+      entryPath: '.claude/skills/b/SKILL.md',
+    });
+    mocks.loadRemoteSkillFiles.mockImplementation(({ skill }: { skill: RemoteDiscoveredSkill }) =>
+      skill.id === remoteB.id ? filesB.promise : filesA.promise,
+    );
+    const skillA = createUnifiedRemoteSkill(remoteA);
+    const skillB = createUnifiedRemoteSkill(remoteB);
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    act(() => result.current.selectSkill(skillA));
+    act(() => result.current.selectSkill(skillB));
+
+    await act(async () => {
+      filesB.resolve([
+        {
+          path: '.claude/skills/b/SKILL.md',
+          relativePath: 'SKILL.md',
+          content: 'Remote B',
+        },
+      ]);
+    });
+    await waitFor(() => expect(result.current.previewFiles[0]?.content).toBe('Remote B'));
+
+    await act(async () => {
+      filesA.resolve([
+        {
+          path: '.claude/skills/a/SKILL.md',
+          relativePath: 'SKILL.md',
+          content: 'Remote A',
+        },
+      ]);
+    });
+
+    const callForA = mocks.loadRemoteSkillFiles.mock.calls.find(
+      ([args]) => args.skill.id === remoteA.id,
+    );
+    expect(callForA?.[0].signal.aborted).toBe(true);
+    expect(result.current.previewFiles[0]?.content).toBe('Remote B');
+    expect(result.current.loadingPreview).toBe(false);
+  });
+
+  it('reloads remote files during install when previewFiles belong to another skill', async () => {
+    const skillA = createUnifiedRemoteSkill(createRemoteSkill());
+    const remoteB = createRemoteSkill({
+      id: 'remote:acme/skills:.claude/skills/lint',
+      slug: 'lint',
+      name: 'Lint',
+      commitSha: 'def456',
+      rootPath: '.claude/skills/lint',
+      entryPath: '.claude/skills/lint/SKILL.md',
+    });
+    const skillB = createUnifiedRemoteSkill(remoteB);
+    mocks.loadRemoteSkillFiles.mockImplementation(({ skill }: { skill: RemoteDiscoveredSkill }) =>
+      Promise.resolve(
+        skill.id === remoteB.id
+          ? [
+              {
+                path: '.claude/skills/lint/SKILL.md',
+                relativePath: 'SKILL.md',
+                content: 'Remote B',
+              },
+            ]
+          : [
+              {
+                path: '.claude/skills/code-review/SKILL.md',
+                relativePath: 'SKILL.md',
+                content: 'Remote A',
+              },
+            ],
+      ),
+    );
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    act(() => result.current.selectSkill(skillA));
+    await waitFor(() => expect(result.current.previewFiles[0]?.content).toBe('Remote A'));
+
+    let installed = false;
+    await act(async () => {
+      installed = await result.current.installOrSyncSkill(skillB, 'claude');
+    });
+
+    expect(installed).toBe(true);
+    expect(mocks.loadRemoteSkillFiles.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(mocks.loadRemoteSkillFiles.mock.calls[1][0].skill.id).toBe(remoteB.id);
+    expect(installOrUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: 'Remote B',
+        relativePath: 'lint/SKILL.md',
+        sourcePath: '.claude/skills/lint',
+        remoteSha: 'def456',
+      }),
+    );
+  });
+
+  it('aborts install when any remote file lacks content', async () => {
+    const skill = createUnifiedRemoteSkill(createRemoteSkill());
+    mocks.loadRemoteSkillFiles.mockResolvedValue([
+      {
+        path: '.claude/skills/code-review/SKILL.md',
+        relativePath: 'SKILL.md',
+        content: 'ok',
+      },
+      {
+        path: '.claude/skills/code-review/scripts/run.sh',
+        relativePath: 'scripts/run.sh',
+      },
+    ]);
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    let installed = true;
+    await act(async () => {
+      installed = await result.current.installOrSyncSkill(skill, 'claude');
+    });
+
+    expect(installed).toBe(false);
+    expect(installOrUpdateMock).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.sync-failed', 'error');
+  });
+
+  it('reports install failure when remote file loading throws', async () => {
+    const skill = createUnifiedRemoteSkill(createRemoteSkill());
+    mocks.loadRemoteSkillFiles.mockRejectedValue(
+      new Error('Failed to load 1 skill file(s): SKILL.md: boom'),
+    );
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    let installed = true;
+    await act(async () => {
+      installed = await result.current.installOrSyncSkill(skill, 'claude');
+    });
+
+    expect(installed).toBe(false);
+    expect(installOrUpdateMock).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.sync-failed', 'error');
+  });
+
+  it('ignores stale duplicate probe results and keeps the active probe loading', async () => {
+    const first = createDeferred<RemoteDiscoveredSkill[]>();
+    const second = createDeferred<RemoteDiscoveredSkill[]>();
+    let firstSignal: AbortSignal | undefined;
+    mocks.probeStarredRepositoriesForSkills
+      .mockImplementationOnce((params: { signal?: AbortSignal }) => {
+        firstSignal = params.signal;
+        return first.promise;
+      })
+      .mockImplementationOnce(() => second.promise);
+
+    const oldRemote = createRemoteSkill({ id: 'remote:acme/skills:old', slug: 'old' });
+    const newRemote = createRemoteSkill({ id: 'remote:acme/skills:new', slug: 'new' });
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    let firstRun!: Promise<void>;
+    let secondRun!: Promise<void>;
+    act(() => {
+      firstRun = result.current.probeRemote();
+    });
+    expect(result.current.probingRemote).toBe(true);
+    act(() => {
+      secondRun = result.current.probeRemote();
+    });
+    expect(firstSignal?.aborted).toBe(true);
+
+    await act(async () => {
+      first.resolve([oldRemote]);
+      await firstRun;
+    });
+    expect(result.current.probingRemote).toBe(true);
+    expect(result.current.unifiedSkills.some((item) => item.slug === 'old')).toBe(false);
+
+    await act(async () => {
+      second.resolve([newRemote]);
+      await secondRun;
+    });
+    expect(result.current.probingRemote).toBe(false);
+    expect(result.current.unifiedSkills.some((item) => item.slug === 'new')).toBe(true);
+  });
+
+  it('aborts an in-flight probe on unmount without surfacing an error', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    mocks.probeStarredRepositoriesForSkills.mockImplementationOnce(
+      (params: { signal?: AbortSignal }) => {
+        capturedSignal = params.signal;
+        return new Promise<RemoteDiscoveredSkill[]>((_resolve, reject) => {
+          params.signal?.addEventListener('abort', () => {
+            reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+          });
+        });
+      },
+    );
+
+    const { result, unmount } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    let probePromise!: Promise<void>;
+    act(() => {
+      probePromise = result.current.probeRemote();
+    });
+    expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+    await probePromise;
+    expect(mocks.toast).not.toHaveBeenCalledWith('aiSkills.remote-probe-failed', 'error');
+  });
+
+  it('surfaces remote file loading failures during single-skill analysis', async () => {
+    mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
+    mocks.storeState.activeAIConfig = 'ai-1';
+    mocks.loadRemoteSkillFiles.mockRejectedValue(
+      new Error('Failed to load 1 skill file(s): SKILL.md: boom'),
+    );
+    const skill = createUnifiedRemoteSkill(createRemoteSkill());
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    let analysis = { skillId: 'unexpected' };
+    await act(async () => {
+      analysis = (await result.current.analyzeSingleSkill(skill)) as typeof analysis;
+    });
+
+    expect(analysis).toBeNull();
+    expect(mocks.analyzeSkillWithAi).not.toHaveBeenCalled();
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.ai-analyze-failed', 'error');
   });
 });

@@ -129,7 +129,7 @@ export const saveReleaseMonitorConfig = (
 
 const normalizeLocalTarget = (
   target: RepoReleaseRule['local_target'],
-): RepoReleaseRule['local_target'] => {
+): NonNullable<RepoReleaseRule['local_target']> | undefined => {
   if (!target || typeof target !== 'object') return undefined;
   const type = target.type;
   if (
@@ -156,7 +156,7 @@ const normalizeLocalTarget = (
 
 const normalizePostDownloadHook = (
   hook: RepoReleaseRule['post_download_hook'],
-): RepoReleaseRule['post_download_hook'] => {
+): NonNullable<RepoReleaseRule['post_download_hook']> | undefined => {
   if (!hook || typeof hook !== 'object') return undefined;
   const type =
     hook.type === 'brew' ||
@@ -198,11 +198,11 @@ export const saveRepoReleaseRule = (
   const localTarget =
     rule.local_target !== undefined
       ? normalizeLocalTarget(rule.local_target)
-      : normalizeLocalTarget(existing?.local_target);
+      : normalizeLocalTarget(existing?.local_target ?? null);
   const postDownloadHook =
     rule.post_download_hook !== undefined
       ? normalizePostDownloadHook(rule.post_download_hook)
-      : normalizePostDownloadHook(existing?.post_download_hook);
+      : normalizePostDownloadHook(existing?.post_download_hook ?? null);
 
   const isDefault =
     rule.prerelease_mode === DEFAULT_REPO_RELEASE_RULE.prerelease_mode &&

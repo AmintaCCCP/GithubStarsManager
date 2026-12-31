@@ -340,6 +340,7 @@ export const defaultMcpConfig: McpServiceConfig = {
   host: MCP_DEFAULT_HOST,
   port: MCP_DEFAULT_PORT,
   token: '',
+  redactSensitive: true,
 };
 
 const createEmptyGistSyncModuleMeta = (): GistSyncModuleMeta => ({
@@ -440,6 +441,10 @@ export const normalizeMcpConfig = (raw: unknown): McpServiceConfig => {
     host: normalizeMcpHost(config.host),
     port,
     token: typeof config.token === 'string' ? config.token : '',
+    redactSensitive:
+      typeof config.redactSensitive === 'boolean'
+        ? config.redactSensitive
+        : defaultMcpConfig.redactSensitive,
   };
 };
 

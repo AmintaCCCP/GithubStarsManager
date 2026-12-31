@@ -142,6 +142,7 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
       ...prev,
       local_target: target,
       installed_version: picked.appInfo?.version || prev.installed_version || '',
+      installed_at: picked.appInfo?.version ? new Date().toISOString() : prev.installed_at,
     }));
     if (!picked.appInfo?.version) {
       const probed = await probeTargetVersion(target);
@@ -172,7 +173,12 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
   };
 
   const handleReset = () => {
-    setDraft({ ...DEFAULT_REPO_RELEASE_RULE });
+    setDraft({
+      ...DEFAULT_REPO_RELEASE_RULE,
+      local_target: null,
+      post_download_hook: null,
+      installed_version: '',
+    });
   };
 
   const handleSave = () => {
@@ -419,7 +425,7 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
                 variant="ghost"
                 size="sm"
                 className="h-6 px-1.5 text-caption text-tertiary hover:text-destructive"
-                onClick={() => setDraft((prev) => ({ ...prev, local_target: undefined }))}
+                onClick={() => setDraft((prev) => ({ ...prev, local_target: null }))}
               >
                 {t('localUpdater.unbind-target')}
               </Button>

@@ -1,9 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
+  defaultMcpConfig,
   defaultDiscoveryChannels,
   normalizeAICacheSettings,
+  normalizeMcpConfig,
   normalizeRepositoryChatSettings,
 } from './schema';
+
+describe('normalizeMcpConfig', () => {
+  it('keeps redactSensitive enabled by default and preserves explicit booleans', () => {
+    expect(defaultMcpConfig.redactSensitive).toBe(true);
+    expect(normalizeMcpConfig({}).redactSensitive).toBe(true);
+    expect(normalizeMcpConfig({ redactSensitive: false }).redactSensitive).toBe(false);
+    expect(normalizeMcpConfig({ redactSensitive: true }).redactSensitive).toBe(true);
+  });
+
+  it('falls back to redactSensitive enabled for non-boolean values', () => {
+    expect(normalizeMcpConfig({ redactSensitive: 'false' }).redactSensitive).toBe(true);
+    expect(normalizeMcpConfig({ redactSensitive: 0 }).redactSensitive).toBe(true);
+    expect(normalizeMcpConfig({ redactSensitive: null }).redactSensitive).toBe(true);
+  });
+});
 
 describe('normalizeRepositoryChatSettings', () => {
   it('migrates legacy tool limits into the evidence-driven agent budget', () => {

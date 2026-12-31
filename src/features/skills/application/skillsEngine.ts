@@ -216,13 +216,16 @@ export function reconcileSkills(
   aiAnalysisMap: Record<string, SkillAiAnalysis> = {},
 ): UnifiedSkillItem[] {
   const remoteBySource = new Map<string, RemoteDiscoveredSkill>();
-  const remoteBySlug = new Map<string, RemoteDiscoveredSkill>();
+  const remoteBySlug = new Map<string, RemoteDiscoveredSkill[]>();
 
   for (const remote of remoteSkills) {
     remoteBySource.set(remoteMatchKey(remote.repoFullName, remote.rootPath), remote);
     remoteBySource.set(remoteMatchKey(remote.repoFullName, remote.entryPath), remote);
-    if (!remoteBySlug.has(remote.slug)) {
-      remoteBySlug.set(remote.slug, remote);
+    const slugMatches = remoteBySlug.get(remote.slug);
+    if (slugMatches) {
+      slugMatches.push(remote);
+    } else {
+      remoteBySlug.set(remote.slug, [remote]);
     }
   }
 
@@ -243,8 +246,9 @@ export function reconcileSkills(
           r.slug === local.slug,
       );
     }
-    if (!matchedRemote) {
-      const slugCandidate = remoteBySlug.get(local.slug);
+    if (!matchedRemote && !local.meta?.source_repo) {
+      const slugCandidates = remoteBySlug.get(local.slug) ?? [];
+      const slugCandidate = slugCandidates.length === 1 ? slugCandidates[0] : undefined;
       if (slugCandidate && !matchedRemoteIds.has(slugCandidate.id)) {
         matchedRemote = slugCandidate;
       }

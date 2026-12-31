@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
   Download,
@@ -96,25 +96,43 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
           ],
     [roots],
   );
+  const availableRootsRef = useRef(availableRoots);
+  availableRootsRef.current = availableRoots;
+  const skillRef = useRef(skill);
+  skillRef.current = skill;
 
   useEffect(() => {
     setSelectedFileIndex(0);
-    const preferred = skill?.local?.rootId && !skill.local.isReadOnly ? skill.local.rootId : null;
-    if (preferred && availableRoots.some((r) => r.id === preferred)) {
+    const currentSkill = skillRef.current;
+    const currentRoots = availableRootsRef.current;
+    const preferred =
+      currentSkill?.local?.rootId && !currentSkill.local.isReadOnly
+        ? currentSkill.local.rootId
+        : null;
+    if (preferred && currentRoots.some((r) => r.id === preferred)) {
       setTargetRootId(preferred);
       return;
     }
-    setTargetRootId(availableRoots[0]?.id ?? 'claude');
-  }, [skill?.id, skill?.local?.rootId, skill?.local?.isReadOnly, availableRoots]);
+    setTargetRootId(currentRoots[0]?.id ?? 'claude');
+  }, [skill?.id]);
+
+  useEffect(() => {
+    setSelectedFileIndex((index) => (index < previewFiles.length ? index : 0));
+  }, [previewFiles]);
 
   const activeFile = previewFiles[selectedFileIndex] ?? previewFiles[0];
   const remoteEntryContent = activeFile?.content ?? '';
   const displayedContent = remoteEntryContent || localEntryContent;
+  const isLocalEntryFile = Boolean(
+    activeFile &&
+    skill?.local?.entryFileName &&
+    activeFile.relativePath === skill.local.entryFileName,
+  );
 
   const diffLines = useMemo(() => {
-    if (!skill?.remote) return [];
+    if (!skill?.remote || !skill?.local || !isLocalEntryFile) return [];
     return computeSkillLineDiff(localEntryContent, remoteEntryContent);
-  }, [skill?.remote, localEntryContent, remoteEntryContent]);
+  }, [skill?.remote, skill?.local, isLocalEntryFile, localEntryContent, remoteEntryContent]);
 
   const handleCopy = async () => {
     if (!displayedContent) return;

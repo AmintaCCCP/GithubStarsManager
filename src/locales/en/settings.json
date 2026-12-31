@@ -123,8 +123,8 @@
     "sync-all-outdated": "Sync Outdated Clients",
     "token-reset-sync-prompt": "Access token was reset. Sync all connected local AI clients now.",
     "update-client-config": "Update Config",
-    "outdated-clients-detected_one": "{{count}} configured client has an outdated token.",
-    "outdated-clients-detected_other": "{{count}} configured clients have an outdated token."
+    "outdated-clients-detected_one": "{{count}} configured client has outdated configuration or token.",
+    "outdated-clients-detected_other": "{{count}} configured clients have outdated configuration or token."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Structured Data",

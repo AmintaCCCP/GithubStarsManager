@@ -15,6 +15,7 @@ import {
   filterUnifiedSkills,
   reconcileSkills,
 } from '../application/skillsEngine';
+import { isAbortError } from '../../../utils/abortUtils';
 import { useDialog } from '../../../hooks/useDialog';
 import { useT } from '../../../i18n/useT';
 import type {
@@ -64,7 +65,9 @@ function mapElectronSkillToLocal(entry: ElectronLocalSkillEntry): LocalDiscovere
     meta: entry.sourceRepo
       ? {
           source_repo: entry.sourceRepo,
-          content_hash: entry.contentHash,
+          source_path: entry.sourcePath,
+          remote_sha: entry.remoteSha,
+          content_hash: entry.baseContentHash || entry.contentHash,
         }
       : null,
     updatedAt: entry.updatedAt,
@@ -126,6 +129,20 @@ export function useAiSkillsWorkbench() {
   const [backups, setBackups] = useState<ElectronSkillBackupEntry[]>([]);
 
   const probeAbortRef = useRef<AbortController | null>(null);
+  const probeRequestSeqRef = useRef(0);
+  const previewAbortRef = useRef<AbortController | null>(null);
+  const previewRequestSeqRef = useRef(0);
+  const previewFilesSkillIdRef = useRef<string | null>(null);
+
+  useEffect(
+    () => () => {
+      probeAbortRef.current?.abort();
+      probeAbortRef.current = null;
+      previewAbortRef.current?.abort();
+      previewAbortRef.current = null;
+    },
+    [],
+  );
 
   const scanLocal = useCallback(async () => {
     if (!isDesktop || !window.electronAPI?.skills) return;
@@ -183,6 +200,11 @@ export function useAiSkillsWorkbench() {
     probeAbortRef.current?.abort();
     const controller = new AbortController();
     probeAbortRef.current = controller;
+    const requestSeq = ++probeRequestSeqRef.current;
+    const isCurrent = () =>
+      !controller.signal.aborted &&
+      probeAbortRef.current === controller &&
+      requestSeq === probeRequestSeqRef.current;
     setProbingRemote(true);
     setProbeProgress(null);
     try {
@@ -190,16 +212,24 @@ export function useAiSkillsWorkbench() {
         repositories,
         githubToken,
         signal: controller.signal,
-        onProgress: (p) => setProbeProgress(p),
+        onProgress: (p) => {
+          if (isCurrent()) {
+            setProbeProgress(p);
+          }
+        },
       });
+      if (!isCurrent()) return;
       setRemoteSkills(found);
       toast(t('aiSkills.remote-probe-complete', { count: found.length }), 'success');
     } catch (error) {
+      if (isAbortError(error, controller.signal) || !isCurrent()) return;
       console.error('Failed to probe remote skills:', error);
       toast(t('aiSkills.remote-probe-failed'), 'error');
     } finally {
-      setProbingRemote(false);
-      setProbeProgress(null);
+      if (isCurrent()) {
+        setProbingRemote(false);
+        setProbeProgress(null);
+      }
     }
   }, [githubToken, repositories, t, toast]);
 
@@ -247,6 +277,15 @@ export function useAiSkillsWorkbench() {
 
   const loadSkillPreview = useCallback(
     async (skill: UnifiedSkillItem) => {
+      previewAbortRef.current?.abort();
+      const controller = new AbortController();
+      previewAbortRef.current = controller;
+      const requestSeq = ++previewRequestSeqRef.current;
+      previewFilesSkillIdRef.current = skill.id;
+      const isCurrent = () =>
+        !controller.signal.aborted &&
+        previewAbortRef.current === controller &&
+        requestSeq === previewRequestSeqRef.current;
       setLoadingPreview(true);
       setPreviewFiles([]);
       setLocalEntryContent('');
@@ -255,14 +294,20 @@ export function useAiSkillsWorkbench() {
         if (skill.local) {
           setLocalEntryContent(skill.local.content ?? '');
           if (isDesktop && window.electronAPI?.skills) {
-            const backupRes = await window.electronAPI.skills.listBackups();
-            if (backupRes.ok && Array.isArray(backupRes.backups)) {
-              const matching = backupRes.backups.filter(
-                (b) =>
-                  b.targetPath === skill.local?.entryFilePath ||
-                  b.relativePath.includes(skill.slug),
-              );
-              setBackups(matching);
+            try {
+              const backupRes = await window.electronAPI.skills.listBackups();
+              if (!isCurrent()) return;
+              if (backupRes.ok && Array.isArray(backupRes.backups)) {
+                const matching = backupRes.backups.filter(
+                  (b) =>
+                    b.targetPath === skill.local?.entryFilePath ||
+                    b.relativePath.includes(skill.slug),
+                );
+                setBackups(matching);
+              }
+            } catch (error) {
+              if (isAbortError(error, controller.signal) || !isCurrent()) return;
+              console.error('Failed to load skill backups:', error);
             }
           }
         }
@@ -270,9 +315,12 @@ export function useAiSkillsWorkbench() {
           const loaded = await loadRemoteSkillFiles({
             skill: skill.remote,
             githubToken,
+            signal: controller.signal,
           });
+          if (!isCurrent()) return;
           setPreviewFiles(loaded);
         } else if (skill.local) {
+          if (!isCurrent()) return;
           setPreviewFiles([
             {
               path: skill.local.entryFilePath,
@@ -281,11 +329,17 @@ export function useAiSkillsWorkbench() {
             },
           ]);
         }
+      } catch (error) {
+        if (isAbortError(error, controller.signal) || !isCurrent()) return;
+        console.error('Failed to load skill preview:', error);
+        toast(t('aiSkills.sync-failed'), 'error');
       } finally {
-        setLoadingPreview(false);
+        if (isCurrent()) {
+          setLoadingPreview(false);
+        }
       }
     },
-    [githubToken, isDesktop],
+    [githubToken, isDesktop, t, toast],
   );
 
   const selectSkill = useCallback(
@@ -363,17 +417,25 @@ export function useAiSkillsWorkbench() {
       if (!isDesktop || !window.electronAPI?.skills || !skill.remote) return false;
       setSyncingSkillId(skill.id);
       try {
-        let files = previewFiles.filter((f) => typeof f.content === 'string');
+        let files =
+          previewFilesSkillIdRef.current === skill.id && previewFiles.length > 0
+            ? previewFiles
+            : [];
         if (files.length === 0 && githubToken) {
           files = await loadRemoteSkillFiles({ skill: skill.remote, githubToken });
         }
-        const payloadFiles = files
-          .filter((f) => typeof f.content === 'string')
-          .map((f) => ({ relativePath: f.relativePath, content: f.content! }));
-        if (payloadFiles.length === 0) {
+        if (files.length === 0) {
           toast(t('aiSkills.no-files-to-sync'), 'error');
           return false;
         }
+        if (files.some((f) => typeof f.content !== 'string')) {
+          toast(t('aiSkills.sync-failed'), 'error');
+          return false;
+        }
+        const payloadFiles = files.map((f) => ({
+          relativePath: f.relativePath,
+          content: f.content as string,
+        }));
 
         let availableRoots = roots;
         if (availableRoots.length === 0 && window.electronAPI.skills.getTargets) {
@@ -404,6 +466,8 @@ export function useAiSkillsWorkbench() {
               relativePath,
               content: file.content,
               sourceRepo: skill.remote!.repoFullName,
+              sourcePath: skill.remote!.rootPath,
+              remoteSha: skill.remote!.commitSha,
               forceOverwrite,
             });
 
@@ -431,6 +495,11 @@ export function useAiSkillsWorkbench() {
         await scanLocal();
         await loadSkillPreview(skill);
         return true;
+      } catch (error) {
+        if (isAbortError(error)) return false;
+        console.error('Failed to install or sync skill:', error);
+        toast(t('aiSkills.sync-failed'), 'error');
+        return false;
       } finally {
         setSyncingSkillId(null);
       }

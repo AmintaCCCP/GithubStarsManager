@@ -123,8 +123,8 @@
     "sync-all-outdated": "Synchroniser les clients obsolètes",
     "token-reset-sync-prompt": "Le jeton a été réinitialisé. Synchronisez tous les clients IA locaux.",
     "update-client-config": "Mettre à jour",
-    "outdated-clients-detected_one": "{{count}} client a un jeton obsolète.",
-    "outdated-clients-detected_other": "{{count}} clients ont un jeton obsolète."
+    "outdated-clients-detected_one": "{{count}} client a une configuration ou un jeton obsolète.",
+    "outdated-clients-detected_other": "{{count}} clients ont une configuration ou un jeton obsolètes."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Données structurées",

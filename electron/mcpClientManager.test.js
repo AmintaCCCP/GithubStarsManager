@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
+  SERVER_KEY,
   applyClientConfig,
   detectClients,
   ensureBridgeScriptSynced,
@@ -46,7 +47,7 @@ test('detectClients, previewClientConfig, and applyClientConfig preserve existin
     const mcpConfig = { enabled: true, host: '127.0.0.1', port: 3927, token: 'gsm_mcp_token_1' };
     const opts = { platform: 'linux', homedir: () => homeDir, env: {} };
 
-    const detectedBefore = detectClients({ mcpConfig, options: opts });
+    const detectedBefore = detectClients({ mcpConfig, bridgePath, options: opts });
     const cursorBefore = detectedBefore.find((c) => c.id === 'cursor');
     assert.equal(cursorBefore.installed, true);
     assert.equal(cursorBefore.status, 'not_configured');
@@ -68,15 +69,147 @@ test('detectClients, previewClientConfig, and applyClientConfig preserve existin
     assert.deepEqual(written.mcpServers.otherServer, { command: 'npx', args: ['other'] });
     assert.equal(written.mcpServers['github-stars-manager'].env.GSM_MCP_TOKEN, 'gsm_mcp_token_1');
 
-    const detectedAfter = detectClients({ mcpConfig, options: opts });
+    const detectedAfter = detectClients({ mcpConfig, bridgePath, options: opts });
     assert.equal(detectedAfter.find((c) => c.id === 'cursor').status, 'configured');
 
     // Token rotated -> status becomes token_outdated
     const detectedOutdated = detectClients({
       mcpConfig: { ...mcpConfig, token: 'gsm_mcp_token_2' },
+      bridgePath,
       options: opts,
     });
     assert.equal(detectedOutdated.find((c) => c.id === 'cursor').status, 'token_outdated');
+  } finally {
+    fs.rmSync(homeDir, { recursive: true, force: true });
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test('previewClientConfig redacts every display field while applyClientConfig writes the raw merged config', () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-mcp-preview-redact-'));
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-mcp-preview-ud-'));
+  try {
+    const cursorDir = path.join(homeDir, '.cursor');
+    const cursorConfigPath = path.join(cursorDir, 'mcp.json');
+    fs.mkdirSync(cursorDir, { recursive: true });
+    const inertArgToken = ['INERT_ARG', 'TOKEN', '7890'].join('_');
+    const otherServer = {
+      command: 'node',
+      args: ['--token=' + inertArgToken, ['AKIA', '1234567890ABCDEF'].join('')],
+      env: {
+        accessToken: 'alpha-access-1234',
+        githubToken: 'alpha-github-5678',
+      },
+      headers: {
+        Authorization: 'Bearer INERT_BEARER_TOKEN',
+        'x-api-key': 'INERT_XAPIKEY',
+      },
+    };
+    fs.writeFileSync(
+      cursorConfigPath,
+      JSON.stringify({ mcpServers: { otherServer } }, null, 2),
+      'utf8',
+    );
+
+    const bridgePath = ensureBridgeScriptSynced(userDataDir);
+    const mcpConfig = {
+      enabled: true,
+      host: '127.0.0.1',
+      port: 3927,
+      token: ['gsm_mcp', 'new', 'token', '1234'].join('_'),
+      redactSensitive: true,
+    };
+    const options = { platform: 'linux', homedir: () => homeDir, env: {} };
+
+    const preview = previewClientConfig({
+      clientId: 'cursor',
+      mcpConfig,
+      bridgePath,
+      options,
+    });
+    assert.equal(preview.ok, true);
+    const previewText = JSON.stringify(preview);
+    for (const secret of [
+      otherServer.env.accessToken,
+      otherServer.env.githubToken,
+      otherServer.headers.Authorization,
+      otherServer.headers['x-api-key'],
+      inertArgToken,
+      otherServer.args[1],
+      mcpConfig.token,
+    ]) {
+      assert.equal(previewText.includes(secret), false, `preview leaked: ${secret}`);
+    }
+    assert.ok(Array.isArray(preview.diffLines));
+    assert.ok(
+      preview.diffLines.every(
+        (line) => typeof line.type === 'string' && typeof line.text === 'string',
+      ),
+    );
+    assert.notEqual(
+      preview.mergedObject.mcpServers.otherServer.env.accessToken,
+      otherServer.env.accessToken,
+    );
+
+    const applied = applyClientConfig({
+      clientId: 'cursor',
+      mcpConfig,
+      bridgePath,
+      options,
+    });
+    assert.equal(applied.ok, true);
+    const written = JSON.parse(fs.readFileSync(cursorConfigPath, 'utf8'));
+    assert.deepEqual(written.mcpServers.otherServer, otherServer);
+    assert.equal(written.mcpServers[SERVER_KEY].env.GSM_MCP_TOKEN, mcpConfig.token);
+  } finally {
+    fs.rmSync(homeDir, { recursive: true, force: true });
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test('detectClients flags endpoint, bridge path, redaction, and missing-token drift', () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-mcp-detect-drift-'));
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-mcp-detect-ud-'));
+  try {
+    const cursorDir = path.join(homeDir, '.cursor');
+    const cursorConfigPath = path.join(cursorDir, 'mcp.json');
+    fs.mkdirSync(cursorDir, { recursive: true });
+    fs.writeFileSync(cursorConfigPath, '{}', 'utf8');
+
+    const bridgePath = ensureBridgeScriptSynced(userDataDir);
+    const mcpConfig = {
+      enabled: true,
+      host: '127.0.0.1',
+      port: 3927,
+      token: 'gsm_mcp_token_1',
+      redactSensitive: true,
+    };
+    const options = { platform: 'linux', homedir: () => homeDir, env: {} };
+    const applied = applyClientConfig({ clientId: 'cursor', mcpConfig, bridgePath, options });
+    assert.equal(applied.ok, true);
+
+    const statusOf = (overrides = {}) =>
+      detectClients({
+        mcpConfig: overrides.mcpConfig || mcpConfig,
+        bridgePath: overrides.bridgePath || bridgePath,
+        options,
+      }).find((client) => client.id === 'cursor').status;
+
+    assert.equal(statusOf(), 'configured');
+    assert.equal(statusOf({ mcpConfig: { ...mcpConfig, port: 3928 } }), 'token_outdated');
+    assert.equal(
+      statusOf({ bridgePath: path.join(userDataDir, 'other-bridge.cjs') }),
+      'token_outdated',
+    );
+    assert.equal(
+      statusOf({ mcpConfig: { ...mcpConfig, redactSensitive: false } }),
+      'token_outdated',
+    );
+
+    const written = JSON.parse(fs.readFileSync(cursorConfigPath, 'utf8'));
+    delete written.mcpServers[SERVER_KEY].env.GSM_MCP_TOKEN;
+    fs.writeFileSync(cursorConfigPath, JSON.stringify(written, null, 2), 'utf8');
+    assert.equal(statusOf(), 'token_outdated');
   } finally {
     fs.rmSync(homeDir, { recursive: true, force: true });
     fs.rmSync(userDataDir, { recursive: true, force: true });
@@ -120,8 +253,7 @@ test('testBridgeConnection performs real stdio initialize + tools/list handshake
           name: 'secret-notes',
           full_name: 'alice/secret-notes',
           html_url: 'https://github.com/alice/secret-notes',
-          description:
-            `Uses ${['ghp_', 'abcdefghijklmnop', 'qrstuvwxyz', '123456'].join('')} and https://user:pass@example.com/hook?token=mysecret`,
+          description: `Uses ${['ghp_', 'abcdefghijklmnop', 'qrstuvwxyz', '123456'].join('')} and https://user:pass@example.com/hook?token=mysecret`,
           language: 'TypeScript',
           stargazers_count: 42,
           forks_count: 2,

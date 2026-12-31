@@ -123,8 +123,8 @@
     "sync-all-outdated": "مزامنة العملاء القديمة",
     "token-reset-sync-prompt": "تمت إعادة تعيين رمز الوصول. يُنصح بمزامنة العملاء المحليين الآن.",
     "update-client-config": "تحديث الإعدادات",
-    "outdated-clients-detected_one": "يوجد عميل واحد ({{count}}) برمز وصول قديم.",
-    "outdated-clients-detected_other": "يوجد {{count}} عملاء برمز وصول قديم."
+    "outdated-clients-detected_one": "يوجد عميل واحد ({{count}}) بإعدادات أو رمز وصول قديم.",
+    "outdated-clients-detected_other": "يوجد {{count}} عملاء بإعدادات أو رمز وصول قديم."
   },
   "diagnosticLogsPanel": {
     "tab-data": "بيانات منظمة",

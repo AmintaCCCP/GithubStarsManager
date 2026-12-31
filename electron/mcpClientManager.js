@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { writeJsonFileAtomic } = require('./plugins/atomicJsonFile');
-const { redactInline } = require('./redact');
+const { redactInline, redactMcpPayload } = require('./mcpLocalServer');
 
 const SERVER_KEY = 'github-stars-manager';
 const BRIDGE_FILENAME = 'mcp-stdio-bridge.cjs';
@@ -171,8 +171,70 @@ function extractConfiguredToken(entry) {
     if (idx !== -1 && typeof entry.args[idx + 1] === 'string') {
       return entry.args[idx + 1];
     }
+    const inline = entry.args.find((arg) => typeof arg === 'string' && arg.startsWith('--token='));
+    if (inline) return inline.slice('--token='.length);
   }
   return null;
+}
+
+function extractConfiguredUrl(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  if (typeof entry.url === 'string' && entry.url.trim()) return entry.url.trim();
+  if (Array.isArray(entry.args)) {
+    const idx = entry.args.indexOf('--url');
+    if (idx !== -1 && typeof entry.args[idx + 1] === 'string') {
+      return entry.args[idx + 1].trim();
+    }
+    const inline = entry.args.find((arg) => typeof arg === 'string' && arg.startsWith('--url='));
+    if (inline) return inline.slice('--url='.length).trim();
+  }
+  return null;
+}
+
+function extractConfiguredBridgePath(entry) {
+  if (!entry || typeof entry !== 'object' || !Array.isArray(entry.args)) return null;
+  const first = entry.args[0];
+  return typeof first === 'string' && !first.startsWith('--') ? first : null;
+}
+
+function extractConfiguredRedact(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  let value = null;
+  if (entry.env && typeof entry.env.GSM_MCP_REDACT === 'string') {
+    const normalized = entry.env.GSM_MCP_REDACT.trim().toLowerCase();
+    value = normalized === '0' || normalized === 'false' ? '0' : '1';
+  }
+  if (Array.isArray(entry.args)) {
+    for (const arg of entry.args) {
+      if (arg === '--no-redact') value = '0';
+      else if (arg === '--redact') value = '1';
+    }
+  }
+  return value;
+}
+
+function isClientEntryOutdated(def, entry, mcpConfig, bridgePath, options = {}) {
+  const expected = buildClientServerEntry(
+    def,
+    mcpConfig,
+    bridgePath,
+    options.nodeCommand || 'node',
+  );
+  const expectedToken = String(mcpConfig?.token || '');
+  if (String(extractConfiguredToken(entry) || '') !== expectedToken) return true;
+
+  const expectedUrl =
+    def.recommendedTransport === 'http'
+      ? expected.url
+      : expected.args[expected.args.indexOf('--url') + 1];
+  if (extractConfiguredUrl(entry) !== expectedUrl) return true;
+
+  if (def.recommendedTransport !== 'http') {
+    if (bridgePath && extractConfiguredBridgePath(entry) !== bridgePath) return true;
+    const expectedRedact = mcpConfig?.redactSensitive === false ? '0' : '1';
+    if (extractConfiguredRedact(entry) !== expectedRedact) return true;
+  }
+  return false;
 }
 
 function readExistingClientJson(configPath) {
@@ -228,9 +290,8 @@ function computeSimpleDiffLines(beforeText, afterText) {
   return diff;
 }
 
-function detectClients({ mcpConfig, options = {} }) {
+function detectClients({ mcpConfig, bridgePath, options = {} }) {
   const defs = getClientDefinitions(options);
-  const currentToken = mcpConfig?.token || '';
 
   return defs.map((def) => {
     const installed = def.detectPaths.some((candidate) => {
@@ -255,12 +316,9 @@ function detectClients({ mcpConfig, options = {} }) {
           ? container[SERVER_KEY]
           : null;
       if (existingEntry) {
-        const configuredToken = extractConfiguredToken(existingEntry);
-        if (currentToken && configuredToken && configuredToken !== currentToken) {
-          status = 'token_outdated';
-        } else {
-          status = 'configured';
-        }
+        status = isClientEntryOutdated(def, existingEntry, mcpConfig, bridgePath, options)
+          ? 'token_outdated'
+          : 'configured';
       }
     }
 
@@ -282,7 +340,7 @@ function buildBackupPath(configPath, now = new Date()) {
   return `${configPath}.${stamp}.bak`;
 }
 
-function previewClientConfig({ clientId, mcpConfig, bridgePath, options = {} }) {
+function buildClientConfigState({ clientId, mcpConfig, bridgePath, options = {} }) {
   const def = getClientDefinitions(options).find((item) => item.id === clientId);
   if (!def) {
     return { ok: false, errorCode: 'UNKNOWN_CLIENT', error: `Unknown client: ${clientId}` };
@@ -324,8 +382,18 @@ function previewClientConfig({ clientId, mcpConfig, bridgePath, options = {} }) 
     },
   };
 
-  const beforeFormatted = parsed.exists ? `${JSON.stringify(parsed.data, null, 2)}\n` : '';
-  const afterFormatted = `${JSON.stringify(merged, null, 2)}\n`;
+  return { ok: true, def, parsed, merged };
+}
+
+function previewClientConfig({ clientId, mcpConfig, bridgePath, options = {} }) {
+  const state = buildClientConfigState({ clientId, mcpConfig, bridgePath, options });
+  if (!state.ok) return state;
+
+  const { def, parsed, merged } = state;
+  const redactedBefore = redactMcpPayload(parsed.data);
+  const redactedAfter = redactMcpPayload(merged);
+  const beforeFormatted = parsed.exists ? `${JSON.stringify(redactedBefore, null, 2)}\n` : '';
+  const afterFormatted = `${JSON.stringify(redactedAfter, null, 2)}\n`;
   const backupPath = parsed.exists ? buildBackupPath(def.configPath) : null;
 
   return {
@@ -339,30 +407,31 @@ function previewClientConfig({ clientId, mcpConfig, bridgePath, options = {} }) 
     beforeJson: beforeFormatted,
     afterJson: afterFormatted,
     diffLines: computeSimpleDiffLines(beforeFormatted, afterFormatted),
-    mergedObject: merged,
+    mergedObject: redactedAfter,
   };
 }
 
 function applyClientConfig({ clientId, mcpConfig, bridgePath, options = {} }) {
-  const preview = previewClientConfig({ clientId, mcpConfig, bridgePath, options });
-  if (!preview.ok) {
-    return preview;
+  const state = buildClientConfigState({ clientId, mcpConfig, bridgePath, options });
+  if (!state.ok) {
+    return state;
   }
+  const { def, merged } = state;
 
   let createdBackupPath = null;
-  if (fs.existsSync(preview.configPath)) {
-    createdBackupPath = buildBackupPath(preview.configPath);
-    fs.copyFileSync(preview.configPath, createdBackupPath);
+  if (fs.existsSync(def.configPath)) {
+    createdBackupPath = buildBackupPath(def.configPath);
+    fs.copyFileSync(def.configPath, createdBackupPath);
   }
 
-  writeJsonFileAtomic(preview.configPath, preview.mergedObject);
+  writeJsonFileAtomic(def.configPath, merged);
 
   return {
     ok: true,
-    clientId: preview.clientId,
-    clientName: preview.clientName,
-    configPath: preview.configPath,
-    configDir: preview.configDir,
+    clientId: def.id,
+    clientName: def.name,
+    configPath: def.configPath,
+    configDir: path.dirname(def.configPath),
     backupPath: createdBackupPath,
   };
 }

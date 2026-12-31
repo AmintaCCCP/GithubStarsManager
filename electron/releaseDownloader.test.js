@@ -25,6 +25,16 @@ function makeReadableStream(chunks, delayMs = 0) {
   });
 }
 
+async function waitForTasks(list, predicate, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const tasks = list();
+    if (predicate(tasks)) return tasks;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return list();
+}
+
 test('streams release asset to .part then atomically renames and verifies sha256', async () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-dl-test-'));
   try {
@@ -812,7 +822,12 @@ test('persists download history without authToken, marks interrupted tasks, and 
       key: 'priv-fail',
       authToken: secretToken,
     });
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    await waitForTasks(
+      () => downloader1.list(),
+      (tasks) =>
+        tasks.find((t) => t.key === 'priv-1')?.status === 'completed' &&
+        tasks.find((t) => t.key === 'priv-fail')?.status === 'failed',
+    );
 
     const rawDisk = fs.readFileSync(historyPath, 'utf8');
     assert.equal(rawDisk.includes(secretToken), false);

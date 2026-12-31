@@ -123,8 +123,8 @@
     "sync-all-outdated": "만료 클라이언트 일괄 동기화",
     "token-reset-sync-prompt": "액세스 토큰이 재설정되었습니다. 연결된 로컬 AI 클라이언트를 지금 동기화하세요.",
     "update-client-config": "설정 업데이트",
-    "outdated-clients-detected_one": "연동된 클라이언트 {{count}}개의 토큰이 만료되었습니다.",
-    "outdated-clients-detected_other": "연동된 클라이언트 {{count}}개의 토큰이 만료되었습니다."
+    "outdated-clients-detected_one": "연동된 클라이언트 {{count}}개의 설정 또는 토큰이 만료되었습니다.",
+    "outdated-clients-detected_other": "연동된 클라이언트 {{count}}개의 설정 또는 토큰이 만료되었습니다."
   },
   "diagnosticLogsPanel": {
     "tab-data": "구조화된 데이터",

@@ -1,6 +1,6 @@
 import { useT } from '../../../i18n/useT';
 import { useUserFacingError } from '../../../utils/userFacingError';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
@@ -99,6 +99,7 @@ export interface McpActions {
   clients?: ElectronMcpClientInfo[];
   clientsLoading?: boolean;
   applyingClientId?: string | null;
+  applyingClientIds?: Set<string>;
   testingBridge?: boolean;
   bridgeTestResult?: ElectronMcpBridgeTestResult | null;
   previewData?: ElectronMcpConfigPreview | null;
@@ -141,7 +142,7 @@ export const useMcpActions = (): McpActions => {
   });
   const [clients, setClients] = useState<ElectronMcpClientInfo[]>([]);
   const [clientsLoading, setClientsLoading] = useState(false);
-  const [applyingClientId, setApplyingClientId] = useState<string | null>(null);
+  const [applyingClientIds, setApplyingClientIds] = useState<Set<string>>(() => new Set());
   const [testingBridge, setTestingBridge] = useState(false);
   const [bridgeTestResult, setBridgeTestResult] = useState<ElectronMcpBridgeTestResult | null>(
     null,
@@ -153,14 +154,32 @@ export const useMcpActions = (): McpActions => {
     getMcpRuntimeState,
     getMcpRuntimeState,
   );
+  const mountedRef = useRef(true);
+  const detectRequestSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const applyingClientId =
+    applyingClientIds.size > 0 ? (Array.from(applyingClientIds)[0] ?? null) : null;
 
   const detectClients = useCallback(async (): Promise<ElectronMcpClientInfo[]> => {
     if (backendMode || !isElectron() || !window.electronAPI?.mcp?.detectClients) {
       return [];
     }
-    setClientsLoading(true);
+    const requestSeq = ++detectRequestSeqRef.current;
+    if (mountedRef.current) {
+      setClientsLoading(true);
+    }
     try {
       const res = await window.electronAPI.mcp.detectClients();
+      if (!mountedRef.current || requestSeq !== detectRequestSeqRef.current) {
+        return [];
+      }
       if (res.ok && Array.isArray(res.clients)) {
         setClients(res.clients);
         return res.clients;
@@ -170,28 +189,37 @@ export const useMcpActions = (): McpActions => {
       console.error('Failed to detect MCP clients:', reason);
       return [];
     } finally {
-      setClientsLoading(false);
+      if (mountedRef.current && requestSeq === detectRequestSeqRef.current) {
+        setClientsLoading(false);
+      }
     }
   }, [backendMode]);
 
   const refreshFromBackend = useCallback(async () => {
     if (!backend.isAvailable) {
-      setBackendMode(false);
+      if (mountedRef.current) {
+        setBackendMode(false);
+      }
       return;
     }
     setLoading(true);
     setError(null);
     try {
       const status = await backend.getMcpStatus();
-      setBackendMode(true);
       setMcpConfig({ enabled: status.enabled, token: status.token });
+      if (!mountedRef.current) return;
+      setBackendMode(true);
       setEndpoints(status.endpoints);
       setVectorAvailable(status.vectorAvailable);
     } catch (reason) {
       console.error('Failed to refresh MCP status:', reason);
-      setError(resolveError(reason));
+      if (mountedRef.current) {
+        setError(resolveError(reason));
+      }
     } finally {
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [resolveError, setMcpConfig]);
 
@@ -219,6 +247,7 @@ export const useMcpActions = (): McpActions => {
         if (backendMode && backend.isAvailable) {
           const result = await backend.updateMcpConfig({ enabled });
           setMcpConfig({ enabled: result.enabled, token: result.token });
+          if (!mountedRef.current) return;
           setEndpoints(result.endpoints);
           toast(
             enabled
@@ -230,6 +259,7 @@ export const useMcpActions = (): McpActions => {
           const token = enabled && !mcpConfig.token ? generateLocalToken() : mcpConfig.token;
           setMcpConfig({ enabled, token });
           const nextRuntime = await syncMcpElectronBridgeNow();
+          if (!mountedRef.current) return;
           if (enabled) {
             if (nextRuntime.status === 'running') {
               toast(t('useMcpActions.mcp-server-enabled-local'), 'success');
@@ -247,10 +277,14 @@ export const useMcpActions = (): McpActions => {
         }
       } catch (reason) {
         console.error('Failed to update MCP config:', reason);
-        setError(resolveError(reason));
-        toast(t('useMcpActions.operation-failed'), 'error');
+        if (mountedRef.current) {
+          setError(resolveError(reason));
+          toast(t('useMcpActions.operation-failed'), 'error');
+        }
       } finally {
-        setSaving(false);
+        if (mountedRef.current) {
+          setSaving(false);
+        }
       }
     },
     [backendMode, detectClients, mcpConfig.token, resolveError, setMcpConfig, t, toast],
@@ -262,6 +296,7 @@ export const useMcpActions = (): McpActions => {
     setError(null);
     try {
       const nextRuntime = await syncMcpElectronBridgeNow();
+      if (!mountedRef.current) return;
       if (nextRuntime.status === 'running') {
         toast(t('useMcpActions.mcp-server-enabled-local'), 'success');
       } else {
@@ -271,10 +306,14 @@ export const useMcpActions = (): McpActions => {
       }
     } catch (reason) {
       console.error('Failed to retry local MCP start:', reason);
-      setError(resolveError(reason));
-      toast(t('useMcpActions.mcp-start-failed'), 'error');
+      if (mountedRef.current) {
+        setError(resolveError(reason));
+        toast(t('useMcpActions.mcp-start-failed'), 'error');
+      }
     } finally {
-      setSaving(false);
+      if (mountedRef.current) {
+        setSaving(false);
+      }
     }
   }, [backendMode, resolveError, t, toast]);
 
@@ -282,10 +321,18 @@ export const useMcpActions = (): McpActions => {
     async (enabled: boolean) => {
       setMcpConfig({ redactSensitive: enabled });
       if (!backendMode && isElectron()) {
-        await syncMcpElectronBridgeNow();
+        try {
+          await syncMcpElectronBridgeNow();
+        } catch (reason) {
+          console.error('Failed to sync MCP redaction setting:', reason);
+          if (mountedRef.current) {
+            setError(resolveError(reason));
+            toast(t('useMcpActions.operation-failed'), 'error');
+          }
+        }
       }
     },
-    [backendMode, setMcpConfig],
+    [backendMode, resolveError, setMcpConfig, t, toast],
   );
 
   const resetToken = useCallback(async () => {
@@ -298,25 +345,31 @@ export const useMcpActions = (): McpActions => {
       t('useMcpActions.the-old-token-will-stop-working-immediately-upda'),
       { type: 'danger', confirmText: t('useMcpActions.reset-token') },
     );
-    if (!confirmed) return;
+    if (!confirmed || !mountedRef.current) return;
     setSaving(true);
     try {
       if (backendMode && backend.isAvailable) {
         const result = await backend.updateMcpConfig({ resetToken: true, enabled: true });
         setMcpConfig({ token: result.token, enabled: result.enabled });
+        if (!mountedRef.current) return;
       } else {
         setMcpConfig({ token: generateLocalToken() });
         await syncMcpElectronBridgeNow();
+        if (!mountedRef.current) return;
         setTokenJustReset(true);
         void detectClients();
       }
       toast(t('useMcpActions.token-reset'), 'success');
     } catch (reason) {
       console.error('Failed to reset MCP token:', reason);
-      setError(resolveError(reason));
-      toast(t('useMcpActions.reset-failed'), 'error');
+      if (mountedRef.current) {
+        setError(resolveError(reason));
+        toast(t('useMcpActions.reset-failed'), 'error');
+      }
     } finally {
-      setSaving(false);
+      if (mountedRef.current) {
+        setSaving(false);
+      }
     }
   }, [
     backendMode,
@@ -334,11 +387,22 @@ export const useMcpActions = (): McpActions => {
       if (backendMode || !isElectron() || !window.electronAPI?.mcp?.previewClientConfig) {
         return null;
       }
-      const res = await window.electronAPI.mcp.previewClientConfig(clientId);
-      setPreviewData(res);
-      return res;
+      try {
+        const res = await window.electronAPI.mcp.previewClientConfig(clientId);
+        if (mountedRef.current) {
+          setPreviewData(res);
+        }
+        return res;
+      } catch (reason) {
+        console.error('Failed to preview MCP client config:', reason);
+        if (mountedRef.current) {
+          setError(resolveError(reason));
+          toast(t('useMcpActions.operation-failed'), 'error');
+        }
+        return null;
+      }
     },
-    [backendMode],
+    [backendMode, resolveError, t, toast],
   );
 
   const applyClient = useCallback(
@@ -346,9 +410,12 @@ export const useMcpActions = (): McpActions => {
       if (backendMode || !isElectron() || !window.electronAPI?.mcp?.applyClientConfig) {
         return false;
       }
-      setApplyingClientId(clientId);
+      setApplyingClientIds((prev) => new Set(prev).add(clientId));
       try {
         const res = await window.electronAPI.mcp.applyClientConfig(clientId);
+        if (!mountedRef.current) {
+          return res.ok;
+        }
         if (res.ok) {
           toast(t('mcpSettingsPanel.client-config-applied'), 'success');
           setPreviewData(null);
@@ -357,11 +424,25 @@ export const useMcpActions = (): McpActions => {
         }
         toast(res.error || t('useMcpActions.operation-failed'), 'error');
         return false;
+      } catch (reason) {
+        console.error('Failed to apply MCP client config:', reason);
+        if (mountedRef.current) {
+          setError(resolveError(reason));
+          toast(t('useMcpActions.operation-failed'), 'error');
+        }
+        return false;
       } finally {
-        setApplyingClientId(null);
+        if (mountedRef.current) {
+          setApplyingClientIds((prev) => {
+            if (!prev.has(clientId)) return prev;
+            const next = new Set(prev);
+            next.delete(clientId);
+            return next;
+          });
+        }
       }
     },
-    [backendMode, detectClients, t, toast],
+    [backendMode, detectClients, resolveError, t, toast],
   );
 
   const syncOutdatedClients = useCallback(async () => {
@@ -369,7 +450,9 @@ export const useMcpActions = (): McpActions => {
     for (const client of outdated) {
       await applyClient(client.id);
     }
-    setTokenJustReset(false);
+    if (mountedRef.current) {
+      setTokenJustReset(false);
+    }
   }, [applyClient, clients]);
 
   const testBridgeConnection =
@@ -380,6 +463,7 @@ export const useMcpActions = (): McpActions => {
       setTestingBridge(true);
       try {
         const res = await window.electronAPI.mcp.testBridgeConnection();
+        if (!mountedRef.current) return res;
         setBridgeTestResult(res);
         if (res.ok) {
           toast(
@@ -393,17 +477,34 @@ export const useMcpActions = (): McpActions => {
           toast(res.error || t('mcpSettingsPanel.bridge-test-failed'), 'error');
         }
         return res;
+      } catch (reason) {
+        console.error('Failed to test MCP bridge connection:', reason);
+        if (mountedRef.current) {
+          setError(resolveError(reason));
+          toast(t('useMcpActions.operation-failed'), 'error');
+        }
+        return null;
       } finally {
-        setTestingBridge(false);
+        if (mountedRef.current) {
+          setTestingBridge(false);
+        }
       }
-    }, [backendMode, t, toast]);
+    }, [backendMode, resolveError, t, toast]);
 
   const openClientConfigDir = useCallback(
     async (dirPath: string) => {
       if (backendMode || !isElectron() || !window.electronAPI?.mcp?.openClientConfigDir) return;
-      await window.electronAPI.mcp.openClientConfigDir(dirPath);
+      try {
+        await window.electronAPI.mcp.openClientConfigDir(dirPath);
+      } catch (reason) {
+        console.error('Failed to open MCP client config directory:', reason);
+        if (mountedRef.current) {
+          setError(resolveError(reason));
+          toast(t('useMcpActions.operation-failed'), 'error');
+        }
+      }
     },
-    [backendMode],
+    [backendMode, resolveError, t, toast],
   );
 
   return {
@@ -418,6 +519,7 @@ export const useMcpActions = (): McpActions => {
     clients,
     clientsLoading,
     applyingClientId,
+    applyingClientIds,
     testingBridge,
     bridgeTestResult,
     previewData,

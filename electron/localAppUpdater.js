@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const fsp = fs.promises;
+const crypto = require('node:crypto');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile, spawn } = require('node:child_process');
@@ -14,13 +15,14 @@ const MACOS_ARCHIVE_EXTENSIONS = new Set(['.zip', '.dmg']);
 const MAX_BACKUP_ENTRIES_PER_REPO = 5;
 
 function sanitizeRepoDirName(repoFullName) {
-  return (
-    String(repoFullName || 'unknown')
-      .trim()
+  const raw = String(repoFullName || 'unknown').trim() || 'unknown';
+  const safe =
+    raw
       .toLowerCase()
       .replace(/[^a-z0-9._-]+/g, '_')
-      .replace(/^_+|_+$/g, '') || 'unknown'
-  );
+      .replace(/^_+|_+$/g, '') || 'unknown';
+  const digest = crypto.createHash('sha256').update(raw).digest('hex').slice(0, 8);
+  return `${safe}-${digest}`;
 }
 
 function extractVersionFromOutput(text) {
@@ -80,6 +82,9 @@ async function readMacOsAppInfo(appPath, options = {}) {
   let teamId = '';
   if ((options.platform || process.platform) === 'darwin' && !options.skipCodesign) {
     try {
+      await execFn('codesign', ['--verify', '--deep', '--strict', appPath], {
+        timeout: 8000,
+      });
       const { stderr } = await execFn('codesign', ['-dv', '--verbose=2', appPath], {
         timeout: 4000,
       });
@@ -301,6 +306,7 @@ async function listBackups({ backupRoot, repoFullName }) {
     const metaPath = path.join(repoBackupDir, entry.name, 'backup-meta.json');
     try {
       const meta = JSON.parse(await fsp.readFile(metaPath, 'utf8'));
+      if (meta.repoFullName !== repoFullName) continue;
       items.push({
         id: entry.name,
         ...meta,
@@ -327,6 +333,11 @@ async function createTargetBackup({ backupRoot, repoFullName, targetPath, previo
     targetPath,
     targetName,
     payloadPath,
+    targetType: String(targetPath || '')
+      .toLowerCase()
+      .endsWith('.app')
+      ? 'macos_app'
+      : 'file',
     previousVersion: previousVersion || '',
     createdAt: new Date().toISOString(),
   };
@@ -339,21 +350,67 @@ async function createTargetBackup({ backupRoot, repoFullName, targetPath, previo
   return { id: timestamp, ...meta };
 }
 
-async function isMacAppRunning(appPath, execFn = execFileAsync) {
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function isMacAppRunning(appPath, execFn = execFileAsync, appInfo = null) {
   const appName = path.basename(appPath, '.app');
   try {
-    const { stdout } = await execFn('pgrep', ['-f', `${appPath}/Contents/MacOS/`], {
+    const { stdout } = await execFn('pgrep', ['-f', `${escapeRegex(appPath)}/Contents/MacOS/`], {
+      timeout: 2000,
+    });
+    if (String(stdout || '').trim()) return true;
+  } catch {
+    // Fall back to the bundle executable name below.
+  }
+
+  let executable = appInfo?.executable;
+  if (!executable) {
+    const info = await readMacOsAppInfo(appPath, {
+      platform: 'darwin',
+      execFileAsync: execFn,
+      skipCodesign: true,
+    }).catch(() => null);
+    executable = info?.executable;
+  }
+  const processName = String(executable || appName || '').trim();
+  if (!processName) return false;
+
+  try {
+    const { stdout } = await execFn('pgrep', ['-x', escapeRegex(processName)], {
       timeout: 2000,
     });
     return Boolean(String(stdout || '').trim());
   } catch {
-    try {
-      const { stdout } = await execFn('pgrep', ['-x', appName], { timeout: 2000 });
-      return Boolean(String(stdout || '').trim());
-    } catch {
-      return false;
-    }
+    return false;
   }
+}
+
+async function waitForMacAppExit(
+  appPath,
+  execFn,
+  { appInfo = null, intervalMs = 500, timeoutMs = 10000 } = {},
+) {
+  const deadline = Date.now() + Math.max(0, timeoutMs);
+  const pollInterval = Math.max(1, intervalMs);
+  while (await isMacAppRunning(appPath, execFn, appInfo)) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return false;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(pollInterval, remaining)));
+  }
+  return true;
+}
+
+function isMacAppTarget(targetPath, meta = {}) {
+  const type = String(meta.targetType || meta.type || '').toLowerCase();
+  return (
+    type === 'macos_app' ||
+    type.endsWith('.app') ||
+    String(targetPath || '')
+      .toLowerCase()
+      .endsWith('.app')
+  );
 }
 
 async function findFirstAppBundle(dirPath) {
@@ -382,6 +439,8 @@ async function applyDownloadedUpdate({
   backupRoot,
   forceSignatureOverride = false,
   quitRunningApp = false,
+  quitPollIntervalMs = 500,
+  quitPollTimeoutMs = 10000,
   openPathFn,
   execFn = execFileAsync,
   platform = process.platform,
@@ -466,21 +525,32 @@ async function applyDownloadedUpdate({
         readMacOsAppInfo(extractedAppPath, { platform, execFileAsync: execFn }),
       ]);
 
-      // Reject mismatched Bundle ID unconditionally
-      const expectedBundleId = target.bundle_id || currentInfo?.bundle_id;
-      if (expectedBundleId && nextInfo?.bundle_id && expectedBundleId !== nextInfo.bundle_id) {
+      if (!nextInfo) {
         return {
           ok: false,
-          errorCode: 'BUNDLE_ID_MISMATCH',
-          error: `Bundle ID mismatch: expected ${expectedBundleId}, got ${nextInfo.bundle_id}`,
-          expectedBundleId,
-          actualBundleId: nextInfo.bundle_id,
+          errorCode: 'INVALID_APP',
+          error: 'Downloaded archive does not contain a valid macOS .app bundle',
         };
+      }
+
+      // Reject mismatched Bundle ID unconditionally
+      const expectedBundleId = target.bundle_id || currentInfo?.bundle_id;
+      if (expectedBundleId) {
+        const actualBundleId = String(nextInfo.bundle_id || '').trim();
+        if (!actualBundleId || expectedBundleId !== actualBundleId) {
+          return {
+            ok: false,
+            errorCode: 'BUNDLE_ID_MISMATCH',
+            error: `Bundle ID mismatch: expected ${expectedBundleId}, got ${actualBundleId || 'missing'}`,
+            expectedBundleId,
+            actualBundleId: actualBundleId || undefined,
+          };
+        }
       }
 
       // Require explicit confirmation when Team ID changes or signature is missing
       const expectedTeamId = target.team_id || currentInfo?.team_id || '';
-      const nextTeamId = nextInfo?.team_id || '';
+      const nextTeamId = nextInfo.team_id || '';
       const signatureChanged = Boolean(expectedTeamId && expectedTeamId !== nextTeamId);
       const signatureMissing = !nextTeamId;
       if ((signatureChanged || signatureMissing) && !forceSignatureOverride) {
@@ -497,7 +567,7 @@ async function applyDownloadedUpdate({
       }
 
       // Check if target app is currently running
-      const running = await isMacAppRunning(target.install_path, execFn);
+      const running = await isMacAppRunning(target.install_path, execFn, currentInfo);
       if (running && !quitRunningApp) {
         return {
           ok: false,
@@ -507,15 +577,35 @@ async function applyDownloadedUpdate({
         };
       }
 
-      const quitArgs = running && quitRunningApp ? buildMacQuitAppArgs(currentInfo) : null;
-      if (quitArgs) {
+      if (running) {
+        const quitArgs = buildMacQuitAppArgs(currentInfo);
+        if (!quitArgs) {
+          return {
+            ok: false,
+            errorCode: 'APP_RUNNING',
+            appRunning: true,
+            error: `${currentInfo?.display_name || path.basename(target.install_path)} is currently running`,
+          };
+        }
         try {
           await execFn('osascript', quitArgs, {
             timeout: 5000,
           });
-          await new Promise((resolve) => setTimeout(resolve, 1200));
         } catch {
           // Best-effort graceful quit
+        }
+        const exited = await waitForMacAppExit(target.install_path, execFn, {
+          appInfo: currentInfo,
+          intervalMs: quitPollIntervalMs,
+          timeoutMs: quitPollTimeoutMs,
+        });
+        if (!exited) {
+          return {
+            ok: false,
+            errorCode: 'APP_RUNNING',
+            appRunning: true,
+            error: `${currentInfo?.display_name || path.basename(target.install_path)} did not quit`,
+          };
         }
       }
 
@@ -619,11 +709,29 @@ async function applyDownloadedUpdate({
   };
 }
 
-async function rollbackLastUpdate({ backupRoot, repoFullName, backupId }) {
+async function rollbackLastUpdate({ backupRoot, repoFullName, backupId, execFn = execFileAsync }) {
   const backups = await listBackups({ backupRoot, repoFullName });
   const chosen = backupId ? backups.find((item) => item.id === backupId) : backups[0];
   if (!chosen || !chosen.payloadPath || !chosen.targetPath) {
     return { ok: false, errorCode: 'NO_BACKUP_FOUND', error: 'No rollback backup found' };
+  }
+  if (chosen.repoFullName !== repoFullName) {
+    return {
+      ok: false,
+      errorCode: 'BACKUP_REPO_MISMATCH',
+      error: 'Rollback backup does not belong to the requested repository',
+    };
+  }
+  if (isMacAppTarget(chosen.targetPath, chosen)) {
+    const running = await isMacAppRunning(chosen.targetPath, execFn);
+    if (running) {
+      return {
+        ok: false,
+        errorCode: 'APP_RUNNING',
+        appRunning: true,
+        error: `${path.basename(chosen.targetPath)} is currently running`,
+      };
+    }
   }
   if (!fs.existsSync(chosen.payloadPath)) {
     return { ok: false, errorCode: 'BACKUP_MISSING', error: 'Backup payload is missing on disk' };
@@ -775,11 +883,13 @@ module.exports = {
   applyDownloadedUpdate,
   buildMacQuitAppArgs,
   extractVersionFromOutput,
+  isMacAppRunning,
   listBackups,
   parseXmlPlistFields,
   probeLocalTargetVersion,
   readMacOsAppInfo,
   rollbackLastUpdate,
   runPostDownloadHook,
+  sanitizeRepoDirName,
   scanInstalledApps,
 };

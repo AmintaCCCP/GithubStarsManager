@@ -29,8 +29,8 @@ export interface RepoReleaseRule {
   version_exclude_regex: string;
   installed_version?: string;
   installed_at?: string;
-  local_target?: LocalAppTarget;
-  post_download_hook?: PostDownloadHookConfig;
+  local_target?: LocalAppTarget | null;
+  post_download_hook?: PostDownloadHookConfig | null;
 }
 
 export const DEFAULT_REPO_RELEASE_RULE: RepoReleaseRule = {

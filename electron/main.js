@@ -149,6 +149,14 @@ function handleRecoveryIpc(channel, handler) {
     return handler(event, ...args);
   });
 }
+
+function isPathWithinHome(candidatePath) {
+  if (typeof candidatePath !== 'string' || !candidatePath.trim()) return false;
+  const homeDir = path.resolve(os.homedir());
+  const resolvedPath = path.resolve(candidatePath);
+  const homePrefix = homeDir.endsWith(path.sep) ? homeDir : `${homeDir}${path.sep}`;
+  return resolvedPath === homeDir || resolvedPath.startsWith(homePrefix);
+}
 const { createMcpLocalServer } = require('./mcpLocalServer');
 const {
   applyClientConfig: applyMcpClientConfig,
@@ -3455,7 +3463,7 @@ handleTrustedIpc('mcp:stop', async () => mcpServer.stop());
 handleTrustedIpc('mcp:detectClients', async () => {
   try {
     const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
-    const clients = detectMcpClients({ mcpConfig });
+    const clients = detectMcpClients({ mcpConfig, bridgePath });
     return { ok: true, clients, bridgePath };
   } catch (err) {
     return { ok: false, clients: [], error: err instanceof Error ? err.message : String(err) };
@@ -3496,10 +3504,10 @@ handleTrustedIpc('mcp:testBridgeConnection', async () => {
 
 handleTrustedIpc('mcp:openClientConfigDir', async (_e, dirPath) => {
   try {
-    if (typeof dirPath !== 'string' || !dirPath.trim()) {
-      return { ok: false, error: 'Invalid directory path' };
+    if (!isPathWithinHome(dirPath)) {
+      return { ok: false, error: 'Directory path must be within the home directory' };
     }
-    const errMsg = await shell.openPath(dirPath);
+    const errMsg = await shell.openPath(path.resolve(dirPath));
     return errMsg ? { ok: false, error: errMsg } : { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
@@ -3626,11 +3634,25 @@ handleTrustedIpc('skills:getTargets', async () => {
 
 handleTrustedIpc('skills:installOrUpdate', async (_e, request) => {
   try {
+    if (typeof request?.targetDir !== 'string' || !request.targetDir.trim()) {
+      return { ok: false, errorCode: 'INVALID_TARGET_DIR', error: 'Target directory is required' };
+    }
+    const targetDir = path.resolve(request.targetDir);
+    const allowedTargets = getDefaultSkillTargets().map((target) => path.resolve(target.dirPath));
+    if (!allowedTargets.includes(targetDir)) {
+      return {
+        ok: false,
+        errorCode: 'UNSAFE_PATH',
+        error: 'Target directory is not an allowed skills directory',
+      };
+    }
     return await installOrUpdateSkill({
-      targetDir: request?.targetDir,
+      targetDir,
       relativePath: request?.relativePath,
       content: request?.content,
       sourceRepo: request?.sourceRepo,
+      sourcePath: request?.sourcePath,
+      remoteSha: request?.remoteSha,
       forceOverwrite: Boolean(request?.forceOverwrite),
       backupRoot: getSkillBackupRoot(),
     });
@@ -3661,10 +3683,10 @@ handleTrustedIpc('skills:listBackups', async () => {
 
 handleTrustedIpc('skills:openDir', async (_e, dirPath) => {
   try {
-    if (typeof dirPath !== 'string' || !dirPath.trim()) {
-      return { ok: false, error: 'Invalid directory path' };
+    if (!isPathWithinHome(dirPath)) {
+      return { ok: false, error: 'Directory path must be within the home directory' };
     }
-    const errMsg = await shell.openPath(dirPath);
+    const errMsg = await shell.openPath(path.resolve(dirPath));
     return errMsg ? { ok: false, error: errMsg } : { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };

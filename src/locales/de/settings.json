@@ -123,8 +123,8 @@
     "sync-all-outdated": "Veraltete Clients synchronisieren",
     "token-reset-sync-prompt": "Das Token wurde zurückgesetzt. Synchronisiere jetzt alle lokalen KI-Clients.",
     "update-client-config": "Konfiguration aktualisieren",
-    "outdated-clients-detected_one": "{{count}} Client hat ein veraltetes Token.",
-    "outdated-clients-detected_other": "{{count}} Clients haben ein veraltetes Token."
+    "outdated-clients-detected_one": "{{count}} Client hat eine veraltete Konfiguration oder ein veraltetes Token.",
+    "outdated-clients-detected_other": "{{count}} Clients haben eine veraltete Konfiguration oder ein veraltetes Token."
   },
   "diagnosticLogsPanel": {
     "tab-data": "Strukturierte Daten",
