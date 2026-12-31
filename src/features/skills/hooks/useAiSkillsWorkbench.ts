@@ -6,9 +6,14 @@ import {
   analyzeSkillWithAi,
   computeSkillContentFingerprint,
   loadCachedRemoteSkills,
+  loadProbeSessionCheckpoint,
   loadRemoteSkillFiles,
+  loadRemoteSkillSingleFile,
   loadSkillAiAnalyses,
   probeStarredRepositoriesForSkills,
+  runDeepSkillsCacheCleanup,
+  runSkillsStorageAutoCleanup,
+  saveProbeSessionCheckpoint,
   SKILL_AI_PROMPT_VERSION,
   starSkillSourceRepo,
 } from '../../../services/skillsService';
@@ -25,12 +30,15 @@ import type {
   RemoteDiscoveredSkill,
   SkillAiAnalysis,
   SkillFileEntry,
+  SkillProbeProgress,
+  SkillProbeStatus,
   SkillSyncStatus,
   UnifiedSkillItem,
 } from '../../../types/aiSkills';
 import type {
   ElectronLocalSkillEntry,
   ElectronSkillBackupEntry,
+  ElectronSkillMutationTarget,
   ElectronSkillTargetDir,
 } from '../../../types/electron-desktop-extensions';
 
@@ -38,6 +46,7 @@ const SCOPE_LABELS: Record<ElectronLocalSkillEntry['scope'], string> = {
   claude: 'Claude Code (~/.claude/skills)',
   codex: 'Codex (~/.codex/skills)',
   cursor: 'Cursor (~/.cursor)',
+  windsurf: 'Windsurf (~/.codeium/windsurf/skills)',
   agents: 'Agents (~/.agents/skills)',
   workspace: 'Workspace',
 };
@@ -141,6 +150,8 @@ function mapElectronSkillToLocal(entry: ElectronLocalSkillEntry): LocalDiscovere
     content: entry.content,
     isManaged: entry.managed,
     isReadOnly: entry.scope === 'workspace',
+    isSymlink: entry.isSymlink,
+    canonicalPath: entry.canonicalPath,
     enabled: entry.enabled !== false,
     disabledId: entry.disabledId,
     disabledAt: entry.disabledAt,
@@ -161,6 +172,10 @@ function mapElectronSkillToLocal(entry: ElectronLocalSkillEntry): LocalDiscovere
 export function useAiSkillsWorkbench() {
   const t = useT('app');
   const { toast, confirm } = useDialog();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   const isDesktop = isElectron() && Boolean(window.electronAPI?.skills);
 
   const { repositories, githubToken, language, aiConfigs, activeAIConfig } = useAppStore(
@@ -192,11 +207,24 @@ export function useAiSkillsWorkbench() {
   const [scanningLocal, setScanningLocal] = useState(false);
   const [localScanReady, setLocalScanReady] = useState(!isDesktop);
   const [probingRemote, setProbingRemote] = useState(false);
-  const [probeProgress, setProbeProgress] = useState<{
-    completed: number;
-    total: number;
-    repoFullName: string;
-  } | null>(null);
+  const [probeStatus, setProbeStatus] = useState<SkillProbeStatus>(() => {
+    const saved = loadProbeSessionCheckpoint();
+    return saved?.paused ? 'paused' : 'idle';
+  });
+  const [probeProgress, setProbeProgress] = useState<SkillProbeProgress | null>(() => {
+    const saved = loadProbeSessionCheckpoint();
+    if (!saved?.paused) return null;
+    return {
+      completed: saved.completed,
+      total: saved.total,
+      skipped: saved.skipped,
+      discovered: saved.discoveredCount,
+      repoFullName: '',
+      status: 'paused',
+    };
+  });
+  const [batchOperating, setBatchOperating] = useState(false);
+  const [togglingAgentKey, setTogglingAgentKey] = useState<string | null>(null);
   const [analyzingSkillIds, setAnalyzingSkillIds] = useState<Set<string>>(new Set());
   const [batchAnalyzing, setBatchAnalyzing] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{
@@ -218,8 +246,11 @@ export function useAiSkillsWorkbench() {
   const [localEntryContent, setLocalEntryContent] = useState<string>('');
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [backups, setBackups] = useState<ElectronSkillBackupEntry[]>([]);
+  const [scenariosCleanupSeq, setScenariosCleanupSeq] = useState(0);
 
   const probeAbortRef = useRef<AbortController | null>(null);
+  const probePausedRef = useRef(false);
+  const probeStoppedRef = useRef(false);
   const probeRequestSeqRef = useRef(0);
   const previewAbortRef = useRef<AbortController | null>(null);
   const previewRequestSeqRef = useRef(0);
@@ -229,7 +260,27 @@ export function useAiSkillsWorkbench() {
   const manualAnalyzeAbortRef = useRef(new Map<string, AbortController>());
   const batchAbortRef = useRef<AbortController | null>(null);
   const batchResumeAttemptedRef = useRef(false);
+  const autoCleanupRanRef = useRef(false);
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    if (autoCleanupRanRef.current) return;
+    autoCleanupRanRef.current = true;
+    const res = runSkillsStorageAutoCleanup();
+    if (res.ran && res.summary.totalCleaned > 0) {
+      setRemoteSkills(res.cleanedRemoteSkills);
+      setAiAnalyses(res.cleanedAiAnalyses);
+      if (res.summary.removedScenarioRefs > 0 || res.summary.removedDuplicateScenarios > 0) {
+        setScenariosCleanupSeq((seq) => seq + 1);
+      }
+      toast(
+        t('aiSkills.auto-cleanup-toast', {
+          count: res.summary.totalCleaned,
+        }),
+        'info',
+      );
+    }
+  }, [t, toast]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -249,39 +300,58 @@ export function useAiSkillsWorkbench() {
     };
   }, []);
 
-  const scanLocal = useCallback(async () => {
-    if (!isDesktop || !window.electronAPI?.skills) {
-      setLocalScanReady(true);
-      return;
-    }
-    const requestSeq = ++scanRequestSeqRef.current;
-    const isCurrent = () => requestSeq === scanRequestSeqRef.current && mountedRef.current;
-    setScanningLocal(true);
-    try {
-      const [scanRes, targetsRes] = await Promise.all([
-        window.electronAPI.skills.scanLocal(
-          workspaceDir ? { workspaceRoots: [workspaceDir] } : undefined,
-        ),
-        window.electronAPI.skills.getTargets(),
-      ]);
-      if (!isCurrent()) return;
-      if (scanRes.ok) {
-        const mapped = (scanRes.skills ?? []).map(mapElectronSkillToLocal);
-        setLocalSkills(mapped.filter((s) => s.rootId !== 'workspace'));
-        setWorkspaceSkills(mapped.filter((s) => s.rootId === 'workspace'));
-      }
-      if (targetsRes.ok && Array.isArray(targetsRes.targets)) {
-        setRoots(targetsRes.targets);
-      }
-    } catch (error) {
-      console.error('Failed to scan local skills:', error);
-    } finally {
-      if (isCurrent()) {
-        setScanningLocal(false);
+  const scanLocal = useCallback(
+    async (options?: { showToast?: boolean }) => {
+      if (!isDesktop || !window.electronAPI?.skills) {
         setLocalScanReady(true);
+        return;
       }
-    }
-  }, [isDesktop, workspaceDir]);
+      const startedAt = Date.now();
+      const requestSeq = ++scanRequestSeqRef.current;
+      const isCurrent = () => requestSeq === scanRequestSeqRef.current && mountedRef.current;
+      setScanningLocal(true);
+      try {
+        const [scanRes, targetsRes] = await Promise.all([
+          window.electronAPI.skills.scanLocal(
+            workspaceDir ? { workspaceRoots: [workspaceDir] } : undefined,
+          ),
+          window.electronAPI.skills.getTargets(),
+        ]);
+        if (!isCurrent()) return;
+        if (scanRes.ok) {
+          const mapped = (scanRes.skills ?? []).map(mapElectronSkillToLocal);
+          const localOnly = mapped.filter((s) => s.rootId !== 'workspace');
+          const wsOnly = mapped.filter((s) => s.rootId === 'workspace');
+          setLocalSkills(localOnly);
+          setWorkspaceSkills(wsOnly);
+          if (options?.showToast) {
+            const elapsedMs = Math.max(1, Date.now() - startedAt);
+            toastRef.current(
+              tRef.current('aiSkills.scan-local-complete', {
+                count: localOnly.length,
+                ms: elapsedMs,
+              }),
+              'success',
+            );
+          }
+        }
+        if (targetsRes.ok && Array.isArray(targetsRes.targets)) {
+          setRoots(targetsRes.targets);
+        }
+      } catch (error) {
+        console.error('Failed to scan local skills:', error);
+        if (options?.showToast) {
+          toastRef.current(tRef.current('aiSkills.scan-local-failed'), 'error');
+        }
+      } finally {
+        if (isCurrent()) {
+          setScanningLocal(false);
+          setLocalScanReady(true);
+        }
+      }
+    },
+    [isDesktop, workspaceDir],
+  );
 
   useEffect(() => {
     if (isDesktop) {
@@ -317,46 +387,133 @@ export function useAiSkillsWorkbench() {
     }
   }, [isDesktop, t, toast]);
 
-  const probeRemote = useCallback(async () => {
-    if (!githubToken) {
-      toast(t('aiSkills.github-token-required'), 'error');
+  const probeRemote = useCallback(
+    async (options?: { forceFull?: boolean; resume?: boolean }) => {
+      if (!githubToken) {
+        toast(t('aiSkills.github-token-required'), 'error');
+        return;
+      }
+      const startedAt = Date.now();
+      probeAbortRef.current?.abort();
+      const controller = new AbortController();
+      probeAbortRef.current = controller;
+      probePausedRef.current = false;
+      probeStoppedRef.current = false;
+      const requestSeq = ++probeRequestSeqRef.current;
+      const isCurrent = () =>
+        !controller.signal.aborted &&
+        probeAbortRef.current === controller &&
+        requestSeq === probeRequestSeqRef.current;
+      const resumeCheckpoint = options?.resume ? loadProbeSessionCheckpoint() : null;
+      if (!options?.resume) {
+        saveProbeSessionCheckpoint(null);
+      }
+      setProbingRemote(true);
+      setProbeStatus('running');
+      setProbeProgress(
+        resumeCheckpoint
+          ? {
+              completed: resumeCheckpoint.completed,
+              total: resumeCheckpoint.total,
+              skipped: resumeCheckpoint.skipped,
+              discovered: resumeCheckpoint.discoveredCount,
+              repoFullName: '',
+              status: 'running',
+            }
+          : null,
+      );
+      try {
+        const found = await probeStarredRepositoriesForSkills({
+          repositories,
+          githubToken,
+          forceFull: options?.forceFull ?? resumeCheckpoint?.forceFull ?? false,
+          resumeFromCheckpoint: resumeCheckpoint,
+          shouldPause: () => probePausedRef.current,
+          shouldStop: () => probeStoppedRef.current,
+          signal: controller.signal,
+          onProgress: (p) => {
+            if (isCurrent()) {
+              setProbeProgress(p);
+            }
+          },
+        });
+        if (!isCurrent()) return;
+        setRemoteSkills(found);
+        const elapsedMs = Math.max(1, Date.now() - startedAt);
+        if (probeStoppedRef.current) {
+          saveProbeSessionCheckpoint(null);
+          setProbeStatus('idle');
+          setProbeProgress(null);
+          toast(t('aiSkills.probe-stopped-toast', { count: found.length }), 'info');
+        } else if (probePausedRef.current && loadProbeSessionCheckpoint()) {
+          setProbeStatus('paused');
+          toast(t('aiSkills.probe-paused-toast', { count: found.length }), 'info');
+        } else {
+          setProbeStatus('idle');
+          setProbeProgress(null);
+          toast(
+            t('aiSkills.remote-probe-complete', {
+              count: found.length,
+              ms: elapsedMs,
+            }),
+            'success',
+          );
+        }
+      } catch (error) {
+        if (isAbortError(error, controller.signal) || !isCurrent()) return;
+        console.error('Failed to probe remote skills:', error);
+        setProbeStatus('idle');
+        setProbeProgress(null);
+        toast(t('aiSkills.remote-probe-failed'), 'error');
+      } finally {
+        if (isCurrent()) {
+          setProbingRemote(false);
+        }
+      }
+    },
+    [githubToken, repositories, t, toast],
+  );
+
+  const pauseProbe = useCallback(() => {
+    if (!probingRemote) return;
+    probePausedRef.current = true;
+    setProbeStatus('paused');
+  }, [probingRemote]);
+
+  const resumeProbe = useCallback(() => {
+    if (probingRemote) return;
+    void probeRemote({ resume: true });
+  }, [probeRemote, probingRemote]);
+
+  const stopProbe = useCallback(() => {
+    if (probingRemote) {
+      probeStoppedRef.current = true;
+      probePausedRef.current = false;
       return;
     }
-    probeAbortRef.current?.abort();
-    const controller = new AbortController();
-    probeAbortRef.current = controller;
-    const requestSeq = ++probeRequestSeqRef.current;
-    const isCurrent = () =>
-      !controller.signal.aborted &&
-      probeAbortRef.current === controller &&
-      requestSeq === probeRequestSeqRef.current;
-    setProbingRemote(true);
+    saveProbeSessionCheckpoint(null);
+    setProbeStatus('idle');
     setProbeProgress(null);
-    try {
-      const found = await probeStarredRepositoriesForSkills({
-        repositories,
-        githubToken,
-        signal: controller.signal,
-        onProgress: (p) => {
-          if (isCurrent()) {
-            setProbeProgress(p);
-          }
-        },
-      });
-      if (!isCurrent()) return;
-      setRemoteSkills(found);
-      toast(t('aiSkills.remote-probe-complete', { count: found.length }), 'success');
-    } catch (error) {
-      if (isAbortError(error, controller.signal) || !isCurrent()) return;
-      console.error('Failed to probe remote skills:', error);
-      toast(t('aiSkills.remote-probe-failed'), 'error');
-    } finally {
-      if (isCurrent()) {
-        setProbingRemote(false);
-        setProbeProgress(null);
-      }
+    toast(t('aiSkills.probe-stopped-toast', { count: remoteSkills.length }), 'info');
+  }, [probingRemote, remoteSkills.length, t, toast]);
+
+  const cleanupInvalidCache = useCallback(() => {
+    const res = runDeepSkillsCacheCleanup();
+    setRemoteSkills(res.cleanedRemoteSkills);
+    setAiAnalyses(res.cleanedAiAnalyses);
+    if (res.summary.removedScenarioRefs > 0 || res.summary.removedDuplicateScenarios > 0) {
+      setScenariosCleanupSeq((seq) => seq + 1);
     }
-  }, [githubToken, repositories, t, toast]);
+    setProbeStatus('idle');
+    setProbeProgress(null);
+    toast(
+      res.summary.totalCleaned > 0
+        ? t('aiSkills.cleanup-cache-cleaned', { count: res.summary.totalCleaned })
+        : t('aiSkills.cleanup-cache-clean'),
+      'success',
+    );
+    return res.summary;
+  }, [t, toast]);
 
   const combinedLocalSkills = useMemo(
     () => [...localSkills, ...workspaceSkills],
@@ -441,13 +598,40 @@ export function useAiSkillsWorkbench() {
           }
         }
         if (skill.remote && githubToken) {
-          const loaded = await loadRemoteSkillFiles({
-            skill: skill.remote,
-            githubToken,
-            signal: controller.signal,
-          });
-          if (!isCurrent()) return;
-          setPreviewFiles(loaded);
+          // On-demand single-file loading: populate full remote file list immediately,
+          // then fetch ONLY the entry file (SKILL.md) to eliminate freezes & failure cascades.
+          const initialFiles: SkillFileEntry[] =
+            skill.remote.files.length > 0
+              ? skill.remote.files.map((f) => ({ ...f }))
+              : skill.remote.entryPath
+                ? [
+                    {
+                      path: skill.remote.entryPath,
+                      relativePath: skill.remote.entryPath.split('/').pop() || 'SKILL.md',
+                    },
+                  ]
+                : [];
+          setPreviewFiles(initialFiles);
+          const entryFile =
+            initialFiles.find((f) => f.path === skill.remote!.entryPath) ??
+            initialFiles.find((f) => f.relativePath.toLowerCase() === 'skill.md') ??
+            initialFiles[0];
+          if (entryFile) {
+            const loadedEntry = await loadRemoteSkillSingleFile({
+              skill: skill.remote,
+              file: entryFile,
+              githubToken,
+              signal: controller.signal,
+            });
+            if (!isCurrent()) return;
+            setPreviewFiles((prev) => {
+              const idx = prev.findIndex((f) => f.path === loadedEntry.path);
+              if (idx >= 0) {
+                return prev.map((f) => (f.path === loadedEntry.path ? loadedEntry : f));
+              }
+              return [loadedEntry, ...prev];
+            });
+          }
         } else if (skill.local) {
           if (!isCurrent()) return;
           setPreviewFiles([
@@ -469,6 +653,32 @@ export function useAiSkillsWorkbench() {
       }
     },
     [githubToken, isDesktop, t, toast],
+  );
+
+  const loadRemotePreviewFile = useCallback(
+    async (skill: UnifiedSkillItem, relativePath: string): Promise<SkillFileEntry | null> => {
+      if (!skill.remote || !githubToken) return null;
+      const target = skill.remote.files.find(
+        (f) => f.relativePath === relativePath || f.path === relativePath,
+      );
+      if (!target) return null;
+      try {
+        const loaded = await loadRemoteSkillSingleFile({
+          skill: skill.remote,
+          file: target,
+          githubToken,
+        });
+        if (previewFilesSkillIdRef.current === skill.id) {
+          setPreviewFiles((prev) => prev.map((f) => (f.path === loaded.path ? loaded : f)));
+        }
+        return loaded;
+      } catch (error) {
+        if (isAbortError(error)) return null;
+        console.error('Failed to load remote skill file on demand:', error);
+        return null;
+      }
+    },
+    [githubToken],
   );
 
   const selectSkill = useCallback(
@@ -756,10 +966,11 @@ export function useAiSkillsWorkbench() {
       if (!isDesktop || !window.electronAPI?.skills || !skill.remote) return false;
       setSyncingSkillId(skill.id);
       try {
-        let files =
-          previewFilesSkillIdRef.current === skill.id && previewFiles.length > 0
-            ? previewFiles
-            : [];
+        const canReusePreviewFiles =
+          previewFilesSkillIdRef.current === skill.id &&
+          previewFiles.length > 0 &&
+          previewFiles.every((f) => typeof f.content === 'string');
+        let files = canReusePreviewFiles ? previewFiles : [];
         if (files.length === 0 && githubToken) {
           files = await loadRemoteSkillFiles({ skill: skill.remote, githubToken });
         }
@@ -899,6 +1110,303 @@ export function useAiSkillsWorkbench() {
     [githubToken, t, toast],
   );
 
+  const collectLocalMutationTargets = useCallback(
+    (skill: UnifiedSkillItem): ElectronSkillMutationTarget[] => {
+      const instances =
+        skill.localInstances && skill.localInstances.length > 0
+          ? skill.localInstances
+          : skill.local
+            ? [
+                {
+                  id: skill.local.id,
+                  rootId: skill.local.rootId,
+                  rootLabel: skill.local.rootLabel,
+                  rootDir: skill.local.rootDir,
+                  dirPath: skill.local.dirPath,
+                  entryFilePath: skill.local.entryFilePath,
+                  entryFileName: skill.local.entryFileName,
+                  enabled: skill.local.enabled !== false,
+                  isManaged: skill.local.isManaged,
+                  isReadOnly: skill.local.isReadOnly,
+                  disabledId: skill.local.disabledId,
+                  contentHash: skill.local.contentHash,
+                  updatedAt: skill.local.updatedAt,
+                },
+              ]
+            : [];
+      return instances
+        .filter((inst) => !inst.isReadOnly)
+        .map((inst) => ({
+          dirPath: inst.dirPath,
+          filePath: inst.entryFilePath,
+          fileName: inst.entryFileName,
+          scope: inst.rootId,
+          relativePath: inst.entryFileName,
+          name: skill.name,
+          sourceRepo: skill.sourceRepo,
+          disabledId: inst.disabledId,
+        }));
+    },
+    [],
+  );
+
+  const batchSetLocalSkillsEnabled = useCallback(
+    async (skills: UnifiedSkillItem[], enabled: boolean) => {
+      if (!isDesktop || !window.electronAPI?.skills?.setSkillEnabled) return;
+      const targets: ElectronSkillMutationTarget[] = [];
+      let skipped = 0;
+      for (const skill of skills) {
+        const localTargets = collectLocalMutationTargets(skill).filter((tgt) => {
+          const isCurrentlyEnabled = !tgt.disabledId;
+          return isCurrentlyEnabled !== enabled;
+        });
+        if (localTargets.length === 0) {
+          skipped += 1;
+        } else {
+          targets.push(...localTargets);
+        }
+      }
+      if (targets.length === 0) {
+        toast(t('aiSkills.batch-nothing-to-change'), 'info');
+        return;
+      }
+      setBatchOperating(true);
+      try {
+        const res = await window.electronAPI.skills.setSkillEnabled(targets, enabled);
+        if (!res.ok && (!res.results || res.results.length === 0)) {
+          toast(res.error || t('aiSkills.toggle-enabled-failed'), 'error');
+          return;
+        }
+        const succeeded = res.succeeded ?? res.results?.filter((r) => r.ok).length ?? 0;
+        const failed = res.failed ?? res.results?.filter((r) => !r.ok).length ?? 0;
+        toast(
+          enabled
+            ? t('aiSkills.batch-enable-result', { succeeded, skipped, failed })
+            : t('aiSkills.batch-disable-result', { succeeded, skipped, failed }),
+          failed > 0 ? 'warning' : 'success',
+        );
+        await scanLocal();
+      } catch (error) {
+        console.error('Batch toggle enabled failed:', error);
+        toast(t('aiSkills.toggle-enabled-failed'), 'error');
+      } finally {
+        setBatchOperating(false);
+      }
+    },
+    [collectLocalMutationTargets, isDesktop, scanLocal, t, toast],
+  );
+
+  const batchUpdateLocalSkills = useCallback(
+    async (skills: UnifiedSkillItem[]) => {
+      if (!isDesktop || !window.electronAPI?.skills) return;
+      if (!githubToken) {
+        toast(t('aiSkills.github-token-required'), 'error');
+        return;
+      }
+      setBatchOperating(true);
+      let updated = 0;
+      let skipped = 0;
+      let failed = 0;
+      try {
+        let availableRoots = roots;
+        if (availableRoots.length === 0 && window.electronAPI.skills.getTargets) {
+          const targetsRes = await window.electronAPI.skills.getTargets();
+          if (targetsRes.ok && Array.isArray(targetsRes.targets)) {
+            availableRoots = targetsRes.targets;
+            setRoots(targetsRes.targets);
+          }
+        }
+        for (const skill of skills) {
+          const writableInstances =
+            skill.localInstances && skill.localInstances.length > 0
+              ? skill.localInstances.filter(
+                  (inst) => !inst.isReadOnly && !inst.isSymlink && inst.enabled !== false,
+                )
+              : skill.local &&
+                  !skill.local.isReadOnly &&
+                  !skill.local.isSymlink &&
+                  skill.local.enabled !== false
+                ? [skill.local]
+                : [];
+          if (
+            writableInstances.length === 0 ||
+            !skill.remote ||
+            skill.status !== 'update_available'
+          ) {
+            skipped += 1;
+            continue;
+          }
+          try {
+            const files = await loadRemoteSkillFiles({ skill: skill.remote, githubToken });
+            const targetDirs = Array.from(
+              new Set(
+                writableInstances
+                  .map(
+                    (inst) =>
+                      availableRoots.find((r) => r.id === inst.rootId)?.dirPath ??
+                      inst.rootDir ??
+                      availableRoots[0]?.dirPath,
+                  )
+                  .filter((dir): dir is string => Boolean(dir)),
+              ),
+            );
+            if (targetDirs.length === 0 || files.length === 0) {
+              failed += 1;
+              continue;
+            }
+            let skillOk = true;
+            for (const targetDir of targetDirs) {
+              for (const file of files) {
+                if (typeof file.content !== 'string') {
+                  skillOk = false;
+                  break;
+                }
+                const cleanRel = file.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+                const slugPrefix = `${skill.slug}/`;
+                const relativePath = cleanRel.startsWith(slugPrefix)
+                  ? cleanRel
+                  : `${skill.slug}/${cleanRel}`;
+                const res = await window.electronAPI.skills.installOrUpdate({
+                  targetDir,
+                  relativePath,
+                  content: file.content,
+                  sourceRepo: skill.remote.repoFullName,
+                  sourcePath: skill.remote.rootPath,
+                  remoteSha: skill.remote.commitSha,
+                  forceOverwrite: true,
+                });
+                if (!res.ok) {
+                  skillOk = false;
+                  break;
+                }
+              }
+              if (!skillOk) break;
+            }
+            if (skillOk) updated += 1;
+            else failed += 1;
+          } catch {
+            failed += 1;
+          }
+        }
+        toast(
+          t('aiSkills.batch-update-result', { updated, skipped, failed }),
+          failed > 0 ? 'warning' : 'success',
+        );
+        await scanLocal();
+      } finally {
+        setBatchOperating(false);
+      }
+    },
+    [githubToken, isDesktop, roots, scanLocal, t, toast],
+  );
+
+  const batchDeleteLocalSkills = useCallback(
+    async (skills: UnifiedSkillItem[]): Promise<boolean> => {
+      if (!isDesktop || !window.electronAPI?.skills?.deleteSkill) return false;
+      const deletable = skills.filter((s) => Boolean(s.local && !s.local.isReadOnly));
+      if (deletable.length === 0) {
+        toast(t('aiSkills.batch-nothing-to-change'), 'info');
+        return false;
+      }
+      const namesList = deletable.map((s) => `• ${s.name}`).join('\n');
+      const confirmed = await confirm(
+        t('aiSkills.batch-delete-confirm-title', { count: deletable.length }),
+        t('aiSkills.batch-delete-confirm-message', {
+          count: deletable.length,
+          names: namesList,
+        }),
+        { type: 'danger', confirmText: t('aiSkills.delete-with-backup') },
+      );
+      if (!confirmed) return false;
+
+      const targets = deletable.flatMap((s) => collectLocalMutationTargets(s));
+      setBatchOperating(true);
+      try {
+        const res = await window.electronAPI.skills.deleteSkill(targets);
+        if (!res.ok && (!res.results || res.results.length === 0)) {
+          toast(res.error || t('aiSkills.delete-failed'), 'error');
+          return false;
+        }
+        const succeeded = res.results?.filter((r) => r.ok).length ?? 0;
+        const failedResults = res.results?.filter((r) => !r.ok) ?? [];
+        if (failedResults.length > 0) {
+          const detail = failedResults
+            .map((r) => r.error || r.errorCode || 'error')
+            .slice(0, 3)
+            .join('; ');
+          toast(
+            t('aiSkills.batch-delete-partial', {
+              succeeded,
+              failed: failedResults.length,
+              detail,
+            }),
+            'warning',
+          );
+        } else {
+          toast(t('aiSkills.batch-delete-success', { count: succeeded }), 'success');
+        }
+        await scanLocal();
+        return true;
+      } catch (error) {
+        console.error('Batch delete skills failed:', error);
+        toast(t('aiSkills.delete-failed'), 'error');
+        return false;
+      } finally {
+        setBatchOperating(false);
+      }
+    },
+    [collectLocalMutationTargets, confirm, isDesktop, scanLocal, t, toast],
+  );
+
+  const setAgentInjection = useCallback(
+    async (skill: UnifiedSkillItem, agentId: string, enabled: boolean) => {
+      if (!isDesktop || !window.electronAPI?.skills?.setAgentInjection || !skill.local) return;
+      const key = `${skill.id}:${agentId}`;
+      setTogglingAgentKey(key);
+      try {
+        const existingInstance = skill.localInstances?.find((i) => i.rootId === agentId);
+        const res = await window.electronAPI.skills.setAgentInjection({
+          skillSlug: skill.slug,
+          sourceDirPath:
+            existingInstance?.dirPath ||
+            skill.local.canonicalPath?.replace(/[\\/][^\\/]+$/, '') ||
+            skill.local.dirPath,
+          sourceFilePath: existingInstance?.entryFilePath || skill.local.entryFilePath,
+          agentId,
+          enabled,
+          name: skill.name,
+          disabledId: existingInstance?.disabledId,
+        });
+        if (res.ok) {
+          if (enabled) {
+            toast(
+              res.mode === 'copy'
+                ? t('aiSkills.agent-inject-copy-success', { agent: agentId })
+                : t('aiSkills.agent-inject-success', { agent: agentId }),
+              'success',
+            );
+          } else {
+            toast(
+              res.quarantined
+                ? t('aiSkills.agent-uninject-quarantined', { agent: agentId })
+                : t('aiSkills.agent-uninject-success', { agent: agentId }),
+              'success',
+            );
+          }
+          await scanLocal();
+        } else {
+          toast(res.error || t('aiSkills.agent-inject-failed'), 'error');
+        }
+      } catch (error) {
+        console.error('Failed to toggle agent injection:', error);
+        toast(t('aiSkills.agent-inject-failed'), 'error');
+      } finally {
+        setTogglingAgentKey(null);
+      }
+    },
+    [isDesktop, scanLocal, t, toast],
+  );
+
   return {
     isDesktop,
     roots,
@@ -915,7 +1423,19 @@ export function useAiSkillsWorkbench() {
     setSearchQuery,
     scanningLocal,
     probingRemote,
+    probeStatus,
     probeProgress,
+    pauseProbe,
+    resumeProbe,
+    stopProbe,
+    cleanupInvalidCache,
+    scenariosCleanupSeq,
+    batchOperating,
+    batchUpdateLocalSkills,
+    batchSetLocalSkillsEnabled,
+    batchDeleteLocalSkills,
+    togglingAgentKey,
+    setAgentInjection,
     analyzingSkillIds,
     batchAnalyzing,
     batchProgress,
@@ -930,6 +1450,7 @@ export function useAiSkillsWorkbench() {
     selectedSkill,
     selectSkill,
     previewFiles,
+    loadRemotePreviewFile,
     localEntryContent,
     loadingPreview,
     backups,

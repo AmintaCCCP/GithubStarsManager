@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SkillScenario } from '../application/skillScenarios';
-import type { UnifiedSkillItem } from '../../../types/aiSkills';
+import type { LocalSkillInstance, UnifiedSkillItem } from '../../../types/aiSkills';
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -58,6 +58,29 @@ function makeLocalSkill(id: string, enabled: boolean): UnifiedSkillItem {
       files: ['SKILL.md'],
       updatedAt: '2026-01-01T00:00:00Z',
     },
+  };
+}
+
+function makeLocalInstance(
+  id: string,
+  enabled: boolean,
+  overrides: Partial<LocalSkillInstance> = {},
+): LocalSkillInstance {
+  return {
+    id,
+    rootId: 'claude',
+    rootLabel: 'Claude',
+    rootDir: '/tmp',
+    dirPath: `/tmp/${id}`,
+    entryFilePath: `/tmp/${id}/SKILL.md`,
+    entryFileName: 'SKILL.md',
+    enabled,
+    isManaged: false,
+    isReadOnly: false,
+    isSymlink: false,
+    contentHash: `hash-${id}`,
+    updatedAt: '2026-01-01T00:00:00Z',
+    ...overrides,
   };
 }
 
@@ -233,5 +256,74 @@ describe('useSkillScenarios', () => {
     expect(result.current.scenarios[0].enabled).toBe(true);
     expect(result.current.togglingScenarioId).toBeNull();
     expect(mocks.toast).toHaveBeenCalledWith('disk error', 'error');
+  });
+
+  it('remaps stored scenario ids to merged unified skill ids after dedup', () => {
+    localStorage.setItem(
+      'gsm:ai-skills-scenarios:v1',
+      JSON.stringify([makeScenario('merged-scenario', ['local-old-id'])]),
+    );
+    const skill: UnifiedSkillItem = {
+      ...makeLocalSkill('local-old-id', true),
+      id: 'remote-primary-id',
+      localInstances: [makeLocalInstance('local-old-id', true)],
+    };
+
+    const { result } = renderHook(() =>
+      useSkillScenarios({
+        unifiedSkills: [skill],
+        isDesktop: false,
+        activeAiConfig: null,
+        language: 'en',
+        onLocalChanged: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
+
+    expect(result.current.scenarios[0].skillIds).toEqual(['remote-primary-id']);
+    const persisted = JSON.parse(
+      localStorage.getItem('gsm:ai-skills-scenarios:v1') || '[]',
+    ) as SkillScenario[];
+    expect(persisted[0].skillIds).toEqual(['remote-primary-id']);
+  });
+
+  it('toggles every writable local instance of a merged skill', async () => {
+    const setSkillEnabled = vi.fn().mockResolvedValue({ ok: true });
+    window.electronAPI = { skills: { setSkillEnabled } } as unknown as typeof window.electronAPI;
+    const onLocalChanged = vi.fn().mockResolvedValue(undefined);
+    const skill: UnifiedSkillItem = {
+      ...makeLocalSkill('claude-id', true),
+      id: 'merged-id',
+      localInstances: [
+        makeLocalInstance('claude-id', true),
+        makeLocalInstance('codex-id', true, { rootId: 'codex', isSymlink: true }),
+        makeLocalInstance('readonly-id', true, { isReadOnly: true }),
+      ],
+    };
+
+    const { result } = renderHook(() =>
+      useSkillScenarios({
+        unifiedSkills: [skill],
+        isDesktop: true,
+        activeAiConfig: null,
+        language: 'en',
+        onLocalChanged,
+      }),
+    );
+    act(() => {
+      result.current.createCustomScenario('Merged', ['merged-id']);
+    });
+
+    await act(async () => {
+      await result.current.toggleScenarioEnabled(result.current.scenarios[0], false);
+    });
+
+    expect(setSkillEnabled).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({ dirPath: '/tmp/claude-id' }),
+        expect.objectContaining({ dirPath: '/tmp/codex-id' }),
+      ],
+      false,
+    );
+    expect(onLocalChanged).toHaveBeenCalledTimes(1);
   });
 });

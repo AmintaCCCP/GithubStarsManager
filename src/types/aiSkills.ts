@@ -4,12 +4,46 @@ export type SkillSyncStatus =
 export type SkillAssetKind =
   'skill_md' | 'claude_skill' | 'agents_md' | 'cursorrules' | 'claude_md' | 'mcp_json';
 
+export type SkillDescriptionMode = 'original' | 'translated' | 'ai';
+
+export type SkillProbeStatus = 'idle' | 'running' | 'paused';
+
+export interface SkillProbeProgress {
+  completed: number;
+  total: number;
+  skipped: number;
+  discovered: number;
+  repoFullName: string;
+  status: 'running' | 'paused' | 'stopped';
+}
+
 export interface SkillFileEntry {
   path: string;
   relativePath: string;
   sha?: string;
   size?: number;
   content?: string;
+  tooLarge?: boolean;
+}
+
+export interface LocalSkillInstance {
+  id: string;
+  rootId: string;
+  rootLabel: string;
+  rootDir?: string;
+  dirPath: string;
+  entryFilePath: string;
+  entryFileName: string;
+  enabled: boolean;
+  isManaged: boolean;
+  isReadOnly?: boolean;
+  isSymlink?: boolean;
+  canonicalPath?: string;
+  disabledId?: string;
+  disabledAt?: string;
+  originalDir?: string;
+  contentHash: string;
+  updatedAt: string;
 }
 
 export interface LocalDiscoveredSkill {
@@ -27,6 +61,8 @@ export interface LocalDiscoveredSkill {
   content?: string;
   isManaged: boolean;
   isReadOnly?: boolean;
+  isSymlink?: boolean;
+  canonicalPath?: string;
   enabled?: boolean;
   disabledId?: string;
   disabledAt?: string;
@@ -73,9 +109,12 @@ export interface UnifiedSkillItem {
   name: string;
   slug: string;
   description: string;
+  originalDescription?: string;
   status: SkillSyncStatus;
   local?: LocalDiscoveredSkill;
+  localInstances?: LocalSkillInstance[];
   remote?: RemoteDiscoveredSkill;
+  remoteSources?: RemoteDiscoveredSkill[];
   aiAnalysis?: SkillAiAnalysis;
   sourceRepo?: string;
   sourcePath?: string;

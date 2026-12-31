@@ -5,12 +5,15 @@ import type {
   SkillFileEntry,
   UnifiedSkillItem,
 } from '../../../types/aiSkills';
+import type { ProbeSessionCheckpoint } from '../../../services/skillsService';
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   confirm: vi.fn().mockResolvedValue(true),
   loadCachedRemoteSkills: vi.fn(() => []),
   loadSkillAiAnalyses: vi.fn(() => ({})),
+  loadProbeSessionCheckpoint: vi.fn((): ProbeSessionCheckpoint | null => null),
+  saveProbeSessionCheckpoint: vi.fn(),
   loadRemoteSkillFiles: vi.fn(),
   probeStarredRepositoriesForSkills: vi.fn(),
   analyzeSkillWithAi: vi.fn(),
@@ -47,6 +50,45 @@ vi.mock('../../../services/skillsService', () => ({
   loadCachedRemoteSkills: mocks.loadCachedRemoteSkills,
   loadSkillAiAnalyses: mocks.loadSkillAiAnalyses,
   loadRemoteSkillFiles: mocks.loadRemoteSkillFiles,
+  loadRemoteSkillSingleFile: vi.fn(
+    async (params: {
+      skill: RemoteDiscoveredSkill;
+      file: SkillFileEntry;
+      githubToken: string;
+      signal?: AbortSignal;
+    }) => {
+      const files = await mocks.loadRemoteSkillFiles({
+        skill: params.skill,
+        githubToken: params.githubToken,
+        signal: params.signal,
+      });
+      return Array.isArray(files) && files[0] ? files[0] : params.file;
+    },
+  ),
+  loadProbeSessionCheckpoint: mocks.loadProbeSessionCheckpoint,
+  saveProbeSessionCheckpoint: mocks.saveProbeSessionCheckpoint,
+  runSkillsStorageAutoCleanup: vi.fn(() => ({
+    summary: {
+      removedRemoteCount: 0,
+      removedAiAnalysisCount: 0,
+      prunedScenarioSkillIdsCount: 0,
+      prunedBatchIdsCount: 0,
+      totalCleaned: 0,
+    },
+    cleanedRemoteSkills: [],
+    cleanedAiAnalyses: {},
+  })),
+  runDeepSkillsCacheCleanup: vi.fn(() => ({
+    summary: {
+      removedRemoteCount: 0,
+      removedAiAnalysisCount: 0,
+      prunedScenarioSkillIdsCount: 0,
+      prunedBatchIdsCount: 0,
+      totalCleaned: 0,
+    },
+    cleanedRemoteSkills: [],
+    cleanedAiAnalyses: {},
+  })),
   probeStarredRepositoriesForSkills: mocks.probeStarredRepositoriesForSkills,
   analyzeSkillWithAi: mocks.analyzeSkillWithAi,
   starSkillSourceRepo: mocks.starSkillSourceRepo,
@@ -118,6 +160,8 @@ describe('useAiSkillsWorkbench', () => {
     mocks.analyzeSkillWithAi.mockReset();
     mocks.loadCachedRemoteSkills.mockReset().mockReturnValue([]);
     mocks.loadSkillAiAnalyses.mockReset().mockReturnValue({});
+    mocks.loadProbeSessionCheckpoint.mockReset().mockReturnValue(null);
+    mocks.saveProbeSessionCheckpoint.mockReset();
     mocks.storeState.repositories = [];
     mocks.storeState.githubToken = 'ghp_test_token';
     mocks.storeState.aiConfigs = [];
@@ -746,6 +790,44 @@ describe('useAiSkillsWorkbench', () => {
     expect(mocks.toast).not.toHaveBeenCalledWith('aiSkills.remote-probe-failed', 'error');
   });
 
+  it('clears a paused checkpoint when stop wins the pause/stop race', async () => {
+    const deferred = createDeferred<RemoteDiscoveredSkill[]>();
+    mocks.probeStarredRepositoriesForSkills.mockImplementationOnce(() => deferred.promise);
+    mocks.loadProbeSessionCheckpoint.mockReturnValue({
+      pendingRepoFullNames: ['acme/skills'],
+      completed: 0,
+      total: 1,
+      skipped: 0,
+      discoveredCount: 0,
+      forceFull: false,
+      paused: true,
+      updatedAt: '2026-01-01T00:00:00Z',
+    });
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    let run!: Promise<void>;
+    act(() => {
+      run = result.current.probeRemote();
+    });
+    act(() => {
+      result.current.pauseProbe();
+    });
+    act(() => {
+      result.current.stopProbe();
+    });
+
+    await act(async () => {
+      deferred.resolve([]);
+      await run;
+    });
+
+    expect(result.current.probeStatus).toBe('idle');
+    expect(mocks.saveProbeSessionCheckpoint).toHaveBeenLastCalledWith(null);
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.probe-stopped-toast', 'info');
+  });
+
   it('surfaces remote file loading failures during single-skill analysis', async () => {
     mocks.storeState.aiConfigs = [{ id: 'ai-1' }];
     mocks.storeState.activeAIConfig = 'ai-1';
@@ -1143,5 +1225,322 @@ describe('useAiSkillsWorkbench', () => {
     expect(capturedSignal?.aborted).toBe(true);
     await analysisRun;
     expect(mocks.toast).not.toHaveBeenCalledWith('aiSkills.ai-analyze-failed', 'error');
+  });
+
+  it('fetches full remote files when installing a multi-file remote skill after on-demand preview', async () => {
+    const remote = createRemoteSkill({
+      files: [
+        { path: '.claude/skills/code-review/SKILL.md', relativePath: 'SKILL.md' },
+        { path: '.claude/skills/code-review/rules.md', relativePath: 'rules.md' },
+      ],
+    });
+    const skill = createUnifiedRemoteSkill(remote);
+
+    // 1st call from loadRemoteSkillSingleFile returns only the entry file;
+    // 2nd call from installOrSyncSkill via loadRemoteSkillFiles returns all files with content.
+    mocks.loadRemoteSkillFiles
+      .mockResolvedValueOnce([
+        {
+          path: '.claude/skills/code-review/SKILL.md',
+          relativePath: 'SKILL.md',
+          content: '# Entry',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          path: '.claude/skills/code-review/SKILL.md',
+          relativePath: 'SKILL.md',
+          content: '# Entry',
+        },
+        {
+          path: '.claude/skills/code-review/rules.md',
+          relativePath: 'rules.md',
+          content: '# Rules',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          path: '.claude/skills/code-review/SKILL.md',
+          relativePath: 'SKILL.md',
+          content: '# Entry',
+        },
+      ]);
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    await act(async () => {
+      await result.current.selectSkill(skill);
+    });
+    // Preview files contain entry content, while secondary file has undefined content
+    expect(result.current.previewFiles).toHaveLength(2);
+    expect(result.current.previewFiles[0].content).toBe('# Entry');
+    expect(result.current.previewFiles[1].content).toBeUndefined();
+
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.installOrSyncSkill(skill, 'claude');
+    });
+
+    expect(ok).toBe(true);
+    expect(installOrUpdateMock).toHaveBeenCalledTimes(2);
+    expect(installOrUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        relativePath: 'code-review/SKILL.md',
+        content: '# Entry',
+      }),
+    );
+    expect(installOrUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        relativePath: 'code-review/rules.md',
+        content: '# Rules',
+      }),
+    );
+  });
+
+  it('reports error and returns false when batch IPC fails with empty results', async () => {
+    const setSkillEnabledMock = vi
+      .fn()
+      .mockResolvedValue({ ok: false, results: [], error: 'IPC error' });
+    const deleteSkillMock = vi
+      .fn()
+      .mockResolvedValue({ ok: false, results: [], error: 'Delete IPC error' });
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        setSkillEnabled: setSkillEnabledMock,
+        deleteSkill: deleteSkillMock,
+      },
+    } as typeof window.electronAPI;
+
+    const localSkill: UnifiedSkillItem = {
+      id: 'local:batch-1',
+      slug: 'batch-1',
+      name: 'Batch Skill',
+      description: 'Desc',
+      status: 'local_only',
+      local: {
+        id: 'local:batch-1',
+        slug: 'batch-1',
+        name: 'Batch Skill',
+        description: 'Desc',
+        rootId: 'claude',
+        rootLabel: 'Claude',
+        dirPath: '/Users/tester/.claude/skills/batch-1',
+        entryFilePath: '/Users/tester/.claude/skills/batch-1/SKILL.md',
+        entryFileName: 'SKILL.md',
+        contentHash: 'h1',
+        content: '# Batch',
+        isManaged: true,
+        isReadOnly: false,
+        enabled: true,
+        files: ['batch-1/SKILL.md'],
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    };
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    await act(async () => {
+      await result.current.batchSetLocalSkillsEnabled([localSkill], false);
+    });
+    expect(mocks.toast).toHaveBeenCalledWith('IPC error', 'error');
+
+    let deleted = true;
+    await act(async () => {
+      deleted = await result.current.batchDeleteLocalSkills([localSkill]);
+    });
+    expect(deleted).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledWith('Delete IPC error', 'error');
+  });
+
+  it('toasts github-token-required when batchUpdateLocalSkills is called without token and updates all non-symlink instances when token is present', async () => {
+    mocks.storeState.githubToken = '';
+    const remote = createRemoteSkill({ commitSha: 'new-sha' });
+    const multiInstanceSkill: UnifiedSkillItem = {
+      id: remote.id,
+      slug: 'code-review',
+      name: 'Code Review',
+      description: 'Reviews PRs',
+      status: 'update_available',
+      remote,
+      local: {
+        id: 'local:claude',
+        slug: 'code-review',
+        name: 'Code Review',
+        description: 'Reviews PRs',
+        rootId: 'claude',
+        rootLabel: 'Claude',
+        dirPath: '/Users/tester/.claude/skills/code-review',
+        entryFilePath: '/Users/tester/.claude/skills/code-review/SKILL.md',
+        entryFileName: 'SKILL.md',
+        contentHash: 'h1',
+        content: '# Old',
+        isManaged: true,
+        isReadOnly: false,
+        enabled: true,
+        files: ['code-review/SKILL.md'],
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      localInstances: [
+        {
+          id: 'local:claude',
+          rootId: 'claude',
+          rootLabel: 'Claude',
+          rootDir: '/Users/tester/.claude/skills',
+          dirPath: '/Users/tester/.claude/skills/code-review',
+          entryFilePath: '/Users/tester/.claude/skills/code-review/SKILL.md',
+          entryFileName: 'SKILL.md',
+          enabled: true,
+          isManaged: true,
+          isReadOnly: false,
+          isSymlink: false,
+          contentHash: 'h1',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'local:codex',
+          rootId: 'codex',
+          rootLabel: 'Codex',
+          rootDir: '/Users/tester/.codex/skills',
+          dirPath: '/Users/tester/.codex/skills/code-review',
+          entryFilePath: '/Users/tester/.codex/skills/code-review/SKILL.md',
+          entryFileName: 'SKILL.md',
+          enabled: true,
+          isManaged: true,
+          isReadOnly: false,
+          isSymlink: false,
+          contentHash: 'h1',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'local:cursor',
+          rootId: 'cursor',
+          rootLabel: 'Cursor',
+          rootDir: '/Users/tester/.cursor/rules',
+          dirPath: '/Users/tester/.cursor/rules/code-review',
+          entryFilePath: '/Users/tester/.cursor/rules/code-review/SKILL.md',
+          entryFileName: 'SKILL.md',
+          enabled: true,
+          isManaged: true,
+          isReadOnly: false,
+          isSymlink: true,
+          contentHash: 'h1',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'local:disabled',
+          rootId: 'claude',
+          rootLabel: 'Claude',
+          rootDir: '/Users/tester/.claude/skills',
+          dirPath: '/Users/tester/.claude/skills/code-review-disabled',
+          entryFilePath: '/Users/tester/.claude/skills/code-review-disabled/SKILL.md',
+          entryFileName: 'SKILL.md',
+          enabled: false,
+          isManaged: true,
+          isReadOnly: false,
+          isSymlink: false,
+          contentHash: 'h1',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    };
+
+    const { result, rerender } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    await act(async () => {
+      await result.current.batchUpdateLocalSkills([multiInstanceSkill]);
+    });
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.github-token-required', 'error');
+
+    mocks.storeState.githubToken = 'ghp_test_token';
+    rerender();
+    mocks.loadRemoteSkillFiles.mockResolvedValueOnce([
+      { path: '.claude/skills/code-review/SKILL.md', relativePath: 'SKILL.md', content: '# New' },
+    ]);
+
+    await act(async () => {
+      await result.current.batchUpdateLocalSkills([multiInstanceSkill]);
+    });
+    // Should update claude and codex (non-symlink), skipping cursor (symlink)
+    expect(installOrUpdateMock).toHaveBeenCalledTimes(2);
+    expect(installOrUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ targetDir: '/Users/tester/.claude/skills' }),
+    );
+    expect(installOrUpdateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ targetDir: '/Users/tester/.codex/skills' }),
+    );
+  });
+
+  it('does not pass another agent disabledId in setAgentInjection', async () => {
+    const setAgentInjectionMock = vi.fn().mockResolvedValue({ ok: true, mode: 'symlink' });
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        setAgentInjection: setAgentInjectionMock,
+      },
+    } as typeof window.electronAPI;
+
+    const skill: UnifiedSkillItem = {
+      id: 'local:claude-disabled',
+      slug: 'my-skill',
+      name: 'My Skill',
+      description: 'Desc',
+      status: 'local_only',
+      local: {
+        id: 'local:claude-disabled',
+        slug: 'my-skill',
+        name: 'My Skill',
+        description: 'Desc',
+        rootId: 'claude',
+        rootLabel: 'Claude',
+        dirPath: '/Users/tester/.claude/skills/my-skill',
+        entryFilePath: '/Users/tester/.claude/skills/my-skill/SKILL.md',
+        entryFileName: 'SKILL.md',
+        contentHash: 'h1',
+        content: '# Skill',
+        isManaged: true,
+        isReadOnly: false,
+        enabled: false,
+        disabledId: 'claude-quarantine-123',
+        files: ['my-skill/SKILL.md'],
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+      localInstances: [
+        {
+          id: 'local:claude-disabled',
+          rootId: 'claude',
+          rootLabel: 'Claude',
+          rootDir: '/Users/tester/.claude/skills',
+          dirPath: '/Users/tester/.claude/skills/my-skill',
+          entryFilePath: '/Users/tester/.claude/skills/my-skill/SKILL.md',
+          entryFileName: 'SKILL.md',
+          enabled: false,
+          disabledId: 'claude-quarantine-123',
+          isManaged: true,
+          isReadOnly: false,
+          contentHash: 'h1',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+    };
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    await act(async () => {
+      await result.current.setAgentInjection(skill, 'codex', true);
+    });
+    expect(setAgentInjectionMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        agentId: 'codex',
+        enabled: true,
+        disabledId: undefined,
+      }),
+    );
   });
 });

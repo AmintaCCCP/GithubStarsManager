@@ -358,15 +358,16 @@ description: Helps ship releases safely
     expect(unique).toHaveLength(1);
     expect(unique[0].status).toBe('synced');
 
-    const ambiguous = reconcileSkills(
+    const aggregated = reconcileSkills(
       [createLocal('local:duplicate', 'duplicate-skill')],
       [
         createRemote('acme/skills', 'duplicate-skill'),
         createRemote('other/skills', 'duplicate-skill'),
       ],
     );
-    expect(ambiguous.find((item) => item.local)?.status).toBe('local_only');
-    expect(ambiguous.filter((item) => item.remote)).toHaveLength(2);
+    expect(aggregated).toHaveLength(1);
+    expect(aggregated[0].local?.slug).toBe('duplicate-skill');
+    expect(aggregated[0].remoteSources).toHaveLength(2);
   });
 
   it('treats remote_sha changes as update_available and content_hash changes as local_modified', () => {
@@ -506,7 +507,7 @@ description: Helps ship releases safely
     }
   });
 
-  it('keeps duplicate local skills matching the same remote under unique IDs', () => {
+  it('aggregates duplicate local skills matching the same remote into one UnifiedSkillItem with localInstances', () => {
     const remote: RemoteDiscoveredSkill = {
       id: 'remote:acme/skills:.claude/skills/review',
       name: 'Review',
@@ -558,11 +559,9 @@ description: Helps ship releases safely
       [remote.id]: analysis,
     });
 
-    expect(unified).toHaveLength(2);
-    const ids = unified.map((item) => item.id);
-    expect(new Set(ids).size).toBe(2);
-    expect(ids[0]).toBe(remote.id);
-    expect(ids[1]).toContain('::');
-    expect(unified.every((item) => item.aiAnalysis?.description === 'AI summary')).toBe(true);
+    expect(unified).toHaveLength(1);
+    expect(unified[0].id).toBe(remote.id);
+    expect(unified[0].localInstances?.map((i) => i.rootId)).toEqual(['claude', 'codex']);
+    expect(unified[0].aiAnalysis?.description).toBe('AI summary');
   });
 });

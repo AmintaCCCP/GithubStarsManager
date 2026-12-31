@@ -283,4 +283,58 @@ describe('SkillPreviewDrawer (S1)', () => {
     expect(await screen.findByTestId('markdown-preview')).toBeTruthy();
     expect(readSkillFileMock).not.toHaveBeenCalled();
   });
+
+  it('uses wide sm:max-w-none drawer with resize handle and renders Agent injection toggles in Sync tab', async () => {
+    const onToggleAgentInjection = vi.fn();
+    const skillWithInstances: UnifiedSkillItem = {
+      ...makeLocalSkill(true),
+      localInstances: [
+        {
+          id: 'local:claude:code-review',
+          rootId: 'claude',
+          rootLabel: 'Claude Code',
+          dirPath: '/Users/tester/.claude/skills/code-review',
+          entryFilePath: '/Users/tester/.claude/skills/code-review/SKILL.md',
+          entryFileName: 'SKILL.md',
+          enabled: true,
+          isManaged: true,
+          contentHash: 'hash-1',
+          updatedAt: '2026-04-01T00:00:00.000Z',
+        },
+      ],
+    };
+
+    render(
+      <SkillPreviewDrawer
+        skill={skillWithInstances}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent="# Code Review"
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+        onToggleAgentInjection={onToggleAgentInjection}
+      />,
+    );
+
+    const drawer = screen.getByTestId('skill-preview-drawer');
+    expect(drawer.className).toContain('sm:max-w-none');
+    expect(screen.getByTestId('skill-drawer-resize-handle')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('aiSkills.tab-local-sync'));
+    expect(await screen.findByTestId('agent-injection-panel')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('agent-injection-toggle-windsurf'));
+    expect(onToggleAgentInjection).toHaveBeenCalledWith(skillWithInstances, 'windsurf', true);
+  });
 });
