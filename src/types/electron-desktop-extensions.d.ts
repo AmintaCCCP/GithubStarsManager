@@ -169,7 +169,7 @@ export interface ElectronLocalAppsBridge {
     rawOutput?: string;
     error?: string;
   }>;
-  selectPath: (mode?: 'app' | 'executable') => Promise<{
+  selectPath: (mode?: 'app' | 'executable' | 'directory') => Promise<{
     ok: boolean;
     canceled?: boolean;
     filePath?: string;

@@ -507,15 +507,12 @@ async function applyDownloadedUpdate({
         };
       }
 
-      if (running && quitRunningApp && currentInfo?.display_name) {
+      const quitArgs = running && quitRunningApp ? buildMacQuitAppArgs(currentInfo) : null;
+      if (quitArgs) {
         try {
-          await execFn(
-            'osascript',
-            ['-e', `tell application "${currentInfo.display_name}" to quit`],
-            {
-              timeout: 5000,
-            },
-          );
+          await execFn('osascript', quitArgs, {
+            timeout: 5000,
+          });
           await new Promise((resolve) => setTimeout(resolve, 1200));
         } catch {
           // Best-effort graceful quit
@@ -746,8 +743,37 @@ async function runPostDownloadHook({ task, hook, timeoutMs = 120000 }) {
   });
 }
 
+function buildMacQuitAppArgs(appInfo) {
+  if (appInfo?.bundle_id) {
+    return [
+      '-e',
+      'on run argv',
+      '-e',
+      'tell application id (item 1 of argv) to quit',
+      '-e',
+      'end run',
+      '--',
+      String(appInfo.bundle_id),
+    ];
+  }
+  if (appInfo?.display_name) {
+    return [
+      '-e',
+      'on run argv',
+      '-e',
+      'tell application (item 1 of argv) to quit',
+      '-e',
+      'end run',
+      '--',
+      String(appInfo.display_name),
+    ];
+  }
+  return null;
+}
+
 module.exports = {
   applyDownloadedUpdate,
+  buildMacQuitAppArgs,
   extractVersionFromOutput,
   listBackups,
   parseXmlPlistFields,

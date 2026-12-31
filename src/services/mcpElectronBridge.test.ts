@@ -425,4 +425,49 @@ describe('mcpElectronBridge', () => {
       unsubscribe();
     }
   });
+
+  it('pushes updated config over IPC when mcpConfig.redactSensitive changes', async () => {
+    mocks.resetState(
+      makeInitialState({
+        mcpConfig: {
+          enabled: true,
+          host: '127.0.0.1',
+          port: 3927,
+          token: 'tok-redact',
+          redactSensitive: true,
+        },
+      }),
+    );
+    startMcpElectronBridge();
+    await flushBridge();
+
+    expect(mcpApi.setConfig).toHaveBeenCalledTimes(1);
+    expect(mcpApi.setConfig).toHaveBeenLastCalledWith({
+      enabled: true,
+      host: '127.0.0.1',
+      port: 3927,
+      token: 'tok-redact',
+      redactSensitive: true,
+    });
+
+    mocks.setState({
+      mcpConfig: {
+        enabled: true,
+        host: '127.0.0.1',
+        port: 3927,
+        token: 'tok-redact',
+        redactSensitive: false,
+      },
+    });
+    await flushBridge();
+
+    expect(mcpApi.setConfig).toHaveBeenCalledTimes(2);
+    expect(mcpApi.setConfig).toHaveBeenLastCalledWith({
+      enabled: true,
+      host: '127.0.0.1',
+      port: 3927,
+      token: 'tok-redact',
+      redactSensitive: false,
+    });
+  });
 });

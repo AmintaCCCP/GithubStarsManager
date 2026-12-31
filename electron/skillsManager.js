@@ -28,22 +28,22 @@ function getDefaultSkillTargets(options = {}) {
   const home = typeof options.homedir === 'function' ? options.homedir() : os.homedir();
   return [
     {
-      id: 'claude-skills',
+      id: 'claude',
       label: 'Claude Code (~/.claude/skills)',
       dirPath: path.join(home, '.claude', 'skills'),
     },
     {
-      id: 'codex-skills',
+      id: 'codex',
       label: 'Codex (~/.codex/skills)',
       dirPath: path.join(home, '.codex', 'skills'),
     },
     {
-      id: 'cursor-rules',
+      id: 'cursor',
       label: 'Cursor (~/.cursor/rules)',
       dirPath: path.join(home, '.cursor', 'rules'),
     },
     {
-      id: 'agents-skills',
+      id: 'agents',
       label: 'Agents (~/.agents/skills)',
       dirPath: path.join(home, '.agents', 'skills'),
     },

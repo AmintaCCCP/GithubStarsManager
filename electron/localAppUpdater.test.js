@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {
   applyDownloadedUpdate,
+  buildMacQuitAppArgs,
   extractVersionFromOutput,
   listBackups,
   parseXmlPlistFields,
@@ -158,4 +159,45 @@ test('runPostDownloadHook executes command with env vars and captures stdout', a
   assert.equal(res.ok, true);
   assert.equal(res.exitCode, 0);
   assert.match(res.stdout, /upgraded:v14\.1\.1/);
+});
+
+test('buildMacQuitAppArgs uses argv with bundle_id or display_name without AppleScript string interpolation', () => {
+  const byBundleId = buildMacQuitAppArgs({
+    bundle_id: 'com.example.demo',
+    display_name: 'Demo" & do shell script "whoami',
+  });
+  assert.deepEqual(byBundleId, [
+    '-e',
+    'on run argv',
+    '-e',
+    'tell application id (item 1 of argv) to quit',
+    '-e',
+    'end run',
+    '--',
+    'com.example.demo',
+  ]);
+
+  const maliciousName = 'Evil" & do shell script "id" & "';
+  const byDisplayName = buildMacQuitAppArgs({
+    display_name: maliciousName,
+  });
+  assert.deepEqual(byDisplayName, [
+    '-e',
+    'on run argv',
+    '-e',
+    'tell application (item 1 of argv) to quit',
+    '-e',
+    'end run',
+    '--',
+    maliciousName,
+  ]);
+  // Verify none of the -e script lines interpolate the untrusted display_name
+  const scriptSegments = byDisplayName.slice(0, byDisplayName.indexOf('--'));
+  for (const segment of scriptSegments) {
+    assert.equal(segment.includes(maliciousName), false);
+    assert.equal(segment.includes('do shell script'), false);
+  }
+
+  assert.equal(buildMacQuitAppArgs(null), null);
+  assert.equal(buildMacQuitAppArgs({}), null);
 });

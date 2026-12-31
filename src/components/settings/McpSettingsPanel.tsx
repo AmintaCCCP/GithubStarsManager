@@ -170,7 +170,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
 
   const maskToken = useCallback(
     (json: string) =>
-      showToken || !mcpConfig.token ? json : json.replace(mcpConfig.token, '••••••••'),
+      showToken || !mcpConfig.token ? json : json.split(mcpConfig.token).join('••••••••'),
     [mcpConfig.token, showToken],
   );
 
@@ -698,7 +698,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                     }
                   >
                     {line.type === 'added' ? '+ ' : line.type === 'removed' ? '- ' : '  '}
-                    {line.text}
+                    {maskToken(line.text)}
                   </div>
                 ))}
               </pre>

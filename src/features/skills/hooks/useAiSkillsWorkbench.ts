@@ -160,7 +160,7 @@ export function useAiSkillsWorkbench() {
 
   const scanWorkspace = useCallback(async () => {
     if (!isDesktop || !window.electronAPI?.skills) return;
-    const picked = await window.electronAPI.localApps?.selectPath('app');
+    const picked = await window.electronAPI.localApps?.selectPath('directory');
     if (!picked?.ok || !picked.filePath) return;
     setWorkspaceDir(picked.filePath);
     const res = await window.electronAPI.skills.scanLocal({
@@ -375,48 +375,62 @@ export function useAiSkillsWorkbench() {
           return false;
         }
 
-        const targetRoot = roots.find((r) => r.id === targetRootId);
-        const targetDir = targetRoot?.dirPath ?? skill.local?.dirPath;
+        let availableRoots = roots;
+        if (availableRoots.length === 0 && window.electronAPI.skills.getTargets) {
+          const targetsRes = await window.electronAPI.skills.getTargets();
+          if (targetsRes.ok && Array.isArray(targetsRes.targets)) {
+            availableRoots = targetsRes.targets;
+            setRoots(targetsRes.targets);
+          }
+        }
+        const targetRoot = availableRoots.find((r) => r.id === targetRootId) ?? availableRoots[0];
+        const targetDir = targetRoot?.dirPath;
         if (!targetDir) {
           toast(t('aiSkills.sync-failed'), 'error');
           return false;
         }
 
-        const primaryFile = payloadFiles[0];
-        const relativePath = primaryFile.relativePath.includes('/')
-          ? primaryFile.relativePath
-          : `${skill.slug}/${primaryFile.relativePath}`;
+        let allowOverwrite = false;
+        for (const file of payloadFiles) {
+          const cleanRel = file.relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
+          const slugPrefix = `${skill.slug}/`;
+          const relativePath = cleanRel.startsWith(slugPrefix)
+            ? cleanRel
+            : `${skill.slug}/${cleanRel}`;
 
-        const runInstall = (forceOverwrite: boolean) =>
-          window.electronAPI!.skills!.installOrUpdate({
-            targetDir,
-            relativePath,
-            content: primaryFile.content,
-            sourceRepo: skill.remote!.repoFullName,
-            forceOverwrite,
-          });
+          const runInstall = (forceOverwrite: boolean) =>
+            window.electronAPI!.skills!.installOrUpdate({
+              targetDir,
+              relativePath,
+              content: file.content,
+              sourceRepo: skill.remote!.repoFullName,
+              forceOverwrite,
+            });
 
-        let res = await runInstall(false);
-        if (!res.ok && res.requiresConfirmation) {
-          const confirmed = await confirm(
-            t('aiSkills.overwrite-confirm-title'),
-            t('aiSkills.overwrite-confirm-message', {
-              files: relativePath,
-            }),
-            { type: 'danger', confirmText: t('aiSkills.overwrite-and-backup') },
-          );
-          if (!confirmed) return false;
-          res = await runInstall(true);
+          let res = await runInstall(allowOverwrite);
+          if (!res.ok && res.requiresConfirmation) {
+            const confirmed = await confirm(
+              t('aiSkills.overwrite-confirm-title'),
+              t('aiSkills.overwrite-confirm-message', {
+                files: relativePath,
+              }),
+              { type: 'danger', confirmText: t('aiSkills.overwrite-and-backup') },
+            );
+            if (!confirmed) return false;
+            allowOverwrite = true;
+            res = await runInstall(true);
+          }
+
+          if (!res.ok) {
+            toast(res.error || t('aiSkills.sync-failed'), 'error');
+            return false;
+          }
         }
 
-        if (res.ok) {
-          toast(t('aiSkills.sync-success'), 'success');
-          await scanLocal();
-          await loadSkillPreview(skill);
-          return true;
-        }
-        toast(res.error || t('aiSkills.sync-failed'), 'error');
-        return false;
+        toast(t('aiSkills.sync-success'), 'success');
+        await scanLocal();
+        await loadSkillPreview(skill);
+        return true;
       } finally {
         setSyncingSkillId(null);
       }

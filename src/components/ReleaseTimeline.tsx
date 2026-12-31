@@ -1238,31 +1238,42 @@ export const ReleaseTimeline: React.FC = () => {
             ...opts,
           });
 
-        let result = await runApply();
-        if (!result.ok && result.appRunning) {
-          const shouldQuit = await confirm(
-            t('localUpdater.app-running-title'),
-            t('localUpdater.app-running-message', {
-              app: rule?.local_target?.display_name || task.repoFullName,
-            }),
-            {
-              confirmText: t('localUpdater.quit-and-continue'),
-            },
-          );
-          if (!shouldQuit) return;
-          result = await runApply({ quitRunningApp: true });
-        }
-        if (!result.ok && result.requiresSignatureConfirmation) {
-          const shouldOverride = await confirm(
-            t('localUpdater.signature-mismatch-title'),
-            result.error || t('localUpdater.signature-mismatch-message'),
-            {
-              confirmText: t('localUpdater.force-continue'),
-              type: 'danger',
-            },
-          );
-          if (!shouldOverride) return;
-          result = await runApply({ forceSignatureOverride: true });
+        const applyOpts: {
+          quitRunningApp?: boolean;
+          forceSignatureOverride?: boolean;
+        } = {};
+        let result = await runApply(applyOpts);
+        for (let attempt = 0; attempt < 2 && !result.ok; attempt += 1) {
+          if (result.appRunning && !applyOpts.quitRunningApp) {
+            const shouldQuit = await confirm(
+              t('localUpdater.app-running-title'),
+              t('localUpdater.app-running-message', {
+                app: rule?.local_target?.display_name || task.repoFullName,
+              }),
+              {
+                confirmText: t('localUpdater.quit-and-continue'),
+              },
+            );
+            if (!shouldQuit) return;
+            applyOpts.quitRunningApp = true;
+            result = await runApply(applyOpts);
+            continue;
+          }
+          if (result.requiresSignatureConfirmation && !applyOpts.forceSignatureOverride) {
+            const shouldOverride = await confirm(
+              t('localUpdater.signature-mismatch-title'),
+              result.error || t('localUpdater.signature-mismatch-message'),
+              {
+                confirmText: t('localUpdater.force-continue'),
+                type: 'danger',
+              },
+            );
+            if (!shouldOverride) return;
+            applyOpts.forceSignatureOverride = true;
+            result = await runApply(applyOpts);
+            continue;
+          }
+          break;
         }
         if (result.ok && (result.installedVersion || task.tagName)) {
           handleMarkInstalled(task.repoFullName, result.installedVersion || task.tagName || '');

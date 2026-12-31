@@ -219,4 +219,26 @@ describe('McpSettingsPanel', () => {
       });
     }
   });
+
+  it('masks MCP token in client config diff preview lines when showToken is off', () => {
+    mocks.actions.previewData = {
+      ok: true,
+      clientId: 'claude-desktop',
+      clientName: 'Claude Desktop',
+      configPath: '/tmp/claude_desktop_config.json',
+      backupPath: '/tmp/claude_desktop_config.json.bak',
+      diffLines: [
+        { type: 'context', text: '"env": {' },
+        { type: 'added', text: '  "GSM_MCP_TOKEN": "gsm_mcp_test_token"' },
+      ],
+    };
+
+    try {
+      render(<McpSettingsPanel t={mockT} />);
+      expect(screen.getByText(/GSM_MCP_TOKEN.*••••••••/)).toBeInTheDocument();
+      expect(screen.queryByText(/gsm_mcp_test_token/)).not.toBeInTheDocument();
+    } finally {
+      mocks.actions.previewData = null;
+    }
+  });
 });

@@ -3529,7 +3529,7 @@ handleTrustedIpc('localApps:probeVersion', async (_e, target) => {
 });
 
 handleTrustedIpc('localApps:selectPath', async (_e, mode) => {
-  const properties = ['openFile'];
+  const properties = mode === 'directory' ? ['openDirectory'] : ['openFile'];
   const filters =
     process.platform === 'darwin' && mode === 'app'
       ? [{ name: 'macOS Applications', extensions: ['app'] }]
@@ -3542,7 +3542,7 @@ handleTrustedIpc('localApps:selectPath', async (_e, mode) => {
     return { ok: true, canceled: true };
   }
   const filePath = result.filePaths[0];
-  if (process.platform === 'darwin' && filePath.endsWith('.app')) {
+  if (mode !== 'directory' && process.platform === 'darwin' && filePath.endsWith('.app')) {
     const appInfo = await readMacOsAppInfo(filePath);
     return { ok: true, canceled: false, filePath, appInfo: appInfo || undefined };
   }

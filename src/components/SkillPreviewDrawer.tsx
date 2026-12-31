@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Copy,
   Download,
@@ -67,6 +67,45 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
   const [activeTab, setActiveTab] = useState<'preview' | 'sync'>('preview');
   const [selectedFileIndex, setSelectedFileIndex] = useState(0);
   const [targetRootId, setTargetRootId] = useState<string>('claude');
+
+  const availableRoots = useMemo<ElectronSkillTargetDir[]>(
+    () =>
+      roots.length > 0
+        ? roots
+        : [
+            {
+              id: 'claude',
+              label: 'Claude Code (~/.claude/skills)',
+              dirPath: '~/.claude/skills',
+            },
+            {
+              id: 'codex',
+              label: 'Codex (~/.codex/skills)',
+              dirPath: '~/.codex/skills',
+            },
+            {
+              id: 'cursor',
+              label: 'Cursor (~/.cursor/rules)',
+              dirPath: '~/.cursor/rules',
+            },
+            {
+              id: 'agents',
+              label: 'Agents (~/.agents/skills)',
+              dirPath: '~/.agents/skills',
+            },
+          ],
+    [roots],
+  );
+
+  useEffect(() => {
+    setSelectedFileIndex(0);
+    const preferred = skill?.local?.rootId && !skill.local.isReadOnly ? skill.local.rootId : null;
+    if (preferred && availableRoots.some((r) => r.id === preferred)) {
+      setTargetRootId(preferred);
+      return;
+    }
+    setTargetRootId(availableRoots[0]?.id ?? 'claude');
+  }, [skill?.id, skill?.local?.rootId, skill?.local?.isReadOnly, availableRoots]);
 
   const activeFile = previewFiles[selectedFileIndex] ?? previewFiles[0];
   const remoteEntryContent = activeFile?.content ?? '';
@@ -265,43 +304,12 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                         <span className="text-label-sm font-medium text-foreground">
                           {t('aiSkills.target-directory')}
                         </span>
-                        <Select
-                          value={
-                            skill.local?.rootId && !skill.local.isReadOnly
-                              ? skill.local.rootId
-                              : targetRootId
-                          }
-                          onValueChange={setTargetRootId}
-                        >
+                        <Select value={targetRootId} onValueChange={setTargetRootId}>
                           <SelectTrigger className="h-8 w-56 text-label-sm">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {(roots.length > 0
-                              ? roots
-                              : [
-                                  {
-                                    id: 'claude',
-                                    label: 'Claude Code (~/.claude/skills)',
-                                    dirPath: '~/.claude/skills',
-                                  },
-                                  {
-                                    id: 'codex',
-                                    label: 'Codex (~/.codex/skills)',
-                                    dirPath: '~/.codex/skills',
-                                  },
-                                  {
-                                    id: 'cursor',
-                                    label: 'Cursor (~/.cursor)',
-                                    dirPath: '~/.cursor',
-                                  },
-                                  {
-                                    id: 'agents',
-                                    label: 'Agents (~/.agents/skills)',
-                                    dirPath: '~/.agents/skills',
-                                  },
-                                ]
-                            ).map((root) => (
+                            {availableRoots.map((root) => (
                               <SelectItem key={root.id} value={root.id}>
                                 {root.label}
                               </SelectItem>
@@ -313,14 +321,7 @@ export const SkillPreviewDrawer: React.FC<SkillPreviewDrawerProps> = ({
                           size="sm"
                           variant="primary"
                           disabled={isSyncing}
-                          onClick={() =>
-                            onInstallOrSync(
-                              skill,
-                              skill.local?.rootId && !skill.local.isReadOnly
-                                ? skill.local.rootId
-                                : targetRootId,
-                            )
-                          }
+                          onClick={() => onInstallOrSync(skill, targetRootId)}
                         >
                           {isSyncing ? (
                             <LoaderCircle className="size-3.5 animate-spin" />

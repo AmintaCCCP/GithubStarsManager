@@ -6,11 +6,24 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
+  getDefaultSkillTargets,
   installOrUpdateSkill,
   listSkillBackups,
   rollbackSkill,
   scanStandardSkillDirectories,
 } = require('./skillsManager');
+
+test('getDefaultSkillTargets IDs match standard scan scopes', () => {
+  const targets = getDefaultSkillTargets({ homedir: () => '/mock/home' });
+  assert.deepEqual(
+    targets.map((t) => t.id),
+    ['claude', 'codex', 'cursor', 'agents'],
+  );
+  assert.equal(targets[0].dirPath, path.join('/mock/home', '.claude', 'skills'));
+  assert.equal(targets[1].dirPath, path.join('/mock/home', '.codex', 'skills'));
+  assert.equal(targets[2].dirPath, path.join('/mock/home', '.cursor', 'rules'));
+  assert.equal(targets[3].dirPath, path.join('/mock/home', '.agents', 'skills'));
+});
 
 test('scanStandardSkillDirectories discovers standard Agent skills without workspace roots', async () => {
   const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-home-'));

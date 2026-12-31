@@ -254,7 +254,8 @@ export function startMcpElectronBridge(): void {
       state.mcpConfig.enabled !== prev.mcpConfig.enabled ||
       state.mcpConfig.host !== prev.mcpConfig.host ||
       state.mcpConfig.port !== prev.mcpConfig.port ||
-      state.mcpConfig.token !== prev.mcpConfig.token;
+      state.mcpConfig.token !== prev.mcpConfig.token ||
+      state.mcpConfig.redactSensitive !== prev.mcpConfig.redactSensitive;
     if (!state.mcpConfig.enabled && !cfgChanged) return;
     const dataChanged =
       state.repositories !== prev.repositories ||
