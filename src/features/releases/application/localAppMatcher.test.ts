@@ -252,4 +252,22 @@ describe('localAppMatcher', () => {
       ),
     ).toBe(true);
   });
+
+  it('does not auto-bind when the bundle owner only shares a prefix with the repo owner', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'MetaMask',
+        bundle_id: 'io.metamask.react',
+        install_path: '/Applications/MetaMask.app',
+        version: '12.0.0',
+      },
+    ];
+    const repos = [{ full_name: 'meta/react', name: 'react' }];
+
+    const result = matchLocalAppsToRepos(apps, repos, {});
+
+    expect(result.autoBindable).toEqual([]);
+    expect(result.candidatesByRepo['meta/react']?.[0]?.confidence).toBe('low');
+  });
 });

@@ -489,15 +489,13 @@ export const ReleaseTimeline: React.FC = () => {
     ) {
       return;
     }
-    void syncLocalAppsInBackground(
-      resolvedReleaseSources.repositories,
-      effectiveRepoRulesRef.current,
-    );
+    void syncLocalAppsInBackground(resolvedReleaseSources.repositories, effectiveRepoRules);
   }, [
     isViewActive,
     isDesktopLocalUpdater,
     releaseShowMode,
     resolvedReleaseSources.repositories,
+    effectiveRepoRules,
     syncLocalAppsInBackground,
   ]);
 
@@ -3131,7 +3129,9 @@ export const ReleaseTimeline: React.FC = () => {
                             updatableCount === 0
                           ? localAppMatchResult.reviewCandidates.length > 0
                             ? t('localUpdater.confirm-candidates-title')
-                            : t('localUpdater.no-updatable-releases')
+                            : isDesktopLocalUpdater
+                              ? t('localUpdater.no-updatable-releases')
+                              : t('releaseTimeline.no-matching-results')
                           : t('releaseTimeline.no-matching-results')}
                     </h2>
                     <p className="app-empty-description">
@@ -3158,6 +3158,8 @@ export const ReleaseTimeline: React.FC = () => {
                   </div>
                   {releaseShowMode === 'updatable' &&
                     isDesktopLocalUpdater &&
+                    !hasMarkReadScopeFilter &&
+                    updatableCount === 0 &&
                     localAppMatchResult.reviewCandidates.length > 0 && (
                       <div
                         className="mt-3 w-full max-w-lg space-y-1.5 text-left"
@@ -3191,6 +3193,9 @@ export const ReleaseTimeline: React.FC = () => {
                                 size="sm"
                                 className="h-7 px-2 text-caption"
                                 onClick={() => handleConfirmCandidateMatch(candidate)}
+                                aria-label={`${t('localUpdater.confirm-bind')}: ${
+                                  candidate.repoFullName
+                                } (${candidate.app.display_name})`}
                                 data-testid={`confirm-candidate-bind-${candidate.repoKey}`}
                               >
                                 {t('localUpdater.confirm-bind')}
@@ -3201,6 +3206,9 @@ export const ReleaseTimeline: React.FC = () => {
                                 size="sm"
                                 className="h-7 px-2 text-caption"
                                 onClick={() => setRuleModalRepo(candidate.repoFullName)}
+                                aria-label={`${t('localUpdater.bind-local-app-action')}: ${
+                                  candidate.repoFullName
+                                }`}
                               >
                                 {t('localUpdater.bind-local-app-action')}
                               </Button>
@@ -3210,22 +3218,26 @@ export const ReleaseTimeline: React.FC = () => {
                       </div>
                     )}
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                    {releaseShowMode === 'updatable' && isDesktopLocalUpdater && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={localUpdater.scanningApps}
-                        onClick={handleManualRescanLocalApps}
-                        className="gap-1.5"
-                        data-testid="empty-rescan-local-apps-btn"
-                      >
-                        <RefreshCw
-                          className={`size-3.5 ${localUpdater.scanningApps ? 'animate-spin' : ''}`}
-                          aria-hidden="true"
-                        />
-                        <span>{t('localUpdater.rescan-local-apps')}</span>
-                      </Button>
-                    )}
+                    {releaseShowMode === 'updatable' &&
+                      isDesktopLocalUpdater &&
+                      activeReleaseRepoCount > 0 &&
+                      !hasMarkReadScopeFilter &&
+                      updatableCount === 0 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={localUpdater.scanningApps}
+                          onClick={handleManualRescanLocalApps}
+                          className="gap-1.5"
+                          data-testid="empty-rescan-local-apps-btn"
+                        >
+                          <RefreshCw
+                            className={`size-3.5 ${localUpdater.scanningApps ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>{t('localUpdater.rescan-local-apps')}</span>
+                        </Button>
+                      )}
                     {deviceEmptyState && (
                       <Button
                         type="button"

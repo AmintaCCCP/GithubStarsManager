@@ -45,13 +45,19 @@ const BREAKING_LINE_RE =
 const BREAKING_LINE_NON_EMOJI_RE =
   /(?:(?<![a-z-])BREAKING[\s_-]*CHANGE\b|(?<![a-z-])breaking\s*:|破坏性变更|不兼容变更|\[breaking\]|\*\*breaking\*\*|^(?:[-*+]\s+)?[a-z]+(?:\([^)]+\))?!:)/i;
 const ZH_NEGATED_BREAKING_RE =
-  /(?:无|暂无|没有|非|不含|不包含|未包含|不存在|不涉及)\s*(?:任何|已知)?\s*(?:重大|显著)?\s*(?:破坏性变更|不兼容变更|重大变更)/g;
+  /(?:无|暂无|没有|非|不含|不包含|未(?:包含|发现|引入|造成|产生|包括)|不存在|不涉及|不包括|不会(?:带来|引入|造成|产生|导致|有)?|不(?:带来|引入|造成|产生|导致))\s*(?:发现|带来|引入|造成|产生|导致|包含|存在|涉及)?\s*(?:任何|已知)?\s*(?:重大|显著)?\s*(?:破坏性变更|不兼容变更|重大变更)/g;
 const EN_NEGATED_BREAKING_RE =
-  /(?<![a-z-])(?:no|without|zero|none|not(?:\s+a)?)\s+(?:any\s+)?(?:(?:known|major|significant)\s+)?(?:breaking|major)\s+changes?(?![a-z])/gi;
+  /(?<![a-z-])(?:no|without|zero|none|never|not(?:\s+a)?)\s+(?:(?:introduc(?:e|es|ed|ing)|includ(?:e|es|ed|ing)|contain(?:s|ed|ing)?|has|have|had|having|bring(?:s|ing)?|brought|add(?:s|ed|ing)?|creat(?:e|es|ed|ing)|caus(?:e|es|ed|ing))\s+)?(?:any\s+)?(?:(?:known|major|significant)\s+)*(?:breaking|major)[\s_-]+changes?(?![a-z])/gi;
+const EN_NEGATED_BREAKING_LIST_RE =
+  /(?<![a-z-])(?:no|without|zero)\s+(?:any\s+)?(?:[a-z0-9-]+\s*,?\s+){0,5}(?:and|or)\s+(?:(?:known|major|significant)\s+)*(?:breaking|major)[\s_-]+changes?(?![a-z])/gi;
+const EN_NEGATED_BREAKING_OF_RE =
+  /(?<![a-z-])(?:none|not\s+any)\s+of\s+(?:the|these|those|its)\s+(?:(?:are|is)\s+)?(?:(?:known|major|significant)\s+)*(?:breaking|major)[\s_-]+changes?(?![a-z])/gi;
+const EN_NEGATED_BREAKING_PASSIVE_RE =
+  /(?<![a-z-])(?:breaking|major)[\s_-]+changes?\s+(?:(?:are|is|were|was|has|have|had)\s+(?:not\s+(?:been\s+)?|never\s+(?:been\s+)?)(?:included|introduced|present|expected)|(?:are|is|were|was)\s+not\s+part\s+of)(?![a-z])/gi;
 const EMPTY_BREAKING_DECLARATION_RE =
-  /^(?:无|暂无|没有|暂无变更|无变更|none|n\/a|na|nil|null|nothing|-+|—+|–+)$/i;
+  /^(?:无|暂无|没有|暂无变更|无变更|no|none(?:\s+of\s+(?:the\s+)?(?:above|these|those))?|n\/a|na|nil|null|nothing|0|否|-+|—+|–+)$/i;
 const SUFFIX_NEGATED_BREAKING_LINE_RE =
-  /^(?:(?:本版本|此版本|本次更新|本次发布|this\s+release|upgrade|update)\s*)?(?:breaking[\s_-]*changes?|破坏性变更|不兼容变更|重大变更)\s*(?:[:：\-—–]\s*|\(\s*|（\s*)(?:无|暂无|没有|暂无变更|无变更|none|n\/a|na|nil|null|nothing)\s*(?:\)|）)?$/i;
+  /^(?:(?:本版本|此版本|本次更新|本次发布|this\s+release|upgrade|update)\s*[:：\-—–]?\s*(?:has\s+)?)?(?:breaking[\s_-]*changes?|破坏性变更|不兼容变更|重大变更)\s*(?:[:：\-—–]\s*|\(\s*|（\s*)(?:无|暂无|没有|暂无变更|无变更|no|none(?:\s+of\s+(?:the\s+)?(?:above|these|those))?|n\/a|na|nil|null|nothing|0|否)\s*(?:\)|）)?$/i;
 const CONTRAST_BREAKING_RE =
   /(?:但是|不过|除了|除外|但|(?<![a-z])(?:but|however|except)(?![a-z]))/i;
 const CVE_RE = /\bCVE-\d{4}-\d{4,}\b/gi;
@@ -67,17 +73,26 @@ function stripMarkdownDecorations(text: string): string {
 }
 
 function stripNegatedBreakingPhrases(text: string): string {
-  return text.replace(ZH_NEGATED_BREAKING_RE, ' ').replace(EN_NEGATED_BREAKING_RE, ' ');
+  return text
+    .replace(ZH_NEGATED_BREAKING_RE, ' ')
+    .replace(EN_NEGATED_BREAKING_RE, ' ')
+    .replace(EN_NEGATED_BREAKING_LIST_RE, ' ')
+    .replace(EN_NEGATED_BREAKING_OF_RE, ' ')
+    .replace(EN_NEGATED_BREAKING_PASSIVE_RE, ' ');
 }
 
 const HEADING_EMPTY_SUFFIX_RE =
-  /(?:[:：\-—–]\s*|\(\s*|（\s*)(?:无|暂无|没有|none|n\/a|na|nil|null|nothing)\s*(?:\)|）)?\s*$/i;
+  /(?:[:：\-—–]\s*|\(\s*|（\s*)(?:无|暂无|没有|no|none(?:\s+of\s+(?:the\s+)?(?:above|these|those))?|n\/a|na|nil|null|nothing|0|否)\s*(?:\)|）)?\s*$/i;
 
 function isNegatedBreakingHeading(trimmedHeading: string): boolean {
-  const headingText = trimmedHeading.replace(ANY_HEADING_RE, '').trim();
-  if (HEADING_EMPTY_SUFFIX_RE.test(headingText)) return true;
-  const stripped = stripNegatedBreakingPhrases(headingText);
-  if (stripped === headingText) return false;
+  const headingText = trimmedHeading
+    .replace(ANY_HEADING_RE, '')
+    .replace(/\s+#+\s*$/, '')
+    .trim();
+  const normalizedHeading = stripMarkdownDecorations(headingText);
+  if (HEADING_EMPTY_SUFFIX_RE.test(normalizedHeading)) return true;
+  const stripped = stripNegatedBreakingPhrases(normalizedHeading);
+  if (stripped === normalizedHeading) return false;
   return !BREAKING_HEADING_RE.test(`# ${stripped}`);
 }
 

@@ -1,11 +1,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogProvider } from '../hooks/useDialog';
 import { RepoReleaseRuleModal } from './RepoReleaseRuleModal';
 import { DEFAULT_REPO_RELEASE_RULE } from '../types/releaseMonitor';
+import { resetLocalAppScanCacheForTests } from '../features/releases/hooks/useLocalAppUpdater';
 
 describe('RepoReleaseRuleModal unsaved-changes guard', () => {
+  beforeEach(() => {
+    resetLocalAppScanCacheForTests();
+  });
+
   it('closes immediately via Cancel when unmodified', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
@@ -210,6 +215,67 @@ describe('RepoReleaseRuleModal unsaved-changes guard', () => {
       expect(container).toBeInTheDocument();
       expect(container).toHaveTextContent('Caprine');
       expect(container).not.toHaveTextContent(/候选匹配|Candidate|多个候选|Multiple matches/i);
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+    }
+  });
+
+  it('does not show suggested apps or overwrite a manually set installed version', async () => {
+    const originalElectronAPI = window.electronAPI;
+    const scanMock = vi.fn(async () => ({
+      ok: true,
+      apps: [
+        {
+          type: 'macos_app' as const,
+          display_name: 'Caprine',
+          bundle_id: 'com.sindresorhus.caprine',
+          install_path: '/Applications/Caprine.app',
+          version: '2.59.0',
+        },
+      ],
+    }));
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      render(
+        <DialogProvider>
+          <RepoReleaseRuleModal
+            isOpen
+            repoFullName="sindresorhus/caprine"
+            currentRule={{ ...DEFAULT_REPO_RELEASE_RULE, installed_version: '1.0.0' }}
+            globalIncludePreRelease={false}
+            sampleReleases={[]}
+            onClose={vi.fn()}
+            onSave={vi.fn()}
+          />
+        </DialogProvider>,
+      );
+
+      expect(screen.queryByTestId('repo-rule-suggested-apps')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /绑定本机应用|Bind Local App/i }));
+      await waitFor(() => expect(scanMock).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('repo-rule-suggested-apps')).not.toBeInTheDocument();
+      expect(document.getElementById('repo-release-installed-version')).toHaveValue('1.0.0');
     } finally {
       Object.defineProperty(window, 'electronAPI', {
         configurable: true,

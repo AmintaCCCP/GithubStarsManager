@@ -2834,6 +2834,109 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
     }
   });
 
+  it('does not show local app candidates when Updatable Only is filtered to no results', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const scanMock = vi.fn(async () => ({
+      ok: true,
+      apps: [
+        {
+          type: 'macos_app' as const,
+          display_name: 'Alpha Companion',
+          bundle_id: 'org.other.companion',
+          install_path: '/Applications/Alpha Companion.app',
+          version: '0.9.0',
+        },
+      ],
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      storeState.releaseSearchQuery = 'no-such-release';
+      render(<ReleaseTimeline />);
+
+      await waitFor(() => {
+        expect(scanMock).toHaveBeenCalledTimes(1);
+      });
+      expect(screen.queryByTestId('updatable-empty-candidates')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('empty-rescan-local-apps-btn')).not.toBeInTheDocument();
+      expect(screen.getByText(/No matching results|无符合条件的结果/i)).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('hides rescan controls when no release repositories are subscribed', () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const scanMock = vi.fn(async () => ({ ok: true, apps: [] }));
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      storeState.repositories = [];
+      storeState.releaseSubscriptions = new Set<number>();
+      storeState.releases = [];
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      expect(screen.queryByTestId('rescan-local-apps-btn')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('empty-rescan-local-apps-btn')).not.toBeInTheDocument();
+      expect(scanMock).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
   it('shows Web-appropriate empty state copy in Updatable Only mode without desktop rescan text', () => {
     const originalElectronAPI = window.electronAPI;
     localStorage.clear();
@@ -2852,6 +2955,10 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
 
       expect(screen.queryByTestId('empty-rescan-local-apps-btn')).not.toBeInTheDocument();
       expect(screen.queryByText(/重新扫描|Rescan/i)).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/No updatable local apps|暂无待更新的本机应用/i),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText(/No matching results|无符合条件的结果/i)).toBeInTheDocument();
       expect(screen.getByText(/手动标记已安装版本|Mark an installed version/i)).toBeInTheDocument();
     } finally {
       Object.defineProperty(window, 'electronAPI', {

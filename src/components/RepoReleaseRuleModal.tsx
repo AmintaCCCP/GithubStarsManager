@@ -92,16 +92,19 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
   }, [sampleReleases, draft, globalIncludePreRelease, validation.valid]);
 
   const effectiveSuggestedApps = useMemo(() => {
+    if (draft.local_target || draft.installed_version?.trim()) return [];
     if (suggestedApps && suggestedApps.length > 0) return suggestedApps;
     if (!isDesktop || !repoFullName || scannedApps.length === 0) return [];
     const repoKey = repoFullName.trim().toLowerCase();
-    const matched = matchLocalAppsToRepos(scannedApps, [{ full_name: repoFullName }], {});
+    const matched = matchLocalAppsToRepos(scannedApps, [{ full_name: repoFullName }], {
+      [repoKey]: draft,
+    });
     const combined = [
       ...matched.autoBindable.filter((item) => item.repoKey === repoKey),
       ...(matched.candidatesByRepo[repoKey] ?? []),
     ];
     return combined.slice(0, 3);
-  }, [suggestedApps, isDesktop, repoFullName, scannedApps]);
+  }, [suggestedApps, isDesktop, repoFullName, scannedApps, draft]);
 
   const filteredApps = useMemo(() => {
     const q = appFilterQuery.trim().toLowerCase();
@@ -427,7 +430,7 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
             </div>
           )}
 
-          {isDesktop && !draft.local_target && effectiveSuggestedApps.length > 0 && (
+          {isDesktop && effectiveSuggestedApps.length > 0 && (
             <div
               className="space-y-1.5 rounded-md border border-subtle bg-paper p-2.5"
               data-testid="repo-rule-suggested-apps"
@@ -471,6 +474,9 @@ export const RepoReleaseRuleModal: React.FC<RepoReleaseRuleModalProps> = ({
                       size="sm"
                       className="h-6 shrink-0 px-2 text-caption"
                       onClick={() => handleSelectScannedApp(candidate.app)}
+                      aria-label={`${t('localUpdater.confirm-bind')}: ${
+                        candidate.app.display_name || candidate.repoFullName
+                      }`}
                       data-testid="repo-rule-confirm-suggested-app"
                     >
                       {t('localUpdater.confirm-bind')}

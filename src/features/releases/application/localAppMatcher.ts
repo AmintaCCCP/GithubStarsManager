@@ -201,11 +201,7 @@ function evaluatePair(
   const isGenericName = GENERIC_APP_NAMES.has(repoCompact);
 
   const isOwnerSegment = (segment: string): boolean =>
-    ownerCompact.length >= 2 &&
-    (segment === ownerCompact ||
-      (ownerCompact.length >= 4 &&
-        segment.length >= 4 &&
-        (ownerCompact.startsWith(segment) || segment.startsWith(ownerCompact))));
+    ownerCompact.length >= 2 && segment === ownerCompact;
 
   const ownerSegmentIndices: number[] = [];
   const repoSegmentIndices: number[] = [];
