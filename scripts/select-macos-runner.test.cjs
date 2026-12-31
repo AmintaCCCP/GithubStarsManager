@@ -1259,12 +1259,23 @@ describe('build-desktop.yml workflow static regression checks', () => {
     );
     assert.doesNotMatch(topArtifactMatch[1], /\s/, 'top-level artifactName must not contain space');
 
-    const nsisArtifactMatch = builderText.match(
-      /^nsis:\n(?:[ \t]+.*\n)*?[ \t]+artifactName:\s*['"]?([^'"\n]+)['"]?$/m,
-    );
-    assert.ok(nsisArtifactMatch, 'electron-builder.yml must define nsis.artifactName');
-    assert.ok(nsisArtifactMatch[1].includes('${arch}'), 'nsis.artifactName must include ${arch}');
-    assert.doesNotMatch(nsisArtifactMatch[1], /\s/, 'nsis.artifactName must not contain space');
+    const lines = builderText.split(/\r?\n/);
+    const nsisStart = lines.findIndex((line) => /^nsis:\s*$/.test(line));
+    assert.notEqual(nsisStart, -1, 'electron-builder.yml must define an nsis section');
+
+    let nsisArtifactName = null;
+    for (let i = nsisStart + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (line.trim() !== '' && !/^[ \t]/.test(line)) break;
+      const match = line.match(/^[ \t]+artifactName:\s*['"]?([^'"\n]+)['"]?$/);
+      if (match) {
+        nsisArtifactName = match[1];
+        break;
+      }
+    }
+    assert.ok(nsisArtifactName, 'electron-builder.yml must define nsis.artifactName');
+    assert.ok(nsisArtifactName.includes('${arch}'), 'nsis.artifactName must include ${arch}');
+    assert.doesNotMatch(nsisArtifactName, /\s/, 'nsis.artifactName must not contain space');
   });
 
   test('build-desktop-app action enforces macOS dual-arch DMG checks, Gatekeeper/codesign checks, and safe filename gate', () => {
