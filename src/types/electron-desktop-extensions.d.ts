@@ -248,7 +248,7 @@ export interface ElectronMcpBridgeTestResult {
 
 export interface ElectronLocalSkillEntry {
   id: string;
-  scope: 'claude' | 'codex' | 'cursor' | 'agents' | 'workspace';
+  scope: 'claude' | 'codex' | 'cursor' | 'windsurf' | 'agents' | 'workspace';
   rootDir: string;
   filePath: string;
   relativePath: string;
@@ -261,6 +261,8 @@ export interface ElectronLocalSkillEntry {
   baseContentHash?: string;
   managed: boolean;
   enabled?: boolean;
+  isSymlink?: boolean;
+  canonicalPath?: string;
   disabledId?: string;
   disabledAt?: string;
   originalDir?: string;
@@ -392,6 +394,25 @@ export interface ElectronSkillsBridge {
       error?: string;
     }>;
     snapshotIds: string[];
+    errorCode?: string;
+    error?: string;
+  }>;
+  setAgentInjection?: (request: {
+    skillSlug: string;
+    sourceDirPath?: string;
+    sourceFilePath?: string;
+    agentId: string;
+    enabled: boolean;
+    name?: string;
+    disabledId?: string;
+  }) => Promise<{
+    ok: boolean;
+    agentId?: string;
+    enabled?: boolean;
+    mode?: 'symlink' | 'copy' | 'quarantined' | 'removed' | 'already_injected';
+    targetPath?: string;
+    canonicalPath?: string;
+    quarantined?: boolean;
     errorCode?: string;
     error?: string;
   }>;

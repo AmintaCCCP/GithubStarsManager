@@ -47,6 +47,45 @@ vi.mock('../../../services/skillsService', () => ({
   loadCachedRemoteSkills: mocks.loadCachedRemoteSkills,
   loadSkillAiAnalyses: mocks.loadSkillAiAnalyses,
   loadRemoteSkillFiles: mocks.loadRemoteSkillFiles,
+  loadRemoteSkillSingleFile: vi.fn(
+    async (params: {
+      skill: RemoteDiscoveredSkill;
+      file: SkillFileEntry;
+      githubToken: string;
+      signal?: AbortSignal;
+    }) => {
+      const files = await mocks.loadRemoteSkillFiles({
+        skill: params.skill,
+        githubToken: params.githubToken,
+        signal: params.signal,
+      });
+      return Array.isArray(files) && files[0] ? files[0] : params.file;
+    },
+  ),
+  loadProbeSessionCheckpoint: vi.fn(() => null),
+  saveProbeSessionCheckpoint: vi.fn(),
+  runSkillsStorageAutoCleanup: vi.fn(() => ({
+    summary: {
+      removedRemoteCount: 0,
+      removedAiAnalysisCount: 0,
+      prunedScenarioSkillIdsCount: 0,
+      prunedBatchIdsCount: 0,
+      totalCleaned: 0,
+    },
+    cleanedRemoteSkills: [],
+    cleanedAiAnalyses: {},
+  })),
+  runDeepSkillsCacheCleanup: vi.fn(() => ({
+    summary: {
+      removedRemoteCount: 0,
+      removedAiAnalysisCount: 0,
+      prunedScenarioSkillIdsCount: 0,
+      prunedBatchIdsCount: 0,
+      totalCleaned: 0,
+    },
+    cleanedRemoteSkills: [],
+    cleanedAiAnalyses: {},
+  })),
   probeStarredRepositoriesForSkills: mocks.probeStarredRepositoriesForSkills,
   analyzeSkillWithAi: mocks.analyzeSkillWithAi,
   starSkillSourceRepo: mocks.starSkillSourceRepo,

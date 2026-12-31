@@ -187,6 +187,7 @@ const {
   readSkillTree,
   rollbackSkill,
   scanStandardSkillDirectories,
+  setAgentInjection,
   setSkillEnabled,
 } = require('./skillsManager');
 const { applyMcpSnapshotPatch } = require('./mcpSnapshotPatch');
@@ -3731,6 +3732,26 @@ handleTrustedIpc('skills:delete', async (_e, targets) => {
       error: err instanceof Error ? err.message : String(err),
       results: [],
       snapshotIds: [],
+    };
+  }
+});
+
+handleTrustedIpc('skills:setAgentInjection', async (_e, request) => {
+  try {
+    return await setAgentInjection({
+      skillSlug: request?.skillSlug,
+      sourceDirPath: request?.sourceDirPath,
+      sourceFilePath: request?.sourceFilePath,
+      agentId: request?.agentId,
+      enabled: Boolean(request?.enabled),
+      name: request?.name,
+      disabledId: request?.disabledId,
+      disabledRoot: getSkillDisabledRoot(),
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
     };
   }
 });

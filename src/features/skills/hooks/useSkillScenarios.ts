@@ -196,6 +196,44 @@ export function useSkillScenarios({
     [persistScenarios, skillById],
   );
 
+  const updateScenario = useCallback(
+    (scenarioId: string, updates: { name: string; description?: string; skillIds: string[] }) => {
+      const cleanName = updates.name.trim();
+      if (!cleanName) return;
+      const cleanDescription = updates.description?.trim() || undefined;
+      const uniqueSkillIds = Array.from(new Set(updates.skillIds));
+      const now = new Date().toISOString();
+      persistScenarios((prev) =>
+        prev.map((sc) => {
+          if (sc.id !== scenarioId) return sc;
+          const localMembers = uniqueSkillIds
+            .map((id) => skillById.get(id))
+            .filter((skill): skill is UnifiedSkillItem => Boolean(skill?.local));
+          const enabled =
+            localMembers.length === 0
+              ? sc.enabled
+              : localMembers.some((skill) => skill.local?.enabled !== false);
+          return {
+            ...sc,
+            name: cleanName,
+            description: cleanDescription,
+            skillIds: uniqueSkillIds,
+            enabled,
+            updatedAt: now,
+          };
+        }),
+      );
+      toast(t('aiSkills.scenario-updated', { name: cleanName }), 'success');
+    },
+    [persistScenarios, skillById, t, toast],
+  );
+
+  const reloadScenarios = useCallback(() => {
+    const loaded = loadSkillScenarios();
+    scenariosRef.current = loaded;
+    setScenarios(loaded);
+  }, []);
+
   const deleteScenario = useCallback(
     (scenarioId: string) => {
       persistScenarios((prev) => prev.filter((sc) => sc.id !== scenarioId));
@@ -362,6 +400,8 @@ export function useSkillScenarios({
     createCustomScenario,
     renameScenario,
     updateScenarioSkills,
+    updateScenario,
+    reloadScenarios,
     deleteScenario,
     toggleScenarioEnabled,
     runAiIntentRerank,

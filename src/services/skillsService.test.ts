@@ -169,6 +169,7 @@ describe('skillsService', () => {
         repositories: [createRepository('acme/skills'), createRepository('acme/other-skills')],
         githubToken: 'ghp_test_token',
         signal: controller.signal,
+        concurrency: 1,
         onProgress: ({ completed }) => {
           if (completed === 1) controller.abort();
         },
@@ -205,11 +206,22 @@ describe('skillsService', () => {
     expect(getRepositoryTree).toHaveBeenCalledTimes(45);
 
     getRepositoryTree.mockClear();
+    // Incremental probe skips unchanged repos when forceFull is false
     await probeStarredRepositoriesForSkills({
       repositories: repos,
       githubToken: 'ghp_test_token',
       offset: 10,
       limit: 5,
+    });
+    expect(getRepositoryTree).toHaveBeenCalledTimes(0);
+
+    // forceFull re-probes the paginated slice
+    await probeStarredRepositoriesForSkills({
+      repositories: repos,
+      githubToken: 'ghp_test_token',
+      offset: 10,
+      limit: 5,
+      forceFull: true,
     });
     expect(getRepositoryTree).toHaveBeenCalledTimes(5);
   });

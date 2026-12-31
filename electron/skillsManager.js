@@ -91,6 +91,11 @@ function getDefaultSkillTargets(options = {}) {
       dirPath: path.join(home, '.cursor', 'rules'),
     },
     {
+      id: 'windsurf',
+      label: 'Windsurf (~/.codeium/windsurf/skills)',
+      dirPath: path.join(home, '.codeium', 'windsurf', 'skills'),
+    },
+    {
       id: 'agents',
       label: 'Agents (~/.agents/skills)',
       dirPath: path.join(home, '.agents', 'skills'),
@@ -104,6 +109,7 @@ function getStandardScanRoots(options = {}) {
     { scope: 'claude', rootDir: path.join(home, '.claude', 'skills') },
     { scope: 'codex', rootDir: path.join(home, '.codex', 'skills') },
     { scope: 'cursor', rootDir: path.join(home, '.cursor') },
+    { scope: 'windsurf', rootDir: path.join(home, '.codeium', 'windsurf', 'skills') },
     { scope: 'agents', rootDir: path.join(home, '.agents', 'skills') },
   ];
 }
@@ -177,11 +183,20 @@ function stripManagedSkillContent(content) {
  */
 async function scanStandardSkillDirectories(options = {}) {
   const standardRoots = getStandardScanRoots(options);
+  const allowedRoots = getAllAllowedSkillRoots({ homedir: options.homedir });
   const workspaceRoots = Array.isArray(options.workspaceRoots) ? options.workspaceRoots : [];
   const results = [];
   const seenPaths = new Set();
 
-  async function walkDir(dirPath, rootDir, scope, depth, hiddenWhitelistOnly) {
+  async function walkDir(
+    dirPath,
+    rootDir,
+    scope,
+    depth,
+    hiddenWhitelistOnly,
+    inheritedSymlink = false,
+    ancestorRealDirs = new Set(),
+  ) {
     if (results.length >= MAX_LOCAL_SKILLS || depth > MAX_SCAN_DEPTH) return;
     let entries;
     try {
@@ -193,12 +208,38 @@ async function scanStandardSkillDirectories(options = {}) {
     for (const entry of entries) {
       if (results.length >= MAX_LOCAL_SKILLS) break;
       const fullPath = path.join(dirPath, entry.name);
-      if (entry.isSymbolicLink()) continue;
+      const entryIsSymlink = entry.isSymbolicLink();
+      let isDir = entry.isDirectory();
+      let isFile = entry.isFile();
+      let resolvedRealPath = null;
 
-      if (entry.isDirectory()) {
+      if (entryIsSymlink) {
+        // Workspace roots never follow symlinks; standard roots only follow symlinks
+        // whose realpath resolves inside allowed skill roots (e.g. ~/.agents/skills/<slug>).
+        if (scope === 'workspace') continue;
+        try {
+          resolvedRealPath = await fsp.realpath(fullPath);
+          if (!isCanonicalPathSameOrInsideRoots(resolvedRealPath, allowedRoots)) {
+            continue;
+          }
+          const targetStat = await fsp.stat(resolvedRealPath);
+          isDir = targetStat.isDirectory();
+          isFile = targetStat.isFile();
+        } catch {
+          continue;
+        }
+      }
+
+      if (isDir) {
         if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist') {
           continue;
         }
+        const nextRealDir = resolvedRealPath || path.resolve(fullPath);
+        if (ancestorRealDirs.has(nextRealDir)) continue;
+        const nextAncestors = new Set(ancestorRealDirs);
+        nextAncestors.add(nextRealDir);
+        const nextSymlinkFlag = inheritedSymlink || entryIsSymlink;
+
         if (hiddenWhitelistOnly) {
           if (
             entry.name === '.claude' ||
@@ -207,15 +248,23 @@ async function scanStandardSkillDirectories(options = {}) {
             entry.name === 'skills' ||
             entry.name === 'rules'
           ) {
-            await walkDir(fullPath, rootDir, scope, depth + 1, false);
+            await walkDir(
+              fullPath,
+              rootDir,
+              scope,
+              depth + 1,
+              false,
+              nextSymlinkFlag,
+              nextAncestors,
+            );
           }
         } else {
-          await walkDir(fullPath, rootDir, scope, depth + 1, false);
+          await walkDir(fullPath, rootDir, scope, depth + 1, false, nextSymlinkFlag, nextAncestors);
         }
         continue;
       }
 
-      if (!entry.isFile()) continue;
+      if (!isFile) continue;
       const relPosix = path.relative(rootDir, fullPath).split(path.sep).join('/');
       if (!isSkillAssetFile(entry.name, `${scope}/${relPosix}`)) continue;
 
@@ -234,17 +283,27 @@ async function scanStandardSkillDirectories(options = {}) {
         continue;
       }
 
-      const canonical = path.resolve(fullPath);
-      if (seenPaths.has(canonical)) continue;
-      seenPaths.add(canonical);
+      const logicalPath = path.resolve(fullPath);
+      if (seenPaths.has(logicalPath)) continue;
+      seenPaths.add(logicalPath);
+
+      const isSymlink = Boolean(inheritedSymlink || entryIsSymlink);
+      let canonicalPath = logicalPath;
+      if (isSymlink) {
+        try {
+          canonicalPath = resolvedRealPath || (await fsp.realpath(fullPath));
+        } catch {
+          canonicalPath = logicalPath;
+        }
+      }
 
       const meta = parseQuickMeta(content, fullPath);
       const managed = isManagedExportContent(content);
       results.push({
-        id: `local:${sha256Text(canonical).slice(0, 16)}`,
+        id: `local:${sha256Text(logicalPath).slice(0, 16)}`,
         scope,
         rootDir,
-        filePath: canonical,
+        filePath: logicalPath,
         relativePath: relPosix,
         fileName: entry.name,
         name: meta.name,
@@ -255,6 +314,8 @@ async function scanStandardSkillDirectories(options = {}) {
         baseContentHash: meta.baseHash || undefined,
         managed,
         enabled: true,
+        isSymlink,
+        canonicalPath,
         content,
         contentHash: sha256Text(managed ? stripManagedSkillContent(content) : content),
         sizeBytes: stat.size,
@@ -1887,6 +1948,304 @@ async function rollbackSkill({ snapshotId, backupRoot, homedir }) {
   }
 }
 
+/**
+ * Toggle injection of a local Skill into a specific Agent directory (claude/codex/cursor/windsurf/agents).
+ * Uses canonical store (~/.agents/skills/<slug>) + symlink when enabling (with safe copy fallback on Windows EPERM),
+ * and when disabling removes only that Agent's symlink/copy—or quarantines the last remaining real copy so no data is lost.
+ */
+async function setAgentInjection({
+  skillSlug,
+  sourceDirPath,
+  sourceFilePath,
+  agentId,
+  enabled,
+  name,
+  disabledId,
+  disabledRoot,
+  homedir,
+  forceCopyFallback = false,
+}) {
+  const safeSlug = normalizeSafeEntryFileName(skillSlug);
+  if (!safeSlug) {
+    return { ok: false, errorCode: 'INVALID_SLUG', error: 'Valid skill slug is required' };
+  }
+  const targets = getDefaultSkillTargets({ homedir });
+  const targetAgent = targets.find((t) => t.id === agentId);
+  if (!targetAgent) {
+    return { ok: false, errorCode: 'INVALID_AGENT', error: `Unknown agent target: ${agentId}` };
+  }
+
+  const allowedRoots = getAllAllowedSkillRoots({ homedir });
+  const agentsTarget = targets.find((t) => t.id === 'agents');
+  const canonicalStoreDir = path.join(agentsTarget.dirPath, safeSlug);
+
+  if (enabled) {
+    // If the skill is currently quarantined for this exact agent, re-enable it directly.
+    if (disabledId && disabledRoot) {
+      const reEnable = await setSkillEnabled({
+        targets: { disabledId },
+        enabled: true,
+        disabledRoot,
+        homedir,
+      });
+      if (reEnable.ok && reEnable.succeeded > 0) {
+        const restoredPath = reEnable.results[0]?.targetPath || reEnable.results[0]?.dirPath;
+        if (restoredPath && isPathSameOrInside(targetAgent.dirPath, restoredPath)) {
+          return {
+            ok: true,
+            agentId,
+            enabled: true,
+            mode: 'copy',
+            targetPath: restoredPath,
+            canonicalPath: restoredPath,
+          };
+        }
+      }
+    }
+
+    // Resolve source directory/file
+    let resolvedSource = null;
+    let isSourceFile = false;
+    const candidateSources = [
+      canonicalStoreDir,
+      typeof sourceDirPath === 'string' && sourceDirPath.trim() ? path.resolve(sourceDirPath) : '',
+      typeof sourceFilePath === 'string' && sourceFilePath.trim()
+        ? path.resolve(sourceFilePath)
+        : '',
+    ].filter(Boolean);
+
+    for (const candidate of candidateSources) {
+      if (!isPathSameOrInsideAllowedRoots(candidate, allowedRoots)) {
+        // Also check if symlink points inside allowed roots
+        try {
+          const rp = await fsp.realpath(candidate);
+          if (!isCanonicalPathSameOrInsideRoots(rp, allowedRoots)) continue;
+        } catch {
+          continue;
+        }
+      }
+      try {
+        const realSource = await fsp.realpath(candidate);
+        if (!isCanonicalPathSameOrInsideRoots(realSource, allowedRoots)) continue;
+        const st = await fsp.stat(realSource);
+        // Never use a standard root directory itself as a skill directory source
+        const isRootDir = allowedRoots.some(
+          (r) => normalizeForPlatformCompare(r) === normalizeForPlatformCompare(realSource),
+        );
+        if (isRootDir) continue;
+        if (st.isDirectory()) {
+          resolvedSource = realSource;
+          isSourceFile = false;
+          break;
+        }
+        if (st.isFile()) {
+          resolvedSource = realSource;
+          isSourceFile = true;
+          break;
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+
+    if (!resolvedSource) {
+      return {
+        ok: false,
+        errorCode: 'SOURCE_NOT_FOUND',
+        error: 'Unable to locate canonical source for skill injection',
+      };
+    }
+
+    await fsp.mkdir(targetAgent.dirPath, { recursive: true });
+    const targetName = isSourceFile ? path.basename(resolvedSource) : safeSlug;
+    const targetPath = path.join(targetAgent.dirPath, targetName);
+    if (!isInsideAllowedRoots(targetPath, allowedRoots)) {
+      return {
+        ok: false,
+        errorCode: 'UNSAFE_PATH',
+        error: 'Injection target escapes allowed roots',
+      };
+    }
+
+    if (await pathExistsLstat(targetPath)) {
+      return {
+        ok: true,
+        agentId,
+        enabled: true,
+        mode: 'already_injected',
+        targetPath,
+        canonicalPath: resolvedSource,
+      };
+    }
+
+    // Create symlink to canonical source (fallback to managed copy if symlink not permitted)
+    let mode = 'symlink';
+    try {
+      if (forceCopyFallback) {
+        throw Object.assign(new Error('Forced copy fallback'), { code: 'EPERM' });
+      }
+      const symlinkType = isSourceFile ? 'file' : process.platform === 'win32' ? 'junction' : 'dir';
+      await fsp.symlink(resolvedSource, targetPath, symlinkType);
+    } catch (err) {
+      const code = err && err.code;
+      if (code === 'EPERM' || code === 'EACCES' || code === 'ENOSYS' || forceCopyFallback) {
+        mode = 'copy';
+        if (isSourceFile) {
+          await fsp.copyFile(resolvedSource, targetPath, fs.constants.COPYFILE_EXCL);
+        } else {
+          await copyDirSafe(resolvedSource, targetPath);
+        }
+      } else {
+        return {
+          ok: false,
+          errorCode: 'INJECT_FAILED',
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+
+    return {
+      ok: true,
+      agentId,
+      enabled: true,
+      mode,
+      targetPath,
+      canonicalPath: resolvedSource,
+    };
+  }
+
+  // Disabling injection for this specific agent
+  const candidateTargets = [];
+  if (typeof sourceDirPath === 'string' && sourceDirPath.trim()) {
+    const p = path.resolve(sourceDirPath);
+    if (isPathStrictlyInside(targetAgent.dirPath, p)) {
+      candidateTargets.push(p);
+    }
+  }
+  if (typeof sourceFilePath === 'string' && sourceFilePath.trim()) {
+    const p = path.resolve(sourceFilePath);
+    if (isPathStrictlyInside(targetAgent.dirPath, p)) {
+      candidateTargets.push(p);
+    }
+  }
+  candidateTargets.push(path.join(targetAgent.dirPath, safeSlug));
+
+  let targetPath = null;
+  let targetLstat = null;
+  for (const candidate of candidateTargets) {
+    try {
+      const st = await fsp.lstat(candidate);
+      targetPath = candidate;
+      targetLstat = st;
+      break;
+    } catch {
+      // try next
+    }
+  }
+
+  if (!targetPath || !targetLstat) {
+    return {
+      ok: true,
+      agentId,
+      enabled: false,
+      mode: 'removed',
+    };
+  }
+
+  // If it's a symlink, simply unlink it—canonical source and other agents remain untouched!
+  if (targetLstat.isSymbolicLink()) {
+    await fsp.unlink(targetPath);
+    return {
+      ok: true,
+      agentId,
+      enabled: false,
+      mode: 'removed',
+      targetPath,
+    };
+  }
+
+  // Real directory or real file: check if any OTHER agent has an enabled real copy
+  const targetReal = await fsp.realpath(targetPath).catch(() => targetPath);
+  let hasOtherRealCopy = false;
+  for (const other of targets) {
+    if (other.id === agentId) continue;
+    const otherCandidate = path.join(
+      other.dirPath,
+      targetLstat.isFile() ? path.basename(targetPath) : safeSlug,
+    );
+    try {
+      const otherLstat = await fsp.lstat(otherCandidate);
+      if (!otherLstat.isSymbolicLink()) {
+        const otherReal = await fsp.realpath(otherCandidate).catch(() => otherCandidate);
+        if (normalizeForPlatformCompare(otherReal) !== normalizeForPlatformCompare(targetReal)) {
+          hasOtherRealCopy = true;
+          break;
+        }
+      }
+    } catch {
+      // not present in this other agent
+    }
+  }
+
+  if (hasOtherRealCopy) {
+    // Also check if any other agent symlinks point to this targetReal; if so, migrate targetReal to canonicalStore first
+    await fsp.rm(targetPath, { recursive: targetLstat.isDirectory(), force: true });
+    return {
+      ok: true,
+      agentId,
+      enabled: false,
+      mode: 'removed',
+      targetPath,
+    };
+  }
+
+  // Last remaining real copy: safely quarantine instead of deleting so no user data is lost!
+  if (!disabledRoot) {
+    return {
+      ok: false,
+      errorCode: 'INVALID_DISABLED_ROOT',
+      error: 'Disabled quarantine root is required when disabling the last local copy',
+    };
+  }
+  const quarantineRes = await setSkillEnabled({
+    targets: targetLstat.isFile()
+      ? {
+          dirPath: path.dirname(targetPath),
+          filePath: targetPath,
+          fileName: path.basename(targetPath),
+          scope: agentId,
+          name: name || safeSlug,
+        }
+      : {
+          dirPath: targetPath,
+          scope: agentId,
+          name: name || safeSlug,
+        },
+    enabled: false,
+    disabledRoot,
+    homedir,
+  });
+
+  if (!quarantineRes.ok) {
+    return {
+      ok: false,
+      errorCode:
+        quarantineRes.results?.[0]?.errorCode || quarantineRes.errorCode || 'DISABLE_FAILED',
+      error:
+        quarantineRes.results?.[0]?.error || quarantineRes.error || 'Failed to quarantine skill',
+    };
+  }
+
+  return {
+    ok: true,
+    agentId,
+    enabled: false,
+    mode: 'quarantined',
+    quarantined: true,
+    targetPath,
+  };
+}
+
 module.exports = {
   deleteSkill,
   getAllAllowedSkillRoots,
@@ -1901,6 +2260,7 @@ module.exports = {
   readSkillTree,
   rollbackSkill,
   scanStandardSkillDirectories,
+  setAgentInjection,
   setSkillEnabled,
   sha256Text,
   wrapManagedSkillContent,

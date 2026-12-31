@@ -14,6 +14,7 @@ const {
   readSkillTree,
   rollbackSkill,
   scanStandardSkillDirectories,
+  setAgentInjection,
   setSkillEnabled,
   sha256Text,
 } = require('./skillsManager');
@@ -22,12 +23,13 @@ test('getDefaultSkillTargets IDs match standard scan scopes', () => {
   const targets = getDefaultSkillTargets({ homedir: () => '/mock/home' });
   assert.deepEqual(
     targets.map((t) => t.id),
-    ['claude', 'codex', 'cursor', 'agents'],
+    ['claude', 'codex', 'cursor', 'windsurf', 'agents'],
   );
   assert.equal(targets[0].dirPath, path.join('/mock/home', '.claude', 'skills'));
   assert.equal(targets[1].dirPath, path.join('/mock/home', '.codex', 'skills'));
   assert.equal(targets[2].dirPath, path.join('/mock/home', '.cursor', 'rules'));
-  assert.equal(targets[3].dirPath, path.join('/mock/home', '.agents', 'skills'));
+  assert.equal(targets[3].dirPath, path.join('/mock/home', '.codeium', 'windsurf', 'skills'));
+  assert.equal(targets[4].dirPath, path.join('/mock/home', '.agents', 'skills'));
 });
 
 test('scanStandardSkillDirectories discovers standard Agent skills without workspace roots', async () => {
@@ -885,5 +887,54 @@ test('listSkillBackups derives snapshot IDs from directory names instead of snap
     assert.equal(backups[0].id, '2026-01-01T00-00-00-000Z-real');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('setAgentInjection injects via symlink into Windsurf and quarantines last remaining copy safely', async () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-skills-inject-'));
+  const quarantineRoot = path.join(homeDir, '.gsm-disabled');
+  try {
+    const claudeDir = path.join(homeDir, '.claude', 'skills', 'my-skill');
+    fs.mkdirSync(claudeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(claudeDir, 'SKILL.md'),
+      '---\nname: My Skill\ndescription: Cross-agent test skill\n---\n# My Skill\n',
+      'utf8',
+    );
+
+    const opts = { homedir: () => homeDir, disabledRoot: quarantineRoot };
+
+    // Inject into Windsurf -> creates canonical store + symlink in Windsurf
+    const injectRes = await setAgentInjection({
+      ...opts,
+      skillSlug: 'my-skill',
+      sourceDirPath: claudeDir,
+      agentId: 'windsurf',
+      enabled: true,
+      name: 'My Skill',
+    });
+    assert.equal(injectRes.ok, true);
+    const windsurfTarget = path.join(homeDir, '.codeium', 'windsurf', 'skills', 'my-skill');
+    assert.equal(fs.existsSync(path.join(windsurfTarget, 'SKILL.md')), true);
+
+    // Scan discovers both claude and windsurf instances
+    const scanned = await scanStandardSkillDirectories(opts);
+    const scopes = scanned.map((s) => s.scope);
+    assert.ok(scopes.includes('claude'));
+    assert.ok(scopes.includes('windsurf'));
+
+    // Uninject Windsurf symlink -> removes symlink without deleting canonical store
+    const uninjectWindsurf = await setAgentInjection({
+      ...opts,
+      skillSlug: 'my-skill',
+      sourceDirPath: windsurfTarget,
+      agentId: 'windsurf',
+      enabled: false,
+    });
+    assert.equal(uninjectWindsurf.ok, true);
+    assert.equal(fs.existsSync(windsurfTarget), false);
+    assert.equal(fs.existsSync(path.join(claudeDir, 'SKILL.md')), true);
+  } finally {
+    fs.rmSync(homeDir, { recursive: true, force: true });
   }
 });

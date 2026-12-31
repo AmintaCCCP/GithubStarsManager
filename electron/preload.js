@@ -201,6 +201,7 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       setSkillEnabled: (targets, enabled) =>
         ipcRenderer.invoke('skills:setEnabled', targets, enabled),
       deleteSkill: (targets) => ipcRenderer.invoke('skills:delete', targets),
+      setAgentInjection: (request) => ipcRenderer.invoke('skills:setAgentInjection', request),
     },
     plugins: {
       list: () => ipcRenderer.invoke('plugins:list'),
