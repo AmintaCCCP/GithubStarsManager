@@ -63,8 +63,11 @@ const storeState = {
   updateRepository: vi.fn(),
   isSidebarCollapsed: false,
   releaseSubscriptions: new Set<number>(),
-  searchFilters: {},
+  searchFilters: {} as Record<string, unknown>,
   setSearchFilters: vi.fn(),
+  smartViews: [] as unknown[],
+  activeSmartViewId: null as string | null,
+  setActiveSmartViewId: vi.fn(),
   lastSync: '2026-10-28T00:00:00.000Z',
 };
 
@@ -73,16 +76,21 @@ const mockUseAppStore = vi.mocked(useAppStore);
 const renderSidebar = (
   repositories: Repository[] = [],
   options?: {
+    selectedCategory?: string;
     mobileOpen?: boolean;
     onMobileOpenChange?: (open: boolean) => void;
     onCategorySelect?: (category: string) => void;
+    isAiSkillsActive?: boolean;
+    onAiSkillsModeChange?: (active: boolean) => void;
   },
 ) => {
   const utils = render(
     <CategorySidebar
       repositories={repositories}
-      selectedCategory="cat-b"
+      selectedCategory={options?.selectedCategory ?? 'cat-b'}
       onCategorySelect={options?.onCategorySelect ?? vi.fn()}
+      isAiSkillsActive={options?.isAiSkillsActive}
+      onAiSkillsModeChange={options?.onAiSkillsModeChange}
       mobileOpen={options?.mobileOpen}
       onMobileOpenChange={options?.onMobileOpenChange}
     />,
@@ -101,14 +109,19 @@ const originalInnerWidth = window.innerWidth;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.removeItem('github-stars-sidebar-adoption-expanded');
   useRepositoryDragStore.getState().endDrag();
   storeState.isSidebarCollapsed = false;
   storeState.customCategories = [];
+  storeState.searchFilters = {};
+  storeState.smartViews = [];
+  storeState.activeSmartViewId = null;
   mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
     selector ? selector(storeState) : storeState) as typeof useAppStore);
 });
 
 afterEach(() => {
+  window.localStorage.removeItem('github-stars-sidebar-adoption-expanded');
   stubViewport(originalInnerWidth);
 });
 
@@ -247,6 +260,145 @@ describe('CategorySidebar quick access', () => {
     expect(within(allButton).getByText('全部仓库').className).toContain('truncate');
     expect(within(subscribedButton).getByText('已订阅 Release').className).toContain('truncate');
     expect(within(needsReviewButton).getByText('待整理').className).toContain('truncate');
+  });
+
+  it('keeps only 3 items in Quick Access and separates Adoption Status and Dedicated Workbench', () => {
+    stubViewport(1440);
+    const onAiSkillsModeChange = vi.fn();
+    storeState.smartViews = [
+      {
+        id: 'sv-1',
+        name: '活跃前端',
+        icon: 'sparkles',
+        categoryId: 'all',
+        filters: {},
+        createdAt: '2026-10-28T00:00:00.000Z',
+        updatedAt: '2026-10-28T00:00:00.000Z',
+      },
+    ];
+
+    renderSidebar([], { onAiSkillsModeChange });
+
+    const quickAccessRegion = screen.getByRole('region', { name: '快速访问' });
+    const quickAccessButtons = within(quickAccessRegion).getAllByRole('button');
+    expect(quickAccessButtons).toHaveLength(3);
+    expect(within(quickAccessRegion).getByRole('button', { name: /全部仓库/ })).toBeInTheDocument();
+    expect(
+      within(quickAccessRegion).getByRole('button', { name: /已订阅 Release/ }),
+    ).toBeInTheDocument();
+    expect(within(quickAccessRegion).getByRole('button', { name: /待整理/ })).toBeInTheDocument();
+    expect(within(quickAccessRegion).queryByTestId('sidebar-workbench-ai-skills')).toBeNull();
+    expect(within(quickAccessRegion).queryByTestId('sidebar-adoption-in_use')).toBeNull();
+
+    // Verify top-to-bottom section ordering:
+    // Quick Access -> Adoption Status -> Dedicated Workbench -> Smart Views -> Categories
+    const sidebar = screen.getByLabelText('仓库分类');
+    const sections = Array.from(sidebar.querySelectorAll('section')).map((el) =>
+      el.getAttribute('aria-label'),
+    );
+    expect(sections).toEqual(['快速访问', '采纳状态', '专项工作台', '智能视图', '分类']);
+  });
+});
+
+describe('CategorySidebar adoption status section', () => {
+  it('renders adoption status filters with counts, toggles collapse with keyboard/click, and persists state', async () => {
+    const user = userEvent.setup();
+    stubViewport(1440);
+    const onCategorySelect = vi.fn();
+    const onAiSkillsModeChange = vi.fn();
+    const repositories = [
+      { id: 1, full_name: 'owner/prod-1', adoption_status: 'in_use' },
+      { id: 2, full_name: 'owner/prod-2', adoption_status: 'in_use' },
+      { id: 3, full_name: 'owner/eval-1', adoption_status: 'evaluating' },
+      { id: 4, full_name: 'owner/inbox-1' },
+    ] as Repository[];
+
+    const { unmount } = renderSidebar(repositories, {
+      onCategorySelect,
+      onAiSkillsModeChange,
+    });
+
+    const adoptionRegion = screen.getByRole('region', { name: '采纳状态' });
+    const toggleButton = within(adoptionRegion).getByRole('button', { name: '采纳状态' });
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    expect(toggleButton).toHaveAttribute('aria-controls', 'sidebar-adoption-status-list');
+
+    const inUseButton = within(adoptionRegion).getByTestId('sidebar-adoption-in_use');
+    const evaluatingButton = within(adoptionRegion).getByTestId('sidebar-adoption-evaluating');
+    const inboxButton = within(adoptionRegion).getByTestId('sidebar-adoption-inbox');
+    expect(within(inUseButton).getByText('2')).toBeInTheDocument();
+    expect(within(evaluatingButton).getByText('1')).toBeInTheDocument();
+    expect(within(inboxButton).getByText('1')).toBeInTheDocument();
+
+    // Clicking an adoption filter dispatches adoptionStatuses filter and exits AI Skills mode
+    await user.click(inUseButton);
+    expect(storeState.setSearchFilters).toHaveBeenCalledWith(
+      expect.objectContaining({
+        adoptionStatuses: ['in_use'],
+      }),
+    );
+    expect(onCategorySelect).toHaveBeenCalledWith('all');
+    expect(onAiSkillsModeChange).toHaveBeenCalledWith(false);
+
+    // Collapse via click and verify persistence
+    await user.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+    expect(within(adoptionRegion).queryByTestId('sidebar-adoption-in_use')).toBeNull();
+    expect(window.localStorage.getItem('github-stars-sidebar-adoption-expanded')).toBe('false');
+
+    // Remount and verify persisted collapsed state is restored
+    unmount();
+    renderSidebar(repositories, { onCategorySelect, onAiSkillsModeChange });
+    const remountedRegion = screen.getByRole('region', { name: '采纳状态' });
+    const remountedToggle = within(remountedRegion).getByRole('button', { name: '采纳状态' });
+    expect(remountedToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(remountedRegion).queryByTestId('sidebar-adoption-in_use')).toBeNull();
+
+    // Keyboard interaction (Enter) expands the section and updates persistence
+    remountedToggle.focus();
+    await user.keyboard('{Enter}');
+    expect(remountedToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(remountedRegion).getByTestId('sidebar-adoption-in_use')).toBeInTheDocument();
+    expect(window.localStorage.getItem('github-stars-sidebar-adoption-expanded')).toBe('true');
+  });
+});
+
+describe('CategorySidebar dedicated workbench section', () => {
+  it('renders AI Skills with ChevronRight signifier, activates workbench, and preserves active highlight', async () => {
+    const user = userEvent.setup();
+    stubViewport(1440);
+    const onAiSkillsModeChange = vi.fn();
+
+    const { rerender } = renderSidebar([], {
+      isAiSkillsActive: false,
+      onAiSkillsModeChange,
+    });
+
+    const workbenchRegion = screen.getByRole('region', { name: '专项工作台' });
+    const aiSkillsButton = within(workbenchRegion).getByTestId('sidebar-workbench-ai-skills');
+    expect(aiSkillsButton).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      within(aiSkillsButton).getByTestId('sidebar-workbench-ai-skills-chevron'),
+    ).toBeInTheDocument();
+
+    await user.click(aiSkillsButton);
+    expect(onAiSkillsModeChange).toHaveBeenCalledWith(true);
+
+    rerender(
+      <CategorySidebar
+        repositories={[]}
+        selectedCategory="cat-b"
+        onCategorySelect={vi.fn()}
+        isAiSkillsActive={true}
+        onAiSkillsModeChange={onAiSkillsModeChange}
+      />,
+    );
+
+    const activeAiSkillsButton = screen.getByTestId('sidebar-workbench-ai-skills');
+    expect(activeAiSkillsButton).toHaveAttribute('aria-pressed', 'true');
+    expect(activeAiSkillsButton.className).toContain('bg-fill-selected!');
+    // Category row should not stay highlighted while AI Skills workbench is active
+    expect(screen.getByRole('button', { name: '分类B' })).toHaveAttribute('aria-pressed', 'false');
   });
 });
 

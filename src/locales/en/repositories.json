@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "Comparison was paused due to GitHub API rate limiting.",
     "retry-compare": "Retry this compare",
     "cancel-batch-ai": "Cancel summary"
+  },
+  "sidebar": {
+    "adoption-status-heading": "Adoption Status",
+    "dedicated-workbench-heading": "Dedicated Workbench"
   }
 }
