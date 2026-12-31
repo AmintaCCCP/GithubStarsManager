@@ -771,7 +771,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                   <div className="app-side-list">
                     {navigableCategories.map((category) => {
                       const count = getCategoryCount(category);
-                      const isSelected = selectedCategory === category.id;
+                      const isSelected =
+                        !isAiSkillsActive && !activeSmartViewId && selectedCategory === category.id;
 
                       return (
                         <Button
@@ -971,10 +972,6 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                 <div id="sidebar-adoption-status-list" className="app-side-list">
                   {(['in_use', 'evaluating', 'inbox'] as const).map((statusOption) => {
                     const meta = ADOPTION_STATUS_META[statusOption];
-                    const dotClassName =
-                      meta.dotClassName === 'bg-tertiary' || statusOption === 'inbox'
-                        ? 'bg-slate-400 dark:bg-slate-500'
-                        : meta.dotClassName;
                     const count = adoptionQuickCounts[statusOption];
                     const isActive = activeAdoptionQuickView === statusOption;
                     return (
@@ -993,7 +990,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                       >
                         <span className="app-side-item-label">
                           <span
-                            className={`mx-1 size-2 shrink-0 rounded-full ${dotClassName}`}
+                            className={`mx-1 size-2 shrink-0 rounded-full ${meta.dotClassName}`}
                             aria-hidden="true"
                           />
                           <span className="truncate">

@@ -518,6 +518,31 @@ describe('CategorySidebar dedicated workbench section', () => {
       expect(prevIsSeparator && currIsSeparator).toBe(false);
     }
   });
+
+  it('does not highlight a category in the mobile drawer while AI Skills or a smart view is active', () => {
+    stubViewport(768);
+    const { unmount } = renderSidebar([], {
+      selectedCategory: 'cat-b',
+      mobileOpen: true,
+      isAiSkillsActive: true,
+      onAiSkillsModeChange: vi.fn(),
+    });
+
+    const aiSkillsDialog = screen.getByRole('dialog');
+    expect(within(aiSkillsDialog).getByRole('button', { name: /分类B/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    unmount();
+
+    storeState.activeSmartViewId = 'sv-1';
+    renderSidebar([], { selectedCategory: 'cat-b', mobileOpen: true });
+    const smartViewDialog = screen.getByRole('dialog');
+    expect(within(smartViewDialog).getByRole('button', { name: /分类B/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
 });
 
 describe('CategorySidebar category glyphs and persistent menu', () => {
