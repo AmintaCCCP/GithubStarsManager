@@ -15,6 +15,8 @@ const {
   createMcpLocalServer,
   getMcpToolDefinitions,
   getMcpToolAvailability,
+  redactInline,
+  redactMcpPayload,
 } = require('./mcpLocalServer');
 const { version: applicationVersion } = require('../package.json');
 
@@ -1274,4 +1276,122 @@ test('applyMcpSnapshotPatch merges incremental upserts/removals/ordering and req
       needsFullSync: true,
     });
   }
+});
+
+test('Electron MCP notifications and all-notification batches return 202 with an empty body', async () => {
+  const portProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => portProbe.server.close(resolve));
+  const state = {
+    config: { enabled: true, host: '127.0.0.1', port: portProbe.port, token: 'local-token' },
+    snapshot: { repositories: [], customCategories: [], releases: [] },
+  };
+  const local = createMcpLocalServer(() => state);
+  const started = await local.start();
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer local-token',
+  };
+
+  try {
+    const single = await fetch(started.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    });
+    assert.equal(single.status, 202);
+    assert.equal(await single.text(), '');
+
+    const pingNotification = await fetch(started.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'ping' }),
+    });
+    assert.equal(pingNotification.status, 202);
+    assert.equal(await pingNotification.text(), '');
+
+    const allNotifications = await fetch(started.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify([
+        { jsonrpc: '2.0', method: 'ping' },
+        { jsonrpc: '2.0', method: 'notifications/initialized' },
+      ]),
+    });
+    assert.equal(allNotifications.status, 202);
+    assert.equal(await allNotifications.text(), '');
+
+    const mixed = await fetch(started.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify([
+        { jsonrpc: '2.0', method: 'ping' },
+        { jsonrpc: '2.0', id: 7, method: 'ping' },
+      ]),
+    });
+    assert.equal(mixed.status, 200);
+    const mixedBody = await mixed.json();
+    assert.ok(Array.isArray(mixedBody));
+    assert.equal(mixedBody.length, 1);
+    assert.equal(mixedBody[0].id, 7);
+  } finally {
+    await local.stop();
+  }
+});
+
+test('Electron MCP redaction covers camelCase keys, inline key-value secrets, and cloud key prefixes', () => {
+  const awsKey = ['AKIA', '1234567890ABCDEF'].join('');
+  const googleKey = `AIza${'A'.repeat(35)}`;
+  const passwordKey = ['pass', 'word'].join('');
+  const secrets = {
+    accessToken: 'alpha-access-1234',
+    githubToken: 'alpha-github-5678',
+    clientSecret: 'alpha-client-9012',
+    xApiKey: 'alpha-xapi-3456',
+    apiKey: 'alpha-api-7890',
+  };
+  const payload = redactMcpPayload({
+    accessToken: secrets.accessToken,
+    githubToken: secrets.githubToken,
+    clientSecret: secrets.clientSecret,
+    'x-api-key': secrets.xApiKey,
+    'api-key': secrets.apiKey,
+    tokenCount: 7,
+    nested: {
+      Authorization: 'Bearer bearer-secret',
+      headers: { 'x-api-key': 'header-secret' },
+    },
+    text: `${passwordKey}=my-pass token: my-token x-api-key=my-key ${awsKey} ${googleKey} ordinary token text`,
+  });
+  const serialized = JSON.stringify(payload);
+  for (const secret of [
+    ...Object.values(secrets),
+    'bearer-secret',
+    'header-secret',
+    'my-pass',
+    'my-token',
+    'my-key',
+    awsKey,
+    googleKey,
+  ]) {
+    assert.equal(serialized.includes(secret), false, `secret leaked: ${secret}`);
+  }
+  assert.match(payload.accessToken, /^\*\*\*/);
+  assert.match(payload.githubToken, /^\*\*\*/);
+  assert.match(payload.clientSecret, /^\*\*\*/);
+  assert.match(payload['x-api-key'], /^\*\*\*/);
+  assert.match(payload['api-key'], /^\*\*\*/);
+  assert.notEqual(payload.accessToken, secrets.accessToken);
+  assert.notEqual(payload.githubToken, secrets.githubToken);
+  assert.notEqual(payload.clientSecret, secrets.clientSecret);
+  assert.notEqual(payload['x-api-key'], secrets.xApiKey);
+  assert.notEqual(payload['api-key'], secrets.apiKey);
+  assert.equal(payload.tokenCount, 7);
+  assert.match(payload.text, /password=\*\*\*/);
+  assert.match(payload.text, /token: \*\*\*/);
+  assert.match(payload.text, /x-api-key=\*\*\*/);
+  assert.match(payload.text, /ordinary token text/);
+  assert.equal(
+    redactInline(`see https://example.test/?token=my-url-token and ${passwordKey}=secret`),
+    `see https://example.test/?token=*** and ${passwordKey}=***`,
+  );
 });

@@ -49,15 +49,20 @@ import {
   FolderOpen,
   ShieldAlert,
   Sparkles,
+  ArrowUpCircle,
 } from 'lucide-react';
 import { AssetFilter, Release, ReleaseSourceId } from '../types';
+import type { RepoReleaseRule } from '../types/releaseMonitor';
 import { useReleaseTimelineActions } from '../features/releases/hooks/useReleaseTimelineActions';
+import { useLocalAppUpdater } from '../features/releases/hooks/useLocalAppUpdater';
 import { usePeriodicReleaseDigest } from '../features/releases/hooks/usePeriodicReleaseDigest';
 import { extractReleaseRiskSignals } from '../features/releases/application/releaseRangeAggregator';
 import {
   hasCustomRepoRule,
+  isReleaseNewerThanInstalled,
   shouldIncludeRelease,
 } from '../features/releases/application/releaseRuleEngine';
+import { useDialog } from '../hooks/useDialog';
 import { ReleaseMonitorDrawer } from './ReleaseMonitorDrawer';
 import { ReleasePeriodicDigestDrawer } from './ReleasePeriodicDigestDrawer';
 import { RepoReleaseRuleModal } from './RepoReleaseRuleModal';
@@ -75,6 +80,7 @@ import {
   useDesktopReleaseDownloads,
   useReleaseArtifactActions,
   type DesktopDownloadDirInfo,
+  type DesktopDownloadTask,
 } from '../hooks/useReleaseArtifactActions';
 import { DesktopAssetChecksumBadge } from './DesktopAssetDownloadControl';
 import { navigateToSettingsTab } from '../utils/settingsNavigation';
@@ -390,6 +396,8 @@ export const ReleaseTimeline: React.FC = () => {
     EMPTY_RELEASE_REPOSITORIES;
   const setCurrentView = useAppStore((state) => state.setCurrentView);
   const currentUser = useAppStore((state) => state.user);
+  const { confirm, toast } = useDialog();
+  const localUpdater = useLocalAppUpdater(currentUser ? String(currentUser.id) : null);
   const handleRefreshRef = useRef(handleRefresh);
   handleRefreshRef.current = handleRefresh;
 
@@ -916,15 +924,50 @@ export const ReleaseTimeline: React.FC = () => {
     [preUnreadFilteredReleases],
   );
 
+  // 每个已订阅仓库的最新 Release 是否比本地 installed_version 更新
+  const updatableRepoKeys = useMemo(() => {
+    const latestByRepo = new Map<string, Release>();
+    for (const release of subscribedReleases) {
+      const repoKey = getDerivedReleaseData(release).lowerRepoKey;
+      const existing = latestByRepo.get(repoKey);
+      if (
+        !existing ||
+        getDerivedReleaseData(release).publishedTimestamp >
+          getDerivedReleaseData(existing).publishedTimestamp
+      ) {
+        latestByRepo.set(repoKey, release);
+      }
+    }
+    const keys = new Set<string>();
+    for (const [repoKey, latest] of latestByRepo) {
+      const installed = repoRules[repoKey]?.installed_version;
+      if (installed && isReleaseNewerThanInstalled(latest.tag_name, installed)) {
+        keys.add(repoKey);
+      }
+    }
+    return keys;
+  }, [subscribedReleases, repoRules]);
+
+  const updatableCount = updatableRepoKeys.size;
+
   // 未读模式过滤（使用快照，标记已读后不会立即消失，刷新页面后才更新）
   const filteredReleases = useMemo(() => {
     if (releaseShowMode === 'unread') {
       return latestModeReleases.filter(({ release }) => unreadSnapshotRef.current.has(release.id));
     }
+    if (releaseShowMode === 'updatable') {
+      return latestModeReleases.filter(({ release }) => {
+        const repoKey = getDerivedReleaseData(release).lowerRepoKey;
+        const installed = repoRules[repoKey]?.installed_version;
+        return (
+          updatableRepoKeys.has(repoKey) && isReleaseNewerThanInstalled(release.tag_name, installed)
+        );
+      });
+    }
     return latestModeReleases;
     // snapshotVersion 触发快照更新后重算；readReleases 不在此处以避免标记已读立即消失
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestModeReleases, releaseShowMode, snapshotVersion]);
+  }, [latestModeReleases, releaseShowMode, snapshotVersion, updatableRepoKeys, repoRules]);
 
   const unreadCount = useMemo(() => {
     return subscribedReleases.filter((r) => !readReleases.has(r.id)).length;
@@ -1094,7 +1137,7 @@ export const ReleaseTimeline: React.FC = () => {
   }, [isMobile, mobileFiltersOpen]);
 
   const activeMobileFilterCount =
-    (releaseShowMode === 'unread' ? 1 : 0) +
+    (releaseShowMode !== 'all' ? 1 : 0) +
     (releaseLatestMode === 'latest' ? 1 : 0) +
     selectedFilters.length +
     (releaseSourceRepoFilter ? 1 : 0);
@@ -1120,7 +1163,7 @@ export const ReleaseTimeline: React.FC = () => {
     setCurrentPage(1);
   };
 
-  const handleShowModeChange = (mode: 'all' | 'unread') => {
+  const handleShowModeChange = (mode: 'all' | 'unread' | 'updatable') => {
     setReleaseShowMode(mode);
     setCurrentPage(1);
     if (isMobile) {
@@ -1137,6 +1180,200 @@ export const ReleaseTimeline: React.FC = () => {
   };
 
   const t = useT('releases');
+
+  const handleMarkInstalled = useCallback(
+    (repoFullName: string, version: string) => {
+      const repoKey = normalizeRepoKey(repoFullName);
+      const existing = repoRules[repoKey];
+      const nextRule: RepoReleaseRule = {
+        prerelease_mode: existing?.prerelease_mode ?? 'inherit',
+        version_include_regex: existing?.version_include_regex ?? '',
+        version_exclude_regex: existing?.version_exclude_regex ?? '',
+        installed_version: version,
+        installed_at: new Date().toISOString(),
+        local_target: existing?.local_target,
+        post_download_hook: existing?.post_download_hook,
+      };
+      saveRepoRule(repoFullName, nextRule);
+    },
+    [repoRules, saveRepoRule],
+  );
+
+  const {
+    probeTargetVersion: probeLocalTargetVersion,
+    applyUpdate: applyLocalUpdate,
+    runHook: runLocalUpdateHook,
+    rollbackUpdate: rollbackLocalUpdate,
+  } = localUpdater;
+
+  const handleRefreshInstalledVersion = useCallback(
+    (repoFullName: string, rule: RepoReleaseRule) => {
+      const target = rule.local_target;
+      if (!target) return;
+      void (async () => {
+        try {
+          const res = await probeLocalTargetVersion(target);
+          if (res.ok && res.version) {
+            handleMarkInstalled(repoFullName, res.version);
+          } else if (!res.ok && res.error && res.error !== 'DESKTOP_ONLY') {
+            console.error('Failed to refresh installed version:', res.error);
+            toast(t('localUpdater.probe-failed'), 'error');
+          }
+        } catch (error) {
+          console.error('Failed to refresh installed version:', error);
+          toast(t('localUpdater.probe-failed'), 'error');
+        }
+      })();
+    },
+    [probeLocalTargetVersion, handleMarkInstalled, t, toast],
+  );
+
+  const handleInstallAsset = useCallback(
+    (task: DesktopDownloadTask, rule?: RepoReleaseRule) => {
+      void (async () => {
+        try {
+          const runApply = async (opts?: {
+            quitRunningApp?: boolean;
+            forceSignatureOverride?: boolean;
+          }) =>
+            applyLocalUpdate({
+              task: {
+                id: task.id,
+                repoFullName: task.repoFullName,
+                tagName: task.tagName,
+                assetName: task.fileName,
+                finalPath: task.filePath,
+                checksumStatus: task.checksumStatus,
+              },
+              rule,
+              ...opts,
+            });
+
+          const applyOpts: {
+            quitRunningApp?: boolean;
+            forceSignatureOverride?: boolean;
+          } = {};
+          let result = await runApply(applyOpts);
+          for (let attempt = 0; attempt < 2 && !result.ok; attempt += 1) {
+            if (result.appRunning && !applyOpts.quitRunningApp) {
+              const shouldQuit = await confirm(
+                t('localUpdater.app-running-title'),
+                t('localUpdater.app-running-message', {
+                  app: rule?.local_target?.display_name || task.repoFullName,
+                }),
+                {
+                  confirmText: t('localUpdater.quit-and-continue'),
+                },
+              );
+              if (!shouldQuit) return;
+              applyOpts.quitRunningApp = true;
+              result = await runApply(applyOpts);
+              continue;
+            }
+            if (result.requiresSignatureConfirmation && !applyOpts.forceSignatureOverride) {
+              const shouldOverride = await confirm(
+                t('localUpdater.signature-mismatch-title'),
+                result.error || t('localUpdater.signature-mismatch-message'),
+                {
+                  confirmText: t('localUpdater.force-continue'),
+                  type: 'danger',
+                },
+              );
+              if (!shouldOverride) return;
+              applyOpts.forceSignatureOverride = true;
+              result = await runApply(applyOpts);
+              continue;
+            }
+            break;
+          }
+          if (result.ok && (result.installedVersion || task.tagName)) {
+            handleMarkInstalled(task.repoFullName, result.installedVersion || task.tagName || '');
+          } else if (!result.ok) {
+            console.error('Failed to install local app asset:', result.error || result.errorCode);
+            if (!result.appRunning && !result.requiresSignatureConfirmation) {
+              toast(t('errors:userFacing.unknown'), 'error');
+            }
+          }
+        } catch (error) {
+          console.error('Failed to install local app asset:', error);
+          toast(t('errors:userFacing.unknown'), 'error');
+        }
+      })();
+    },
+    [applyLocalUpdate, confirm, t, handleMarkInstalled, toast],
+  );
+
+  const handleRunHookForAsset = useCallback(
+    (task: DesktopDownloadTask, rule: RepoReleaseRule) => {
+      if (!rule.post_download_hook?.enabled) return;
+      const hook = rule.post_download_hook;
+      void (async () => {
+        try {
+          const ok = await confirm(
+            t('localUpdater.run-update-command'),
+            `${t('localUpdater.hook-section-title')}\n${hook.command}`,
+            {
+              confirmText: t('localUpdater.run-update-command'),
+              type: 'warning',
+            },
+          );
+          if (!ok) return;
+          const result = await runLocalUpdateHook({
+            taskId: task.id,
+            task: {
+              repoFullName: task.repoFullName,
+              tagName: task.tagName,
+              assetName: task.fileName,
+              finalPath: task.filePath,
+              checksumStatus: task.checksumStatus,
+            },
+            hook,
+          });
+          if (result.ok && task.tagName) {
+            handleMarkInstalled(task.repoFullName, task.tagName);
+          } else if (!result.ok) {
+            console.error(
+              'Post-download hook failed:',
+              result.stderr || result.errorCode || result.exitCode,
+            );
+          }
+        } catch (error) {
+          console.error('Failed to run post-download hook:', error);
+          toast(t('errors:userFacing.unknown'), 'error');
+        }
+      })();
+    },
+    [runLocalUpdateHook, handleMarkInstalled, confirm, t, toast],
+  );
+
+  const handleRollbackUpdate = useCallback(
+    (repoFullName: string) => {
+      void (async () => {
+        try {
+          const ok = await confirm(
+            t('localUpdater.rollback-confirm-title'),
+            t('localUpdater.rollback-confirm-message', { repo: repoFullName }),
+            {
+              confirmText: t('localUpdater.rollback'),
+              type: 'danger',
+            },
+          );
+          if (!ok) return;
+          const res = await rollbackLocalUpdate(repoFullName);
+          if (res.ok && res.restoredVersion) {
+            handleMarkInstalled(repoFullName, res.restoredVersion);
+          } else if (!res.ok) {
+            console.error('Failed to rollback local app update:', res.error);
+            toast(t('errors:userFacing.unknown'), 'error');
+          }
+        } catch (error) {
+          console.error('Failed to rollback local app update:', error);
+          toast(t('errors:userFacing.unknown'), 'error');
+        }
+      })();
+    },
+    [rollbackLocalUpdate, confirm, t, handleMarkInstalled, toast],
+  );
 
   const isReleaseUnread = useCallback(
     (releaseId: number) => {
@@ -1771,6 +2008,20 @@ export const ReleaseTimeline: React.FC = () => {
               <span>{t('releaseTimeline.unread-filter')}</span>
             </span>
             <span className="app-side-count">{unreadCount}</span>
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => handleShowModeChange('updatable')}
+            disabled={activeReleaseRepoCount === 0}
+            aria-pressed={releaseShowMode === 'updatable'}
+            className="app-side-item justify-between"
+            data-testid="release-filter-updatable"
+          >
+            <span className="app-side-item-label">
+              <ArrowUpCircle className="h-4 w-4 text-accent-text" />
+              <span>{t('releaseTimeline.updatable-filter')}</span>
+            </span>
+            <span className="app-side-count">{updatableCount}</span>
           </Button>
         </div>
       </section>
@@ -2475,6 +2726,12 @@ export const ReleaseTimeline: React.FC = () => {
     const isReleaseNotesExpanded = expandedReleaseNotes.has(release.id);
     const isFullContent = fullContentReleases.has(release.id);
     const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
+    const repoKey = normalizeRepoKey(release.repository.full_name);
+    const repoRule = repoRules[repoKey];
+    const isUpdatable =
+      Boolean(repoRule?.installed_version) &&
+      isReleaseNewerThanInstalled(release.tag_name, repoRule?.installed_version);
+    const hasRollbackBackup = (localUpdater.backupsByRepo[repoKey]?.length ?? 0) > 0;
 
     return (
       <ReleaseCard
@@ -2499,6 +2756,19 @@ export const ReleaseTimeline: React.FC = () => {
         onMarkAssetAsRead={markAssetAsRead}
         language={language}
         formatFileSize={formatFileSize}
+        repoRule={repoRule}
+        isUpdatable={isUpdatable}
+        isDesktopApp={localUpdater.isDesktop}
+        hasRollbackBackup={hasRollbackBackup}
+        applyingTaskId={localUpdater.applyingTaskId}
+        runningHookTaskId={localUpdater.runningHookTaskId}
+        isRollingBack={localUpdater.rollingBackRepo === release.repository.full_name}
+        updateLogsByTaskId={localUpdater.logsByTaskId}
+        onMarkInstalled={handleMarkInstalled}
+        onRefreshInstalledVersion={handleRefreshInstalledVersion}
+        onInstallAsset={handleInstallAsset}
+        onRunHookForAsset={handleRunHookForAsset}
+        onRollbackUpdate={handleRollbackUpdate}
       />
     );
   };
@@ -2804,7 +3074,7 @@ export const ReleaseTimeline: React.FC = () => {
                             : t('releaseTimeline.clear-search')}
                         </Button>
                       )}
-                    {releaseShowMode === 'unread' && (
+                    {(releaseShowMode === 'unread' || releaseShowMode === 'updatable') && (
                       <Button
                         type="button"
                         variant="secondary"

@@ -267,7 +267,8 @@
     "refresh-progress-count": "已檢查 {{completed}} / {{total}} 個儲存庫",
     "refresh-current-repo": "目前儲存庫：{{repo}}",
     "refresh-found-updates_one": "已發現 {{count}} 筆更新",
-    "refresh-found-updates_other": "已發現 {{count}} 筆更新"
+    "refresh-found-updates_other": "已發現 {{count}} 筆更新",
+    "updatable-filter": "僅看待更新"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "該 Release 沒有可下載的資產。",
@@ -735,5 +736,42 @@
     "webhook-failed": "週期簡報 Webhook 推送失敗，請檢查通道設定",
     "desktop-notification-title": "Release 週期簡報已產生",
     "desktop-notification-body": "共 {{total}} 個版本：{{security}} 個安全性修復，{{breaking}} 個破壞性變更"
+  },
+  "localUpdater": {
+    "app-running-message": "{{app}} 正在執行，是否先優雅結束後再繼續更新？",
+    "app-running-title": "應用程式正在執行",
+    "bind-local-app": "綁定本機應用程式",
+    "force-continue": "仍要繼續取代",
+    "hook-disabled-badge": "未啟用",
+    "hook-enable-label": "下載完成並驗證通過後允許執行更新指令",
+    "hook-enabled-badge": "已啟用",
+    "hook-hint": "支援預留位置：{{filePath}}、{{tag}}、{{repo}}、{{assetName}}",
+    "hook-section-title": "下載後可選指令掛鉤（進階）",
+    "hook-type-custom": "自訂指令",
+    "install-blocked-checksum": "SHA-256 驗證失敗，已禁止自動安裝",
+    "installed-version-label": "已安裝版本",
+    "installed-version-placeholder": "範例：v1.2.0",
+    "installed-vs-latest-badge": "已裝 {{installed}} → 最新 {{latest}}",
+    "mark-as-installed": "標記已裝此版本",
+    "no-apps-found": "未掃描到符合的本機應用程式",
+    "open-installer": "開啟安裝程式",
+    "probe-failed": "未能偵測到本機版本，請手動填寫",
+    "probe-success": "已偵測到本機版本：{{version}}",
+    "quick-pick-label": "快速選擇本機已安裝應用程式",
+    "quit-and-continue": "結束並繼續更新",
+    "refresh-version": "重新整理本機版本",
+    "rollback": "回復版本",
+    "rollback-confirm-message": "確定要將 {{repo}} 回復到更新前的備份版本嗎？",
+    "rollback-confirm-title": "回復至上一版本",
+    "rollback-previous": "回復上一版本",
+    "run-update-command": "執行更新指令",
+    "scanning-apps": "正在掃描本機應用程式…",
+    "search-apps-placeholder": "搜尋本機應用程式名稱或路徑…",
+    "section-title": "本機安裝版本與目標綁定",
+    "select-path": "選擇本機路徑",
+    "signature-mismatch-message": "新版本簽章或 Team ID 與目前已安裝應用程式不一致，請確認來源可信後再繼續。",
+    "signature-mismatch-title": "應用程式簽章不一致",
+    "unbind-target": "解除綁定",
+    "update-local-app": "更新本機應用程式"
   }
 }

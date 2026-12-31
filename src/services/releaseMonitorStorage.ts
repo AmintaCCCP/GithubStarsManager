@@ -127,6 +127,55 @@ export const saveReleaseMonitorConfig = (
   return next;
 };
 
+const normalizeLocalTarget = (
+  target: RepoReleaseRule['local_target'],
+): NonNullable<RepoReleaseRule['local_target']> | undefined => {
+  if (!target || typeof target !== 'object') return undefined;
+  const type = target.type;
+  if (
+    type !== 'macos_app' &&
+    type !== 'windows_registry' &&
+    type !== 'executable' &&
+    type !== 'manual'
+  ) {
+    return undefined;
+  }
+  const normalized = {
+    type,
+    ...(target.display_name?.trim() ? { display_name: target.display_name.trim() } : {}),
+    ...(target.bundle_id?.trim() ? { bundle_id: target.bundle_id.trim() } : {}),
+    ...(target.registry_key?.trim() ? { registry_key: target.registry_key.trim() } : {}),
+    ...(target.install_path?.trim() ? { install_path: target.install_path.trim() } : {}),
+    ...(target.team_id?.trim() ? { team_id: target.team_id.trim() } : {}),
+    ...(Array.isArray(target.version_args) && target.version_args.length > 0
+      ? { version_args: target.version_args.map((arg) => String(arg).trim()).filter(Boolean) }
+      : {}),
+  };
+  return normalized;
+};
+
+const normalizePostDownloadHook = (
+  hook: RepoReleaseRule['post_download_hook'],
+): NonNullable<RepoReleaseRule['post_download_hook']> | undefined => {
+  if (!hook || typeof hook !== 'object') return undefined;
+  const type =
+    hook.type === 'brew' ||
+    hook.type === 'winget' ||
+    hook.type === 'scoop' ||
+    hook.type === 'custom'
+      ? hook.type
+      : 'custom';
+  const command = typeof hook.command === 'string' ? hook.command.trim() : '';
+  const enabled = Boolean(hook.enabled);
+  if (!enabled && !command) return undefined;
+  return {
+    enabled,
+    type,
+    command,
+    auto_sync_version: hook.auto_sync_version !== false,
+  };
+};
+
 export const saveRepoReleaseRule = (
   accountKey: string | null | undefined,
   repoFullName: string,
@@ -134,10 +183,34 @@ export const saveRepoReleaseRule = (
 ): ReleaseMonitorStorageSnapshot => {
   const current = loadReleaseMonitorSnapshot(accountKey);
   const key = normalizeRepoKey(repoFullName);
+  const existing = current.repoRules[key];
+
+  const installedVersion =
+    rule.installed_version !== undefined
+      ? rule.installed_version.trim()
+      : existing?.installed_version?.trim() || '';
+  const installedAt =
+    rule.installed_at !== undefined
+      ? rule.installed_at.trim()
+      : installedVersion
+        ? existing?.installed_at?.trim() || ''
+        : '';
+  const localTarget =
+    rule.local_target !== undefined
+      ? normalizeLocalTarget(rule.local_target)
+      : normalizeLocalTarget(existing?.local_target ?? null);
+  const postDownloadHook =
+    rule.post_download_hook !== undefined
+      ? normalizePostDownloadHook(rule.post_download_hook)
+      : normalizePostDownloadHook(existing?.post_download_hook ?? null);
+
   const isDefault =
     rule.prerelease_mode === DEFAULT_REPO_RELEASE_RULE.prerelease_mode &&
     !rule.version_include_regex.trim() &&
-    !rule.version_exclude_regex.trim();
+    !rule.version_exclude_regex.trim() &&
+    !installedVersion &&
+    !localTarget &&
+    !postDownloadHook;
 
   const nextRules = { ...current.repoRules };
   if (isDefault) {
@@ -147,6 +220,10 @@ export const saveRepoReleaseRule = (
       prerelease_mode: rule.prerelease_mode,
       version_include_regex: rule.version_include_regex.trim(),
       version_exclude_regex: rule.version_exclude_regex.trim(),
+      ...(installedVersion ? { installed_version: installedVersion } : {}),
+      ...(installedVersion && installedAt ? { installed_at: installedAt } : {}),
+      ...(localTarget ? { local_target: localTarget } : {}),
+      ...(postDownloadHook ? { post_download_hook: postDownloadHook } : {}),
     };
   }
 
@@ -156,6 +233,28 @@ export const saveRepoReleaseRule = (
   };
   saveReleaseMonitorSnapshot(accountKey, next);
   return next;
+};
+
+export const updateRepoInstalledVersion = (
+  accountKey: string | null | undefined,
+  repoFullName: string,
+  installedVersion: string | null | undefined,
+  options?: {
+    installedAt?: string;
+    localTarget?: RepoReleaseRule['local_target'];
+  },
+): ReleaseMonitorStorageSnapshot => {
+  const current = loadReleaseMonitorSnapshot(accountKey);
+  const key = normalizeRepoKey(repoFullName);
+  const existing = current.repoRules[key] ?? { ...DEFAULT_REPO_RELEASE_RULE };
+  const trimmedVersion = typeof installedVersion === 'string' ? installedVersion.trim() : '';
+  const nextRule: RepoReleaseRule = {
+    ...existing,
+    installed_version: trimmedVersion,
+    installed_at: trimmedVersion ? options?.installedAt || new Date().toISOString() : '',
+    ...(options?.localTarget !== undefined ? { local_target: options.localTarget } : {}),
+  };
+  return saveRepoReleaseRule(accountKey, repoFullName, nextRule);
 };
 
 export const updateRepoMonitorHealthBatch = (

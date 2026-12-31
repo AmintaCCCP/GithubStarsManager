@@ -13,6 +13,7 @@ import {
   Layers3,
   Ellipsis,
   RefreshCw,
+  Wand2,
 } from 'lucide-react';
 import { Category, Repository, type AdoptionStatus, type SmartView } from '../types';
 import { ADOPTION_STATUS_META } from './adoptionStatusMeta';
@@ -69,6 +70,8 @@ interface CategorySidebarProps {
   repositories: Repository[];
   selectedCategory: string;
   onCategorySelect: (category: string) => void;
+  isAiSkillsActive?: boolean;
+  onAiSkillsModeChange?: (active: boolean) => void;
   mobileOpen?: boolean;
   onMobileOpenChange?: (open: boolean) => void;
 }
@@ -77,6 +80,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   repositories,
   selectedCategory,
   onCategorySelect,
+  isAiSkillsActive = false,
+  onAiSkillsModeChange,
   mobileOpen,
   onMobileOpenChange,
 }) => {
@@ -280,6 +285,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       }
     }
     onCategorySelect(effectiveCategoryId);
+    onAiSkillsModeChange?.(false);
     if (isMobile) {
       setMobileDrawerOpen(false);
     }
@@ -359,29 +365,31 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   }, [repositories]);
 
   const activeAdoptionQuickView: AdoptionStatus | null = useMemo(() => {
-    if (activeSmartViewId) return null;
+    if (isAiSkillsActive || activeSmartViewId) return null;
     const statuses = searchFilters?.adoptionStatuses ?? [];
     if (statuses.length !== 1) return null;
     const only = statuses[0];
     if (only !== 'in_use' && only !== 'evaluating' && only !== 'inbox') return null;
     return only;
-  }, [activeSmartViewId, searchFilters?.adoptionStatuses]);
+  }, [isAiSkillsActive, activeSmartViewId, searchFilters?.adoptionStatuses]);
 
-  const activeQuickAccess = activeSmartViewId
-    ? null
-    : hasFacetFilters
+  const activeQuickAccess = isAiSkillsActive
+    ? 'ai-skills'
+    : activeSmartViewId
       ? null
-      : searchFilters?.isSubscribed === true
-        ? 'subscribed'
-        : searchFilters?.isAnalyzed === false
-          ? 'needs-review'
-          : selectedCategory === 'all' &&
-              !searchFilters?.query &&
-              !searchFilters?.isSubscribed &&
-              searchFilters?.isAnalyzed === undefined &&
-              searchFilters?.analysisFailed === undefined
-            ? 'all'
-            : null;
+      : hasFacetFilters
+        ? null
+        : searchFilters?.isSubscribed === true
+          ? 'subscribed'
+          : searchFilters?.isAnalyzed === false
+            ? 'needs-review'
+            : selectedCategory === 'all' &&
+                !searchFilters?.query &&
+                !searchFilters?.isSubscribed &&
+                searchFilters?.isAnalyzed === undefined &&
+                searchFilters?.analysisFailed === undefined
+              ? 'all'
+              : null;
 
   const getCategoryCount = useCallback(
     (category: Category) => {
@@ -522,6 +530,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       isAnalyzed: undefined,
       analysisFailed: undefined,
     });
+    onAiSkillsModeChange?.(false);
     onCategorySelect(categoryId);
     if (isMobile) {
       setMobileDrawerOpen(false);
@@ -533,6 +542,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     // 防止旧搜索完成后写回过期结果并恢复旧查询词
     cancelActiveAiSearch();
     setActiveSmartViewId?.(null);
+    onAiSkillsModeChange?.(false);
     const resetFilters = {
       query: '',
       tags: [],
@@ -572,6 +582,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
   const handleQuickAdoptionView = (status: AdoptionStatus) => {
     cancelActiveAiSearch();
     setActiveSmartViewId?.(null);
+    onAiSkillsModeChange?.(false);
     setSearchFilters?.({
       query: '',
       tags: [],
@@ -679,6 +690,27 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                         <span className="app-side-count tabular-nums">{needsReviewCount}</span>
                       )}
                     </Button>
+                    {onAiSkillsModeChange && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          onAiSkillsModeChange(true);
+                          setMobileDrawerOpen(false);
+                        }}
+                        aria-pressed={activeQuickAccess === 'ai-skills'}
+                        className={`app-side-item min-h-9! rounded-sm! font-normal! justify-between text-left ${
+                          activeQuickAccess === 'ai-skills'
+                            ? 'bg-fill-selected! text-foreground!'
+                            : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                        }`}
+                      >
+                        <span className="app-side-item-label">
+                          <Wand2 className="size-4 text-accent-text" />
+                          <span>{t('aiSkills.nav-label')}</span>
+                        </span>
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -879,6 +911,25 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     <span className="app-side-count tabular-nums">{needsReviewCount}</span>
                   )}
                 </Button>
+                {onAiSkillsModeChange && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => onAiSkillsModeChange(true)}
+                    aria-pressed={activeQuickAccess === 'ai-skills'}
+                    data-testid="sidebar-quick-access-ai-skills"
+                    className={`app-side-item h-row-sidebar! rounded-sm! font-normal! justify-between ${
+                      activeQuickAccess === 'ai-skills'
+                        ? 'bg-fill-selected! text-foreground!'
+                        : 'text-secondary hover:bg-fill-hover hover:text-foreground'
+                    }`}
+                    title={t('aiSkills.nav-label')}
+                  >
+                    <span className="app-side-item-label">
+                      <Wand2 className="size-4 text-accent-text" />
+                      <span className="truncate">{t('aiSkills.nav-label')}</span>
+                    </span>
+                  </Button>
+                )}
                 {(['in_use', 'evaluating', 'inbox'] as const).map((statusOption) => {
                   const meta = ADOPTION_STATUS_META[statusOption];
                   const count = adoptionQuickCounts[statusOption];

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_VERSION_REGEX_LENGTH,
+  compareReleaseVersions,
   evaluateReleaseAgainstRule,
   hasCustomRepoRule,
+  isReleaseNewerThanInstalled,
   previewRuleMatches,
   shouldIncludeRelease,
   validateRepoReleaseRule,
@@ -99,5 +101,48 @@ describe('releaseRuleEngine', () => {
     expect(previews[0].matched).toBe(true);
     expect(previews[1].matched).toBe(false);
     expect(previews[1].reason).toBe('prerelease_excluded');
+  });
+
+  it('compares semver tags accurately and detects updatable releases', () => {
+    expect(compareReleaseVersions('v2.0.0', 'v1.9.9')).toBe(1);
+    expect(compareReleaseVersions('1.2.3', 'v1.2.3')).toBe(0);
+    expect(compareReleaseVersions('v1.0.0-beta.1', 'v1.0.0')).toBe(-1);
+    expect(compareReleaseVersions('v1.0.0-rc.2', 'v1.0.0-rc.1')).toBe(1);
+    expect(compareReleaseVersions('v1.0.0-alpha-1', 'v1.0.0-alpha.1')).toBe(1);
+    expect(compareReleaseVersions('v1.0.0-alpha.2', 'v1.0.0-alpha-1')).toBe(-1);
+    expect(compareReleaseVersions('v1.0.0-beta', 'v1.0.0-alpha')).toBe(1);
+
+    expect(isReleaseNewerThanInstalled('v2.1.0', 'v2.0.0')).toBe(true);
+    expect(isReleaseNewerThanInstalled('v2.0.0', 'v2.0.0')).toBe(false);
+    expect(isReleaseNewerThanInstalled('v2.0.0', undefined)).toBe(false);
+    expect(isReleaseNewerThanInstalled('nightly', 'latest')).toBe(false);
+    expect(isReleaseNewerThanInstalled('latest', 'nightly')).toBe(false);
+
+    expect(
+      hasCustomRepoRule({
+        ...DEFAULT_REPO_RELEASE_RULE,
+        installed_version: 'v1.0.0',
+      }),
+    ).toBe(true);
+    expect(
+      hasCustomRepoRule({
+        ...DEFAULT_REPO_RELEASE_RULE,
+        post_download_hook: {
+          enabled: false,
+          type: 'custom',
+          command: 'echo updated',
+        },
+      }),
+    ).toBe(true);
+    expect(
+      hasCustomRepoRule({
+        ...DEFAULT_REPO_RELEASE_RULE,
+        post_download_hook: {
+          enabled: false,
+          type: 'custom',
+          command: '',
+        },
+      }),
+    ).toBe(false);
   });
 });

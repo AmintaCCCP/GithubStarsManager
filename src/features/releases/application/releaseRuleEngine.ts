@@ -204,7 +204,105 @@ export function hasCustomRepoRule(rule?: RepoReleaseRule): boolean {
   if (!rule) return false;
   return (
     rule.prerelease_mode !== 'inherit' ||
-    Boolean(rule.version_include_regex.trim()) ||
-    Boolean(rule.version_exclude_regex.trim())
+    Boolean(rule.version_include_regex?.trim()) ||
+    Boolean(rule.version_exclude_regex?.trim()) ||
+    Boolean(rule.installed_version?.trim()) ||
+    Boolean(rule.local_target) ||
+    Boolean(
+      rule.post_download_hook &&
+      (rule.post_download_hook.enabled || rule.post_download_hook.command?.trim()),
+    )
   );
+}
+
+export interface ParsedComparableVersion {
+  raw: string;
+  core: number[];
+  prerelease: Array<number | string>;
+}
+
+/**
+ * Extract a comparable semver-like version tuple from tags or local version strings
+ * such as "v14.1.1", "release-2.4.0-beta.1", "1.2.3+build.5", or "ripgrep 14.0.3".
+ */
+export function parseComparableVersion(
+  input: string | null | undefined,
+): ParsedComparableVersion | null {
+  if (typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(
+    /(?:^|[^0-9A-Za-z])v?(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?/,
+  );
+  if (!match) return null;
+  const core = match[1].split('.').map((segment) => Number.parseInt(segment, 10));
+  if (core.some((part) => !Number.isFinite(part))) return null;
+  const prerelease = match[2]
+    ? match[2]
+        .split('.')
+        .map((part) => (/^\d+$/.test(part) ? Number.parseInt(part, 10) : part.toLowerCase()))
+    : [];
+  return { raw: trimmed, core, prerelease };
+}
+
+/**
+ * Compare two release/installed version strings.
+ * Returns > 0 if `a > b`, < 0 if `a < b`, 0 if equal, or null if either cannot be parsed.
+ */
+export function compareReleaseVersions(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): number | null {
+  const parsedA = parseComparableVersion(a);
+  const parsedB = parseComparableVersion(b);
+  if (!parsedA || !parsedB) return null;
+
+  const maxLen = Math.max(parsedA.core.length, parsedB.core.length);
+  for (let i = 0; i < maxLen; i += 1) {
+    const left = parsedA.core[i] ?? 0;
+    const right = parsedB.core[i] ?? 0;
+    if (left !== right) return left > right ? 1 : -1;
+  }
+
+  const aPre = parsedA.prerelease;
+  const bPre = parsedB.prerelease;
+  if (aPre.length === 0 && bPre.length === 0) return 0;
+  if (aPre.length === 0) return 1;
+  if (bPre.length === 0) return -1;
+
+  const maxPre = Math.max(aPre.length, bPre.length);
+  for (let i = 0; i < maxPre; i += 1) {
+    const left = aPre[i];
+    const right = bPre[i];
+    if (left === undefined) return -1;
+    if (right === undefined) return 1;
+    if (left === right) continue;
+    if (typeof left === 'number' && typeof right === 'number') {
+      return left > right ? 1 : -1;
+    }
+    if (typeof left === 'number') return -1;
+    if (typeof right === 'number') return 1;
+    return left < right ? -1 : 1;
+  }
+  return 0;
+}
+
+/**
+ * Returns true when `latestTag` is strictly newer than `installedVersion`.
+ * Returns false when either version cannot be compared.
+ */
+export function isReleaseNewerThanInstalled(
+  latestTag: string | null | undefined,
+  installedVersion: string | null | undefined,
+): boolean {
+  const latest = typeof latestTag === 'string' ? latestTag.trim() : '';
+  const installed = typeof installedVersion === 'string' ? installedVersion.trim() : '';
+  if (!latest || !installed) return false;
+
+  const compared = compareReleaseVersions(latest, installed);
+  if (compared !== null) {
+    return compared > 0;
+  }
+
+  return false;
 }

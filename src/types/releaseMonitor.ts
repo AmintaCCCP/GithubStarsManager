@@ -2,10 +2,35 @@ export type ReleaseMonitorStatus = 'ok' | 'no_releases' | 'error';
 
 export type ReleasePrereleaseMode = 'inherit' | 'include' | 'exclude';
 
+export type LocalAppTargetType = 'macos_app' | 'windows_registry' | 'executable' | 'manual';
+
+export interface LocalAppTarget {
+  type: LocalAppTargetType;
+  display_name?: string;
+  bundle_id?: string;
+  registry_key?: string;
+  install_path?: string;
+  team_id?: string;
+  version_args?: string[];
+}
+
+export type PostDownloadHookType = 'brew' | 'winget' | 'scoop' | 'custom';
+
+export interface PostDownloadHookConfig {
+  enabled: boolean;
+  type: PostDownloadHookType;
+  command: string;
+  auto_sync_version?: boolean;
+}
+
 export interface RepoReleaseRule {
   prerelease_mode: ReleasePrereleaseMode;
   version_include_regex: string;
   version_exclude_regex: string;
+  installed_version?: string;
+  installed_at?: string;
+  local_target?: LocalAppTarget | null;
+  post_download_hook?: PostDownloadHookConfig | null;
 }
 
 export const DEFAULT_REPO_RELEASE_RULE: RepoReleaseRule = {

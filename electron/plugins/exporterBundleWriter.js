@@ -107,7 +107,7 @@ function validateExporterBundleFiles(files) {
  * Uses asynchronous fs.promises I/O with bounded concurrency and per-export directory caching
  * so large exports never block the Electron main-process event loop.
  *
- * @param {{ targetDir: string, files: unknown, fsModule?: typeof fs, pathModule?: typeof path, concurrency?: number }} options
+ * @param {{ targetDir: string, files: unknown, fsModule?: typeof fs, pathModule?: typeof path, concurrency?: number, allowUnmanagedOverwrite?: boolean }} options
  * @returns {Promise<{ targetDir: string, fileCount: number, totalBytes: number }>}
  */
 async function writeExporterBundleToDirectory({
@@ -116,6 +116,7 @@ async function writeExporterBundleToDirectory({
   fsModule = fs,
   pathModule = path,
   concurrency = DEFAULT_EXPORTER_CONCURRENCY,
+  allowUnmanagedOverwrite = false,
 }) {
   if (typeof targetDir !== 'string' || !targetDir.trim()) {
     throw protocolError('PLUGIN_EXPORT_INVALID_DIR', 'Target directory must be a non-empty string');
@@ -210,12 +211,15 @@ async function writeExporterBundleToDirectory({
       }
       const existingContent = await fsp.readFile(finalPath, 'utf8');
       if (!isManagedExportContent(existingContent)) {
-        throw protocolError(
-          'PLUGIN_EXPORT_OVERWRITE_BLOCKED',
-          `Refusing to overwrite existing unmanaged file: ${file.relativePath}`,
-        );
+        if (!allowUnmanagedOverwrite) {
+          throw protocolError(
+            'PLUGIN_EXPORT_OVERWRITE_BLOCKED',
+            `Refusing to overwrite existing unmanaged file: ${file.relativePath}`,
+          );
+        }
+      } else {
+        nextContent = preserveManualSuffix(existingContent, file.content);
       }
-      nextContent = preserveManualSuffix(existingContent, file.content);
       existingMode = existingStat.mode & 0o777;
     }
 
@@ -333,6 +337,9 @@ async function writeExporterBundleToDirectory({
 }
 
 module.exports = {
+  GSM_AUTO_END,
+  GSM_AUTO_START,
+  isManagedExportContent,
   validateExporterBundleFiles,
   writeExporterBundleToDirectory,
 };

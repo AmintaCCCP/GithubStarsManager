@@ -158,6 +158,27 @@ export interface McpElectronAPI {
   patchSnapshot?: (patch: McpDataSnapshotPatch) => Promise<McpPatchSnapshotResult>;
   start: () => Promise<{ success: boolean; error?: string; url?: string }>;
   stop: () => Promise<{ success: boolean }>;
+  detectClients?: () => Promise<{
+    ok: boolean;
+    clients: import('../types/electron-desktop-extensions').ElectronMcpClientInfo[];
+    bridgePath?: string;
+    error?: string;
+  }>;
+  previewClientConfig?: (
+    clientId: string,
+  ) => Promise<import('../types/electron-desktop-extensions').ElectronMcpConfigPreview>;
+  applyClientConfig?: (clientId: string) => Promise<{
+    ok: boolean;
+    clientId?: string;
+    configPath?: string;
+    backupPath?: string | null;
+    errorCode?: string;
+    error?: string;
+  }>;
+  testBridgeConnection?: () => Promise<
+    import('../types/electron-desktop-extensions').ElectronMcpBridgeTestResult
+  >;
+  openClientConfigDir?: (dirPath: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT = 'CommandOrControl+Shift+K';
@@ -419,6 +440,8 @@ interface ElectronAPI {
   deepLink?: DeepLinkElectronAPI;
   watchInbox?: WatchInboxElectronAPI;
   mcp?: McpElectronAPI;
+  localApps?: import('../types/electron-desktop-extensions').ElectronLocalAppsBridge;
+  skills?: import('../types/electron-desktop-extensions').ElectronSkillsBridge;
   /** Diagnostics bridge (desktop only; absent in web builds). */
   diagnostics?: DiagnosticsElectronAPI;
   plugins?: ElectronPluginAPI & {

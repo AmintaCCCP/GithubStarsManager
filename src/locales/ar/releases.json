@@ -267,7 +267,8 @@
     "refresh-progress-count": "تم فحص {{completed}} / {{total}} مستودعات",
     "refresh-current-repo": "المستودع الحالي: {{repo}}",
     "refresh-found-updates_one": "تم العثور على تحديث واحد ({{count}})",
-    "refresh-found-updates_other": "تم العثور على {{count}} تحديثات"
+    "refresh-found-updates_other": "تم العثور على {{count}} تحديثات",
+    "updatable-filter": "القابلة للتحديث فقط"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "لا يحتوي هذا الإصدار على أصول قابلة للتنزيل.",
@@ -735,5 +736,42 @@
     "webhook-failed": "فشل إرسال الملخص الدوري إلى Webhooks",
     "desktop-notification-title": "الملخص الدوري للإصدارات جاهز",
     "desktop-notification-body": "{{total}} إصدارات: {{security}} أمنية، {{breaking}} تغييرات جذرية"
+  },
+  "localUpdater": {
+    "app-running-message": "التطبيق {{app}} قيد التشغيل حالياً. هل تريد إغلاقه بهدوء والمتابعة في التحديث؟",
+    "app-running-title": "التطبيق قيد التشغيل",
+    "bind-local-app": "ربط تطبيق محلي",
+    "force-continue": "المتابعة على أي حال",
+    "hook-disabled-badge": "معطّل",
+    "hook-enable-label": "السماح بتشغيل أمر التحديث بعد التحقق من التنزيل",
+    "hook-enabled-badge": "مفعّل",
+    "hook-hint": "المتغيرات: {{filePath}}، {{tag}}، {{repo}}، {{assetName}}",
+    "hook-section-title": "أمر اختياري بعد التنزيل (متقدم)",
+    "hook-type-custom": "أمر مخصص",
+    "install-blocked-checksum": "فشل التحقق من SHA-256؛ تم حظر التثبيت التلقائي",
+    "installed-version-label": "الإصدار المثبت",
+    "installed-version-placeholder": "مثال: v1.2.0",
+    "installed-vs-latest-badge": "المثبت {{installed}} ← الأحدث {{latest}}",
+    "mark-as-installed": "تحديد كمثبت",
+    "no-apps-found": "لم يتم العثور على تطبيقات محلية مطابقة",
+    "open-installer": "فتح المثبت",
+    "probe-failed": "تعذر اكتشاف الإصدار المحلي؛ يرجى إدخاله يدوياً",
+    "probe-success": "تم اكتشاف الإصدار المحلي: {{version}}",
+    "quick-pick-label": "اختيار سريع لتطبيق محلي مثبت",
+    "quit-and-continue": "إغلاق والمتابعة",
+    "refresh-version": "تحديث الإصدار المحلي",
+    "rollback": "استرجاع",
+    "rollback-confirm-message": "هل تريد استعادة {{repo}} إلى النسخة الاحتياطية قبل التحديث؟",
+    "rollback-confirm-title": "الاسترجاع إلى الإصدار السابق",
+    "rollback-previous": "استرجاع السابق",
+    "run-update-command": "تشغيل أمر التحديث",
+    "scanning-apps": "جارٍ فحص التطبيقات المحلية…",
+    "search-apps-placeholder": "ابحث باسم التطبيق المحلي أو مساره…",
+    "section-title": "الإصدار المثبت محلياً وربط الهدف",
+    "select-path": "اختيار مسار محلي",
+    "signature-mismatch-message": "يختلف التوقيع أو معرّف الفريق عن التطبيق المثبت حالياً. تأكد من موثوقية الحزمة قبل المتابعة.",
+    "signature-mismatch-title": "عدم تطابق التوقيع",
+    "unbind-target": "إلغاء الربط",
+    "update-local-app": "تحديث التطبيق المحلي"
   }
 }

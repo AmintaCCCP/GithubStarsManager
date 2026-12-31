@@ -111,17 +111,213 @@ export interface ElectronRecoveryBridge {
   openLogs: () => Promise<{ success: boolean; error?: string }>;
 }
 
-declare global {
-  interface Window {
-    electronAPI?: {
-      downloads?: {
-        fetchChecksumManifest?: (
-          request: ElectronChecksumManifestFetchRequest,
-        ) => Promise<ElectronChecksumManifestFetchResult>;
-      };
-      forkMonitor?: ElectronForkMonitorBridge;
-      recovery?: ElectronRecoveryBridge;
+export interface ElectronLocalAppInfo {
+  type: 'macos_app' | 'windows_registry' | 'executable';
+  display_name: string;
+  bundle_id?: string;
+  registry_key?: string;
+  version?: string;
+  install_path?: string;
+  team_id?: string;
+}
+
+export interface ElectronLocalAppBackup {
+  id: string;
+  repoFullName: string;
+  targetPath: string;
+  targetName: string;
+  previousVersion: string;
+  createdAt: string;
+}
+
+export interface ElectronLocalAppApplyResult {
+  ok: boolean;
+  mode?: 'macos_app_replaced' | 'installer_launched' | 'portable_replaced';
+  installedVersion?: string;
+  backupId?: string;
+  targetPath?: string;
+  launchedPath?: string;
+  errorCode?: string;
+  error?: string;
+  requiresSignatureConfirmation?: boolean;
+  expectedTeamId?: string;
+  actualTeamId?: string;
+  appRunning?: boolean;
+}
+
+export interface ElectronLocalAppHookResult {
+  ok: boolean;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  errorCode?: string;
+}
+
+export interface ElectronLocalAppsBridge {
+  scan: () => Promise<{ ok: boolean; apps: ElectronLocalAppInfo[]; error?: string }>;
+  probeVersion: (target: {
+    type: string;
+    install_path?: string;
+    registry_key?: string;
+    version_args?: string[];
+  }) => Promise<{
+    ok: boolean;
+    version?: string;
+    bundleId?: string;
+    teamId?: string;
+    displayName?: string;
+    rawOutput?: string;
+    error?: string;
+  }>;
+  selectPath: (mode?: 'app' | 'executable' | 'directory') => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    filePath?: string;
+    appInfo?: ElectronLocalAppInfo;
+  }>;
+  applyUpdate: (request: {
+    task: {
+      id: string;
+      repoFullName: string;
+      tagName?: string;
+      assetName?: string;
+      finalPath?: string;
+      checksumStatus?: string;
     };
+    rule?: unknown;
+    forceSignatureOverride?: boolean;
+    quitRunningApp?: boolean;
+  }) => Promise<ElectronLocalAppApplyResult>;
+  rollback: (request: {
+    repoFullName: string;
+    backupId?: string;
+  }) => Promise<{ ok: boolean; restoredVersion?: string; targetPath?: string; error?: string }>;
+  listBackups: (
+    repoFullName: string,
+  ) => Promise<{ ok: boolean; backups: ElectronLocalAppBackup[] }>;
+  runHook: (request: {
+    task: {
+      repoFullName: string;
+      tagName?: string;
+      assetName?: string;
+      finalPath?: string;
+      checksumStatus?: string;
+    };
+    hook: {
+      enabled: boolean;
+      type: string;
+      command: string;
+      auto_sync_version?: boolean;
+    };
+  }) => Promise<ElectronLocalAppHookResult>;
+}
+
+export interface ElectronMcpClientInfo {
+  id: string;
+  name: string;
+  installed: boolean;
+  configPath: string;
+  configDir: string;
+  recommendedTransport: 'stdio' | 'http';
+  status: 'not_installed' | 'not_configured' | 'configured' | 'token_outdated';
+  configError?: string | null;
+}
+
+export interface ElectronMcpConfigPreview {
+  ok: boolean;
+  clientId?: string;
+  clientName?: string;
+  configPath?: string;
+  configDir?: string;
+  backupPath?: string | null;
+  recommendedTransport?: 'stdio' | 'http';
+  beforeJson?: string;
+  afterJson?: string;
+  diffLines?: Array<{ type: 'added' | 'removed' | 'context'; text: string }>;
+  errorCode?: string;
+  error?: string;
+}
+
+export interface ElectronMcpBridgeTestResult {
+  ok: boolean;
+  latencyMs: number;
+  toolCount: number;
+  serverName?: string;
+  error?: string;
+}
+
+export interface ElectronLocalSkillEntry {
+  id: string;
+  scope: 'claude' | 'codex' | 'cursor' | 'agents' | 'workspace';
+  rootDir: string;
+  filePath: string;
+  relativePath: string;
+  fileName: string;
+  name: string;
+  description: string;
+  sourceRepo?: string;
+  sourcePath?: string;
+  remoteSha?: string;
+  baseContentHash?: string;
+  managed: boolean;
+  content: string;
+  contentHash: string;
+  sizeBytes: number;
+  updatedAt: string;
+}
+
+export interface ElectronSkillTargetDir {
+  id: string;
+  label: string;
+  dirPath: string;
+}
+
+export interface ElectronSkillBackupEntry {
+  id: string;
+  targetPath: string;
+  relativePath: string;
+  sourceRepo: string;
+  createdAt: string;
+}
+
+export interface ElectronSkillsBridge {
+  scanLocal: (options?: {
+    workspaceRoots?: string[];
+  }) => Promise<{ ok: boolean; skills: ElectronLocalSkillEntry[]; error?: string }>;
+  getTargets: () => Promise<{ ok: boolean; targets: ElectronSkillTargetDir[] }>;
+  installOrUpdate: (request: {
+    targetDir: string;
+    relativePath: string;
+    content: string;
+    sourceRepo?: string;
+    sourcePath?: string;
+    remoteSha?: string;
+    forceOverwrite?: boolean;
+  }) => Promise<{
+    ok: boolean;
+    targetPath?: string;
+    snapshotId?: string | null;
+    contentHash?: string;
+    requiresConfirmation?: boolean;
+    errorCode?: string;
+    error?: string;
+  }>;
+  rollback: (
+    snapshotId: string,
+  ) => Promise<{ ok: boolean; targetPath?: string; snapshotId?: string; error?: string }>;
+  listBackups: () => Promise<{ ok: boolean; backups: ElectronSkillBackupEntry[] }>;
+  openDir: (dirPath: string) => Promise<{ ok: boolean; error?: string }>;
+}
+
+declare module '../services/electronProxy' {
+  interface ElectronAPI {
+    downloads?: {
+      fetchChecksumManifest?: (
+        request: ElectronChecksumManifestFetchRequest,
+      ) => Promise<ElectronChecksumManifestFetchResult>;
+    };
+    forkMonitor?: ElectronForkMonitorBridge;
+    recovery?: ElectronRecoveryBridge;
   }
 }
 

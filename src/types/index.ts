@@ -527,6 +527,8 @@ export interface McpServiceConfig {
   port: number;
   /** Plaintext MCP bearer token — viewable anytime; regenerate via reset */
   token: string;
+  /** Redact sensitive tokens, credentials, and emails in MCP tool responses and bridge logs (default true) */
+  redactSensitive?: boolean;
 }
 
 export type SimilarViewStatus = 'loading' | 'ready' | 'error';
@@ -901,7 +903,7 @@ export interface AppState {
 
   // Release Timeline View
   releaseViewMode: 'timeline' | 'repository';
-  releaseShowMode: 'all' | 'unread';
+  releaseShowMode: 'all' | 'unread' | 'updatable';
   releaseLatestMode: 'all' | 'latest';
   releaseSelectedFilters: string[];
   releaseSearchQuery: string;

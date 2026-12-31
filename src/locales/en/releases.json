@@ -267,7 +267,8 @@
     "refresh-progress-count": "Checked {{completed}} / {{total}} repositories",
     "refresh-current-repo": "Current repository: {{repo}}",
     "refresh-found-updates_one": "{{count}} update found",
-    "refresh-found-updates_other": "{{count}} updates found"
+    "refresh-found-updates_other": "{{count}} updates found",
+    "updatable-filter": "Updatable Only"
   },
   "repositoryReleaseSheet": {
     "this-release-has-no-downloadable-assets": "This release has no downloadable assets.",
@@ -735,5 +736,42 @@
     "webhook-failed": "Failed to deliver periodic digest to webhooks",
     "desktop-notification-title": "Periodic Release Digest Ready",
     "desktop-notification-body": "{{total}} releases: {{security}} security fixes, {{breaking}} breaking changes"
+  },
+  "localUpdater": {
+    "app-running-message": "{{app}} is currently running. Quit it gracefully and continue updating?",
+    "app-running-title": "Application Running",
+    "bind-local-app": "Bind Local App",
+    "force-continue": "Continue Anyway",
+    "hook-disabled-badge": "Disabled",
+    "hook-enable-label": "Allow running update command after verified download",
+    "hook-enabled-badge": "Enabled",
+    "hook-hint": "Placeholders: {{filePath}}, {{tag}}, {{repo}}, {{assetName}}",
+    "hook-section-title": "Optional Post-Download Command Hook (Advanced)",
+    "hook-type-custom": "Custom Command",
+    "install-blocked-checksum": "SHA-256 verification failed; automatic install blocked",
+    "installed-version-label": "Installed Version",
+    "installed-version-placeholder": "e.g. v1.2.0",
+    "installed-vs-latest-badge": "Installed {{installed}} → Latest {{latest}}",
+    "mark-as-installed": "Mark Installed",
+    "no-apps-found": "No matching local applications found",
+    "open-installer": "Open Installer",
+    "probe-failed": "Could not detect local version; enter it manually",
+    "probe-success": "Detected local version: {{version}}",
+    "quick-pick-label": "Quick pick installed local application",
+    "quit-and-continue": "Quit & Continue",
+    "refresh-version": "Refresh Local Version",
+    "rollback": "Rollback",
+    "rollback-confirm-message": "Restore {{repo}} to its pre-update backup?",
+    "rollback-confirm-title": "Rollback to Previous Version",
+    "rollback-previous": "Rollback Previous",
+    "run-update-command": "Run Update Command",
+    "scanning-apps": "Scanning local applications…",
+    "search-apps-placeholder": "Search local app name or path…",
+    "section-title": "Local Installed Version & Target Binding",
+    "select-path": "Select Local Path",
+    "signature-mismatch-message": "Code signature or Team ID differs from the currently installed app. Confirm you trust this package.",
+    "signature-mismatch-title": "Signature Mismatch",
+    "unbind-target": "Unbind",
+    "update-local-app": "Update Local App"
   }
 }

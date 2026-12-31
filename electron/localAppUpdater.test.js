@@ -1,0 +1,573 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {
+  applyDownloadedUpdate,
+  buildMacQuitAppArgs,
+  extractVersionFromOutput,
+  isMacAppRunning,
+  listBackups,
+  parseXmlPlistFields,
+  probeLocalTargetVersion,
+  readMacOsAppInfo,
+  rollbackLastUpdate,
+  runPostDownloadHook,
+  sanitizeRepoDirName,
+  scanInstalledApps,
+} = require('./localAppUpdater');
+
+function writeMacAppBundle(appPath, fields = {}) {
+  const contentsDir = path.join(appPath, 'Contents');
+  fs.mkdirSync(contentsDir, { recursive: true });
+  const bundleId = fields.bundleId ?? 'com.example.demo';
+  const version = fields.version ?? '1.0.0';
+  const executable = fields.executable ?? 'Demo';
+  const displayName = fields.displayName ?? 'Demo';
+  fs.writeFileSync(
+    path.join(contentsDir, 'Info.plist'),
+    `<plist><dict>
+  <key>CFBundleIdentifier</key><string>${bundleId}</string>
+  <key>CFBundleShortVersionString</key><string>${version}</string>
+  <key>CFBundleDisplayName</key><string>${displayName}</string>
+  <key>CFBundleExecutable</key><string>${executable}</string>
+</dict></plist>`,
+    'utf8',
+  );
+}
+
+function createMacExecMock({
+  extractedBundle = { bundleId: 'com.example.demo' },
+  running = false,
+} = {}) {
+  const calls = [];
+  const execFn = async (command, args, options = {}) => {
+    calls.push({ command, args, options });
+    if (command === 'ditto') {
+      const extractedApp = path.join(args[2], 'Demo.app');
+      if (extractedBundle === null) fs.mkdirSync(extractedApp, { recursive: true });
+      else if (extractedBundle) writeMacAppBundle(extractedApp, extractedBundle);
+      return { stdout: '', stderr: '' };
+    }
+    if (command === 'codesign') {
+      if (args[0] === '--verify') return { stdout: '', stderr: '' };
+      return { stdout: '', stderr: 'TeamIdentifier=TEAM123456\n' };
+    }
+    if (command === 'pgrep') {
+      if (running) return { stdout: '123\n', stderr: '' };
+      const err = new Error('no process');
+      err.code = 1;
+      throw err;
+    }
+    if (command === 'osascript') return { stdout: '', stderr: '' };
+    return { stdout: '', stderr: '' };
+  };
+  return { execFn, calls };
+}
+
+test('parseXmlPlistFields extracts macOS Info.plist fields', () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>com.example.demo</string>
+  <key>CFBundleShortVersionString</key><string>2.4.1</string>
+  <key>CFBundleDisplayName</key><string>DemoApp</string>
+</dict></plist>`;
+  const parsed = parseXmlPlistFields(xml);
+  assert.equal(parsed.bundleId, 'com.example.demo');
+  assert.equal(parsed.shortVersion, '2.4.1');
+  assert.equal(parsed.displayName, 'DemoApp');
+});
+
+test('extractVersionFromOutput parses CLI --version output', () => {
+  assert.equal(extractVersionFromOutput('ripgrep 14.1.1 (rev abc123)'), '14.1.1');
+  assert.equal(extractVersionFromOutput('v0.44.1-beta.2'), '0.44.1-beta.2');
+  assert.equal(extractVersionFromOutput('no version here'), null);
+});
+
+test('scanInstalledApps scans macOS .app bundles in provided directories', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-apps-scan-'));
+  try {
+    const appDir = path.join(tmpDir, 'DemoTool.app', 'Contents');
+    fs.mkdirSync(appDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(appDir, 'Info.plist'),
+      `<plist><dict><key>CFBundleIdentifier</key><string>dev.demo.tool</string><key>CFBundleShortVersionString</key><string>1.2.3</string></dict></plist>`,
+      'utf8',
+    );
+    const apps = await scanInstalledApps({ platform: 'darwin', appDirs: [tmpDir] });
+    assert.equal(apps.length, 1);
+    assert.equal(apps[0].bundle_id, 'dev.demo.tool');
+    assert.equal(apps[0].version, '1.2.3');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('readMacOsAppInfo verifies the code signature before reading TeamIdentifier', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-codesign-'));
+  try {
+    const appPath = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(appPath);
+    const calls = [];
+    const execFn = async (command, args, options) => {
+      calls.push({ command, args, options });
+      if (args[0] === '--verify') return { stdout: '', stderr: '' };
+      return { stdout: '', stderr: 'TeamIdentifier=TEAMABC123\n' };
+    };
+
+    const info = await readMacOsAppInfo(appPath, {
+      platform: 'darwin',
+      execFileAsync: execFn,
+    });
+    assert.equal(info.team_id, 'TEAMABC123');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].command, 'codesign');
+    assert.deepEqual(calls[0].args, ['--verify', '--deep', '--strict', appPath]);
+    assert.equal(calls[0].options.timeout, 8000);
+    assert.deepEqual(calls[1].args, ['-dv', '--verbose=2', appPath]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('readMacOsAppInfo leaves TeamIdentifier empty when codesign verification fails', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-codesign-fail-'));
+  try {
+    const appPath = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(appPath);
+    const calls = [];
+    const execFn = async (command, args) => {
+      calls.push({ command, args });
+      if (args[0] === '--verify') throw new Error('invalid signature');
+      return { stdout: '', stderr: 'TeamIdentifier=TEAMABC123\n' };
+    };
+
+    const info = await readMacOsAppInfo(appPath, {
+      platform: 'darwin',
+      execFileAsync: execFn,
+    });
+    assert.equal(info.team_id, undefined);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].args, ['--verify', '--deep', '--strict', appPath]);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('isMacAppRunning escapes regex paths and falls back to CFBundleExecutable', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-pgrep-'));
+  try {
+    const appPath = path.join(tmpDir, 'Foo (Beta) [x].app');
+    writeMacAppBundle(appPath, { executable: 'Foo (Beta)' });
+    const calls = [];
+    const execFn = async (command, args) => {
+      calls.push({ command, args });
+      if (args[0] === '-f') return { stdout: '', stderr: '' };
+      return { stdout: '123\n', stderr: '' };
+    };
+
+    const running = await isMacAppRunning(appPath, execFn);
+    assert.equal(running, true);
+    const escapedAppPath = appPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.deepEqual(calls[0].args, ['-f', `${escapedAppPath}/Contents/MacOS/`]);
+    assert.deepEqual(calls[1].args, ['-x', 'Foo \\(Beta\\)']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('probeLocalTargetVersion probes executable with --version', async () => {
+  const res = await probeLocalTargetVersion(
+    { type: 'executable', install_path: process.execPath, version_args: ['--version'] },
+    {},
+  );
+  assert.equal(res.ok, true);
+  assert.ok(res.version && /^\d+\.\d+/.test(res.version));
+});
+
+test('applyDownloadedUpdate and runPostDownloadHook strictly block SHA-256 mismatch', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-mismatch-'));
+  try {
+    const assetPath = path.join(tmpDir, 'tool.bin');
+    fs.writeFileSync(assetPath, 'binary', 'utf8');
+
+    const applyRes = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/tool',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'mismatch',
+      },
+      rule: { local_target: { type: 'executable', install_path: path.join(tmpDir, 'installed') } },
+      backupRoot: path.join(tmpDir, 'backups'),
+    });
+    assert.equal(applyRes.ok, false);
+    assert.equal(applyRes.errorCode, 'CHECKSUM_MISMATCH');
+
+    const hookRes = await runPostDownloadHook({
+      task: {
+        repoFullName: 'owner/tool',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'mismatch',
+      },
+      hook: { enabled: true, type: 'custom', command: 'echo should-not-run' },
+    });
+    assert.equal(hookRes.ok, false);
+    assert.equal(hookRes.errorCode, 'CHECKSUM_MISMATCH');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate backs up portable executable, replaces it, and supports rollback', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-portable-'));
+  try {
+    const targetPath = path.join(tmpDir, 'my-cli');
+    const downloadedPath = path.join(tmpDir, 'my-cli-v2');
+    const backupRoot = path.join(tmpDir, 'backups');
+    fs.writeFileSync(targetPath, 'version-1', 'utf8');
+    fs.writeFileSync(downloadedPath, 'version-2', 'utf8');
+
+    const updateRes = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'BurntSushi/ripgrep',
+        tagName: 'v14.1.1',
+        finalPath: downloadedPath,
+        checksumStatus: 'verified',
+      },
+      rule: {
+        installed_version: 'v14.0.3',
+        local_target: { type: 'executable', install_path: targetPath },
+      },
+      backupRoot,
+    });
+    assert.equal(updateRes.ok, true);
+    assert.equal(updateRes.mode, 'portable_replaced');
+    assert.equal(fs.readFileSync(targetPath, 'utf8'), 'version-2');
+
+    const backups = await listBackups({ backupRoot, repoFullName: 'BurntSushi/ripgrep' });
+    assert.equal(backups.length, 1);
+    assert.equal(backups[0].previousVersion, 'v14.0.3');
+
+    const rollbackRes = await rollbackLastUpdate({
+      backupRoot,
+      repoFullName: 'BurntSushi/ripgrep',
+    });
+    assert.equal(rollbackRes.ok, true);
+    assert.equal(rollbackRes.restoredVersion, 'v14.0.3');
+    assert.equal(fs.readFileSync(targetPath, 'utf8'), 'version-1');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate rejects a macOS app bundle without Info.plist', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-invalid-app-'));
+  try {
+    const targetApp = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(targetApp);
+    const assetPath = path.join(tmpDir, 'Demo.zip');
+    fs.writeFileSync(assetPath, 'zip', 'utf8');
+    const { execFn } = createMacExecMock({ extractedBundle: null });
+    const res = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'verified',
+      },
+      rule: {
+        local_target: {
+          type: 'macos_app',
+          install_path: targetApp,
+          bundle_id: 'com.example.demo',
+          team_id: 'TEAM123456',
+        },
+      },
+      backupRoot: path.join(tmpDir, 'backups'),
+      execFn,
+      platform: 'darwin',
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'INVALID_APP');
+    assert.ok(fs.existsSync(path.join(targetApp, 'Contents', 'Info.plist')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate rejects a macOS app with a missing Bundle ID', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-missing-bundle-id-'));
+  try {
+    const targetApp = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(targetApp, { bundleId: 'com.example.demo' });
+    const assetPath = path.join(tmpDir, 'Demo.zip');
+    fs.writeFileSync(assetPath, 'zip', 'utf8');
+    const { execFn } = createMacExecMock({
+      extractedBundle: { bundleId: '' },
+    });
+    const res = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'verified',
+      },
+      rule: {
+        local_target: {
+          type: 'macos_app',
+          install_path: targetApp,
+          bundle_id: 'com.example.demo',
+          team_id: 'TEAM123456',
+        },
+      },
+      backupRoot: path.join(tmpDir, 'backups'),
+      execFn,
+      platform: 'darwin',
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'BUNDLE_ID_MISMATCH');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate returns APP_RUNNING when no safe quit target is available', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-quit-args-'));
+  try {
+    const targetApp = path.join(tmpDir, 'Demo.app');
+    const assetPath = path.join(tmpDir, 'Demo.zip');
+    fs.writeFileSync(assetPath, 'zip', 'utf8');
+    const { execFn } = createMacExecMock({ running: true });
+    const res = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'verified',
+      },
+      rule: {
+        local_target: {
+          type: 'macos_app',
+          install_path: targetApp,
+          bundle_id: 'com.example.demo',
+          team_id: 'TEAM123456',
+        },
+      },
+      backupRoot: path.join(tmpDir, 'backups'),
+      quitRunningApp: true,
+      execFn,
+      platform: 'darwin',
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'APP_RUNNING');
+    assert.equal(res.appRunning, true);
+    assert.equal(fs.existsSync(targetApp), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate polls until quit timeout and never removes a running app', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-quit-poll-'));
+  try {
+    const targetApp = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(targetApp);
+    const markerPath = path.join(targetApp, 'marker');
+    fs.writeFileSync(markerPath, 'old', 'utf8');
+    const assetPath = path.join(tmpDir, 'Demo.zip');
+    fs.writeFileSync(assetPath, 'zip', 'utf8');
+    const { execFn, calls } = createMacExecMock({ running: true });
+    const res = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'verified',
+      },
+      rule: {
+        local_target: {
+          type: 'macos_app',
+          install_path: targetApp,
+          bundle_id: 'com.example.demo',
+          team_id: 'TEAM123456',
+        },
+      },
+      backupRoot: path.join(tmpDir, 'backups'),
+      quitRunningApp: true,
+      quitPollIntervalMs: 1,
+      quitPollTimeoutMs: 10,
+      execFn,
+      platform: 'darwin',
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'APP_RUNNING');
+    assert.equal(res.appRunning, true);
+    assert.equal(fs.readFileSync(markerPath, 'utf8'), 'old');
+    assert.equal(calls.filter((call) => call.command === 'osascript').length, 1);
+    assert.ok(calls.filter((call) => call.command === 'pgrep').length >= 2);
+    assert.equal(fs.existsSync(path.join(tmpDir, 'backups')), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('rollbackLastUpdate refuses to overwrite a running macOS app', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-rollback-running-'));
+  try {
+    const repoFullName = 'owner/demo';
+    const targetApp = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(targetApp);
+    const markerPath = path.join(targetApp, 'marker');
+    fs.writeFileSync(markerPath, 'new', 'utf8');
+
+    const backupRoot = path.join(tmpDir, 'backups');
+    const snapshotDir = path.join(backupRoot, sanitizeRepoDirName(repoFullName), 'snap-1');
+    const payloadPath = path.join(snapshotDir, 'Demo.app');
+    fs.mkdirSync(payloadPath, { recursive: true });
+    fs.writeFileSync(path.join(payloadPath, 'marker'), 'old', 'utf8');
+    fs.writeFileSync(
+      path.join(snapshotDir, 'backup-meta.json'),
+      JSON.stringify({
+        repoFullName,
+        targetPath: targetApp,
+        payloadPath,
+        previousVersion: '1.0.0',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }),
+      'utf8',
+    );
+
+    const res = await rollbackLastUpdate({
+      backupRoot,
+      repoFullName,
+      backupId: 'snap-1',
+      execFn: async () => ({ stdout: '123\n', stderr: '' }),
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'APP_RUNNING');
+    assert.equal(res.appRunning, true);
+    assert.equal(fs.readFileSync(markerPath, 'utf8'), 'new');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('backup directory names include a repo hash and backups are scoped to the requested repo', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-backup-scope-'));
+  try {
+    assert.notEqual(sanitizeRepoDirName('owner/repo'), sanitizeRepoDirName('owner_repo'));
+    assert.notEqual(sanitizeRepoDirName('owner/repo'), sanitizeRepoDirName('owner-repo'));
+
+    const backupRoot = path.join(tmpDir, 'backups');
+    const repoA = 'owner/repo';
+    const repoB = 'owner_repo';
+    for (const [repo, content] of [
+      [repoA, 'A'],
+      [repoB, 'B'],
+    ]) {
+      const snapshotDir = path.join(backupRoot, sanitizeRepoDirName(repo), 'snap');
+      fs.mkdirSync(snapshotDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(snapshotDir, 'backup-meta.json'),
+        JSON.stringify({
+          repoFullName: repo,
+          targetPath: path.join(tmpDir, `${content}.txt`),
+          payloadPath: path.join(snapshotDir, `${content}.txt`),
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+        'utf8',
+      );
+    }
+
+    const backupsA = await listBackups({ backupRoot, repoFullName: repoA });
+    const backupsB = await listBackups({ backupRoot, repoFullName: repoB });
+    assert.equal(backupsA.length, 1);
+    assert.equal(backupsA[0].repoFullName, repoA);
+    assert.equal(backupsB.length, 1);
+    assert.equal(backupsB[0].repoFullName, repoB);
+
+    const mismatchedSnapshot = path.join(backupRoot, sanitizeRepoDirName(repoA), 'wrong-repo');
+    fs.mkdirSync(mismatchedSnapshot, { recursive: true });
+    fs.writeFileSync(
+      path.join(mismatchedSnapshot, 'backup-meta.json'),
+      JSON.stringify({
+        repoFullName: repoB,
+        targetPath: path.join(tmpDir, 'x.txt'),
+        payloadPath: path.join(mismatchedSnapshot, 'x.txt'),
+        createdAt: '2026-01-02T00:00:00.000Z',
+      }),
+      'utf8',
+    );
+    const filtered = await listBackups({ backupRoot, repoFullName: repoA });
+    assert.equal(filtered.length, 1);
+    assert.equal(filtered[0].repoFullName, repoA);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('runPostDownloadHook executes command with env vars and captures stdout', async () => {
+  const res = await runPostDownloadHook({
+    task: {
+      repoFullName: 'BurntSushi/ripgrep',
+      tagName: 'v14.1.1',
+      assetName: 'rg.tar.gz',
+      finalPath: '/tmp/rg.tar.gz',
+      checksumStatus: 'verified',
+    },
+    hook: {
+      enabled: true,
+      type: 'custom',
+      command: `"${process.execPath}" -e "console.log('upgraded:' + process.env.GSM_RELEASE_TAG)"`,
+    },
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.exitCode, 0);
+  assert.match(res.stdout, /upgraded:v14\.1\.1/);
+});
+
+test('buildMacQuitAppArgs uses argv with bundle_id or display_name without AppleScript string interpolation', () => {
+  const byBundleId = buildMacQuitAppArgs({
+    bundle_id: 'com.example.demo',
+    display_name: 'Demo" & do shell script "whoami',
+  });
+  assert.deepEqual(byBundleId, [
+    '-e',
+    'on run argv',
+    '-e',
+    'tell application id (item 1 of argv) to quit',
+    '-e',
+    'end run',
+    '--',
+    'com.example.demo',
+  ]);
+
+  const maliciousName = 'Evil" & do shell script "id" & "';
+  const byDisplayName = buildMacQuitAppArgs({
+    display_name: maliciousName,
+  });
+  assert.deepEqual(byDisplayName, [
+    '-e',
+    'on run argv',
+    '-e',
+    'tell application (item 1 of argv) to quit',
+    '-e',
+    'end run',
+    '--',
+    maliciousName,
+  ]);
+  // Verify none of the -e script lines interpolate the untrusted display_name
+  const scriptSegments = byDisplayName.slice(0, byDisplayName.indexOf('--'));
+  for (const segment of scriptSegments) {
+    assert.equal(segment.includes(maliciousName), false);
+    assert.equal(segment.includes('do shell script'), false);
+  }
+
+  assert.equal(buildMacQuitAppArgs(null), null);
+  assert.equal(buildMacQuitAppArgs({}), null);
+});
