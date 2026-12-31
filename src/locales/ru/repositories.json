@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "Сравнение приостановлено из-за лимита запросов GitHub API.",
     "retry-compare": "Повторить сравнение",
     "cancel-batch-ai": "Отменить сводку"
+  },
+  "sidebar": {
+    "adoption-status-heading": "Статус использования",
+    "dedicated-workbench-heading": "Специализированная среда"
   }
 }

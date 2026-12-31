@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "GitHub API のレート制限により比較が一時停止されました。",
     "retry-compare": "この比較を再試行",
     "cancel-batch-ai": "要約をキャンセル"
+  },
+  "sidebar": {
+    "adoption-status-heading": "採用ステータス",
+    "dedicated-workbench-heading": "専用ワークベンチ"
   }
 }

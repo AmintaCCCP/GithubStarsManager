@@ -1009,5 +1009,9 @@
     "paused-detail-hint": "توقفت المقارنة مؤقتًا بسبب حد معدل طلبات GitHub API.",
     "retry-compare": "إعادة محاولة هذه المقارنة",
     "cancel-batch-ai": "إلغاء التلخيص"
+  },
+  "sidebar": {
+    "adoption-status-heading": "حالة الاعتماد",
+    "dedicated-workbench-heading": "مساحة العمل المخصصة"
   }
 }

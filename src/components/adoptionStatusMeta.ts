@@ -15,7 +15,7 @@ export const ADOPTION_STATUS_META: Record<AdoptionStatus, AdoptionStatusMeta> = 
     pillClass: 'border-subtle bg-sunken text-secondary hover:bg-fill-hover hover:text-foreground',
     pillClassName:
       'border-subtle bg-sunken text-secondary hover:bg-fill-hover hover:text-foreground',
-    dotClassName: 'bg-tertiary',
+    dotClassName: 'bg-slate-400 dark:bg-slate-500',
     menuItemClass: 'text-secondary hover:bg-fill-hover hover:text-foreground',
   },
   evaluating: {
