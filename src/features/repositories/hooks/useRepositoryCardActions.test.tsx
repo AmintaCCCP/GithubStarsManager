@@ -50,6 +50,8 @@ vi.mock('../../../services/aiAnalysisHelper', () => ({
 vi.mock('../../../services/vectorSearchService', () => ({
   EmbeddingClient: vi.fn(),
   VectorSearchService: vi.fn(),
+  createEmbeddingClient: vi.fn(() => ({})),
+  createVectorStore: vi.fn(() => ({})),
 }));
 
 vi.mock('../../../services/aiService', () => ({
@@ -59,6 +61,7 @@ vi.mock('../../../services/aiService', () => ({
 
 vi.mock('../../../services/crossEncoderReranker', () => ({
   CrossEncoderReranker: mocks.crossEncoderConstructor,
+  createCrossEncoderReranker: (...args: unknown[]) => new mocks.crossEncoderConstructor(...args),
 }));
 
 vi.mock('../../../services/similarRepositoryPipeline', () => ({

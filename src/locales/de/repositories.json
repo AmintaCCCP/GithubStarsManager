@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "Intelligente Suche fand keine nahen Treffer — Schlüsselwort-Treffer werden angezeigt.",
     "search-unexpected-error": "Die Suche ist aufgrund eines unerwarteten Fehlers fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "retry": "Erneut versuchen",
-    "update-token": "Token aktualisieren"
+    "update-token": "Token aktualisieren",
+    "onnx-rerank-model-missing-skipped": "Das lokale ONNX-Rerank-Modell ist noch nicht heruntergeladen; Reranking wurde für diese Suche übersprungen."
   },
   "repositoryHealthPanel": {
     "activity": "Aktivität",

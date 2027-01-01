@@ -51,6 +51,7 @@
     "deploy:vector": "node cloudflare-worker/deploy.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.4.0",
     "undici": "^8.14.1"
   },
   "devDependencies": {

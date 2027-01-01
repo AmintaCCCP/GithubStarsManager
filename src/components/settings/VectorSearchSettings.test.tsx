@@ -66,7 +66,16 @@ const t = (key: string, params?: Record<string, unknown>) => {
   return `${key}(${suffix})`;
 };
 
-const resetStore = (configured = false) => {
+const resetStore = (
+  configured = false,
+  overrides: {
+    storageBackend?: 'local' | 'cloudflare';
+    embeddingProvider?: 'builtin-onnx' | 'external-api';
+  } = {
+    storageBackend: 'cloudflare',
+    embeddingProvider: 'external-api',
+  },
+) => {
   useAppStore.setState({
     embeddingConfigs: configured
       ? [
@@ -85,6 +94,12 @@ const resetStore = (configured = false) => {
     activeEmbeddingConfig: configured ? 'emb_saved' : null,
     vectorSearchConfig: {
       enabled: true,
+      storageBackend: overrides.storageBackend,
+      embeddingProvider: overrides.embeddingProvider,
+      builtinModelId: 'bge-small-zh-v1.5',
+      rerankEnabled: false,
+      rerankModelId: 'ms-marco-MiniLM-L-6-v2',
+      modelDownloadMirror: '',
       workerUrl: configured ? 'https://vector.example.workers.dev' : '',
       authToken: configured ? 'saved-token' : '',
       embeddingConfigId: configured ? 'emb_saved' : '',
@@ -103,6 +118,7 @@ const resetStore = (configured = false) => {
       phase: null,
       phaseDone: 0,
       phaseTotal: 0,
+      pausedForQuery: false,
       result: null,
     },
   });
@@ -130,7 +146,7 @@ describe('VectorSearchSettings', () => {
     const enableHeading = screen.getByText('vectorSearchSettings.vector-semantic-search');
     const indexHeading = screen.getByText('vectorSearchSettings.index-management');
     const embeddingHeading = screen.getByText('vectorSearchSettings.embedding-model-configuration');
-    const workerHeading = screen.getByText('vectorSearchSettings.cloudflare-vectorize-connection');
+    const workerHeading = screen.getByText('vectorSearchSettings.storage-backend-section');
 
     expect(
       enableHeading.compareDocumentPosition(indexHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -533,10 +549,11 @@ describe('VectorSearchSettings', () => {
 
     // Saving syncs the verified draft connection status
     await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
-    expect(useAppStore.getState().vectorSearchStatus).toEqual({
+    expect(useAppStore.getState().vectorSearchStatus).toMatchObject({
       connected: true,
       vectorCount: 99,
       dimensions: 1536,
+      backend: 'cloudflare',
     });
   });
 
@@ -621,11 +638,117 @@ describe('VectorSearchSettings', () => {
       screen.getByRole('switch', { name: 'vectorSearchSettings.enable-vector-search' }),
     );
     await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
-    expect(useAppStore.getState().vectorSearchStatus).toEqual({
+    expect(useAppStore.getState().vectorSearchStatus).toMatchObject({
       connected: true,
       vectorCount: 42,
       dimensions: 1536,
       lastSyncAt: '2026-08-20T12:00:00.000Z',
+      backend: 'cloudflare',
     });
+  });
+
+  it('enforces strict conditional visibility between Local+ONNX and Cloudflare+External API and preserves values losslessly', async () => {
+    const user = userEvent.setup();
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    render(<VectorSearchSettings t={t} />);
+
+    // Local + Built-in ONNX mode: shows ONNX models & Local storage; hides Cloudflare & External API
+    expect(screen.getByText('vectorSearchSettings.builtin-embedding-models')).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.local-storage-details')).toBeInTheDocument();
+    expect(screen.queryByLabelText('vectorSearchSettings.api-url')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('vectorSearchSettings.worker-url')).not.toBeInTheDocument();
+    expect(screen.queryByText('vectorSearchSettings.deploy-guide')).not.toBeInTheDocument();
+    expect(screen.queryByText('vectorSearchSettings.delete-index')).not.toBeInTheDocument();
+
+    // Switch to External API and enter values
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.provider-external-api/ }),
+    );
+    expect(screen.getByLabelText('vectorSearchSettings.api-url')).toBeInTheDocument();
+    expect(
+      screen.queryByText('vectorSearchSettings.builtin-embedding-models'),
+    ).not.toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText('vectorSearchSettings.api-url'),
+      'http://localhost:11434',
+    );
+
+    // Switch to Cloudflare and enter Worker URL
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-cloudflare/ }),
+    );
+    expect(screen.getByLabelText('vectorSearchSettings.worker-url')).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.delete-index')).toBeInTheDocument();
+    expect(
+      screen.queryByText('vectorSearchSettings.local-storage-details'),
+    ).not.toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText('vectorSearchSettings.worker-url'),
+      'https://my-worker.workers.dev',
+    );
+
+    // Switch back to Built-in ONNX & Local, then back again — form fields remain intact!
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.provider-builtin-onnx/ }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-local/ }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.provider-external-api/ }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-cloudflare/ }),
+    );
+    expect(screen.getByLabelText('vectorSearchSettings.api-url')).toHaveValue(
+      'http://localhost:11434',
+    );
+    expect(screen.getByLabelText('vectorSearchSettings.worker-url')).toHaveValue(
+      'https://my-worker.workers.dev',
+    );
+  });
+
+  it('shows paused-for-foreground-search indicator during preempted indexing and shows dimension mismatch warning only for embedding changes', async () => {
+    const user = userEvent.setup();
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    useAppStore.setState({
+      vectorSearchStatus: {
+        connected: true,
+        vectorCount: 120,
+        dimensions: 512,
+        backend: 'local',
+      },
+      vectorIndexingState: {
+        isIndexing: true,
+        phase: 'embedding',
+        phaseDone: 40,
+        phaseTotal: 120,
+        pausedForQuery: true,
+        result: null,
+      },
+    });
+    render(<VectorSearchSettings t={t} />);
+
+    // Paused for foreground search badge is visible
+    expect(
+      screen.getAllByText('vectorSearchSettings.paused-for-foreground-search').length,
+    ).toBeGreaterThan(0);
+
+    // 512d model matches 512d index -> no mismatch warning
+    expect(
+      screen.queryByText('vectorSearchSettings.dimension-mismatch-title'),
+    ).not.toBeInTheDocument();
+
+    // Toggling Rerank does NOT trigger dimension mismatch
+    await user.click(
+      screen.getByRole('switch', { name: 'vectorSearchSettings.enable-local-onnx-rerank' }),
+    );
+    expect(
+      screen.queryByText('vectorSearchSettings.dimension-mismatch-title'),
+    ).not.toBeInTheDocument();
+
+    // Switching Embedding model to 384d (bge-small-en-v1.5) triggers dimension mismatch warning
+    await user.click(screen.getByRole('radio', { name: /BGE-Small-EN v1\.5/ }));
+    expect(screen.getByText('vectorSearchSettings.dimension-mismatch-title')).toBeInTheDocument();
   });
 });

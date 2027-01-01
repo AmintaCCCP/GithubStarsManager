@@ -411,6 +411,12 @@ describe('useAppStore vector search config normalization', () => {
 
     expect(normalized.vectorSearchConfig).toEqual({
       enabled: true,
+      storageBackend: 'cloudflare',
+      embeddingProvider: 'external-api',
+      builtinModelId: 'bge-small-zh-v1.5',
+      rerankEnabled: false,
+      rerankModelId: 'ms-marco-MiniLM-L-6-v2',
+      modelDownloadMirror: '',
       workerUrl: 'https://worker.example.com',
       authToken: 'worker-token',
       embeddingConfigId: embeddingConfig.id,

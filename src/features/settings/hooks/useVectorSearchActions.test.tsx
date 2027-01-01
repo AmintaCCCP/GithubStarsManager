@@ -27,6 +27,7 @@ vi.mock('../../../store/useAppStore', () => ({
 }));
 vi.mock('../../../services/vectorSearchService', () => ({
   EMBEDDING_FORMAT_VERSION: 3,
+  DEFAULT_EMBED_CONCURRENCY: 3,
   EmbeddingClient: class {
     testConnection = mocks.testEmbeddingConnection;
   },
@@ -34,6 +35,13 @@ vi.mock('../../../services/vectorSearchService', () => ({
     cleanup = mocks.cleanup;
     testConnection = vi.fn();
   },
+  createEmbeddingClient: () => ({
+    testConnection: mocks.testEmbeddingConnection,
+  }),
+  createVectorStore: () => ({
+    cleanup: mocks.cleanup,
+    testConnection: vi.fn(),
+  }),
   indexAllRepos: mocks.indexAllRepos,
   needsReindex: mocks.needsReindex,
   // 与真实实现同构：分析过滤 → 增量 needsReindex → 按 id 首条去重

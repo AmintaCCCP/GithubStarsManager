@@ -24,6 +24,15 @@ import {
   Clock,
   SlidersHorizontal,
   ShieldCheck,
+  HardDrive,
+  Cloud,
+  Cpu,
+  Globe,
+  Download,
+  Trash2,
+  PauseCircle,
+  AlertTriangle,
+  Sparkles,
 } from 'lucide-react';
 import {
   SettingsCard,
@@ -36,12 +45,22 @@ import {
   SettingsSubheading,
 } from './SettingsPrimitives';
 import { useSettingsDirtyGuard } from './SettingsDirtyContext';
-import type { EmbeddingApiType } from '../../types';
+import type { EmbeddingApiType, EmbeddingProviderType, VectorStorageBackend } from '../../types';
 import {
   DEFAULT_EMBEDDING_DIMENSIONS,
   EMBEDDING_API_TYPES,
   embeddingApiTypeLabelKey,
 } from '../../constants/embeddingApiTypes';
+import {
+  BUILTIN_EMBEDDING_PRESETS,
+  BUILTIN_RERANK_PRESETS,
+  DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
+  DEFAULT_BUILTIN_RERANK_MODEL_ID,
+  MODEL_DOWNLOAD_MIRROR_PRESETS,
+  getBuiltinEmbeddingPreset,
+  resolveEmbeddingProvider,
+  resolveVectorStorageBackend,
+} from '../../constants/builtinOnnxModels';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
 import { SliderInput } from '../ui/SliderInput';
@@ -54,8 +73,17 @@ import {
   setExcludePersonalNotesFromRemoteAI,
   subscribeAIPrivacySettings,
 } from '../../services/aiPrivacySettings';
+import { logger } from '../../services/logger';
 
 const DEFAULT_EMBED_CONCURRENCY = 3;
+
+function formatDiskBytes(bytes: number | undefined): string {
+  if (!bytes || bytes <= 0) return '0 KB';
+  if (bytes < 1024 * 1024) {
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 interface VectorSearchSettingsProps {
   t: TranslateFn;
@@ -89,8 +117,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       setVectorSearchStatus: state.setVectorSearchStatus,
     })),
   );
-  const { toast } = useDialog();
+  const { confirm, toast } = useDialog();
   const validation = useFormValidation<'workerUrl'>();
+  const actions = useVectorSearchActions();
   const {
     testingEmbedding,
     embeddingTestResult,
@@ -104,11 +133,32 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     rebuildIndex,
     incrementalIndex,
     abortIndexing,
-  } = useVectorSearchActions();
+    localVectorStatus = null,
+    loadingLocalStatus = false,
+    clearingLocalIndex = false,
+    onnxAvailable = false,
+    onnxModels = [],
+    onnxDownloadProgress = {},
+    loadingOnnxModels = false,
+    refreshLocalVectorStatus,
+    clearLocalIndex,
+    downloadOnnxModel,
+    cancelOnnxDownload,
+    deleteOnnxModel,
+  } = actions;
 
   const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
   const vectorLastSyncDate = parseValidDate(vectorSearchStatus?.lastSyncAt);
   const savedEnabled = Boolean(vectorSearchConfig.enabled);
+  const savedStorageBackend: VectorStorageBackend = resolveVectorStorageBackend(vectorSearchConfig);
+  const savedEmbeddingProvider: EmbeddingProviderType =
+    resolveEmbeddingProvider(vectorSearchConfig);
+  const savedBuiltinModelId =
+    vectorSearchConfig.builtinModelId?.trim() || DEFAULT_BUILTIN_EMBEDDING_MODEL_ID;
+  const savedRerankEnabled = Boolean(vectorSearchConfig.rerankEnabled);
+  const savedRerankModelId =
+    vectorSearchConfig.rerankModelId?.trim() || DEFAULT_BUILTIN_RERANK_MODEL_ID;
+  const savedMirrorUrl = vectorSearchConfig.modelDownloadMirror || '';
   const savedApiType: EmbeddingApiType = activeConfig?.apiType || 'openai';
   const savedBaseUrl = activeConfig?.baseUrl || '';
   const savedApiKey = activeConfig?.apiKey || '';
@@ -126,6 +176,14 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const savedEnableReranking = vectorSearchConfig.enableReranking ?? true;
 
   const [formEnabled, setFormEnabled] = useState(savedEnabled);
+  const [formStorageBackend, setFormStorageBackend] =
+    useState<VectorStorageBackend>(savedStorageBackend);
+  const [formEmbeddingProvider, setFormEmbeddingProvider] =
+    useState<EmbeddingProviderType>(savedEmbeddingProvider);
+  const [formBuiltinModelId, setFormBuiltinModelId] = useState(savedBuiltinModelId);
+  const [formRerankEnabled, setFormRerankEnabled] = useState(savedRerankEnabled);
+  const [formRerankModelId, setFormRerankModelId] = useState(savedRerankModelId);
+  const [formMirrorUrl, setFormMirrorUrl] = useState(savedMirrorUrl);
   const [formApiType, setFormApiType] = useState<EmbeddingApiType>(savedApiType);
   const [formBaseUrl, setFormBaseUrl] = useState(savedBaseUrl);
   const [formApiKey, setFormApiKey] = useState(savedApiKey);
@@ -169,6 +227,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     vectorCount: number;
     dimensions: number;
   } | null>(null);
+  const [busyModelId, setBusyModelId] = useState<string | null>(null);
   const saveTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = React.useRef(true);
   const probeEpochRef = React.useRef(0);
@@ -233,6 +292,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       setFormDimensionsInput(String(nextDimensions));
     }
   }, [activeConfig, activeEmbeddingConfig, invalidateEmbeddingProbe]);
+
   React.useEffect(() => {
     const nextSavedWorkerKey = `${vectorSearchConfig.workerUrl || ''}\u0000${vectorSearchConfig.authToken || ''}`;
     if (previousSavedWorkerRef.current !== nextSavedWorkerKey) {
@@ -240,6 +300,16 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       invalidateWorkerProbe();
     }
     setFormEnabled(Boolean(vectorSearchConfig.enabled));
+    setFormStorageBackend(resolveVectorStorageBackend(vectorSearchConfig));
+    setFormEmbeddingProvider(resolveEmbeddingProvider(vectorSearchConfig));
+    setFormBuiltinModelId(
+      vectorSearchConfig.builtinModelId?.trim() || DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
+    );
+    setFormRerankEnabled(Boolean(vectorSearchConfig.rerankEnabled));
+    setFormRerankModelId(
+      vectorSearchConfig.rerankModelId?.trim() || DEFAULT_BUILTIN_RERANK_MODEL_ID,
+    );
+    setFormMirrorUrl(vectorSearchConfig.modelDownloadMirror || '');
     setFormWorkerUrl(vectorSearchConfig.workerUrl || '');
     setFormAuthToken(vectorSearchConfig.authToken || '');
     setFormIndexMode(vectorSearchConfig.indexMode || 'readme');
@@ -258,20 +328,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     setFormSearchTopKInput(String(nextSearchTopK));
     setFormEnableHyDE(vectorSearchConfig.enableHyDE ?? true);
     setFormEnableReranking(vectorSearchConfig.enableReranking ?? true);
-  }, [
-    vectorSearchConfig.enabled,
-    vectorSearchConfig.workerUrl,
-    vectorSearchConfig.authToken,
-    vectorSearchConfig.indexMode,
-    vectorSearchConfig.readmeMaxChars,
-    vectorSearchConfig.batchSize,
-    vectorSearchConfig.embedConcurrency,
-    vectorSearchConfig.searchThreshold,
-    vectorSearchConfig.searchTopK,
-    vectorSearchConfig.enableHyDE,
-    vectorSearchConfig.enableReranking,
-    invalidateWorkerProbe,
-  ]);
+  }, [vectorSearchConfig, invalidateWorkerProbe]);
 
   const parseDraftInt = (raw: string, fallback: number, min: number, max?: number): number => {
     const trimmed = raw.trim();
@@ -284,6 +341,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
   const isDirty =
     formEnabled !== savedEnabled ||
+    formStorageBackend !== savedStorageBackend ||
+    formEmbeddingProvider !== savedEmbeddingProvider ||
+    formBuiltinModelId !== savedBuiltinModelId ||
+    formRerankEnabled !== savedRerankEnabled ||
+    formRerankModelId !== savedRerankModelId ||
+    formMirrorUrl !== savedMirrorUrl ||
     formApiType !== savedApiType ||
     formBaseUrl !== savedBaseUrl ||
     formApiKey !== savedApiKey ||
@@ -306,7 +369,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     formEnableReranking !== savedEnableReranking;
 
   const handleSaveAll = (): boolean => {
-    if (formWorkerUrl.trim()) {
+    if (formStorageBackend === 'cloudflare' && formWorkerUrl.trim()) {
       const conflict = findConflictingVectorProfile(formWorkerUrl);
       if (conflict) {
         validation.setFieldError(
@@ -358,7 +421,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     let savedEmbeddingId = activeConfig?.id || activeEmbeddingConfig || '';
     if (activeConfig) {
       updateEmbeddingConfig(activeConfig.id, configData);
-    } else {
+    } else if (
+      formEmbeddingProvider === 'external-api' ||
+      formBaseUrl.trim() ||
+      formModel.trim() ||
+      formApiKey.trim()
+    ) {
       const id = `emb_${Date.now()}`;
       addEmbeddingConfig({ ...configData, id, isActive: true });
       setActiveEmbeddingConfig(id);
@@ -367,6 +435,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
     setVectorSearchConfig({
       enabled: formEnabled,
+      storageBackend: formStorageBackend,
+      embeddingProvider: formEmbeddingProvider,
+      builtinModelId: formBuiltinModelId,
+      rerankEnabled: formRerankEnabled,
+      rerankModelId: formRerankModelId,
+      modelDownloadMirror: formMirrorUrl.trim(),
       workerUrl: formWorkerUrl,
       authToken: formAuthToken,
       embeddingConfigId: savedEmbeddingId,
@@ -380,28 +454,45 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       embedConcurrency: nextEmbedConcurrency,
     });
 
-    const trimmedWorkerUrl = formWorkerUrl.trim();
-    const trimmedAuthToken = formAuthToken.trim();
-    const workerConnectionChanged =
-      trimmedWorkerUrl !== savedWorkerUrl.trim() || trimmedAuthToken !== savedAuthToken.trim();
-    if (
-      lastSuccessfulWorkerTest &&
-      lastSuccessfulWorkerTest.workerUrl === trimmedWorkerUrl &&
-      lastSuccessfulWorkerTest.authToken === trimmedAuthToken
-    ) {
+    if (formStorageBackend === 'local') {
       setVectorSearchStatus({
         connected: true,
-        vectorCount: lastSuccessfulWorkerTest.vectorCount,
-        dimensions: lastSuccessfulWorkerTest.dimensions,
-        ...(!workerConnectionChanged && vectorSearchStatus?.lastSyncAt
-          ? { lastSyncAt: vectorSearchStatus.lastSyncAt }
-          : {}),
+        vectorCount: localVectorStatus?.vectorCount ?? vectorSearchStatus?.vectorCount ?? 0,
+        dimensions: localVectorStatus?.dimensions ?? vectorSearchStatus?.dimensions ?? 0,
+        backend: 'local',
+        engine: localVectorStatus?.engine,
+        storageBytes: localVectorStatus?.storageBytes,
+        dbPath: localVectorStatus?.dbPath,
+        modelId: localVectorStatus?.modelId,
+        ...(vectorSearchStatus?.lastSyncAt ? { lastSyncAt: vectorSearchStatus.lastSyncAt } : {}),
       });
-    } else if (workerConnectionChanged && vectorSearchStatus?.connected) {
-      setVectorSearchStatus({
-        ...vectorSearchStatus,
-        connected: false,
-      });
+    } else {
+      const trimmedWorkerUrl = formWorkerUrl.trim();
+      const trimmedAuthToken = formAuthToken.trim();
+      const workerConnectionChanged =
+        trimmedWorkerUrl !== savedWorkerUrl.trim() || trimmedAuthToken !== savedAuthToken.trim();
+      if (
+        lastSuccessfulWorkerTest &&
+        lastSuccessfulWorkerTest.workerUrl === trimmedWorkerUrl &&
+        lastSuccessfulWorkerTest.authToken === trimmedAuthToken
+      ) {
+        setVectorSearchStatus({
+          connected: true,
+          vectorCount: lastSuccessfulWorkerTest.vectorCount,
+          dimensions: lastSuccessfulWorkerTest.dimensions,
+          backend: 'cloudflare',
+          engine: 'cloudflare',
+          ...(!workerConnectionChanged && vectorSearchStatus?.lastSyncAt
+            ? { lastSyncAt: vectorSearchStatus.lastSyncAt }
+            : {}),
+        });
+      } else if (workerConnectionChanged && vectorSearchStatus?.connected) {
+        setVectorSearchStatus({
+          ...vectorSearchStatus,
+          backend: 'cloudflare',
+          connected: false,
+        });
+      }
     }
 
     clearSaveTimer();
@@ -422,6 +513,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     invalidateEmbeddingProbe();
     invalidateWorkerProbe();
     setFormEnabled(savedEnabled);
+    setFormStorageBackend(savedStorageBackend);
+    setFormEmbeddingProvider(savedEmbeddingProvider);
+    setFormBuiltinModelId(savedBuiltinModelId);
+    setFormRerankEnabled(savedRerankEnabled);
+    setFormRerankModelId(savedRerankModelId);
+    setFormMirrorUrl(savedMirrorUrl);
     setFormApiType(savedApiType);
     setFormBaseUrl(savedBaseUrl);
     setFormApiKey(savedApiKey);
@@ -450,12 +547,27 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     onDiscard: handleDiscardChanges,
   });
 
+  const activeBuiltinPreset = getBuiltinEmbeddingPreset(formBuiltinModelId);
+  const activeModelDimensions =
+    formEmbeddingProvider === 'builtin-onnx' ? activeBuiltinPreset.dimensions : formDimensions;
+  const activeModelLabel =
+    formEmbeddingProvider === 'builtin-onnx'
+      ? activeBuiltinPreset.displayName
+      : activeConfig?.model || formModel;
+
+  const onnxModelById = new Map(onnxModels.map((item) => [item.id, item]));
+  const selectedEmbeddingOnnxStatus = onnxModelById.get(formBuiltinModelId);
+  const selectedRerankOnnxStatus = onnxModelById.get(formRerankModelId);
+
   const draft = () => ({
+    storageBackend: formStorageBackend,
+    embeddingProvider: formEmbeddingProvider,
+    builtinModelId: formBuiltinModelId,
     apiType: formApiType,
     baseUrl: formBaseUrl,
     apiKey: formApiKey,
-    model: formModel,
-    dimensions: formDimensions,
+    model: formEmbeddingProvider === 'builtin-onnx' ? formBuiltinModelId : formModel,
+    dimensions: activeModelDimensions,
     workerUrl: formWorkerUrl,
     authToken: formAuthToken,
     indexMode: formIndexMode,
@@ -463,14 +575,26 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     batchSize: formBatchSize,
     embedConcurrency: formEmbedConcurrency,
   });
-  const { isIndexing, phase, phaseDone, phaseTotal, result: indexResult } = vectorIndexingState;
-  const draftWorkerConflict = formWorkerUrl.trim()
-    ? findConflictingVectorProfile(formWorkerUrl)
-    : null;
-  const savedWorkerConflict = savedWorkerUrl.trim()
-    ? findConflictingVectorProfile(savedWorkerUrl)
-    : null;
+
+  const {
+    isIndexing,
+    phase,
+    phaseDone,
+    phaseTotal,
+    pausedForQuery,
+    result: indexResult,
+  } = vectorIndexingState;
+
+  const draftWorkerConflict =
+    formStorageBackend === 'cloudflare' && formWorkerUrl.trim()
+      ? findConflictingVectorProfile(formWorkerUrl)
+      : null;
+  const savedWorkerConflict =
+    savedStorageBackend === 'cloudflare' && savedWorkerUrl.trim()
+      ? findConflictingVectorProfile(savedWorkerUrl)
+      : null;
   const workerConflict = draftWorkerConflict || savedWorkerConflict;
+
   const canAutoDetect = Boolean(
     !detectingDimensions &&
     !testingEmbedding &&
@@ -482,6 +606,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   const canTestWorker = Boolean(
     !testingWorker && formWorkerUrl.trim() && formAuthToken.trim() && !draftWorkerConflict,
   );
+
   const handleTestEmbedding = () => {
     if (!canTestEmbedding) return;
     probeEpochRef.current += 1;
@@ -489,8 +614,15 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     setDetectedInfo(null);
     setLastEmbeddingProbeSource('test');
     setDetectError(null);
-    return testEmbedding(draft());
+    return testEmbedding({
+      apiType: formApiType,
+      baseUrl: formBaseUrl,
+      apiKey: formApiKey,
+      model: formModel,
+      dimensions: formDimensions,
+    });
   };
+
   const handleAutoDetect = async () => {
     if (!canAutoDetect) return;
     const epoch = ++probeEpochRef.current;
@@ -522,6 +654,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       }
     }
   };
+
   const handleTestWorker = async () => {
     if (!canTestWorker) return;
     const epoch = ++workerProbeEpochRef.current;
@@ -540,60 +673,146 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       setLastSuccessfulWorkerTest(null);
     }
   };
+
+  const handleClearLocalIndex = async () => {
+    if (!clearLocalIndex) return;
+    const confirmed = await confirm(
+      t('vectorSearchSettings.clear-local-index'),
+      t('vectorSearchSettings.clear-local-index-confirm'),
+      { type: 'danger' },
+    );
+    if (!confirmed) return;
+    try {
+      await clearLocalIndex();
+      toast(t('vectorSearchSettings.local-index-cleared'), 'info');
+    } catch (error) {
+      logger.error('VectorSearchSettings', 'Failed to clear local vector index', error);
+      toast(t('vectorSearchSettings.clear-local-index-failed'), 'error');
+    }
+  };
+
+  const handleDownloadOnnxModel = async (modelId: string) => {
+    if (!downloadOnnxModel) return;
+    setBusyModelId(modelId);
+    try {
+      const res = await downloadOnnxModel(modelId, formMirrorUrl.trim() || undefined);
+      if (!res.ok && !res.cancelled) {
+        toast(res.error || t('vectorSearchSettings.model-download-failed'), 'error');
+      } else if (res.ok) {
+        toast(t('vectorSearchSettings.model-download-complete'), 'info');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setBusyModelId((prev) => (prev === modelId ? null : prev));
+      }
+    }
+  };
+
+  const handleDeleteOnnxModel = async (modelId: string) => {
+    if (!deleteOnnxModel) return;
+    const confirmed = await confirm(
+      t('vectorSearchSettings.delete-model'),
+      t('vectorSearchSettings.delete-model-confirm'),
+      { type: 'danger' },
+    );
+    if (!confirmed) return;
+    setBusyModelId(modelId);
+    try {
+      const res = await deleteOnnxModel(modelId);
+      if (res.ok) {
+        toast(t('vectorSearchSettings.model-deleted'), 'info');
+      } else if (res.error) {
+        toast(res.error, 'error');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setBusyModelId((prev) => (prev === modelId ? null : prev));
+      }
+    }
+  };
+
   const handleRebuildIndex = () => rebuildIndex(draft());
   const handleIncrementalIndex = () => incrementalIndex(draft());
   const handleAbortIndexing = () => abortIndexing();
-  const isSavedConfigComplete = Boolean(
-    activeConfig &&
-    savedBaseUrl.trim() &&
-    savedModel.trim() &&
-    (savedApiType === 'ollama' || savedApiKey.trim()) &&
-    savedWorkerUrl.trim() &&
-    savedAuthToken.trim() &&
-    !savedWorkerConflict,
-  );
+
+  const isSavedEmbeddingComplete =
+    savedEmbeddingProvider === 'builtin-onnx'
+      ? !onnxAvailable || Boolean(selectedEmbeddingOnnxStatus?.downloaded)
+      : Boolean(
+          activeConfig &&
+          savedBaseUrl.trim() &&
+          savedModel.trim() &&
+          (savedApiType === 'ollama' || savedApiKey.trim()),
+        );
+  const isSavedStorageComplete =
+    savedStorageBackend === 'local'
+      ? true
+      : Boolean(savedWorkerUrl.trim() && savedAuthToken.trim() && !savedWorkerConflict);
+
+  const isSavedConfigComplete = isSavedEmbeddingComplete && isSavedStorageComplete;
   const canIndex = isSavedConfigComplete && !isDirty && !draftWorkerConflict;
+
   const indexingPrerequisites: Array<{ key: string; label: string; isConflict?: boolean }> = [];
   if (!canIndex) {
-    if (!formBaseUrl.trim()) {
-      indexingPrerequisites.push({
-        key: 'api-url',
-        label: t('vectorSearchSettings.prereq-missing-api-url'),
-      });
+    if (formEmbeddingProvider === 'builtin-onnx') {
+      if (!onnxAvailable) {
+        indexingPrerequisites.push({
+          key: 'onnx-desktop-required',
+          label: t('vectorSearchSettings.prereq-onnx-desktop-required'),
+        });
+      } else if (!selectedEmbeddingOnnxStatus?.downloaded) {
+        indexingPrerequisites.push({
+          key: 'onnx-model-missing',
+          label: t('vectorSearchSettings.prereq-download-builtin-model', {
+            model: activeBuiltinPreset.displayName,
+          }),
+        });
+      }
+    } else {
+      if (!formBaseUrl.trim()) {
+        indexingPrerequisites.push({
+          key: 'api-url',
+          label: t('vectorSearchSettings.prereq-missing-api-url'),
+        });
+      }
+      if (!formModel.trim()) {
+        indexingPrerequisites.push({
+          key: 'model-name',
+          label: t('vectorSearchSettings.prereq-missing-model-name'),
+        });
+      }
+      if (formApiType !== 'ollama' && !formApiKey.trim()) {
+        indexingPrerequisites.push({
+          key: 'api-key',
+          label: t('vectorSearchSettings.prereq-missing-api-key'),
+        });
+      }
     }
-    if (!formModel.trim()) {
-      indexingPrerequisites.push({
-        key: 'model-name',
-        label: t('vectorSearchSettings.prereq-missing-model-name'),
-      });
+
+    if (formStorageBackend === 'cloudflare') {
+      if (!formWorkerUrl.trim()) {
+        indexingPrerequisites.push({
+          key: 'worker-url',
+          label: t('vectorSearchSettings.prereq-missing-worker-url'),
+        });
+      }
+      if (!formAuthToken.trim()) {
+        indexingPrerequisites.push({
+          key: 'auth-token',
+          label: t('vectorSearchSettings.prereq-missing-auth-token'),
+        });
+      }
+      if (workerConflict) {
+        indexingPrerequisites.push({
+          key: 'worker-conflict',
+          label: t('vectorSearchSettings.prereq-conflicting-worker-url', {
+            account: workerConflict.login || workerConflict.id,
+          }),
+          isConflict: true,
+        });
+      }
     }
-    if (formApiType !== 'ollama' && !formApiKey.trim()) {
-      indexingPrerequisites.push({
-        key: 'api-key',
-        label: t('vectorSearchSettings.prereq-missing-api-key'),
-      });
-    }
-    if (!formWorkerUrl.trim()) {
-      indexingPrerequisites.push({
-        key: 'worker-url',
-        label: t('vectorSearchSettings.prereq-missing-worker-url'),
-      });
-    }
-    if (!formAuthToken.trim()) {
-      indexingPrerequisites.push({
-        key: 'auth-token',
-        label: t('vectorSearchSettings.prereq-missing-auth-token'),
-      });
-    }
-    if (workerConflict) {
-      indexingPrerequisites.push({
-        key: 'worker-conflict',
-        label: t('vectorSearchSettings.prereq-conflicting-worker-url', {
-          account: workerConflict.login || workerConflict.id,
-        }),
-        isConflict: true,
-      });
-    }
+
     if (isDirty) {
       indexingPrerequisites.push({
         key: 'unsaved',
@@ -601,6 +820,29 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       });
     }
   }
+
+  const activeIndexedCount =
+    formStorageBackend === 'local'
+      ? (localVectorStatus?.vectorCount ??
+        (vectorSearchStatus?.backend === 'local' ? vectorSearchStatus.vectorCount : 0) ??
+        0)
+      : (vectorSearchStatus?.vectorCount ?? 0);
+  const activeIndexedDimensions =
+    formStorageBackend === 'local'
+      ? (localVectorStatus?.dimensions ??
+        (vectorSearchStatus?.backend === 'local' ? vectorSearchStatus.dimensions : 0) ??
+        0)
+      : (vectorSearchStatus?.dimensions ?? 0);
+  const hasDimensionMismatch =
+    activeIndexedCount > 0 &&
+    activeIndexedDimensions > 0 &&
+    activeModelDimensions > 0 &&
+    activeIndexedDimensions !== activeModelDimensions;
+
+  const isPresetMirror = MODEL_DOWNLOAD_MIRROR_PRESETS.some(
+    (preset) => preset.url === formMirrorUrl,
+  );
+  const selectedMirrorMode = isPresetMirror ? formMirrorUrl : '__custom__';
 
   const indexingPhaseLabel =
     phase === 'readme'
@@ -620,11 +862,151 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       `${activePhase || t('vectorSearchSettings.preparing')} ${current}/${total} (${percent}%)`,
   });
 
+  const renderOnnxModelCard = (
+    preset: {
+      id: string;
+      displayName: string;
+      dimensions?: number;
+      sizeMB: number;
+      recommended?: boolean;
+      languagesKey: string;
+      descriptionKey: string;
+    },
+    isSelected: boolean,
+    onSelect: () => void,
+    radioGroupName: string,
+  ) => {
+    const status = onnxModelById.get(preset.id);
+    const downloaded = Boolean(status?.downloaded);
+    const progress = onnxDownloadProgress[preset.id];
+    const isDownloading =
+      progress && (progress.status === 'downloading' || progress.status === 'verifying');
+    const isBusy = busyModelId === preset.id;
+
+    return (
+      <div
+        key={preset.id}
+        className={`rounded-md p-3 transition-[background-color,box-shadow] duration-micro ease-out-subtle ${
+          isSelected
+            ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+            : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover/60'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={isSelected}
+            name={radioGroupName}
+            onClick={onSelect}
+            className="flex min-w-0 flex-1 flex-col items-start text-left"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-label font-medium text-foreground">{preset.displayName}</span>
+              {preset.recommended && (
+                <Badge variant="secondary">{t('vectorSearchSettings.recommended')}</Badge>
+              )}
+              {preset.dimensions ? (
+                <Badge variant="outline" className="tabular-nums">
+                  {preset.dimensions}d
+                </Badge>
+              ) : null}
+              <Badge variant="outline" className="tabular-nums">
+                ~{preset.sizeMB} MB
+              </Badge>
+              {downloaded ? (
+                <Badge variant="secondary" className="text-status-green">
+                  <CircleCheckBig className="mr-1 size-3" aria-hidden="true" />
+                  {t('vectorSearchSettings.model-downloaded')}
+                </Badge>
+              ) : (
+                <Badge variant="outline">{t('vectorSearchSettings.model-not-downloaded')}</Badge>
+              )}
+            </div>
+            <p className="mt-1 text-label-sm text-secondary">
+              {t(`vectorSearchSettings.${preset.languagesKey}`)} ·{' '}
+              {t(`vectorSearchSettings.${preset.descriptionKey}`)}
+            </p>
+          </button>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {isDownloading ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => cancelOnnxDownload?.(preset.id)}
+              >
+                <Square className="size-3.5" aria-hidden="true" />
+                <span>{t('vectorSearchSettings.cancel-download')}</span>
+              </Button>
+            ) : downloaded ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isBusy || !onnxAvailable}
+                onClick={() => void handleDeleteOnnxModel(preset.id)}
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                <span>{t('vectorSearchSettings.delete-model')}</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isBusy || !onnxAvailable}
+                onClick={() => void handleDownloadOnnxModel(preset.id)}
+              >
+                {isBusy ? (
+                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download className="size-3.5" aria-hidden="true" />
+                )}
+                <span>{t('vectorSearchSettings.download-model')}</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {isDownloading && progress && (
+          <div className="mt-2.5 space-y-1">
+            <div className="flex items-center justify-between text-label-sm text-secondary">
+              <span className="truncate">
+                {progress.status === 'verifying'
+                  ? t('vectorSearchSettings.verifying-model-checksum')
+                  : `${progress.file} (${progress.fileIndex}/${progress.totalFiles})`}
+              </span>
+              <span className="tabular-nums text-tertiary">{progress.percent}%</span>
+            </div>
+            <ProgressBar
+              value={progress.percent}
+              max={100}
+              mode="scale"
+              ariaLabel={preset.displayName}
+              ariaValueText={`${preset.displayName} ${progress.percent}%`}
+            />
+          </div>
+        )}
+
+        {downloaded && status && status.diskBytes > 0 && (
+          <p className="mt-1.5 text-label-sm text-tertiary tabular-nums">
+            {t('vectorSearchSettings.model-disk-usage', {
+              size: formatDiskBytes(status.diskBytes),
+            })}
+          </p>
+        )}
+      </div>
+    );
+  };
+
   return (
     <SettingsPageStack>
+      {/* 1. Enable Vector Search */}
       <SettingsSection
         title={t('vectorSearchSettings.vector-semantic-search')}
-        description={t('vectorSearchSettings.semantic-search-powered-by-cloudflare-vectorize')}
+        description={t('vectorSearchSettings.semantic-search-overview-desc')}
       >
         <SettingsCard>
           <SettingsRow
@@ -641,8 +1023,47 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
       </SettingsSection>
 
+      {/* 2. Index Management — MUST remain immediately below Enable Vector Search */}
       <SettingsSection title={t('vectorSearchSettings.index-management')}>
         <SettingsCard>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-label-sm text-secondary">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">
+                {formStorageBackend === 'local' ? (
+                  <HardDrive className="mr-1 size-3" aria-hidden="true" />
+                ) : (
+                  <Cloud className="mr-1 size-3" aria-hidden="true" />
+                )}
+                {formStorageBackend === 'local'
+                  ? t('vectorSearchSettings.storage-backend-local')
+                  : t('vectorSearchSettings.storage-backend-cloudflare')}
+              </Badge>
+              <Badge variant="outline">
+                {formEmbeddingProvider === 'builtin-onnx' ? (
+                  <Cpu className="mr-1 size-3" aria-hidden="true" />
+                ) : (
+                  <Globe className="mr-1 size-3" aria-hidden="true" />
+                )}
+                {formEmbeddingProvider === 'builtin-onnx'
+                  ? t('vectorSearchSettings.provider-builtin-onnx')
+                  : t('vectorSearchSettings.provider-external-api')}
+              </Badge>
+              {isIndexing && pausedForQuery && (
+                <Badge variant="secondary" className="border-warning/40 bg-warning/15 text-warning">
+                  <PauseCircle className="mr-1 size-3" aria-hidden="true" />
+                  {t('vectorSearchSettings.paused-for-foreground-search')}
+                </Badge>
+              )}
+            </div>
+            <span className="tabular-nums text-tertiary">
+              {t('vectorSearchSettings.indexed-vectors-short', {
+                count: formatNumber(activeIndexedCount, language),
+              })}
+            </span>
+          </div>
+
+          <SettingsDivider />
+
           <div className="flex flex-wrap items-center gap-2 px-3.5 py-3">
             <Button
               type="button"
@@ -684,6 +1105,31 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               </Button>
             )}
           </div>
+
+          {hasDimensionMismatch && (
+            <>
+              <SettingsDivider />
+              <div className="px-3.5 py-3">
+                <SettingsNotice tone="warning" className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="mt-0.5 size-4 shrink-0 text-warning"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-0.5">
+                    <p className="font-medium text-foreground">
+                      {t('vectorSearchSettings.dimension-mismatch-title')}
+                    </p>
+                    <p className="text-label-sm text-secondary">
+                      {t('vectorSearchSettings.dimension-mismatch-desc', {
+                        indexedDimensions: activeIndexedDimensions,
+                        modelDimensions: activeModelDimensions,
+                      })}
+                    </p>
+                  </div>
+                </SettingsNotice>
+              </div>
+            </>
+          )}
 
           {!isIndexing && !canIndex && indexingPrerequisites.length > 0 && (
             <>
@@ -732,7 +1178,11 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               <SettingsDivider />
               <div className="space-y-2 px-3.5 py-3">
                 <div className="flex justify-between text-label-sm text-secondary">
-                  <span>{indexingPhaseLabel}</span>
+                  <span>
+                    {pausedForQuery
+                      ? t('vectorSearchSettings.paused-for-foreground-search')
+                      : indexingPhaseLabel}
+                  </span>
                   <span className="tabular-nums text-tertiary">
                     {phaseDone}/{phaseTotal} ({indexingProgressPercent}%)
                   </span>
@@ -772,349 +1222,688 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         )}
       </SettingsSection>
 
-      <SettingsSection title={t('vectorSearchSettings.embedding-model-configuration')}>
+      {/* 3. Embedding Model Configuration (Strict Conditional Visibility) */}
+      <SettingsSection
+        title={t('vectorSearchSettings.embedding-model-configuration')}
+        description={t('vectorSearchSettings.embedding-provider-overview-desc')}
+      >
         <SettingsCard className="space-y-4 p-3.5">
           <div>
-            <SettingsSubheading id="embedding-model-source-label" className="mb-2 block">
-              {t('vectorSearchSettings.model-source')}
+            <SettingsSubheading id="embedding-provider-label" className="mb-2 block">
+              {t('vectorSearchSettings.embedding-provider')}
             </SettingsSubheading>
             <div
               role="group"
-              aria-labelledby="embedding-model-source-label"
-              className="flex flex-wrap gap-1.5"
+              aria-labelledby="embedding-provider-label"
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
             >
-              {EMBEDDING_API_TYPES.map((apiType) => {
-                const isSelected = formApiType === apiType;
-                return (
+              <button
+                type="button"
+                onClick={() => setFormEmbeddingProvider('builtin-onnx')}
+                aria-pressed={formEmbeddingProvider === 'builtin-onnx'}
+                className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+                  formEmbeddingProvider === 'builtin-onnx'
+                    ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+                    : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-label font-medium text-foreground">
+                  <Cpu className="size-4" aria-hidden="true" />
+                  {t('vectorSearchSettings.provider-builtin-onnx')}
+                  <Badge variant="secondary">{t('vectorSearchSettings.recommended')}</Badge>
+                </span>
+                <span className="mt-1 block text-label-sm text-secondary">
+                  {t('vectorSearchSettings.provider-builtin-onnx-desc')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormEmbeddingProvider('external-api')}
+                aria-pressed={formEmbeddingProvider === 'external-api'}
+                className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+                  formEmbeddingProvider === 'external-api'
+                    ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+                    : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-label font-medium text-foreground">
+                  <Globe className="size-4" aria-hidden="true" />
+                  {t('vectorSearchSettings.provider-external-api')}
+                </span>
+                <span className="mt-1 block text-label-sm text-secondary">
+                  {t('vectorSearchSettings.provider-external-api-desc')}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {formEmbeddingProvider === 'builtin-onnx' ? (
+            <div className="space-y-4">
+              {!onnxAvailable && (
+                <SettingsNotice tone="warning">
+                  {t('vectorSearchSettings.onnx-desktop-only-notice')}
+                </SettingsNotice>
+              )}
+
+              <div className="space-y-2">
+                <SettingsSubheading id="onnx-download-mirror-label" className="block">
+                  {t('vectorSearchSettings.model-download-mirror')}
+                </SettingsSubheading>
+                <p className="text-label-sm text-secondary">
+                  {t('vectorSearchSettings.model-download-mirror-desc')}
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby="onnx-download-mirror-label"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {MODEL_DOWNLOAD_MIRROR_PRESETS.map((preset) => {
+                    const isSelected = selectedMirrorMode === preset.url;
+                    return (
+                      <Button
+                        key={preset.id}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={isSelected}
+                        onClick={() => setFormMirrorUrl(preset.url)}
+                        className={
+                          isSelected
+                            ? 'border-primary/50 bg-fill-selected text-accent-text hover:bg-fill-selected'
+                            : undefined
+                        }
+                      >
+                        {t(`vectorSearchSettings.${preset.labelKey}`)}
+                      </Button>
+                    );
+                  })}
                   <Button
-                    key={apiType}
                     type="button"
                     variant="outline"
                     size="sm"
+                    aria-pressed={selectedMirrorMode === '__custom__'}
                     onClick={() => {
-                      const dimensions = DEFAULT_EMBEDDING_DIMENSIONS[apiType];
-                      setFormApiType(apiType);
-                      setFormDimensions(dimensions);
-                      setFormDimensionsInput(String(dimensions));
-                      invalidateEmbeddingProbe();
+                      if (isPresetMirror) setFormMirrorUrl('https://');
                     }}
-                    aria-pressed={isSelected}
                     className={
-                      isSelected
+                      selectedMirrorMode === '__custom__'
                         ? 'border-primary/50 bg-fill-selected text-accent-text hover:bg-fill-selected'
                         : undefined
                     }
                   >
-                    {t(embeddingApiTypeLabelKey(apiType))}
+                    {t('vectorSearchSettings.mirror-custom')}
                   </Button>
-                );
-              })}
-            </div>
-          </div>
+                </div>
+                {selectedMirrorMode === '__custom__' && (
+                  <Input
+                    id="onnx-custom-mirror-url"
+                    type="text"
+                    value={formMirrorUrl}
+                    onChange={(e) => setFormMirrorUrl(e.target.value)}
+                    placeholder="https://hf-mirror.com"
+                  />
+                )}
+              </div>
 
-          <div>
-            <label
-              htmlFor="embedding-api-url"
-              className="mb-1.5 block text-label font-medium text-foreground"
-            >
-              {t('vectorSearchSettings.api-url')}
-            </label>
-            <Input
-              id="embedding-api-url"
-              type="text"
-              value={formBaseUrl}
-              onChange={(e) => {
-                setFormBaseUrl(e.target.value);
-                invalidateEmbeddingProbe();
-              }}
-              placeholder={
-                formApiType === 'openai'
-                  ? 'https://api.openai.com'
-                  : formApiType === 'siliconflow'
-                    ? 'https://api.siliconflow.cn'
-                    : formApiType === 'gemini'
-                      ? 'https://generativelanguage.googleapis.com'
-                      : formApiType === 'cohere'
-                        ? 'https://api.cohere.com'
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <SettingsSubheading id="builtin-embedding-models-label">
+                    {t('vectorSearchSettings.builtin-embedding-models')}
+                  </SettingsSubheading>
+                  {loadingOnnxModels && (
+                    <LoaderCircle
+                      className="size-3.5 animate-spin text-tertiary"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="builtin-embedding-models-label"
+                  className="space-y-2"
+                >
+                  {BUILTIN_EMBEDDING_PRESETS.map((preset) =>
+                    renderOnnxModelCard(
+                      preset,
+                      formBuiltinModelId === preset.id,
+                      () => setFormBuiltinModelId(preset.id),
+                      'builtin-embedding-model',
+                    ),
+                  )}
+                </div>
+              </div>
+
+              <SettingsDivider />
+
+              <div className="space-y-3">
+                <SettingsRow
+                  icon={<Sparkles />}
+                  title={t('vectorSearchSettings.enable-local-onnx-rerank')}
+                  description={t('vectorSearchSettings.enable-local-onnx-rerank-desc')}
+                >
+                  <Switch
+                    checked={formRerankEnabled}
+                    onCheckedChange={setFormRerankEnabled}
+                    aria-label={t('vectorSearchSettings.enable-local-onnx-rerank')}
+                  />
+                </SettingsRow>
+
+                {formRerankEnabled && (
+                  <div className="space-y-2">
+                    <SettingsNotice tone="neutral">
+                      {t('vectorSearchSettings.rerank-no-rebuild-hint')}
+                    </SettingsNotice>
+                    <div
+                      role="radiogroup"
+                      aria-label={t('vectorSearchSettings.builtin-rerank-models')}
+                      className="space-y-2"
+                    >
+                      {BUILTIN_RERANK_PRESETS.map((preset) =>
+                        renderOnnxModelCard(
+                          preset,
+                          formRerankModelId === preset.id,
+                          () => setFormRerankModelId(preset.id),
+                          'builtin-rerank-model',
+                        ),
+                      )}
+                    </div>
+                    {onnxAvailable && !selectedRerankOnnxStatus?.downloaded && (
+                      <SettingsNotice tone="warning">
+                        {t('vectorSearchSettings.rerank-model-not-downloaded-hint')}
+                      </SettingsNotice>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div>
+                <SettingsSubheading id="embedding-model-source-label" className="mb-2 block">
+                  {t('vectorSearchSettings.model-source')}
+                </SettingsSubheading>
+                <div
+                  role="group"
+                  aria-labelledby="embedding-model-source-label"
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {EMBEDDING_API_TYPES.map((apiType) => {
+                    const isSelected = formApiType === apiType;
+                    return (
+                      <Button
+                        key={apiType}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const dimensions = DEFAULT_EMBEDDING_DIMENSIONS[apiType];
+                          setFormApiType(apiType);
+                          setFormDimensions(dimensions);
+                          setFormDimensionsInput(String(dimensions));
+                          invalidateEmbeddingProbe();
+                        }}
+                        aria-pressed={isSelected}
+                        className={
+                          isSelected
+                            ? 'border-primary/50 bg-fill-selected text-accent-text hover:bg-fill-selected'
+                            : undefined
+                        }
+                      >
+                        {t(embeddingApiTypeLabelKey(apiType))}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="embedding-api-url"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('vectorSearchSettings.api-url')}
+                </label>
+                <Input
+                  id="embedding-api-url"
+                  type="text"
+                  value={formBaseUrl}
+                  onChange={(e) => {
+                    setFormBaseUrl(e.target.value);
+                    invalidateEmbeddingProbe();
+                  }}
+                  placeholder={
+                    formApiType === 'openai'
+                      ? 'https://api.openai.com'
+                      : formApiType === 'siliconflow'
+                        ? 'https://api.siliconflow.cn'
+                        : formApiType === 'gemini'
+                          ? 'https://generativelanguage.googleapis.com'
+                          : formApiType === 'cohere'
+                            ? 'https://api.cohere.com'
+                            : formApiType === 'ollama'
+                              ? 'http://localhost:11434'
+                              : 'https://api.example.com/v1/embeddings'
+                  }
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="embedding-api-key"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('vectorSearchSettings.api-key')}
+                </label>
+                <PasswordInput
+                  id="embedding-api-key"
+                  autoComplete="new-password"
+                  value={formApiKey}
+                  onChange={(e) => {
+                    setFormApiKey(e.target.value);
+                    invalidateEmbeddingProbe();
+                  }}
+                  placeholder={
+                    formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'
+                  }
+                  showLabel={t('vectorSearchSettings.show-api-key')}
+                  hideLabel={t('vectorSearchSettings.hide-api-key')}
+                />
+                {formApiType === 'ollama' && (
+                  <p className="mt-1.5 text-label-sm text-secondary">
+                    {t('vectorSearchSettings.ollama-local-models-can-leave-this-empty')}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="embedding-model"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('vectorSearchSettings.model-name')}
+                </label>
+                <Input
+                  id="embedding-model"
+                  type="text"
+                  value={formModel}
+                  onChange={(e) => {
+                    setFormModel(e.target.value);
+                    invalidateEmbeddingProbe();
+                  }}
+                  placeholder={
+                    formApiType === 'openai'
+                      ? 'text-embedding-3-small'
+                      : formApiType === 'siliconflow'
+                        ? 'BAAI/bge-large-zh-v1.5'
                         : formApiType === 'ollama'
-                          ? 'http://localhost:11434'
-                          : 'https://api.example.com/v1/embeddings'
-              }
-            />
-          </div>
+                          ? 'nomic-embed-text'
+                          : 'model-name'
+                  }
+                />
+              </div>
 
-          <div>
-            <label
-              htmlFor="embedding-api-key"
-              className="mb-1.5 block text-label font-medium text-foreground"
-            >
-              {t('vectorSearchSettings.api-key')}
-            </label>
-            <PasswordInput
-              id="embedding-api-key"
-              autoComplete="new-password"
-              value={formApiKey}
-              onChange={(e) => {
-                setFormApiKey(e.target.value);
-                invalidateEmbeddingProbe();
-              }}
-              placeholder={formApiType === 'ollama' ? t('vectorSearchSettings.optional') : 'sk-xxx'}
-              showLabel={t('vectorSearchSettings.show-api-key')}
-              hideLabel={t('vectorSearchSettings.hide-api-key')}
-            />
-            {formApiType === 'ollama' && (
-              <p className="mt-1.5 text-label-sm text-secondary">
-                {t('vectorSearchSettings.ollama-local-models-can-leave-this-empty')}
-              </p>
-            )}
-          </div>
+              <div>
+                <label
+                  htmlFor="embedding-dimensions"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('vectorSearchSettings.vector-dimensions')}
+                </label>
+                <div className="flex gap-2">
+                  <NumberInput
+                    id="embedding-dimensions"
+                    ref={dimensionsInputRef}
+                    min={1}
+                    draftValue={formDimensionsInput}
+                    onDraftChange={(raw) => {
+                      setFormDimensionsInput(raw);
+                      invalidateEmbeddingProbe();
+                    }}
+                    onDraftCommit={(parsed) => {
+                      const dimensions =
+                        parsed !== null && parsed > 0
+                          ? parsed
+                          : DEFAULT_EMBEDDING_DIMENSIONS[formApiType];
+                      setFormDimensions(dimensions);
+                      setFormDimensionsInput(String(dimensions));
+                    }}
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={handleAutoDetect}
+                    disabled={!canAutoDetect}
+                  >
+                    {detectingDimensions ? (
+                      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                    ) : detectedInfo ? (
+                      <CircleCheckBig className="size-3.5 text-status-green" aria-hidden="true" />
+                    ) : null}
+                    <span>{t('vectorSearchSettings.auto-detect')}</span>
+                  </Button>
+                </div>
+                {detectedInfo && (
+                  <p className="mt-1.5 text-label-sm text-secondary">
+                    {t('vectorSearchSettings.detected-dimensions-hint', {
+                      dimensions: detectedInfo.dimensions,
+                      model: detectedInfo.model,
+                    })}
+                  </p>
+                )}
+                {detectError && (
+                  <Alert variant="destructive" className="mt-2.5">
+                    <CircleX className="size-4" aria-hidden="true" />
+                    <AlertDescription>
+                      {t('vectorSearchSettings.connection-failed-detail', { error: detectError })}
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
 
-          <div>
-            <label
-              htmlFor="embedding-model"
-              className="mb-1.5 block text-label font-medium text-foreground"
-            >
-              {t('vectorSearchSettings.model-name')}
-            </label>
-            <Input
-              id="embedding-model"
-              type="text"
-              value={formModel}
-              onChange={(e) => {
-                setFormModel(e.target.value);
-                invalidateEmbeddingProbe();
-              }}
-              placeholder={
-                formApiType === 'openai'
-                  ? 'text-embedding-3-small'
-                  : formApiType === 'siliconflow'
-                    ? 'BAAI/bge-large-zh-v1.5'
-                    : formApiType === 'ollama'
-                      ? 'nomic-embed-text'
-                      : 'model-name'
-              }
-            />
-          </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={handleTestEmbedding}
+                  disabled={!canTestEmbedding}
+                >
+                  {testingEmbedding && lastEmbeddingProbeSource === 'test' ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : (
+                    <Zap className="size-4" />
+                  )}
+                  <span>{t('vectorSearchSettings.test-embedding-connection')}</span>
+                </Button>
+              </div>
 
-          <div>
-            <label
-              htmlFor="embedding-dimensions"
-              className="mb-1.5 block text-label font-medium text-foreground"
-            >
-              {t('vectorSearchSettings.vector-dimensions')}
-            </label>
-            <div className="flex gap-2">
-              <NumberInput
-                id="embedding-dimensions"
-                ref={dimensionsInputRef}
-                min={1}
-                draftValue={formDimensionsInput}
-                onDraftChange={(raw) => {
-                  setFormDimensionsInput(raw);
-                  invalidateEmbeddingProbe();
-                }}
-                onDraftCommit={(parsed) => {
-                  const dimensions =
-                    parsed !== null && parsed > 0
-                      ? parsed
-                      : DEFAULT_EMBEDDING_DIMENSIONS[formApiType];
-                  setFormDimensions(dimensions);
-                  setFormDimensionsInput(String(dimensions));
-                }}
-                className="flex-1"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                onClick={handleAutoDetect}
-                disabled={!canAutoDetect}
-              >
-                {detectingDimensions ? (
-                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                ) : detectedInfo ? (
-                  <CircleCheckBig className="size-3.5 text-status-green" aria-hidden="true" />
-                ) : null}
-                <span>{t('vectorSearchSettings.auto-detect')}</span>
-              </Button>
+              {lastEmbeddingProbeSource === 'test' && embeddingTestResult && (
+                <Alert variant={embeddingTestResult.success ? 'default' : 'destructive'}>
+                  {embeddingTestResult.success ? (
+                    <CircleCheckBig className="size-4" aria-hidden="true" />
+                  ) : (
+                    <CircleX className="size-4" aria-hidden="true" />
+                  )}
+                  <AlertDescription>
+                    {embeddingTestResult.success
+                      ? t('vectorSearchSettings.connection-successful-dimensions', {
+                          dimensions: embeddingTestResult.dimensions,
+                        })
+                      : t('vectorSearchSettings.connection-failed-detail', {
+                          error: embeddingTestResult.error,
+                        })}
+                  </AlertDescription>
+                </Alert>
+              )}
             </div>
-            {detectedInfo && (
-              <p className="mt-1.5 text-label-sm text-secondary">
-                {t('vectorSearchSettings.detected-dimensions-hint', {
-                  dimensions: detectedInfo.dimensions,
-                  model: detectedInfo.model,
-                })}
-              </p>
-            )}
-            {detectError && (
-              <Alert variant="destructive" className="mt-2.5">
-                <CircleX className="size-4" aria-hidden="true" />
-                <AlertDescription>
-                  {t('vectorSearchSettings.connection-failed-detail', { error: detectError })}
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={handleTestEmbedding}
-              disabled={!canTestEmbedding}
-            >
-              {testingEmbedding && lastEmbeddingProbeSource === 'test' ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <Zap className="size-4" />
-              )}
-              <span>{t('vectorSearchSettings.test-embedding-connection')}</span>
-            </Button>
-          </div>
-
-          {lastEmbeddingProbeSource === 'test' && embeddingTestResult && (
-            <Alert variant={embeddingTestResult.success ? 'default' : 'destructive'}>
-              {embeddingTestResult.success ? (
-                <CircleCheckBig className="size-4" aria-hidden="true" />
-              ) : (
-                <CircleX className="size-4" aria-hidden="true" />
-              )}
-              <AlertDescription>
-                {embeddingTestResult.success
-                  ? t('vectorSearchSettings.connection-successful-dimensions', {
-                      dimensions: embeddingTestResult.dimensions,
-                    })
-                  : t('vectorSearchSettings.connection-failed-detail', {
-                      error: embeddingTestResult.error,
-                    })}
-              </AlertDescription>
-            </Alert>
           )}
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title={t('vectorSearchSettings.cloudflare-vectorize-connection')}>
+      {/* 4. Vector Storage Backend (Strict Conditional Visibility) */}
+      <SettingsSection
+        title={t('vectorSearchSettings.storage-backend-section')}
+        description={t('vectorSearchSettings.storage-backend-overview-desc')}
+      >
         <SettingsCard className="space-y-4 p-3.5">
-          <FormField
-            id="vectorize-worker-url"
-            label={t('vectorSearchSettings.worker-url')}
-            error={validation.errors.workerUrl}
-          >
-            {(fieldProps) => (
-              <Input
-                {...fieldProps}
-                ref={validation.registerField('workerUrl')}
-                type="text"
-                value={formWorkerUrl}
-                onChange={(e) => {
-                  setFormWorkerUrl(e.target.value);
-                  validation.clearError('workerUrl');
-                  invalidateWorkerProbe();
-                }}
-                placeholder="https://github-stars-vectorize.your-name.workers.dev"
-              />
-            )}
-          </FormField>
-
           <div>
-            <label
-              htmlFor="vectorize-auth-token"
-              className="mb-1.5 block text-label font-medium text-foreground"
+            <SettingsSubheading id="storage-backend-label" className="mb-2 block">
+              {t('vectorSearchSettings.storage-backend-select')}
+            </SettingsSubheading>
+            <div
+              role="group"
+              aria-labelledby="storage-backend-label"
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
             >
-              {t('vectorSearchSettings.auth-token')}
-            </label>
-            <PasswordInput
-              id="vectorize-auth-token"
-              autoComplete="new-password"
-              value={formAuthToken}
-              onChange={(e) => {
-                setFormAuthToken(e.target.value);
-                invalidateWorkerProbe();
-              }}
-              placeholder={t('vectorSearchSettings.worker-authentication-token')}
-              showLabel={t('vectorSearchSettings.show-auth-token')}
-              hideLabel={t('vectorSearchSettings.hide-auth-token')}
-            />
+              <button
+                type="button"
+                onClick={() => setFormStorageBackend('local')}
+                aria-pressed={formStorageBackend === 'local'}
+                className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+                  formStorageBackend === 'local'
+                    ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+                    : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-label font-medium text-foreground">
+                  <HardDrive className="size-4" aria-hidden="true" />
+                  {t('vectorSearchSettings.storage-backend-local')}
+                  <Badge variant="secondary">{t('vectorSearchSettings.recommended')}</Badge>
+                </span>
+                <span className="mt-1 block text-label-sm text-secondary">
+                  {t('vectorSearchSettings.storage-backend-local-desc')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormStorageBackend('cloudflare')}
+                aria-pressed={formStorageBackend === 'cloudflare'}
+                className={`flex flex-col items-start rounded-md p-3 text-left transition-[background-color,box-shadow] duration-micro ease-out-subtle hover:duration-instant ${
+                  formStorageBackend === 'cloudflare'
+                    ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
+                    : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-label font-medium text-foreground">
+                  <Cloud className="size-4" aria-hidden="true" />
+                  {t('vectorSearchSettings.storage-backend-cloudflare')}
+                </span>
+                <span className="mt-1 block text-label-sm text-secondary">
+                  {t('vectorSearchSettings.storage-backend-cloudflare-desc')}
+                </span>
+              </button>
+            </div>
           </div>
 
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={handleTestWorker}
-              disabled={!canTestWorker}
-            >
-              {testingWorker ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <Zap className="size-4" />
-              )}
-              <span>{t('vectorSearchSettings.test-worker-connection')}</span>
-            </Button>
-          </div>
+          {formStorageBackend === 'local' ? (
+            <div className="space-y-3 rounded-md bg-sunken/60 p-3.5 shadow-elev-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <HardDrive className="size-4 text-accent-text" aria-hidden="true" />
+                  <span className="text-label font-medium text-foreground">
+                    {t('vectorSearchSettings.local-storage-details')}
+                  </span>
+                  <Badge variant="outline">
+                    {localVectorStatus?.engine === 'sqlite' ? 'SQLite' : 'IndexedDB'}
+                  </Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={loadingLocalStatus}
+                    onClick={() => void refreshLocalVectorStatus?.()}
+                  >
+                    <RefreshCw
+                      className={`size-3.5 ${loadingLocalStatus ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>{t('vectorSearchSettings.refresh-local-status')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={clearingLocalIndex || activeIndexedCount === 0}
+                    onClick={() => void handleClearLocalIndex()}
+                  >
+                    {clearingLocalIndex ? (
+                      <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span>{t('vectorSearchSettings.clear-local-index')}</span>
+                  </Button>
+                </div>
+              </div>
 
-          {workerTestResult && (
-            <Alert variant={workerTestResult.success ? 'default' : 'destructive'}>
-              {workerTestResult.success ? (
-                <CircleCheckBig className="size-4" aria-hidden="true" />
-              ) : (
-                <CircleX className="size-4" aria-hidden="true" />
+              <div className="grid grid-cols-1 gap-2 text-label-sm text-secondary sm:grid-cols-3">
+                <div>
+                  <span className="text-tertiary">
+                    {t('vectorSearchSettings.indexed-vectors')}:
+                  </span>{' '}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatNumber(localVectorStatus?.vectorCount ?? 0, language)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-tertiary">
+                    {t('vectorSearchSettings.vector-dimensions-2')}:
+                  </span>{' '}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatNumber(localVectorStatus?.dimensions ?? 0, language)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-tertiary">
+                    {t('vectorSearchSettings.local-storage-size')}:
+                  </span>{' '}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatDiskBytes(localVectorStatus?.storageBytes)}
+                  </span>
+                </div>
+              </div>
+
+              {localVectorStatus?.dbPath && (
+                <div className="text-label-sm text-secondary">
+                  <span className="text-tertiary">
+                    {t('vectorSearchSettings.local-storage-path')}:
+                  </span>{' '}
+                  <code className="break-all font-mono text-mono-ui text-foreground">
+                    {localVectorStatus.dbPath}
+                  </code>
+                </div>
               )}
-              <AlertDescription>
-                {workerTestResult.success
-                  ? t('vectorSearchSettings.connection-successful-vectors', {
-                      vectorCount: workerTestResult.vectorCount,
-                      dimensions: workerTestResult.dimensions,
-                    })
-                  : t('vectorSearchSettings.connection-failed-detail', {
-                      error: workerTestResult.error,
-                    })}
-              </AlertDescription>
-            </Alert>
+
+              <p className="text-label-sm text-secondary">
+                {t('vectorSearchSettings.backend-isolation-note')}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <FormField
+                id="vectorize-worker-url"
+                label={t('vectorSearchSettings.worker-url')}
+                error={validation.errors.workerUrl}
+              >
+                {(fieldProps) => (
+                  <Input
+                    {...fieldProps}
+                    ref={validation.registerField('workerUrl')}
+                    type="text"
+                    value={formWorkerUrl}
+                    onChange={(e) => {
+                      setFormWorkerUrl(e.target.value);
+                      validation.clearError('workerUrl');
+                      invalidateWorkerProbe();
+                    }}
+                    placeholder="https://github-stars-vectorize.your-name.workers.dev"
+                  />
+                )}
+              </FormField>
+
+              <div>
+                <label
+                  htmlFor="vectorize-auth-token"
+                  className="mb-1.5 block text-label font-medium text-foreground"
+                >
+                  {t('vectorSearchSettings.auth-token')}
+                </label>
+                <PasswordInput
+                  id="vectorize-auth-token"
+                  autoComplete="new-password"
+                  value={formAuthToken}
+                  onChange={(e) => {
+                    setFormAuthToken(e.target.value);
+                    invalidateWorkerProbe();
+                  }}
+                  placeholder={t('vectorSearchSettings.worker-authentication-token')}
+                  showLabel={t('vectorSearchSettings.show-auth-token')}
+                  hideLabel={t('vectorSearchSettings.hide-auth-token')}
+                />
+              </div>
+
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={handleTestWorker}
+                  disabled={!canTestWorker}
+                >
+                  {testingWorker ? (
+                    <LoaderCircle className="size-4 animate-spin" />
+                  ) : (
+                    <Zap className="size-4" />
+                  )}
+                  <span>{t('vectorSearchSettings.test-worker-connection')}</span>
+                </Button>
+              </div>
+
+              {workerTestResult && (
+                <Alert variant={workerTestResult.success ? 'default' : 'destructive'}>
+                  {workerTestResult.success ? (
+                    <CircleCheckBig className="size-4" aria-hidden="true" />
+                  ) : (
+                    <CircleX className="size-4" aria-hidden="true" />
+                  )}
+                  <AlertDescription>
+                    {workerTestResult.success
+                      ? t('vectorSearchSettings.connection-successful-vectors', {
+                          vectorCount: workerTestResult.vectorCount,
+                          dimensions: workerTestResult.dimensions,
+                        })
+                      : t('vectorSearchSettings.connection-failed-detail', {
+                          error: workerTestResult.error,
+                        })}
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
           )}
         </SettingsCard>
       </SettingsSection>
 
+      {/* 5. Status */}
       <SettingsSection title={t('vectorSearchSettings.status')}>
         <SettingsCard>
           <SettingsRow
             icon={
-              vectorSearchStatus?.connected ? (
+              formStorageBackend === 'local' || vectorSearchStatus?.connected ? (
                 <CircleCheckBig className="text-status-green" />
               ) : (
                 <CircleX className="text-tertiary" />
               )
             }
             title={
-              vectorSearchStatus?.connected
-                ? t('vectorSearchSettings.worker-connected')
-                : t('vectorSearchSettings.worker-not-connected')
+              formStorageBackend === 'local'
+                ? t('vectorSearchSettings.local-store-ready')
+                : vectorSearchStatus?.connected
+                  ? t('vectorSearchSettings.worker-connected')
+                  : t('vectorSearchSettings.worker-not-connected')
             }
           />
-          {activeConfig && (
+          {activeModelLabel && (
             <>
               <SettingsDivider />
               <SettingsRow
                 icon={<CircleCheckBig className="text-status-green" />}
                 title={t('vectorSearchSettings.embedding-model')}
               >
-                <span className="font-mono text-mono-ui text-secondary">{activeConfig.model}</span>
+                <span className="font-mono text-mono-ui text-secondary">{activeModelLabel}</span>
               </SettingsRow>
             </>
           )}
-          {vectorSearchStatus?.vectorCount !== undefined && (
-            <>
-              <SettingsDivider />
-              <SettingsRow icon={<Database />} title={t('vectorSearchSettings.indexed-vectors')}>
-                <span className="text-label font-medium text-foreground tabular-nums">
-                  {formatNumber(vectorSearchStatus.vectorCount, language)}
-                </span>
-              </SettingsRow>
-            </>
-          )}
-          {vectorSearchStatus?.dimensions !== undefined && (
+          <SettingsDivider />
+          <SettingsRow icon={<Database />} title={t('vectorSearchSettings.indexed-vectors')}>
+            <span className="text-label font-medium text-foreground tabular-nums">
+              {formatNumber(activeIndexedCount, language)}
+            </span>
+          </SettingsRow>
+          {activeIndexedDimensions > 0 && (
             <>
               <SettingsDivider />
               <SettingsRow
@@ -1122,7 +1911,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 title={t('vectorSearchSettings.vector-dimensions-2')}
               >
                 <span className="text-label font-medium text-foreground tabular-nums">
-                  {formatNumber(vectorSearchStatus.dimensions, language)}
+                  {formatNumber(activeIndexedDimensions, language)}
                 </span>
               </SettingsRow>
             </>
@@ -1143,6 +1932,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
       </SettingsSection>
 
+      {/* 6. Index Content */}
       <SettingsSection
         title={t('vectorSearchSettings.index-content')}
         titleId="embedding-index-content-label"
@@ -1219,6 +2009,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
       </SettingsSection>
 
+      {/* 7. Search Parameters */}
       <SettingsSection title={t('vectorSearchSettings.search-parameters')}>
         <SettingsCard>
           <div className="space-y-4 p-3.5">
@@ -1287,7 +2078,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               }}
             />
           </SettingsRow>
-          {excludePersonalNotes && (vectorSearchStatus?.vectorCount ?? 0) > 0 && (
+          {excludePersonalNotes && activeIndexedCount > 0 && (
             <div className="px-3.5 pb-3 text-label-sm text-secondary">
               {t('ai:privacy.exclude-personal-notes-rebuild-hint')}
             </div>
@@ -1369,210 +2160,218 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               </div>
             </div>
 
-            <SettingsNotice tone="neutral">
-              {t('vectorSearchSettings.must-match-vectorize-index-dimensions')}
-            </SettingsNotice>
+            {formStorageBackend === 'cloudflare' && (
+              <SettingsNotice tone="neutral">
+                {t('vectorSearchSettings.must-match-vectorize-index-dimensions')}
+              </SettingsNotice>
+            )}
           </div>
         </SettingsDisclosure>
       </SettingsSection>
 
-      <SettingsSection title={t('vectorSearchSettings.deploy-guide')}>
-        <SettingsDisclosure title={t('vectorSearchSettings.deploy-guide')}>
-          <div className="space-y-4 text-label-sm text-secondary">
-            <Tabs defaultValue="one-click" className="w-full">
-              <TabsList className="mb-3 grid w-full grid-cols-2">
-                <TabsTrigger value="one-click">
-                  {t('vectorSearchSettings.deploy-tab-one-click')}
-                </TabsTrigger>
-                <TabsTrigger value="manual">
-                  {t('vectorSearchSettings.deploy-tab-manual')}
-                </TabsTrigger>
-              </TabsList>
+      {/* 8 & 9. Cloudflare-only Deploy Guide & Delete Index */}
+      {formStorageBackend === 'cloudflare' && (
+        <>
+          <SettingsSection title={t('vectorSearchSettings.deploy-guide')}>
+            <SettingsDisclosure title={t('vectorSearchSettings.deploy-guide')}>
+              <div className="space-y-4 text-label-sm text-secondary">
+                <Tabs defaultValue="one-click" className="w-full">
+                  <TabsList className="mb-3 grid w-full grid-cols-2">
+                    <TabsTrigger value="one-click">
+                      {t('vectorSearchSettings.deploy-tab-one-click')}
+                    </TabsTrigger>
+                    <TabsTrigger value="manual">
+                      {t('vectorSearchSettings.deploy-tab-manual')}
+                    </TabsTrigger>
+                  </TabsList>
 
-              <TabsContent value="one-click" className="space-y-3">
-                <div className="space-y-3 rounded-md bg-sunken p-3.5 shadow-elev-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-label font-medium text-foreground">
-                      {t('vectorSearchSettings.one-click-deployment-recommended')}
-                    </span>
-                    <Button
-                      type="button"
-                      onClick={async () => {
-                        const cmd = 'npm run deploy:vector';
-                        try {
-                          await navigator.clipboard.writeText(cmd);
-                          toast(t('vectorSearchSettings.copied'), 'info');
-                        } catch (error) {
-                          console.warn('Failed to copy deploy command:', error);
-                          toast(
-                            t('services:vectorSearchSettings.failed-to-copy-deploy-command'),
-                            'error',
-                          );
-                        }
-                      }}
-                      size="sm"
-                      variant="outline"
-                    >
-                      {t('vectorSearchSettings.copy-one-click-deploy-cmd')}
-                    </Button>
-                  </div>
-                  <p className="leading-[18px] text-secondary">
-                    {t('vectorSearchSettings.one-click-deploy-desc')}
-                  </p>
-                  <div className="select-all rounded-sm bg-paper px-3 py-2 font-mono text-mono-ui text-foreground shadow-elev-0">
-                    npm run deploy:vector {/* i18n-allow-literal */}
-                  </div>
-                  <div className="space-y-1 border-t border-subtle pt-2.5 text-label-sm text-secondary">
-                    <p className="font-medium text-foreground">
-                      {t('vectorSearchSettings.one-click-platforms-tip')}
-                    </p>
-                    <p>• {t('vectorSearchSettings.platform-mac-linux')}</p>
-                    <p>• {t('vectorSearchSettings.platform-windows')}</p>
-                  </div>
-                </div>
-              </TabsContent>
+                  <TabsContent value="one-click" className="space-y-3">
+                    <div className="space-y-3 rounded-md bg-sunken p-3.5 shadow-elev-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label font-medium text-foreground">
+                          {t('vectorSearchSettings.one-click-deployment-recommended')}
+                        </span>
+                        <Button
+                          type="button"
+                          onClick={async () => {
+                            const cmd = 'npm run deploy:vector';
+                            try {
+                              await navigator.clipboard.writeText(cmd);
+                              toast(t('vectorSearchSettings.copied'), 'info');
+                            } catch (error) {
+                              console.warn('Failed to copy deploy command:', error);
+                              toast(
+                                t('services:vectorSearchSettings.failed-to-copy-deploy-command'),
+                                'error',
+                              );
+                            }
+                          }}
+                          size="sm"
+                          variant="outline"
+                        >
+                          {t('vectorSearchSettings.copy-one-click-deploy-cmd')}
+                        </Button>
+                      </div>
+                      <p className="leading-[18px] text-secondary">
+                        {t('vectorSearchSettings.one-click-deploy-desc')}
+                      </p>
+                      <div className="select-all rounded-sm bg-paper px-3 py-2 font-mono text-mono-ui text-foreground shadow-elev-0">
+                        npm run deploy:vector {/* i18n-allow-literal */}
+                      </div>
+                      <div className="space-y-1 border-t border-subtle pt-2.5 text-label-sm text-secondary">
+                        <p className="font-medium text-foreground">
+                          {t('vectorSearchSettings.one-click-platforms-tip')}
+                        </p>
+                        <p>• {t('vectorSearchSettings.platform-mac-linux')}</p>
+                        <p>• {t('vectorSearchSettings.platform-windows')}</p>
+                      </div>
+                    </div>
+                  </TabsContent>
 
-              <TabsContent value="manual" className="space-y-3">
-                <div className="rounded-md bg-sunken p-3.5 shadow-elev-0">
-                  <p className="mb-2 text-label font-medium text-foreground">
-                    {t('vectorSearchSettings.initial-deployment')}
-                  </p>
-                  <ol className="list-inside list-decimal space-y-1.5">
-                    <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        npm install -g wrangler
-                      </code>
-                      {t('vectorSearchSettings.then')}
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        wrangler login
-                      </code>
-                    </li>
-                    <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        {`npx wrangler vectorize create github-stars --dimensions=${formDimensions} --metric=cosine`}{' '}
-                        {/* i18n-allow-literal */}
-                      </code>
-                    </li>
-                    <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        cd cloudflare-worker && npm install
-                      </code>
-                    </li>
-                    <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        wrangler secret put AUTH_TOKEN
-                      </code>{' '}
-                      {/* i18n-allow-literal */}
-                    </li>
-                    <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        npm run deploy
-                      </code>{' '}
-                      {/* i18n-allow-literal */}
-                    </li>
-                  </ol>
-                </div>
+                  <TabsContent value="manual" className="space-y-3">
+                    <div className="rounded-md bg-sunken p-3.5 shadow-elev-0">
+                      <p className="mb-2 text-label font-medium text-foreground">
+                        {t('vectorSearchSettings.initial-deployment')}
+                      </p>
+                      <ol className="list-inside list-decimal space-y-1.5">
+                        <li>
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            npm install -g wrangler
+                          </code>
+                          {t('vectorSearchSettings.then')}
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            wrangler login
+                          </code>
+                        </li>
+                        <li>
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            {`npx wrangler vectorize create github-stars --dimensions=${activeModelDimensions} --metric=cosine`}{' '}
+                            {/* i18n-allow-literal */}
+                          </code>
+                        </li>
+                        <li>
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            cd cloudflare-worker && npm install
+                          </code>
+                        </li>
+                        <li>
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            wrangler secret put AUTH_TOKEN
+                          </code>{' '}
+                          {/* i18n-allow-literal */}
+                        </li>
+                        <li>
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            npm run deploy
+                          </code>{' '}
+                          {/* i18n-allow-literal */}
+                        </li>
+                      </ol>
+                    </div>
 
-                <div className="rounded-md bg-sunken p-3.5 shadow-elev-0">
-                  <p className="mb-2 text-label font-medium text-foreground">
-                    {t('vectorSearchSettings.redeploy-after-code-changes')}
-                  </p>
-                  <ol className="list-inside list-decimal space-y-1.5">
-                    <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        cd cloudflare-worker
-                      </code>
-                    </li>
-                    <li>
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        npm run deploy
-                      </code>{' '}
-                      {/* i18n-allow-literal */}
-                      {t('vectorSearchSettings.if-dependencies-changed-run')}
-                      <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
-                        npm install
-                      </code>
-                      {t('vectorSearchSettings.text')}
-                    </li>
-                  </ol>
-                  <p className="mt-2 text-label-sm text-secondary">
-                    {t('vectorSearchSettings.note-redeployment-does-not-require-recreating-th')}
-                  </p>
-                </div>
-              </TabsContent>
-            </Tabs>
+                    <div className="rounded-md bg-sunken p-3.5 shadow-elev-0">
+                      <p className="mb-2 text-label font-medium text-foreground">
+                        {t('vectorSearchSettings.redeploy-after-code-changes')}
+                      </p>
+                      <ol className="list-inside list-decimal space-y-1.5">
+                        <li>
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            cd cloudflare-worker
+                          </code>
+                        </li>
+                        <li>
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            npm run deploy
+                          </code>{' '}
+                          {/* i18n-allow-literal */}
+                          {t('vectorSearchSettings.if-dependencies-changed-run')}
+                          <code className="rounded-xs bg-fill-hover px-1.5 py-0.5 font-mono text-mono-ui text-foreground">
+                            npm install
+                          </code>
+                          {t('vectorSearchSettings.text')}
+                        </li>
+                      </ol>
+                      <p className="mt-2 text-label-sm text-secondary">
+                        {t('vectorSearchSettings.note-redeployment-does-not-require-recreating-th')}
+                      </p>
+                    </div>
+                  </TabsContent>
+                </Tabs>
 
-            <SettingsNotice tone="warning">
-              <p className="font-medium text-foreground">
-                {t('vectorSearchSettings.must-rebuild-index-after-changing-embedding-mode')}
+                <SettingsNotice tone="warning">
+                  <p className="font-medium text-foreground">
+                    {t('vectorSearchSettings.must-rebuild-index-after-changing-embedding-mode')}
+                  </p>
+                  <p className="mt-0.5 text-secondary">
+                    {t('vectorSearchSettings.different-models-produce-vectors-with-different')}
+                  </p>
+                </SettingsNotice>
+
+                <p className="text-label-sm text-secondary">
+                  {t('vectorSearchSettings.for-detailed-instructions-see')}{' '}
+                  <a
+                    href="https://github.com/AmintaCCCP/GithubStarsManager/blob/main/cloudflare-worker/README.md"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent-text underline-offset-4 hover:underline"
+                  >
+                    cloudflare-worker/README.md
+                  </a>
+                </p>
+              </div>
+            </SettingsDisclosure>
+          </SettingsSection>
+
+          <SettingsSection
+            title={t('vectorSearchSettings.delete-index')}
+            description={t('vectorSearchSettings.if-you-changed-the-embedding-model-different-dim')}
+          >
+            <SettingsCard className="space-y-3 p-3.5">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={async () => {
+                    const cmd = 'npx wrangler vectorize delete github-stars';
+                    try {
+                      await navigator.clipboard.writeText(cmd);
+                      toast(t('vectorSearchSettings.copied'), 'info');
+                    } catch (error) {
+                      console.warn('Failed to copy delete command:', error);
+                      toast(t('vectorSearchSettings.failed-to-copy-delete-command'), 'error');
+                    }
+                  }}
+                >
+                  {t('vectorSearchSettings.copy-delete-command')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={async () => {
+                    const cmd = `npx wrangler vectorize create github-stars --dimensions=${activeModelDimensions} --metric=cosine`;
+                    try {
+                      await navigator.clipboard.writeText(cmd);
+                      toast(t('vectorSearchSettings.copied'), 'info');
+                    } catch (error) {
+                      console.warn('Failed to copy create command:', error);
+                      toast(t('vectorSearchSettings.failed-to-copy-create-command'), 'error');
+                    }
+                  }}
+                >
+                  {t('vectorSearchSettings.copy-create-command')}
+                </Button>
+              </div>
+              <p className="text-label-sm text-secondary">
+                {t('vectorSearchSettings.run-these-commands-in-the-cloudflare-worker-dire')}
               </p>
-              <p className="mt-0.5 text-secondary">
-                {t('vectorSearchSettings.different-models-produce-vectors-with-different')}
-              </p>
-            </SettingsNotice>
+            </SettingsCard>
+          </SettingsSection>
+        </>
+      )}
 
-            <p className="text-label-sm text-secondary">
-              {t('vectorSearchSettings.for-detailed-instructions-see')}{' '}
-              <a
-                href="https://github.com/AmintaCCCP/GithubStarsManager/blob/main/cloudflare-worker/README.md"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-accent-text underline-offset-4 hover:underline"
-              >
-                cloudflare-worker/README.md
-              </a>
-            </p>
-          </div>
-        </SettingsDisclosure>
-      </SettingsSection>
-
-      <SettingsSection
-        title={t('vectorSearchSettings.delete-index')}
-        description={t('vectorSearchSettings.if-you-changed-the-embedding-model-different-dim')}
-      >
-        <SettingsCard className="space-y-3 p-3.5">
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={async () => {
-                const cmd = 'npx wrangler vectorize delete github-stars';
-                try {
-                  await navigator.clipboard.writeText(cmd);
-                  toast(t('vectorSearchSettings.copied'), 'info');
-                } catch (error) {
-                  console.warn('Failed to copy delete command:', error);
-                  toast(t('vectorSearchSettings.failed-to-copy-delete-command'), 'error');
-                }
-              }}
-            >
-              {t('vectorSearchSettings.copy-delete-command')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={async () => {
-                const cmd = `npx wrangler vectorize create github-stars --dimensions=${formDimensions} --metric=cosine`;
-                try {
-                  await navigator.clipboard.writeText(cmd);
-                  toast(t('vectorSearchSettings.copied'), 'info');
-                } catch (error) {
-                  console.warn('Failed to copy create command:', error);
-                  toast(t('vectorSearchSettings.failed-to-copy-create-command'), 'error');
-                }
-              }}
-            >
-              {t('vectorSearchSettings.copy-create-command')}
-            </Button>
-          </div>
-          <p className="text-label-sm text-secondary">
-            {t('vectorSearchSettings.run-these-commands-in-the-cloudflare-worker-dire')}
-          </p>
-        </SettingsCard>
-      </SettingsSection>
-
+      {/* Sticky Save Bar */}
       <div
         role="region"
         aria-label={t('vectorSearchSettings.save-changes')}

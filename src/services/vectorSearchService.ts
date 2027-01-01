@@ -8,6 +8,20 @@
 import type { EmbeddingConfig, VectorSearchConfig, Repository } from '../types';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
 import { getExcludePersonalNotesFromRemoteAI } from './aiPrivacySettings';
+import {
+  DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
+  resolveEmbeddingProvider,
+  resolveVectorStorageBackend,
+} from '../constants/builtinOnnxModels';
+import {
+  buildEmbeddingSchedulerKey,
+  sharedEmbeddingScheduler,
+  type EmbeddingScheduler,
+  type EmbeddingTaskPriority,
+} from './embeddingScheduler';
+import { LocalVectorStore } from './localVectorStore';
+
+export { LocalVectorStore };
 
 // ============================================================
 // EmbeddingClient
@@ -114,29 +128,37 @@ export function isRateLimitError(err: unknown): boolean {
   return /\b429\b/.test(msg) || /rate[_ ]?limit/i.test(msg) || /too many requests/i.test(msg);
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new Error('Aborted'));
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(new Error('Aborted'));
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
+export type VectorStoreStatus = VectorizeStatus;
+
+export interface EmbeddingProvider {
+  readonly schedulerKey?: string;
+  embed(texts: string[], purpose?: 'document' | 'query', signal?: AbortSignal): Promise<number[][]>;
+  testConnection(): Promise<{ success: boolean; dimensions: number; error?: string }>;
 }
 
-export class EmbeddingClient {
-  /** 全客户端共享的限流冷却截止时间：任一请求被 429 后，后续请求都先等待。 */
-  private cooldownUntil = 0;
+export interface EmbeddingClientOptions {
+  priority?: EmbeddingTaskPriority;
+  scheduler?: EmbeddingScheduler;
+}
 
-  constructor(private config: EmbeddingConfig) {}
+export class EmbeddingClient implements EmbeddingProvider {
+  private readonly priority: EmbeddingTaskPriority;
+  private readonly scheduler: EmbeddingScheduler;
+  readonly schedulerKey: string;
+
+  constructor(
+    private config: EmbeddingConfig,
+    options: EmbeddingClientOptions = {},
+  ) {
+    this.priority = options.priority ?? 'high';
+    this.scheduler = options.scheduler ?? sharedEmbeddingScheduler;
+    this.schedulerKey = buildEmbeddingSchedulerKey({
+      provider: 'external-api',
+      apiType: config.apiType,
+      baseUrl: config.baseUrl,
+      model: config.model,
+    });
+  }
 
   /**
    * 批量生成 embedding 向量
@@ -150,35 +172,29 @@ export class EmbeddingClient {
     // 发送前清洗非法 Unicode 字符并限制单条长度，避免 400 invalid_json。
     // 正常文本清洗后保持不变，因此不会改变已索引向量的内容。
     const sanitized = texts.map((text) => sanitizeEmbeddingText(text));
-    for (let attempt = 0; ; attempt++) {
-      await this.waitForCooldown(signal);
-      try {
-        return await this.dispatch(sanitized, purpose, signal);
-      } catch (err) {
-        if (signal?.aborted) throw new Error('Aborted');
-        if (!isRateLimitError(err) || attempt >= EMBEDDING_RATE_LIMIT_MAX_RETRIES) throw err;
-        // 429：暂停整个客户端（所有并发批次共享冷却时间）后指数退避重试。
-        const delay = rateLimitDelayMs(
-          attempt,
-          err instanceof EmbeddingApiError ? err.retryAfterMs : undefined,
-        );
-        this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + delay);
-        await this.waitForCooldown(signal);
-      }
-    }
-  }
-
-  /**
-   * 等待共享冷却窗口结束；中止信号立即生效。
-   * 轮询而不是一次 sleep 到旧的截止时间：其他在途请求可能把
-   * cooldownUntil 再次延长，已经等待的请求也必须遵守最新截止时间。
-   */
-  private async waitForCooldown(signal?: AbortSignal): Promise<void> {
-    for (;;) {
-      const wait = this.cooldownUntil - Date.now();
-      if (wait <= 0) return;
-      await sleep(Math.min(wait, EMBEDDING_COOLDOWN_POLL_MS), signal);
-    }
+    return this.scheduler.schedule(
+      this.schedulerKey,
+      this.priority,
+      async () => {
+        for (let attempt = 0; ; attempt++) {
+          await this.scheduler.waitForCooldown(this.schedulerKey, signal);
+          try {
+            return await this.dispatch(sanitized, purpose, signal);
+          } catch (err) {
+            if (signal?.aborted) throw new Error('Aborted');
+            if (!isRateLimitError(err) || attempt >= EMBEDDING_RATE_LIMIT_MAX_RETRIES) throw err;
+            // 429：暂停同一配置键下所有调用方（共享冷却窗口）后指数退避重试。
+            const delay = rateLimitDelayMs(
+              attempt,
+              err instanceof EmbeddingApiError ? err.retryAfterMs : undefined,
+            );
+            this.scheduler.reportRateLimitCooldown(this.schedulerKey, delay);
+            await this.scheduler.waitForCooldown(this.schedulerKey, signal);
+          }
+        }
+      },
+      signal,
+    );
   }
 
   private dispatch(
@@ -365,6 +381,88 @@ export class EmbeddingClient {
   }
 }
 
+let onnxRequestSeq = 0;
+
+/**
+ * Built-in local ONNX embedding client (Electron utilityProcess IPC).
+ * Routes through the shared EmbeddingScheduler so foreground queries preempt
+ * background indexing batches cleanly.
+ */
+export class BuiltinOnnxEmbeddingClient implements EmbeddingProvider {
+  private readonly modelId: string;
+  private readonly priority: EmbeddingTaskPriority;
+  private readonly scheduler: EmbeddingScheduler;
+  readonly schedulerKey: string;
+
+  constructor(modelId: string, options: EmbeddingClientOptions = {}) {
+    this.modelId = modelId || DEFAULT_BUILTIN_EMBEDDING_MODEL_ID;
+    this.priority = options.priority ?? 'high';
+    this.scheduler = options.scheduler ?? sharedEmbeddingScheduler;
+    this.schedulerKey = buildEmbeddingSchedulerKey({
+      provider: 'builtin-onnx',
+      builtinModelId: this.modelId,
+    });
+  }
+
+  async embed(
+    texts: string[],
+    purpose: 'document' | 'query' = 'document',
+    signal?: AbortSignal,
+  ): Promise<number[][]> {
+    const sanitized = texts.map((text) => sanitizeEmbeddingText(text));
+    return this.scheduler.schedule(
+      this.schedulerKey,
+      this.priority,
+      async () => {
+        if (signal?.aborted) throw new Error('Aborted');
+        const bridge = typeof window !== 'undefined' ? window.electronAPI?.onnxModels : undefined;
+        if (!bridge) {
+          throw new Error('Built-in ONNX runtime is only available in the desktop app');
+        }
+        const requestId = `onnx_embed_${Date.now()}_${++onnxRequestSeq}`;
+        const onAbort = () => {
+          void bridge.cancelInference({ requestId }).catch(() => undefined);
+        };
+        signal?.addEventListener('abort', onAbort, { once: true });
+        try {
+          const response = await bridge.embed({
+            requestId,
+            modelId: this.modelId,
+            texts: sanitized,
+            purpose,
+          });
+          if (signal?.aborted || response.aborted) {
+            throw new Error('Aborted');
+          }
+          if (!response.ok || !Array.isArray(response.vectors)) {
+            throw new Error(response.error || 'ONNX embedding inference failed');
+          }
+          return response.vectors;
+        } finally {
+          signal?.removeEventListener('abort', onAbort);
+        }
+      },
+      signal,
+    );
+  }
+
+  async testConnection(): Promise<{ success: boolean; dimensions: number; error?: string }> {
+    try {
+      const vectors = await this.embed(['hello'], 'query');
+      if (!vectors || vectors.length === 0 || !Array.isArray(vectors[0])) {
+        return { success: false, dimensions: 0, error: 'Invalid ONNX response format' };
+      }
+      return { success: true, dimensions: vectors[0].length };
+    } catch (error) {
+      return {
+        success: false,
+        dimensions: 0,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+}
+
 // ============================================================
 // VectorSearchService — 与 Cloudflare Worker 通信
 // ============================================================
@@ -402,11 +500,28 @@ export interface VectorizeStatus {
   vectorCount: number;
   dimensions: number;
   indexName?: string;
+  modelId?: string;
+  storageBytes?: number;
+  dbPath?: string;
+  engine?: 'sqlite' | 'indexeddb' | 'cloudflare';
+}
+
+export interface VectorStore {
+  upsert(vectors: VectorizeVector[], signal?: AbortSignal): Promise<{ upserted: number }>;
+  query(
+    vector: number[],
+    options?: { topK?: number; threshold?: number },
+    signal?: AbortSignal,
+  ): Promise<VectorQueryResult[]>;
+  delete(ids: string[], signal?: AbortSignal): Promise<{ deleted: number }>;
+  cleanup(keepIds: string[], signal?: AbortSignal): Promise<{ deleted: number }>;
+  getStatus(): Promise<VectorizeStatus>;
+  clear?(signal?: AbortSignal): Promise<{ deleted: number }>;
 }
 
 type VectorSearchServiceConfig = Pick<VectorSearchConfig, 'workerUrl' | 'authToken'>;
 
-export class VectorSearchService {
+export class VectorSearchService implements VectorStore {
   private workerUrl: string;
   private authToken: string;
 
@@ -507,7 +622,15 @@ export class VectorSearchService {
    * 获取索引状态
    */
   async getStatus(): Promise<VectorizeStatus> {
-    return this.request<VectorizeStatus>('/status');
+    const status = await this.request<VectorizeStatus>('/status');
+    return { ...status, engine: 'cloudflare' };
+  }
+
+  /**
+   * 清空远端索引（等价于 cleanup([])）
+   */
+  async clear(signal?: AbortSignal): Promise<{ deleted: number }> {
+    return this.cleanup([], signal);
   }
 
   /**
@@ -535,6 +658,38 @@ export class VectorSearchService {
       };
     }
   }
+}
+
+export function createVectorStore(
+  config: Pick<VectorSearchConfig, 'storageBackend' | 'workerUrl' | 'authToken'>,
+  options?: { profileId?: string; modelId?: string },
+): VectorStore {
+  if (resolveVectorStorageBackend(config) === 'local') {
+    return new LocalVectorStore(options);
+  }
+  return new VectorSearchService({
+    workerUrl: config.workerUrl,
+    authToken: config.authToken,
+  });
+}
+
+export function createEmbeddingClient(
+  vectorConfig: Pick<
+    VectorSearchConfig,
+    'embeddingProvider' | 'builtinModelId' | 'embeddingConfigId' | 'workerUrl'
+  >,
+  embeddingConfig: EmbeddingConfig | null | undefined,
+  options: EmbeddingClientOptions = {},
+): EmbeddingProvider | null {
+  const provider = resolveEmbeddingProvider(vectorConfig);
+  if (provider === 'builtin-onnx') {
+    return new BuiltinOnnxEmbeddingClient(
+      vectorConfig.builtinModelId || DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
+      options,
+    );
+  }
+  if (!embeddingConfig) return null;
+  return new EmbeddingClient(embeddingConfig, options);
 }
 
 // ============================================================
@@ -691,6 +846,8 @@ export interface IndexProgress {
   phase: 'readme' | 'embedding' | 'uploading';
   done: number;
   total: number;
+  /** True while background indexing is yielded for an active foreground search. */
+  pausedForQuery?: boolean;
 }
 
 /**
@@ -748,7 +905,7 @@ export function truncateForRetry(text: string, maxChars: number): string {
  */
 export async function embedWithFallback(
   texts: string[],
-  embeddingClient: EmbeddingClient,
+  embeddingClient: EmbeddingProvider,
   signal: AbortSignal | undefined,
   retryMaxChars: number,
 ): Promise<(number[] | null)[]> {
@@ -922,8 +1079,8 @@ function createSemaphore(maxConcurrency: number) {
 
 export async function indexAllRepos(
   repos: Repository[],
-  embeddingClient: EmbeddingClient,
-  vectorService: VectorSearchService,
+  embeddingClient: EmbeddingProvider,
+  vectorService: VectorStore,
   options: {
     batchSize?: number;
     onProgress?: (progress: IndexProgress) => void;
@@ -943,6 +1100,8 @@ export async function indexAllRepos(
     formatVersion?: number;
     /** 最新格式版本号（EMBEDDING_FORMAT_VERSION） */
     currentFormatVersion?: number;
+    /** 可选调度器实例（默认使用全局共享调度器） */
+    scheduler?: EmbeddingScheduler;
   } = {},
 ): Promise<{
   indexed: number;
@@ -1181,9 +1340,23 @@ export async function indexAllRepos(
   }
 
   // 固定数量 worker 从同一个游标取批次：串行（concurrency=1）时与旧版完全一致
+  const scheduler = options.scheduler ?? sharedEmbeddingScheduler;
+  const schedulerKey = embeddingClient.schedulerKey;
   let nextStart = 0;
   const worker = async (): Promise<void> => {
     for (;;) {
+      if (signal?.aborted) throw new Error('Aborted');
+      if (stopRequested) return;
+      if (schedulerKey) {
+        await scheduler.waitIfPreempted(schedulerKey, signal, (paused) => {
+          onProgress?.({
+            phase: 'embedding',
+            done: completedBatches,
+            total: totalBatches,
+            pausedForQuery: paused,
+          });
+        });
+      }
       if (signal?.aborted) throw new Error('Aborted');
       if (stopRequested) return;
       const start = nextStart;

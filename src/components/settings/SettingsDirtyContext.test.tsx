@@ -77,6 +77,13 @@ describe('Settings sub-panel dirty-state registration', () => {
   });
 
   it('VectorSearchSettings registers isDirty when a field changes and clears on unmount', () => {
+    useAppStore.setState({
+      vectorSearchConfig: {
+        ...useAppStore.getState().vectorSearchConfig,
+        storageBackend: 'cloudflare',
+        embeddingProvider: 'external-api',
+      },
+    });
     const tracker: { latest: SettingsDirtyRegistration | null } = { latest: null };
     const { unmount } = render(
       <DialogProvider>
@@ -154,6 +161,11 @@ describe('Settings sub-panel dirty-state registration', () => {
 
   it('VectorSearchSettings stays clean when activeConfig has missing/undefined optional fields and disables password autofill', () => {
     useAppStore.setState({
+      vectorSearchConfig: {
+        ...useAppStore.getState().vectorSearchConfig,
+        storageBackend: 'cloudflare',
+        embeddingProvider: 'external-api',
+      },
       activeEmbeddingConfig: 'emb-partial',
       embeddingConfigs: [
         {

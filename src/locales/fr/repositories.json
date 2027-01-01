@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "La recherche intelligente n'a trouvé aucune correspondance proche — affichage des résultats par mots-clés.",
     "search-unexpected-error": "La recherche a échoué en raison d'une erreur inattendue. Veuillez réessayer.",
     "retry": "Réessayer",
-    "update-token": "Mettre à jour le jeton"
+    "update-token": "Mettre à jour le jeton",
+    "onnx-rerank-model-missing-skipped": "Le modèle ONNX Rerank local n’est pas encore téléchargé ; le reclassement a été ignoré pour cette recherche."
   },
   "repositoryHealthPanel": {
     "activity": "Activité",

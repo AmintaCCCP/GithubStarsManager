@@ -1,4 +1,8 @@
-import type { EmbeddingConfig, Repository } from '../types';
+import type { EmbeddingConfig, Repository, VectorSearchConfig } from '../types';
+import {
+  DEFAULT_BUILTIN_RERANK_MODEL_ID,
+  resolveEmbeddingProvider,
+} from '../constants/builtinOnnxModels';
 import { getExcludePersonalNotesFromRemoteAI } from './aiPrivacySettings';
 import { logger } from './logger';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
@@ -10,7 +14,17 @@ export interface CrossEncoderResult {
   rank: number;
 }
 
+export interface Reranker {
+  isAvailable(): boolean;
+  rerank(
+    query: string,
+    documents: Array<{ id: string; text: string }>,
+    signal?: AbortSignal,
+  ): Promise<CrossEncoderResult[] | null>;
+}
+
 const RERANK_MODEL = 'BAAI/bge-reranker-v2-m3';
+export const LOCAL_ONNX_RERANK_TOP_K = 25;
 
 /** Derive a small, non-persisted repository kind from existing local metadata. */
 export function deriveRepoKind(repo: Repository): string {
@@ -83,7 +97,7 @@ export function buildCrossEncoderDocument(
   return parts.join('\n').slice(0, 1200);
 }
 
-export class CrossEncoderReranker {
+export class CrossEncoderReranker implements Reranker {
   constructor(private config: EmbeddingConfig) {}
 
   isAvailable(): boolean {
@@ -177,4 +191,133 @@ export class CrossEncoderReranker {
       return null;
     }
   }
+}
+
+export interface BuiltinOnnxRerankerOptions {
+  modelId?: string;
+  enabled?: boolean;
+  topK?: number;
+  onMissingModel?: (modelId: string) => void;
+}
+
+export class BuiltinOnnxCrossEncoderReranker implements Reranker {
+  private readonly modelId: string;
+  private readonly enabled: boolean;
+  private readonly topK: number;
+  private readonly onMissingModel?: (modelId: string) => void;
+
+  constructor(options: BuiltinOnnxRerankerOptions = {}) {
+    this.modelId = options.modelId?.trim() || DEFAULT_BUILTIN_RERANK_MODEL_ID;
+    this.enabled = Boolean(options.enabled);
+    this.topK = options.topK ?? LOCAL_ONNX_RERANK_TOP_K;
+    this.onMissingModel = options.onMissingModel;
+  }
+
+  isAvailable(): boolean {
+    return (
+      this.enabled &&
+      typeof window !== 'undefined' &&
+      Boolean(window.electronAPI?.onnxModels?.rerank)
+    );
+  }
+
+  async rerank(
+    query: string,
+    documents: Array<{ id: string; text: string }>,
+    signal?: AbortSignal,
+  ): Promise<CrossEncoderResult[] | null> {
+    if (!this.isAvailable() || documents.length === 0) return null;
+    if (signal?.aborted) throw new DOMException('Cross-encoder request aborted', 'AbortError');
+
+    const api = window.electronAPI?.onnxModels;
+    if (!api?.rerank) return null;
+
+    const candidates = documents.slice(0, this.topK);
+    const requestId = `rerank_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+    let onAbort: (() => void) | undefined;
+    if (signal) {
+      onAbort = () => {
+        api.cancelInference({ requestId }).catch(() => {});
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    try {
+      const response = await api.rerank({
+        requestId,
+        modelId: this.modelId,
+        query,
+        documents: candidates,
+        topN: candidates.length,
+      });
+
+      if (signal?.aborted || response.aborted) {
+        throw new DOMException('Cross-encoder request aborted', 'AbortError');
+      }
+
+      if (!response.ok) {
+        const message = response.error || '';
+        if (/not downloaded|missing|ENOENT/i.test(message)) {
+          this.onMissingModel?.(this.modelId);
+        }
+        logger.warn('vector-search', 'Built-in ONNX rerank skipped', {
+          modelId: this.modelId,
+          error: message,
+        });
+        return null;
+      }
+
+      if (!Array.isArray(response.results) || response.results.length === 0) {
+        return null;
+      }
+
+      return response.results
+        .filter(
+          (entry) =>
+            entry &&
+            typeof entry.id === 'string' &&
+            typeof entry.score === 'number' &&
+            Number.isFinite(entry.score),
+        )
+        .sort((a, b) => b.score - a.score)
+        .map((entry, idx) => ({
+          id: entry.id,
+          score: entry.score,
+          rank: idx + 1,
+        }));
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      logger.warn('vector-search', 'Built-in ONNX rerank failed', {
+        modelId: this.modelId,
+        error,
+      });
+      return null;
+    } finally {
+      if (signal && onAbort) {
+        signal.removeEventListener('abort', onAbort);
+      }
+    }
+  }
+}
+
+export function createCrossEncoderReranker(
+  vectorConfig: VectorSearchConfig,
+  embeddingConfig?: EmbeddingConfig | null,
+  options?: { onMissingModel?: (modelId: string) => void },
+): Reranker | undefined {
+  const provider = resolveEmbeddingProvider(vectorConfig);
+  if (provider === 'builtin-onnx') {
+    if (!vectorConfig.rerankEnabled) return undefined;
+    const reranker = new BuiltinOnnxCrossEncoderReranker({
+      modelId: vectorConfig.rerankModelId || DEFAULT_BUILTIN_RERANK_MODEL_ID,
+      enabled: true,
+      onMissingModel: options?.onMissingModel,
+    });
+    return reranker.isAvailable() ? reranker : undefined;
+  }
+
+  if (!embeddingConfig) return undefined;
+  const reranker = new CrossEncoderReranker(embeddingConfig);
+  return reranker.isAvailable() ? reranker : undefined;
 }

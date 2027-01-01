@@ -17,7 +17,11 @@ const {
   screen,
   powerMonitor,
   Notification,
+  utilityProcess,
 } = require('electron');
+const { createLocalVectorStoreManager } = require('./localVectorStore');
+const { createOnnxModelManager } = require('./onnxModelManager');
+const { createOnnxRuntimeManager } = require('./onnxRuntimeManager');
 // Windows can leave a minimized or occluded window's compositor parked (#533).
 // A page reload keeps the same window, so it does not resume painting. This
 // must be set before ready.
@@ -4782,6 +4786,94 @@ app.whenReady().then(() => {
   });
 });
 
+let localVectorStoreManager = null;
+let onnxModelManager = null;
+let onnxRuntimeManager = null;
+
+function getLocalVectorStoreManager() {
+  if (!localVectorStoreManager) {
+    localVectorStoreManager = createLocalVectorStoreManager({
+      baseDir: path.join(app.getPath('userData'), 'vector-store'),
+    });
+  }
+  return localVectorStoreManager;
+}
+
+function getOnnxModelManager() {
+  if (!onnxModelManager) {
+    onnxModelManager = createOnnxModelManager({
+      modelsRoot: path.join(app.getPath('userData'), 'models'),
+      fetchImpl: (url, init = {}) => {
+        const dispatcher = getFetchDispatcher();
+        return undiciFetch(url, {
+          ...init,
+          ...(dispatcher ? { dispatcher } : {}),
+        });
+      },
+      onProgress: (progress) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('onnxModels:downloadProgress', progress);
+        }
+      },
+    });
+  }
+  return onnxModelManager;
+}
+
+function getOnnxRuntimeManager() {
+  if (!onnxRuntimeManager) {
+    onnxRuntimeManager = createOnnxRuntimeManager({
+      modelsRoot: path.join(app.getPath('userData'), 'models'),
+      utilityProcess,
+      preferWasm: true,
+      isModelDownloaded: (modelId) => getOnnxModelManager().isModelDownloaded(modelId),
+    });
+  }
+  return onnxRuntimeManager;
+}
+
+handleTrustedIpc('vectorStore:upsert', (_event, payload = {}) =>
+  getLocalVectorStoreManager().upsert(payload.profileId, payload.vectors, payload.modelId),
+);
+handleTrustedIpc('vectorStore:query', (_event, payload = {}) =>
+  getLocalVectorStoreManager().query(payload.profileId, payload.vector, {
+    topK: payload.topK,
+    threshold: payload.threshold,
+  }),
+);
+handleTrustedIpc('vectorStore:delete', (_event, payload = {}) =>
+  getLocalVectorStoreManager().delete(payload.profileId, payload.ids),
+);
+handleTrustedIpc('vectorStore:cleanup', (_event, payload = {}) =>
+  getLocalVectorStoreManager().cleanup(payload.profileId, payload.keepIds),
+);
+handleTrustedIpc('vectorStore:getStatus', (_event, payload = {}) =>
+  getLocalVectorStoreManager().getStatus(payload.profileId),
+);
+handleTrustedIpc('vectorStore:clear', (_event, payload = {}) =>
+  getLocalVectorStoreManager().clear(payload.profileId),
+);
+
+handleTrustedIpc('onnxModels:list', () => getOnnxModelManager().listModels());
+handleTrustedIpc('onnxModels:download', (_event, payload = {}) =>
+  getOnnxModelManager().downloadModel(payload.modelId, payload.mirrorBaseUrl),
+);
+handleTrustedIpc('onnxModels:cancelDownload', (_event, payload = {}) =>
+  getOnnxModelManager().cancelDownload(payload.modelId),
+);
+handleTrustedIpc('onnxModels:delete', (_event, payload = {}) =>
+  getOnnxModelManager().deleteModel(payload.modelId),
+);
+handleTrustedIpc('onnxModels:embed', (_event, payload = {}) =>
+  getOnnxRuntimeManager().embed(payload),
+);
+handleTrustedIpc('onnxModels:rerank', (_event, payload = {}) =>
+  getOnnxRuntimeManager().rerank(payload),
+);
+handleTrustedIpc('onnxModels:cancelInference', (_event, payload = {}) =>
+  getOnnxRuntimeManager().cancelInference(payload.requestId),
+);
+
 app.on('window-all-closed', () => {
   void mcpServer.stop();
   // #345: close-to-tray prevents this from firing while resident; when the
@@ -4852,6 +4944,16 @@ app.on('will-quit', (event) => {
   globalShortcut.unregisterAll();
   destroyTray();
   void mcpServer.stop();
+  try {
+    localVectorStoreManager?.closeAll();
+  } catch {
+    /* quit must never be blocked by local vector store cleanup */
+  }
+  try {
+    onnxRuntimeManager?.dispose();
+  } catch {
+    /* quit must never be blocked by ONNX worker cleanup */
+  }
   try {
     proxyDispatcher.close();
   } catch {

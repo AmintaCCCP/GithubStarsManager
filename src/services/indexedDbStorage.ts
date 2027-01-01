@@ -98,6 +98,7 @@ export const deleteProfileIndexedDbs = async (profileId: string): Promise<void> 
     deleteIndexedDbByName(scopedKey('github-stars-release-summary-cache', profileId)),
     deleteIndexedDbByName(scopedKey('github-stars-local-snippets', profileId)),
     deleteIndexedDbByName(scopedKey('github-stars-gist-folders', profileId)),
+    deleteIndexedDbByName(scopedKey('github-stars-local-vectors', profileId)),
   ]);
 };
 

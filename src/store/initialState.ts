@@ -78,6 +78,7 @@ export const createInitialState = (): AppState => ({
     phase: null,
     phaseDone: 0,
     phaseTotal: 0,
+    pausedForQuery: false,
     result: null,
   },
   mcpConfig: { ...defaultMcpConfig },
