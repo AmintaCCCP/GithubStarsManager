@@ -15,26 +15,22 @@ import {
   FileText,
   RotateCcw,
   Sparkles,
+  RefreshCw,
+  FolderSync,
+  CheckCircle2,
 } from 'lucide-react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { formatDate, parseValidDate } from '../../../i18n/format';
 import { useAppStore } from '../../../store/useAppStore';
 import { useOptionalDialog } from '../../../hooks/useDialog';
-import {
-  usePluginExporters,
-  type RegisteredPluginExporter,
-} from '../../../plugins/hooks/usePluginExporters';
-import {
-  deliverPluginExporterResult,
-  pluginExporterBridge,
-  resolvePluginExportErrorKey,
-  type PluginExportDeliveryMode,
-} from '../../../services/electronProxy';
+import { useKnowledgeBaseSync } from '../../../features/settings/hooks/useKnowledgeBaseSync';
+import type { KnowledgeBaseUnstarredPolicy } from '../../../features/settings/application/knowledgeBaseSyncConfig';
 import { navigateToSettingsTab } from '../../../utils/settingsNavigation';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { Input } from '../../ui/input';
+import { Switch } from '../../ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -149,85 +145,14 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
     },
     [dialog],
   );
-  const {
-    exporters: pluginExporters,
-    runExporter,
-    supported: pluginsSupported,
-  } = usePluginExporters();
+  const kbSync = useKnowledgeBaseSync({ t, toast });
   const migration = useMigrationImport(t);
   const [migrationWizardOpen, setMigrationWizardOpen] = useState(false);
-  const [runningExporterKey, setRunningExporterKey] = useState<string | null>(null);
-  const [lastDirectoryExport, setLastDirectoryExport] = useState<{
-    targetDir: string;
-    fileCount: number;
-    exporterTitle: string;
-  } | null>(null);
-  const canWriteDirectory = pluginExporterBridge.canWriteDirectory();
   const importPreviewExportDate = parseValidDate(importPreview.data?.exportDate);
   const [isDragOver, setIsDragOver] = useState(false);
   const [confirmingReplace, setConfirmingReplace] = useState(false);
   const [pendingImportMode, setPendingImportMode] = useState<'merge' | 'replace' | null>(null);
   const dragDepthRef = useRef(0);
-
-  const handleRunPluginExporter = useCallback(
-    async (exporter: RegisteredPluginExporter, mode: PluginExportDeliveryMode = 'zip') => {
-      if (repositories.length === 0) {
-        toast(t('plugins:knowledgeBaseExport.no-repositories'), 'warning');
-        return;
-      }
-      const key = `${exporter.pluginId}:${exporter.id}:${mode}`;
-      setRunningExporterKey(key);
-      try {
-        const operation = await runExporter(exporter, repositories);
-        if (!operation.success) {
-          toast(t(resolvePluginExportErrorKey(operation.error.code)), 'error');
-          return;
-        }
-        const delivery = await deliverPluginExporterResult(operation.result, mode);
-        if (delivery.status === 'canceled') {
-          return;
-        }
-        if (delivery.status === 'error') {
-          toast(t(resolvePluginExportErrorKey(delivery.errorCode)), 'error');
-          return;
-        }
-        if (delivery.status === 'saved-directory') {
-          setLastDirectoryExport({
-            targetDir: delivery.targetDir,
-            fileCount: delivery.fileCount,
-            exporterTitle: exporter.title,
-          });
-          toast(
-            t('plugins:knowledgeBaseExport.export-directory-success', {
-              count: delivery.fileCount,
-              targetDir: delivery.targetDir,
-            }),
-            'success',
-          );
-          return;
-        }
-        if (delivery.status === 'downloaded-zip') {
-          toast(
-            t('plugins:knowledgeBaseExport.export-zip-success', {
-              fileName: delivery.fileName,
-              count: delivery.fileCount,
-            }),
-            'success',
-          );
-          return;
-        }
-        toast(
-          t('plugins:knowledgeBaseExport.export-success', { fileName: delivery.fileName }),
-          'success',
-        );
-      } catch {
-        toast(t('plugins:knowledgeBaseExport.export-failed'), 'error');
-      } finally {
-        setRunningExporterKey(null);
-      }
-    },
-    [repositories, runExporter, t, toast],
-  );
 
   useEffect(() => {
     setConfirmingReplace(false);
@@ -688,7 +613,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
         )}
       </SettingsSection>
 
-      {pluginsSupported && (
+      {kbSync.pluginsSupported && (
         <SettingsSection
           title={t('plugins:knowledgeBaseExport.protocol-title')}
           actions={
@@ -719,7 +644,7 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
               </div>
             </div>
 
-            {pluginExporters.length === 0 ? (
+            {kbSync.pluginExporters.length === 0 ? (
               <div
                 className="flex flex-col items-start justify-between gap-3 rounded-md border border-dashed border-default bg-sunken/40 p-3.5 sm:flex-row sm:items-center"
                 data-testid="plugin-exporters-empty"
@@ -744,11 +669,231 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                 </Button>
               </div>
             ) : (
-              <div className="flex-1 space-y-2">
-                {pluginExporters.map((exporter) => {
+              <div className="flex-1 space-y-3">
+                {kbSync.obsidianExporter && (
+                  <div
+                    className="space-y-3 rounded-md border border-subtle bg-sunken/40 p-3.5"
+                    data-testid="obsidian-exporter-card"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <FolderSync className="size-4 text-primary" aria-hidden="true" />
+                          <span className="truncate text-label font-medium text-foreground">
+                            {kbSync.obsidianExporter.title}
+                          </span>
+                          <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-caption">
+                            <Layers className="size-3" aria-hidden="true" />
+                            <span>{t('plugins:knowledgeBaseExport.incremental-sync-badge')}</span>
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-caption text-secondary">
+                          <span>{kbSync.obsidianExporter.pluginName}</span>
+                          {kbSync.obsidianExporter.permissions.includes(
+                            'repositories:personal-read',
+                          ) && (
+                            <span className="inline-flex items-center gap-1 rounded-xs bg-fill-hover px-1.5 py-0.5 text-caption text-secondary">
+                              <ShieldCheck className="size-3 text-tertiary" aria-hidden="true" />
+                              <span>
+                                {t('plugins:knowledgeBaseExport.permission-personal-read')}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        {kbSync.canWriteDirectory && (
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            disabled={kbSync.isSyncingObsidian || kbSync.isExportingObsidianZip}
+                            onClick={() => void kbSync.syncObsidianNow(false)}
+                            data-testid="obsidian-sync-now-btn"
+                          >
+                            {kbSync.isSyncingObsidian ? (
+                              <LoaderCircle className="size-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="size-3.5" />
+                            )}
+                            <span>
+                              {kbSync.rememberedDir
+                                ? t('plugins:knowledgeBaseExport.obsidian-sync-now')
+                                : t('plugins:knowledgeBaseExport.write-vault-dir')}
+                            </span>
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={kbSync.isSyncingObsidian || kbSync.isExportingObsidianZip}
+                          onClick={() => void kbSync.exportObsidianZip()}
+                          data-testid="obsidian-export-zip-btn"
+                        >
+                          {kbSync.isExportingObsidianZip ? (
+                            <LoaderCircle className="size-3.5 animate-spin" />
+                          ) : (
+                            <FileArchive className="size-3.5" />
+                          )}
+                          <span>{t('plugins:knowledgeBaseExport.export-zip')}</span>
+                        </Button>
+                      </div>
+                    </div>
+
+                    {kbSync.canWriteDirectory && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-caption">
+                        <div className="min-w-0 flex-1">
+                          <span className="text-tertiary">
+                            {t('plugins:knowledgeBaseExport.vault-dir-label')}:{' '}
+                          </span>
+                          <span
+                            className="break-all font-mono text-foreground"
+                            data-testid="obsidian-vault-dir"
+                          >
+                            {kbSync.rememberedDir ||
+                              t('plugins:knowledgeBaseExport.vault-dir-unbound')}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={kbSync.isSelectingDir || kbSync.isSyncingObsidian}
+                            onClick={() => void kbSync.changeObsidianDirectory()}
+                            data-testid="obsidian-change-dir-btn"
+                          >
+                            <FolderOutput className="size-3.5" />
+                            <span>{t('plugins:knowledgeBaseExport.change-directory')}</span>
+                          </Button>
+                          {kbSync.rememberedDir && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                kbSync.rememberedDir &&
+                                void kbSync.openExportDirectory(kbSync.rememberedDir)
+                              }
+                              data-testid="obsidian-open-dir-btn"
+                            >
+                              <FolderOpen className="size-3.5" />
+                              <span>{t('plugins:knowledgeBaseExport.open-directory')}</span>
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div className="space-y-2 rounded-md border border-subtle bg-raised p-2.5">
+                        <p className="text-caption font-medium text-foreground">
+                          {t('plugins:knowledgeBaseExport.note-format-heading')}
+                        </p>
+                        <label className="flex items-center justify-between gap-2 text-caption text-secondary">
+                          <span>{t('plugins:knowledgeBaseExport.group-by-category-label')}</span>
+                          <Switch
+                            checked={kbSync.prefs.groupByCategory}
+                            onCheckedChange={(checked) =>
+                              kbSync.updatePrefs({ groupByCategory: checked })
+                            }
+                            aria-label={t('plugins:knowledgeBaseExport.group-by-category-label')}
+                          />
+                        </label>
+                        <label className="flex items-center justify-between gap-2 text-caption text-secondary">
+                          <span>{t('plugins:knowledgeBaseExport.use-wikilinks-label')}</span>
+                          <Switch
+                            checked={kbSync.prefs.useWikilinks}
+                            onCheckedChange={(checked) =>
+                              kbSync.updatePrefs({ useWikilinks: checked })
+                            }
+                            aria-label={t('plugins:knowledgeBaseExport.use-wikilinks-label')}
+                          />
+                        </label>
+                      </div>
+
+                      <div className="space-y-2 rounded-md border border-subtle bg-raised p-2.5">
+                        <p className="text-caption font-medium text-foreground">
+                          {t('plugins:knowledgeBaseExport.sync-strategy-heading')}
+                        </p>
+                        {kbSync.canWriteDirectory && (
+                          <label className="flex items-center justify-between gap-2 text-caption text-secondary">
+                            <span>{t('plugins:knowledgeBaseExport.auto-sync-after-stars')}</span>
+                            <Switch
+                              checked={kbSync.prefs.autoSyncAfterStars}
+                              onCheckedChange={(checked) =>
+                                kbSync.updatePrefs({ autoSyncAfterStars: checked })
+                              }
+                              aria-label={t('plugins:knowledgeBaseExport.auto-sync-after-stars')}
+                            />
+                          </label>
+                        )}
+                        <div className="flex items-center justify-between gap-2 text-caption text-secondary">
+                          <label htmlFor="obsidian-unstarred-policy">
+                            {t('plugins:knowledgeBaseExport.unstarred-policy-label')}
+                          </label>
+                          <select
+                            id="obsidian-unstarred-policy"
+                            value={kbSync.prefs.unstarredPolicy}
+                            onChange={(event) =>
+                              kbSync.updatePrefs({
+                                unstarredPolicy: event.target.value as KnowledgeBaseUnstarredPolicy,
+                              })
+                            }
+                            className="h-7 rounded-sm border border-default bg-raised px-2 text-caption text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <option value="mark-unstarred">
+                              {t('plugins:knowledgeBaseExport.unstarred-policy-mark')}
+                            </option>
+                            <option value="move-archived">
+                              {t('plugins:knowledgeBaseExport.unstarred-policy-archive')}
+                            </option>
+                            <option value="none">
+                              {t('plugins:knowledgeBaseExport.unstarred-policy-keep')}
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {kbSync.lastSyncSummary && (
+                      <div
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-caption text-secondary"
+                        data-testid="obsidian-last-sync-summary"
+                      >
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <CheckCircle2
+                            className="size-3.5 shrink-0 text-success"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {t('plugins:knowledgeBaseExport.obsidian-last-sync-stats', {
+                              created: kbSync.lastSyncSummary.createdCount,
+                              updated: kbSync.lastSyncSummary.updatedCount,
+                              skipped: kbSync.lastSyncSummary.skippedCount,
+                              archived: kbSync.lastSyncSummary.archivedCount,
+                            })}
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-tertiary">
+                          {formatDate(
+                            parseValidDate(kbSync.lastSyncSummary.syncedAt) ??
+                              new Date(kbSync.lastSyncSummary.syncedAt),
+                            language,
+                          )}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {kbSync.otherExporters.map((exporter) => {
                   const exporterKey = `${exporter.pluginId}:${exporter.id}`;
-                  const isRunningDir = runningExporterKey === `${exporterKey}:directory`;
-                  const isRunningZip = runningExporterKey === `${exporterKey}:zip`;
+                  const isRunningDir =
+                    kbSync.runningGenericExporterKey === `${exporterKey}:directory`;
+                  const isRunningZip = kbSync.runningGenericExporterKey === `${exporterKey}:zip`;
                   const hasPersonalRead = Array.isArray(exporter.permissions)
                     ? exporter.permissions.includes('repositories:personal-read')
                     : false;
@@ -781,13 +926,13 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                         </div>
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        {canWriteDirectory && (
+                        {kbSync.canWriteDirectory && (
                           <Button
                             type="button"
                             variant="primary"
                             size="sm"
-                            disabled={runningExporterKey !== null}
-                            onClick={() => void handleRunPluginExporter(exporter, 'directory')}
+                            disabled={kbSync.runningGenericExporterKey !== null}
+                            onClick={() => void kbSync.runGenericExporter(exporter, 'directory')}
                           >
                             {isRunningDir ? (
                               <LoaderCircle className="size-3.5 animate-spin" />
@@ -801,8 +946,8 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={runningExporterKey !== null}
-                          onClick={() => void handleRunPluginExporter(exporter, 'zip')}
+                          disabled={kbSync.runningGenericExporterKey !== null}
+                          onClick={() => void kbSync.runGenericExporter(exporter, 'zip')}
                         >
                           {isRunningZip ? (
                             <LoaderCircle className="size-3.5 animate-spin" />
@@ -816,16 +961,16 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                   );
                 })}
 
-                {lastDirectoryExport && (
+                {kbSync.lastGenericDirectoryExport && (
                   <div
                     className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-caption text-secondary"
                     data-testid="plugin-export-last-status"
                   >
                     <span className="min-w-0 truncate">
                       {t('plugins:knowledgeBaseExport.last-export-summary', {
-                        exporter: lastDirectoryExport.exporterTitle,
-                        count: lastDirectoryExport.fileCount,
-                        targetDir: lastDirectoryExport.targetDir,
+                        exporter: kbSync.lastGenericDirectoryExport.exporterTitle,
+                        count: kbSync.lastGenericDirectoryExport.fileCount,
+                        targetDir: kbSync.lastGenericDirectoryExport.targetDir,
                       })}
                     </span>
                     <Button
@@ -833,16 +978,11 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        void pluginExporterBridge
-                          .openExportDirectory(lastDirectoryExport.targetDir)
-                          .then((opened) => {
-                            if (!opened) {
-                              toast(
-                                t(resolvePluginExportErrorKey('PLUGIN_EXPORT_OPEN_FAILED')),
-                                'error',
-                              );
-                            }
-                          });
+                        if (kbSync.lastGenericDirectoryExport) {
+                          void kbSync.openExportDirectory(
+                            kbSync.lastGenericDirectoryExport.targetDir,
+                          );
+                        }
                       }}
                     >
                       <FolderOpen className="size-3.5" />

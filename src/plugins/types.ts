@@ -237,6 +237,7 @@ export interface ElectronPluginAPI {
     pluginId: string;
     exporterId: string;
     repositories: Repository[];
+    options?: Record<string, boolean | number | string>;
   }) => Promise<
     { success: true; result: PluginExporterResult } | { success: false; error: PluginError }
   >;

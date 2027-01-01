@@ -104,11 +104,11 @@ export interface GistSyncSettingsPayload {
 export interface RepoAnnotationRecord {
   id: number;
   full_name: string;
-  custom_category?: string;
+  custom_category?: string | null;
   category_locked?: boolean;
-  custom_notes?: string;
-  custom_alias?: string;
-  custom_description?: string;
+  custom_notes?: string | null;
+  custom_alias?: string | null;
+  custom_description?: string | null;
   custom_tags?: string[];
   description_display?: 'follow' | 'ai' | 'original';
   tags_display?: 'follow' | 'ai' | 'topics';
@@ -117,9 +117,10 @@ export interface RepoAnnotationRecord {
   adoption_updated_at?: string;
   starred_version?: string | null;
   adoption_note_version?: string | null;
+  starred_at?: string;
   star_status?: 'active' | 'missing_remote' | 'local_archived_unstarred';
-  tombstoned_at?: string;
-  tombstone_reason?: 'remote_missing' | 'manual_unstar';
+  tombstoned_at?: string | null;
+  tombstone_reason?: 'remote_missing' | 'manual_unstar' | null;
   last_edited?: string;
 }
 
@@ -133,12 +134,12 @@ export interface GistSyncAnnotationsPayload {
 export interface RepoAiAnalysisRecord {
   id: number;
   full_name: string;
-  ai_summary?: string;
+  ai_summary?: string | null;
   ai_tags?: string[];
   ai_platforms?: string[];
   analyzed_at?: string;
   analysis_failed?: boolean;
-  analysis_error?: string;
+  analysis_error?: string | null;
 }
 
 export interface GistSyncAiAnalysisPayload {
@@ -173,8 +174,26 @@ export interface GistSyncBundleSummary {
   aiAnalyzedRepoCount: number;
 }
 
+export type GistSyncRestoreMode = 'merge' | 'replace';
+
 export interface GistSyncRestoreOptions {
   keepCurrentWebDAV?: boolean;
+  mode?: GistSyncRestoreMode;
+}
+
+export interface GistSyncRestoreDiff {
+  localCustomCategoryCount: number;
+  remoteCustomCategoryCount: number;
+  localOnlyCustomCategoryCount: number;
+  localReleaseSubscriptionCount: number;
+  remoteReleaseSubscriptionCount: number;
+  localOnlyReleaseSubscriptionCount: number;
+  localAnnotatedRepoCount: number;
+  remoteAnnotatedRepoCount: number;
+  localOnlyAnnotatedRepoCount: number;
+  localAiAnalyzedRepoCount: number;
+  remoteAiAnalyzedRepoCount: number;
+  localOnlyAiAnalyzedRepoCount: number;
 }
 
 export interface EncodedGistModuleFiles {
@@ -318,83 +337,89 @@ export function extractAnnotationsModulePayload(
   const items: RepoAnnotationRecord[] = [];
 
   for (const repo of repositories) {
+    const hasData =
+      repo.custom_category !== undefined ||
+      repo.category_locked !== undefined ||
+      repo.custom_notes !== undefined ||
+      repo.custom_alias !== undefined ||
+      repo.custom_description !== undefined ||
+      repo.custom_tags !== undefined ||
+      repo.description_display !== undefined ||
+      repo.tags_display !== undefined ||
+      repo.subscribed_to_releases !== undefined ||
+      repo.adoption_status !== undefined ||
+      repo.adoption_updated_at !== undefined ||
+      repo.starred_version !== undefined ||
+      repo.adoption_note_version !== undefined ||
+      (repo.star_status !== undefined && repo.star_status !== 'active') ||
+      repo.tombstoned_at !== undefined ||
+      repo.tombstone_reason !== undefined ||
+      repo.last_edited !== undefined;
+
+    if (!hasData) continue;
+
+    const includeClears = repo.last_edited !== undefined;
     const record: RepoAnnotationRecord = {
       id: repo.id,
       full_name: repo.full_name,
     };
-    let hasData = false;
 
-    if (repo.custom_category !== undefined && repo.custom_category !== '') {
-      record.custom_category = repo.custom_category;
-      hasData = true;
+    if (includeClears || repo.custom_category !== undefined) {
+      record.custom_category = repo.custom_category?.trim() ? repo.custom_category : null;
     }
-    if (repo.category_locked === true) {
-      record.category_locked = true;
-      hasData = true;
+    if (includeClears || repo.category_locked !== undefined) {
+      record.category_locked = repo.category_locked === true;
     }
-    if (repo.custom_notes !== undefined) {
-      record.custom_notes = repo.custom_notes;
-      hasData = true;
+    if (includeClears || repo.custom_notes !== undefined) {
+      record.custom_notes = repo.custom_notes?.trim() ? repo.custom_notes : null;
     }
-    if (repo.custom_alias !== undefined) {
-      record.custom_alias = repo.custom_alias;
-      hasData = true;
+    if (includeClears || repo.custom_alias !== undefined) {
+      record.custom_alias = repo.custom_alias?.trim() ? repo.custom_alias : null;
     }
-    if (repo.custom_description !== undefined) {
-      record.custom_description = repo.custom_description;
-      hasData = true;
+    if (includeClears || repo.custom_description !== undefined) {
+      record.custom_description = repo.custom_description?.trim() ? repo.custom_description : null;
     }
-    if (Array.isArray(repo.custom_tags)) {
-      record.custom_tags = [...repo.custom_tags];
-      hasData = true;
+    if (includeClears || repo.custom_tags !== undefined) {
+      record.custom_tags = Array.isArray(repo.custom_tags) ? [...repo.custom_tags] : [];
     }
-    if (repo.description_display !== undefined && repo.description_display !== 'follow') {
-      record.description_display = repo.description_display;
-      hasData = true;
+    if (includeClears || repo.description_display !== undefined) {
+      record.description_display = repo.description_display ?? 'follow';
     }
-    if (repo.tags_display !== undefined && repo.tags_display !== 'follow') {
-      record.tags_display = repo.tags_display;
-      hasData = true;
+    if (includeClears || repo.tags_display !== undefined) {
+      record.tags_display = repo.tags_display ?? 'follow';
     }
-    if (repo.subscribed_to_releases === true) {
-      record.subscribed_to_releases = true;
-      hasData = true;
+    if (includeClears || repo.subscribed_to_releases !== undefined) {
+      record.subscribed_to_releases = repo.subscribed_to_releases === true;
     }
     if (repo.adoption_status !== undefined) {
       record.adoption_status = repo.adoption_status;
-      hasData = true;
     }
     if (repo.adoption_updated_at !== undefined) {
       record.adoption_updated_at = repo.adoption_updated_at;
-      hasData = true;
     }
     if (repo.starred_version !== undefined) {
       record.starred_version = repo.starred_version;
-      hasData = true;
     }
     if (repo.adoption_note_version !== undefined) {
       record.adoption_note_version = repo.adoption_note_version;
-      hasData = true;
     }
-    if (repo.star_status !== undefined && repo.star_status !== 'active') {
-      record.star_status = repo.star_status;
-      hasData = true;
+    if (repo.starred_at !== undefined) {
+      record.starred_at = repo.starred_at;
     }
-    if (repo.tombstoned_at !== undefined) {
-      record.tombstoned_at = repo.tombstoned_at;
-      hasData = true;
+    if (includeClears || repo.star_status !== undefined || repo.tombstoned_at !== undefined) {
+      record.star_status = repo.star_status ?? (repo.tombstoned_at ? 'missing_remote' : 'active');
     }
-    if (repo.tombstone_reason !== undefined) {
-      record.tombstone_reason = repo.tombstone_reason;
-      hasData = true;
+    if (includeClears || repo.tombstoned_at !== undefined) {
+      record.tombstoned_at = repo.tombstoned_at ?? null;
     }
-    if (repo.last_edited !== undefined && hasData) {
+    if (includeClears || repo.tombstone_reason !== undefined) {
+      record.tombstone_reason = repo.tombstone_reason ?? null;
+    }
+    if (repo.last_edited !== undefined) {
       record.last_edited = repo.last_edited;
     }
 
-    if (hasData) {
-      items.push(record);
-    }
+    items.push(record);
   }
 
   items.sort((a, b) => a.id - b.id || a.full_name.localeCompare(b.full_name));
@@ -414,40 +439,30 @@ export function extractAiAnalysisModulePayload(
   const items: RepoAiAnalysisRecord[] = [];
 
   for (const repo of repositories) {
+    const hasAnalysis =
+      repo.ai_summary !== undefined ||
+      Array.isArray(repo.ai_tags) ||
+      Array.isArray(repo.ai_platforms) ||
+      repo.analyzed_at !== undefined ||
+      repo.analysis_failed !== undefined ||
+      repo.analysis_error !== undefined;
+
+    if (!hasAnalysis) continue;
+
     const record: RepoAiAnalysisRecord = {
       id: repo.id,
       full_name: repo.full_name,
+      ai_summary: repo.ai_summary?.trim() ? repo.ai_summary : null,
+      ai_tags: Array.isArray(repo.ai_tags) ? [...repo.ai_tags] : [],
+      ai_platforms: Array.isArray(repo.ai_platforms) ? [...repo.ai_platforms] : [],
+      analysis_failed: repo.analysis_failed === true,
+      analysis_error: repo.analysis_error?.trim() ? repo.analysis_error : null,
     };
-    let hasData = false;
-
-    if (repo.ai_summary !== undefined && repo.ai_summary !== '') {
-      record.ai_summary = repo.ai_summary;
-      hasData = true;
-    }
-    if (Array.isArray(repo.ai_tags) && repo.ai_tags.length > 0) {
-      record.ai_tags = [...repo.ai_tags];
-      hasData = true;
-    }
-    if (Array.isArray(repo.ai_platforms) && repo.ai_platforms.length > 0) {
-      record.ai_platforms = [...repo.ai_platforms];
-      hasData = true;
-    }
     if (repo.analyzed_at !== undefined && repo.analyzed_at !== '') {
       record.analyzed_at = repo.analyzed_at;
-      hasData = true;
-    }
-    if (repo.analysis_failed === true) {
-      record.analysis_failed = true;
-      hasData = true;
-    }
-    if (repo.analysis_error !== undefined && repo.analysis_error !== '') {
-      record.analysis_error = repo.analysis_error;
-      hasData = true;
     }
 
-    if (hasData) {
-      items.push(record);
-    }
+    items.push(record);
   }
 
   items.sort((a, b) => a.id - b.id || a.full_name.localeCompare(b.full_name));
@@ -539,12 +554,13 @@ function fallbackHashHex(input: string): string {
 
 export async function computeModuleContentHash<K extends GistSyncModuleKey>(
   payload: GistSyncModulePayloadMap[K],
+  options: { forceFallback?: boolean } = {},
 ): Promise<string> {
   const withoutTimestamp = { ...(payload as unknown as Record<string, unknown>) };
   delete withoutTimestamp.exportedAt;
   const canonical = JSON.stringify(stableSortValue(withoutTimestamp));
 
-  if (typeof globalThis.crypto?.subtle?.digest === 'function') {
+  if (!options.forceFallback && typeof globalThis.crypto?.subtle?.digest === 'function') {
     const bytes = new TextEncoder().encode(canonical);
     const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(digest))
@@ -1138,6 +1154,11 @@ function createPlaceholderRepository(id: number, fullName: string): Repository {
   };
 }
 
+function normalizeMergedText(value: string | null | undefined): string | undefined {
+  if (value === null || value === undefined) return undefined;
+  return value.trim() ? value : undefined;
+}
+
 function applyAnnotationToRepo(repo: Repository, item: RepoAnnotationRecord): Repository {
   const next: Repository = { ...repo };
   delete next.custom_category;
@@ -1157,11 +1178,15 @@ function applyAnnotationToRepo(repo: Repository, item: RepoAnnotationRecord): Re
   next.tombstoned_at = undefined;
   next.tombstone_reason = undefined;
   next.last_edited = undefined;
-  if (item.custom_category !== undefined) next.custom_category = item.custom_category;
+  const customCategory = normalizeMergedText(item.custom_category);
+  if (customCategory !== undefined) next.custom_category = customCategory;
   if (item.category_locked !== undefined) next.category_locked = item.category_locked;
-  if (item.custom_notes !== undefined) next.custom_notes = item.custom_notes;
-  if (item.custom_alias !== undefined) next.custom_alias = item.custom_alias;
-  if (item.custom_description !== undefined) next.custom_description = item.custom_description;
+  const customNotes = normalizeMergedText(item.custom_notes);
+  if (customNotes !== undefined) next.custom_notes = customNotes;
+  const customAlias = normalizeMergedText(item.custom_alias);
+  if (customAlias !== undefined) next.custom_alias = customAlias;
+  const customDescription = normalizeMergedText(item.custom_description);
+  if (customDescription !== undefined) next.custom_description = customDescription;
   if (item.custom_tags !== undefined) next.custom_tags = [...item.custom_tags];
   if (item.description_display !== undefined) next.description_display = item.description_display;
   if (item.tags_display !== undefined) next.tags_display = item.tags_display;
@@ -1174,9 +1199,10 @@ function applyAnnotationToRepo(repo: Repository, item: RepoAnnotationRecord): Re
   if (item.adoption_note_version !== undefined) {
     next.adoption_note_version = item.adoption_note_version;
   }
+  if (item.starred_at !== undefined) next.starred_at = item.starred_at;
   if (item.star_status !== undefined) next.star_status = item.star_status;
-  if (item.tombstoned_at !== undefined) next.tombstoned_at = item.tombstoned_at;
-  if (item.tombstone_reason !== undefined) next.tombstone_reason = item.tombstone_reason;
+  if (item.tombstoned_at) next.tombstoned_at = item.tombstoned_at;
+  if (item.tombstone_reason) next.tombstone_reason = item.tombstone_reason;
   if (item.last_edited !== undefined) next.last_edited = item.last_edited;
   return next;
 }
@@ -1189,13 +1215,401 @@ function applyAiAnalysisToRepo(repo: Repository, item: RepoAiAnalysisRecord): Re
   delete next.analyzed_at;
   delete next.analysis_failed;
   delete next.analysis_error;
-  if (item.ai_summary !== undefined) next.ai_summary = item.ai_summary;
+  const summary = normalizeMergedText(item.ai_summary);
+  if (summary !== undefined) next.ai_summary = summary;
   if (item.ai_tags !== undefined) next.ai_tags = [...item.ai_tags];
   if (item.ai_platforms !== undefined) next.ai_platforms = [...item.ai_platforms];
   if (item.analyzed_at !== undefined) next.analyzed_at = item.analyzed_at;
   if (item.analysis_failed !== undefined) next.analysis_failed = item.analysis_failed;
-  if (item.analysis_error !== undefined) next.analysis_error = item.analysis_error;
+  const analysisError = normalizeMergedText(item.analysis_error);
+  if (analysisError !== undefined) next.analysis_error = analysisError;
   return next;
+}
+
+function deduplicateStringArray(values: readonly (string | undefined)[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of values) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function isIsoNewer(candidate?: string, baseline?: string): boolean {
+  if (!candidate) return false;
+  if (!baseline) return true;
+  const candidateMs = Date.parse(candidate);
+  const baselineMs = Date.parse(baseline);
+  if (Number.isNaN(candidateMs)) return false;
+  if (Number.isNaN(baselineMs)) return true;
+  return candidateMs > baselineMs;
+}
+
+function latestIso(...values: Array<string | null | undefined>): string | undefined {
+  let latest: string | undefined;
+  let latestMs = Number.NEGATIVE_INFINITY;
+  for (const value of values) {
+    if (!value) continue;
+    const parsed = Date.parse(value);
+    if (Number.isNaN(parsed) || parsed <= latestMs) continue;
+    latest = value;
+    latestMs = parsed;
+  }
+  return latest;
+}
+
+function isTombstoneStatus(status: Repository['star_status'] | undefined): boolean {
+  return status === 'missing_remote' || status === 'local_archived_unstarred';
+}
+
+function mergeAnnotationIntoRepo(
+  repo: Repository,
+  item: RepoAnnotationRecord,
+  remoteAiAnalyzedAt?: string,
+): Repository {
+  const next: Repository = { ...repo };
+  const localNewer = isIsoNewer(repo.last_edited, item.last_edited);
+  const localCategoryNewer = isIsoNewer(
+    latestIso(repo.last_edited, repo.analyzed_at),
+    latestIso(item.last_edited, remoteAiAnalyzedAt),
+  );
+
+  if (item.custom_category !== undefined && !localCategoryNewer) {
+    const category = normalizeMergedText(item.custom_category);
+    if (category === undefined) delete next.custom_category;
+    else next.custom_category = category;
+  }
+  if (item.category_locked !== undefined && !localCategoryNewer) {
+    next.category_locked = item.category_locked;
+  }
+  if (item.custom_notes !== undefined && !localNewer) {
+    const notes = normalizeMergedText(item.custom_notes);
+    if (notes === undefined) delete next.custom_notes;
+    else next.custom_notes = notes;
+  }
+  if (item.custom_alias !== undefined && !localNewer) {
+    const alias = normalizeMergedText(item.custom_alias);
+    if (alias === undefined) delete next.custom_alias;
+    else next.custom_alias = alias;
+  }
+  if (item.custom_description !== undefined && !localNewer) {
+    const description = normalizeMergedText(item.custom_description);
+    if (description === undefined) delete next.custom_description;
+    else next.custom_description = description;
+  }
+  if (item.custom_tags !== undefined && !localNewer) {
+    if (item.custom_tags.length === 0) {
+      next.custom_tags = [];
+    } else {
+      next.custom_tags = deduplicateStringArray([...(next.custom_tags ?? []), ...item.custom_tags]);
+    }
+  }
+  if (item.description_display !== undefined && !localNewer) {
+    next.description_display = item.description_display;
+  }
+  if (item.tags_display !== undefined && !localNewer) {
+    next.tags_display = item.tags_display;
+  }
+  if (item.subscribed_to_releases !== undefined && !localNewer) {
+    next.subscribed_to_releases = item.subscribed_to_releases;
+  }
+  if (item.adoption_status !== undefined) {
+    const localAdoptionNewer = isIsoNewer(repo.adoption_updated_at, item.adoption_updated_at);
+    if (!next.adoption_status || !localAdoptionNewer) {
+      next.adoption_status = item.adoption_status;
+      if (item.adoption_updated_at !== undefined) {
+        next.adoption_updated_at = item.adoption_updated_at;
+      }
+      if (item.starred_version !== undefined) {
+        next.starred_version = item.starred_version;
+      }
+      if (item.adoption_note_version !== undefined) {
+        next.adoption_note_version = item.adoption_note_version;
+      }
+    }
+  } else {
+    if (item.adoption_updated_at !== undefined && !next.adoption_updated_at) {
+      next.adoption_updated_at = item.adoption_updated_at;
+    }
+    if (item.starred_version !== undefined && next.starred_version === undefined) {
+      next.starred_version = item.starred_version;
+    }
+    if (item.adoption_note_version !== undefined && next.adoption_note_version === undefined) {
+      next.adoption_note_version = item.adoption_note_version;
+    }
+  }
+
+  const localStatus = repo.star_status ?? (repo.tombstoned_at ? 'missing_remote' : 'active');
+  const remoteStatus =
+    item.star_status ??
+    (item.tombstoned_at === null
+      ? 'active'
+      : typeof item.tombstoned_at === 'string' && item.tombstoned_at.trim()
+        ? 'missing_remote'
+        : undefined);
+  if (remoteStatus !== undefined) {
+    const localTombstoned = isTombstoneStatus(localStatus);
+    const remoteTombstoned = isTombstoneStatus(remoteStatus);
+    const localStatusTime = localTombstoned
+      ? latestIso(repo.tombstoned_at, repo.last_edited, repo.starred_at)
+      : latestIso(repo.last_edited, repo.analyzed_at, repo.starred_at);
+    const remoteStatusTime = remoteTombstoned
+      ? latestIso(item.tombstoned_at, item.last_edited)
+      : latestIso(item.last_edited, item.starred_at, remoteAiAnalyzedAt);
+
+    let applyRemoteStatus = false;
+    if (remoteTombstoned && !localTombstoned) {
+      applyRemoteStatus =
+        Boolean(remoteStatusTime) && isIsoNewer(remoteStatusTime, localStatusTime);
+    } else if (!remoteTombstoned && localTombstoned) {
+      applyRemoteStatus =
+        !localStatusTime ||
+        (Boolean(remoteStatusTime) && isIsoNewer(remoteStatusTime, localStatusTime));
+    } else {
+      applyRemoteStatus =
+        !localStatusTime ||
+        (Boolean(remoteStatusTime) && !isIsoNewer(localStatusTime, remoteStatusTime));
+    }
+
+    if (applyRemoteStatus) {
+      if (remoteTombstoned) {
+        next.star_status = remoteStatus;
+        if (item.tombstoned_at !== undefined) {
+          if (item.tombstoned_at) next.tombstoned_at = item.tombstoned_at;
+          else delete next.tombstoned_at;
+        }
+        if (item.tombstone_reason !== undefined) {
+          if (item.tombstone_reason) next.tombstone_reason = item.tombstone_reason;
+          else delete next.tombstone_reason;
+        }
+      } else {
+        next.star_status = 'active';
+        delete next.tombstoned_at;
+        delete next.tombstone_reason;
+        if (item.starred_at !== undefined && isIsoNewer(item.starred_at, next.starred_at)) {
+          next.starred_at = item.starred_at;
+        }
+      }
+    }
+  } else {
+    if (item.tombstoned_at === null && !localNewer) delete next.tombstoned_at;
+    if (item.tombstone_reason === null && !localNewer) delete next.tombstone_reason;
+  }
+
+  if (
+    item.last_edited !== undefined &&
+    (!next.last_edited || isIsoNewer(item.last_edited, next.last_edited))
+  ) {
+    next.last_edited = item.last_edited;
+  }
+  return next;
+}
+
+function mergeAiAnalysisIntoRepo(repo: Repository, item: RepoAiAnalysisRecord): Repository {
+  const next: Repository = { ...repo };
+  const localAnalysisExists =
+    repo.ai_summary !== undefined ||
+    Array.isArray(repo.ai_tags) ||
+    Array.isArray(repo.ai_platforms) ||
+    repo.analyzed_at !== undefined ||
+    repo.analysis_failed !== undefined ||
+    repo.analysis_error !== undefined;
+  const remoteAnalysisExists =
+    item.ai_summary !== undefined ||
+    Array.isArray(item.ai_tags) ||
+    Array.isArray(item.ai_platforms) ||
+    item.analyzed_at !== undefined ||
+    item.analysis_failed !== undefined ||
+    item.analysis_error !== undefined;
+  if (!remoteAnalysisExists) return next;
+
+  const localWins =
+    localAnalysisExists && !repo.analysis_failed && isIsoNewer(repo.analyzed_at, item.analyzed_at);
+  if (localWins) return next;
+
+  const remoteIsFailure = item.analysis_failed === true;
+  if (!remoteIsFailure) {
+    if (item.ai_summary !== undefined) {
+      const summary = normalizeMergedText(item.ai_summary);
+      if (summary === undefined) delete next.ai_summary;
+      else next.ai_summary = summary;
+    }
+    if (item.ai_tags !== undefined) {
+      next.ai_tags = deduplicateStringArray(item.ai_tags);
+    }
+    if (item.ai_platforms !== undefined) {
+      next.ai_platforms = deduplicateStringArray(item.ai_platforms);
+    }
+  }
+  if (
+    item.analyzed_at !== undefined &&
+    (!next.analyzed_at || isIsoNewer(item.analyzed_at, next.analyzed_at))
+  ) {
+    next.analyzed_at = item.analyzed_at;
+  }
+  if (remoteIsFailure) {
+    if (!repo.ai_summary?.trim()) {
+      next.analysis_failed = true;
+      if (item.analysis_error !== undefined) {
+        const error = normalizeMergedText(item.analysis_error);
+        if (error === undefined) delete next.analysis_error;
+        else next.analysis_error = error;
+      }
+    }
+  } else if (
+    item.analysis_failed === false ||
+    item.ai_summary !== undefined ||
+    item.ai_tags !== undefined ||
+    item.ai_platforms !== undefined
+  ) {
+    delete next.analysis_failed;
+    delete next.analysis_error;
+  }
+  return next;
+}
+
+/**
+ * Computes side-by-side counts between the current local workspace and a remote
+ * Secret Gist bundle, including how many local-only non-reproducible items would
+ * be cleared if the user chooses full replacement.
+ */
+export function computeGistSyncRestoreDiff(
+  currentState: AppState,
+  bundle: GistSyncBundle,
+): GistSyncRestoreDiff {
+  const localCategories = currentState.customCategories ?? [];
+  const remoteCategoryIds = new Set(bundle.settings.customCategories.map((c) => c.id));
+  const localOnlyCustomCategoryCount = localCategories.filter(
+    (c) => !remoteCategoryIds.has(c.id),
+  ).length;
+
+  const localSubSet =
+    currentState.releaseSubscriptions instanceof Set
+      ? currentState.releaseSubscriptions
+      : new Set<number>();
+  const remoteSubSet = new Set(
+    bundle.settings.releaseSubscriptions.filter((id): id is number => typeof id === 'number'),
+  );
+  let localOnlyReleaseSubscriptionCount = 0;
+  for (const id of localSubSet) {
+    if (!remoteSubSet.has(id)) localOnlyReleaseSubscriptionCount += 1;
+  }
+
+  const localAnnotations = extractAnnotationsModulePayload(currentState.repositories ?? []).items;
+  const remoteAnnotationKeys = new Set(
+    bundle.annotations.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+  );
+  const remoteAnnotationIds = new Set(bundle.annotations.items.map((item) => item.id));
+  const localOnlyAnnotatedRepoCount = localAnnotations.filter(
+    (item) =>
+      !remoteAnnotationKeys.has(`${item.id}:${item.full_name.toLowerCase()}`) &&
+      !remoteAnnotationIds.has(item.id),
+  ).length;
+
+  const localAi = extractAiAnalysisModulePayload(currentState.repositories ?? []).items;
+  const remoteAiKeys = new Set(
+    bundle.aiAnalysis.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+  );
+  const remoteAiIds = new Set(bundle.aiAnalysis.items.map((item) => item.id));
+  const localOnlyAiAnalyzedRepoCount = localAi.filter(
+    (item) =>
+      !remoteAiKeys.has(`${item.id}:${item.full_name.toLowerCase()}`) && !remoteAiIds.has(item.id),
+  ).length;
+
+  return {
+    localCustomCategoryCount: localCategories.length,
+    remoteCustomCategoryCount: bundle.settings.customCategories.length,
+    localOnlyCustomCategoryCount,
+    localReleaseSubscriptionCount: localSubSet.size,
+    remoteReleaseSubscriptionCount: remoteSubSet.size,
+    localOnlyReleaseSubscriptionCount,
+    localAnnotatedRepoCount: localAnnotations.length,
+    remoteAnnotatedRepoCount: bundle.annotations.items.length,
+    localOnlyAnnotatedRepoCount,
+    localAiAnalyzedRepoCount: localAi.length,
+    remoteAiAnalyzedRepoCount: bundle.aiAnalysis.items.length,
+    localOnlyAiAnalyzedRepoCount,
+  };
+}
+
+function mergeUniqueStrings(
+  primary: readonly string[] | undefined,
+  secondary: readonly string[] | undefined,
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const list of [primary, secondary]) {
+    if (!Array.isArray(list)) continue;
+    for (const value of list) {
+      if (typeof value !== 'string' || !value || seen.has(value)) continue;
+      seen.add(value);
+      result.push(value);
+    }
+  }
+  return result;
+}
+
+function mergeItemsById<T extends { id: string | number }>(
+  localItems: readonly unknown[] | undefined,
+  remoteItems: readonly unknown[] | undefined,
+): T[] {
+  const merged = new Map<string | number, T>();
+  for (const list of [localItems, remoteItems]) {
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      if (!isRecord(raw) || (typeof raw.id !== 'string' && typeof raw.id !== 'number')) continue;
+      if (typeof raw.id === 'string' && !raw.id.trim()) continue;
+      merged.set(raw.id, { ...raw } as T);
+    }
+  }
+  return Array.from(merged.values());
+}
+
+function mergeReleaseSourceSettings(
+  localRaw: AppState['releaseSourceSettings'] | undefined,
+  remoteRaw: AppState['releaseSourceSettings'],
+): AppState['releaseSourceSettings'] {
+  const local: Record<string, unknown> = isRecord(localRaw) ? localRaw : {};
+  const remote: Record<string, unknown> = isRecord(remoteRaw) ? remoteRaw : {};
+  const localEnabled = Array.isArray(local.enabledSourceIds)
+    ? local.enabledSourceIds.filter((id): id is string => typeof id === 'string')
+    : [];
+  const remoteEnabled = Array.isArray(remote.enabledSourceIds)
+    ? remote.enabledSourceIds.filter((id): id is string => typeof id === 'string')
+    : [];
+
+  return {
+    ...local,
+    ...remote,
+    enabledSourceIds: mergeUniqueStrings(remoteEnabled, localEnabled),
+    watchCustomReleaseRepos: mergeItemsById(
+      Array.isArray(local.watchCustomReleaseRepos) ? local.watchCustomReleaseRepos : [],
+      Array.isArray(remote.watchCustomReleaseRepos) ? remote.watchCustomReleaseRepos : [],
+    ),
+    customReleaseRepos: mergeItemsById(
+      Array.isArray(local.customReleaseRepos) ? local.customReleaseRepos : [],
+      Array.isArray(remote.customReleaseRepos) ? remote.customReleaseRepos : [],
+    ),
+  } as unknown as AppState['releaseSourceSettings'];
+}
+
+function mergeCategoryOverrides(
+  local: AppState['defaultCategoryOverrides'] | undefined,
+  remote: AppState['defaultCategoryOverrides'],
+): AppState['defaultCategoryOverrides'] {
+  const merged: AppState['defaultCategoryOverrides'] = { ...(local ?? {}) };
+  for (const [categoryId, override] of Object.entries(remote ?? {})) {
+    const localOverride = merged[categoryId];
+    merged[categoryId] =
+      isRecord(localOverride) && isRecord(override) ? { ...localOverride, ...override } : override;
+  }
+  return merged;
 }
 
 /**
@@ -1203,6 +1617,10 @@ function applyAiAnalysisToRepo(repo: Repository, item: RepoAiAnalysisRecord): Re
  * Preserves native GitHub metadata of existing local repositories and never wipes `releases`.
  * For repositories not yet synced locally, creates minimal placeholder entries to be hydrated
  * on the next GitHub stars sync.
+ *
+ * - `mode: 'merge'`: preserves 100% of local-only annotations, AI analyses, custom categories,
+ *   release subscriptions, and configs while deterministically merging overlapping items.
+ * - `mode: 'replace'` (default): full replacement of non-reproducible data with remote snapshot.
  */
 export function buildGistSyncRestorePatch(
   currentState: AppState,
@@ -1211,42 +1629,106 @@ export function buildGistSyncRestorePatch(
 ): Partial<AppState> {
   const settings = bundle.settings;
   const keepCurrentWebDAV = options.keepCurrentWebDAV ?? true;
+  const mode: GistSyncRestoreMode = options.mode ?? 'replace';
+  const isMergeMode = mode === 'merge';
   const backupIncludedKeys = settings.includeKeysInBackup === true;
   const patch: Partial<AppState> = {};
 
   // 1. Settings & Subscriptions
-  patch.releaseSubscriptions = new Set(
-    settings.releaseSubscriptions.filter((id): id is number => typeof id === 'number'),
+  const remoteReleaseSubscriptions = settings.releaseSubscriptions.filter(
+    (id): id is number => typeof id === 'number',
   );
-  if (isRecord(settings.releaseSourceSettings)) {
-    patch.releaseSourceSettings = settings.releaseSourceSettings;
-  }
-  patch.readReleases = new Set(
-    settings.readReleases.filter((id): id is number => typeof id === 'number'),
-  );
+  patch.releaseSubscriptions = isMergeMode
+    ? new Set([
+        ...(currentState.releaseSubscriptions instanceof Set
+          ? currentState.releaseSubscriptions
+          : []),
+        ...remoteReleaseSubscriptions,
+      ])
+    : new Set(remoteReleaseSubscriptions);
 
-  patch.customCategories = settings.customCategories
+  if (isRecord(settings.releaseSourceSettings)) {
+    patch.releaseSourceSettings = isMergeMode
+      ? mergeReleaseSourceSettings(
+          currentState.releaseSourceSettings,
+          settings.releaseSourceSettings,
+        )
+      : settings.releaseSourceSettings;
+  }
+
+  const remoteReadReleases = settings.readReleases.filter(
+    (id): id is number => typeof id === 'number',
+  );
+  patch.readReleases = isMergeMode
+    ? new Set([
+        ...(currentState.readReleases instanceof Set ? currentState.readReleases : []),
+        ...remoteReadReleases,
+      ])
+    : new Set(remoteReadReleases);
+
+  const remoteCustomCategories = settings.customCategories
     .filter(
       (item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string',
     )
     .map((item) => ({ ...item, isCustom: true }));
+  if (isMergeMode) {
+    const mergedCategories = new Map<string, Category>();
+    for (const localCat of currentState.customCategories ?? []) {
+      mergedCategories.set(localCat.id, { ...localCat, isCustom: true });
+    }
+    for (const remoteCat of remoteCustomCategories) {
+      const existing = mergedCategories.get(remoteCat.id);
+      if (existing) {
+        mergedCategories.set(remoteCat.id, {
+          ...existing,
+          ...remoteCat,
+          keywords: deduplicateStringArray([
+            ...(existing.keywords ?? []),
+            ...(remoteCat.keywords ?? []),
+          ]),
+          isCustom: true,
+        });
+      } else {
+        mergedCategories.set(remoteCat.id, remoteCat);
+      }
+    }
+    patch.customCategories = Array.from(mergedCategories.values());
+  } else {
+    patch.customCategories = remoteCustomCategories;
+  }
 
   if (Array.isArray(settings.hiddenDefaultCategoryIds)) {
-    patch.hiddenDefaultCategoryIds = settings.hiddenDefaultCategoryIds.filter(
+    const remoteHiddenIds = settings.hiddenDefaultCategoryIds.filter(
       (id): id is string => typeof id === 'string',
     );
+    patch.hiddenDefaultCategoryIds = isMergeMode
+      ? mergeUniqueStrings(remoteHiddenIds, currentState.hiddenDefaultCategoryIds)
+      : remoteHiddenIds;
   }
-  patch.defaultCategoryOverrides = settings.defaultCategoryOverrides;
+  patch.defaultCategoryOverrides = isMergeMode
+    ? mergeCategoryOverrides(
+        currentState.defaultCategoryOverrides,
+        settings.defaultCategoryOverrides,
+      )
+    : settings.defaultCategoryOverrides;
   if (Array.isArray(settings.categoryOrder)) {
-    patch.categoryOrder = settings.categoryOrder.filter(
-      (id): id is string => typeof id === 'string',
-    );
+    const remoteOrder = settings.categoryOrder.filter((id): id is string => typeof id === 'string');
+    patch.categoryOrder = isMergeMode
+      ? mergeUniqueStrings(remoteOrder, currentState.categoryOrder)
+      : remoteOrder;
   }
   if (Array.isArray(settings.assetFilters)) {
-    patch.assetFilters = settings.assetFilters;
+    patch.assetFilters = isMergeMode
+      ? mergeItemsById<AssetFilter>(currentState.assetFilters, settings.assetFilters)
+      : settings.assetFilters;
   }
   if (Array.isArray(settings.subscriptionChannels)) {
-    patch.subscriptionChannels = settings.subscriptionChannels;
+    patch.subscriptionChannels = isMergeMode
+      ? mergeItemsById<AppState['subscriptionChannels'][number]>(
+          currentState.subscriptionChannels,
+          settings.subscriptionChannels,
+        )
+      : settings.subscriptionChannels;
   }
   if (isRecord(settings.searchFilters)) {
     patch.searchFilters = {
@@ -1259,14 +1741,23 @@ export function buildGistSyncRestorePatch(
   if (Array.isArray(settings.aiConfigs)) {
     const currentAiMap = new Map(currentState.aiConfigs.map((c) => [c.id, c]));
     const restoredAiConfigs: AIConfig[] = [];
+    const seenAiIds = new Set<string>();
     for (const incoming of settings.aiConfigs) {
       if (!isRecord(incoming) || typeof incoming.id !== 'string' || !incoming.id) continue;
+      seenAiIds.add(incoming.id);
       const existing = currentAiMap.get(incoming.id);
       const apiKey =
         backupIncludedKeys && isRealSecret(incoming.apiKey)
           ? incoming.apiKey
           : (existing?.apiKey ?? '');
       restoredAiConfigs.push({ ...incoming, apiKey });
+    }
+    if (isMergeMode) {
+      for (const localConfig of currentState.aiConfigs) {
+        if (!seenAiIds.has(localConfig.id)) {
+          restoredAiConfigs.push({ ...localConfig });
+        }
+      }
     }
     const desiredActiveAiId =
       typeof settings.activeAIConfig === 'string' &&
@@ -1309,7 +1800,15 @@ export function buildGistSyncRestorePatch(
     }
 
     if (keepCurrentWebDAV && currentActiveConfig && !seenIds.has(currentActiveConfig.id)) {
+      seenIds.add(currentActiveConfig.id);
       restoredWebdavConfigs.unshift({ ...currentActiveConfig, isActive: true });
+    }
+    if (isMergeMode) {
+      for (const localConfig of currentState.webdavConfigs) {
+        if (!seenIds.has(localConfig.id)) {
+          restoredWebdavConfigs.push({ ...localConfig, isActive: false });
+        }
+      }
     }
 
     let nextActiveWebdavId: string | null = null;
@@ -1379,7 +1878,12 @@ export function buildGistSyncRestorePatch(
     patch.headerMenuConfig = settings.headerMenuConfig;
   }
   if (isRecord(settings.pluginCustomIcons)) {
-    patch.pluginCustomIcons = settings.pluginCustomIcons;
+    patch.pluginCustomIcons = isMergeMode
+      ? {
+          ...(currentState.pluginCustomIcons ?? {}),
+          ...settings.pluginCustomIcons,
+        }
+      : settings.pluginCustomIcons;
   }
   if (typeof settings.isSidebarCollapsed === 'boolean') {
     patch.isSidebarCollapsed = settings.isSidebarCollapsed;
@@ -1418,37 +1922,58 @@ export function buildGistSyncRestorePatch(
     return nextIdx;
   };
 
+  const remoteAiAnalyzedById = new Map<number, string>();
+  const remoteAiAnalyzedByFullName = new Map<string, string>();
+  for (const aiItem of bundle.aiAnalysis.items) {
+    if (!aiItem.analyzed_at) continue;
+    remoteAiAnalyzedById.set(aiItem.id, aiItem.analyzed_at);
+    remoteAiAnalyzedByFullName.set(aiItem.full_name.toLowerCase(), aiItem.analyzed_at);
+  }
+
   for (const annotation of bundle.annotations.items) {
     const idx = resolveOrCreateIndex(annotation.id, annotation.full_name);
-    mergedRepos[idx] = applyAnnotationToRepo(mergedRepos[idx], annotation);
+    mergedRepos[idx] = isMergeMode
+      ? mergeAnnotationIntoRepo(
+          mergedRepos[idx],
+          annotation,
+          remoteAiAnalyzedById.get(annotation.id) ??
+            remoteAiAnalyzedByFullName.get(annotation.full_name.toLowerCase()),
+        )
+      : applyAnnotationToRepo(mergedRepos[idx], annotation);
   }
-  const annotationIds = new Set(
-    bundle.annotations.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
-  );
-  for (let idx = 0; idx < mergedRepos.length; idx++) {
-    const repo = mergedRepos[idx];
-    if (!annotationIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
-      mergedRepos[idx] = applyAnnotationToRepo(repo, {
-        id: repo.id,
-        full_name: repo.full_name,
-      });
+  if (!isMergeMode) {
+    const annotationIds = new Set(
+      bundle.annotations.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+    );
+    for (let idx = 0; idx < mergedRepos.length; idx++) {
+      const repo = mergedRepos[idx];
+      if (!annotationIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
+        mergedRepos[idx] = applyAnnotationToRepo(repo, {
+          id: repo.id,
+          full_name: repo.full_name,
+        });
+      }
     }
   }
 
   for (const aiItem of bundle.aiAnalysis.items) {
     const idx = resolveOrCreateIndex(aiItem.id, aiItem.full_name);
-    mergedRepos[idx] = applyAiAnalysisToRepo(mergedRepos[idx], aiItem);
+    mergedRepos[idx] = isMergeMode
+      ? mergeAiAnalysisIntoRepo(mergedRepos[idx], aiItem)
+      : applyAiAnalysisToRepo(mergedRepos[idx], aiItem);
   }
-  const aiIds = new Set(
-    bundle.aiAnalysis.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
-  );
-  for (let idx = 0; idx < mergedRepos.length; idx++) {
-    const repo = mergedRepos[idx];
-    if (!aiIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
-      mergedRepos[idx] = applyAiAnalysisToRepo(repo, {
-        id: repo.id,
-        full_name: repo.full_name,
-      });
+  if (!isMergeMode) {
+    const aiIds = new Set(
+      bundle.aiAnalysis.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+    );
+    for (let idx = 0; idx < mergedRepos.length; idx++) {
+      const repo = mergedRepos[idx];
+      if (!aiIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
+        mergedRepos[idx] = applyAiAnalysisToRepo(repo, {
+          id: repo.id,
+          full_name: repo.full_name,
+        });
+      }
     }
   }
 

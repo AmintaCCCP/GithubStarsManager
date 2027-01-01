@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "Умный поиск не нашёл близких совпадений — показаны результаты по ключевым словам.",
     "search-unexpected-error": "Поиск завершился с непредвиденной ошибкой. Попробуйте ещё раз.",
     "retry": "Повторить",
-    "update-token": "Обновить токен"
+    "update-token": "Обновить токен",
+    "onnx-rerank-model-missing-skipped": "Локальная модель ONNX Rerank ещё не загружена; переранжирование пропущено для этого поиска."
   },
   "repositoryHealthPanel": {
     "activity": "Активность",

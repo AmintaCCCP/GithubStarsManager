@@ -221,6 +221,10 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
         ipcRenderer.invoke('plugins:downloadReleaseAsset', request),
       runExporter: (request) => ipcRenderer.invoke('plugins:runExporter', request),
       saveExporterBundle: (request) => ipcRenderer.invoke('plugins:saveExporterBundle', request),
+      getRememberedExportDirectory: (exporterKey) =>
+        ipcRenderer.invoke('plugins:getRememberedExportDirectory', exporterKey),
+      selectExportDirectory: (exporterKey) =>
+        ipcRenderer.invoke('plugins:selectExportDirectory', exporterKey),
       openExportDirectory: (targetDir) =>
         ipcRenderer.invoke('plugins:openExportDirectory', targetDir),
       getPage: (pluginId, pageId) => ipcRenderer.invoke('plugins:getPage', pluginId, pageId),
@@ -241,6 +245,30 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
         removeSource: (input) => ipcRenderer.invoke('plugins:marketplace:removeSource', input),
         refresh: (options) => ipcRenderer.invoke('plugins:marketplace:refresh', options),
         install: (request) => ipcRenderer.invoke('plugins:marketplace:install', request),
+      },
+    },
+    vectorStore: {
+      upsert: (payload) => ipcRenderer.invoke('vectorStore:upsert', payload),
+      query: (payload) => ipcRenderer.invoke('vectorStore:query', payload),
+      delete: (payload) => ipcRenderer.invoke('vectorStore:delete', payload),
+      cleanup: (payload) => ipcRenderer.invoke('vectorStore:cleanup', payload),
+      getStatus: (payload) => ipcRenderer.invoke('vectorStore:getStatus', payload),
+      clear: (payload) => ipcRenderer.invoke('vectorStore:clear', payload),
+      dropProfile: (payload) => ipcRenderer.invoke('vectorStore:dropProfile', payload),
+    },
+    onnxModels: {
+      list: () => ipcRenderer.invoke('onnxModels:list'),
+      download: (payload) => ipcRenderer.invoke('onnxModels:download', payload),
+      cancelDownload: (payload) => ipcRenderer.invoke('onnxModels:cancelDownload', payload),
+      delete: (payload) => ipcRenderer.invoke('onnxModels:delete', payload),
+      embed: (payload) => ipcRenderer.invoke('onnxModels:embed', payload),
+      rerank: (payload) => ipcRenderer.invoke('onnxModels:rerank', payload),
+      cancelInference: (payload) => ipcRenderer.invoke('onnxModels:cancelInference', payload),
+      onDownloadProgress: (listener) => {
+        if (typeof listener !== 'function') return () => {};
+        const handler = (_event, payload) => listener(payload);
+        ipcRenderer.on('onnxModels:downloadProgress', handler);
+        return () => ipcRenderer.removeListener('onnxModels:downloadProgress', handler);
       },
     },
   });

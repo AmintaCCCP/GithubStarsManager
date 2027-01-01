@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "لم يعثر البحث الذكي على مطابقات قريبة — يتم عرض نتائج الكلمات المفتاحية.",
     "search-unexpected-error": "فشل البحث بسبب خطأ غير متوقع. يرجى المحاولة مرة أخرى.",
     "retry": "إعادة المحاولة",
-    "update-token": "تحديث الرمز"
+    "update-token": "تحديث الرمز",
+    "onnx-rerank-model-missing-skipped": "لم يتم تنزيل نموذج ONNX Rerank المحلي بعد؛ تم تخطي إعادة الترتيب لهذا البحث."
   },
   "repositoryHealthPanel": {
     "activity": "النشاط",

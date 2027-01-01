@@ -7,16 +7,12 @@ import {
   buildDeterministicSearchOverview,
   isAbortError,
 } from './aiService';
-import type {
-  EmbeddingClient,
-  VectorQueryResult,
-  VectorSearchService,
-} from './vectorSearchService';
+import type { EmbeddingProvider, VectorQueryResult, VectorStore } from './vectorSearchService';
 import {
   buildCrossEncoderDocument,
   deriveRepoKind,
   type CrossEncoderResult,
-  type CrossEncoderReranker,
+  type Reranker,
 } from './crossEncoderReranker';
 import { logger } from './logger';
 
@@ -591,7 +587,7 @@ export interface FinishRankedCandidatesOptions {
   signal: AbortSignal;
   analysis: VectorQueryAnalysis | null;
   ceQuery: string;
-  crossEncoder: CrossEncoderReranker | null;
+  crossEncoder: Reranker | null;
   rerankCandidates:
     | ((
         candidates: Repository[],
@@ -750,11 +746,11 @@ export interface RunVectorSearchPipelineOptions {
   query: string;
   repositories: Repository[];
   vectorConfig: VectorSearchConfig;
-  embeddingConfig: EmbeddingConfig;
+  embeddingConfig?: EmbeddingConfig | null;
   aiService: AIService | null;
-  embeddingClient: EmbeddingClient;
-  vectorService: VectorSearchService;
-  crossEncoder: CrossEncoderReranker | null;
+  embeddingClient: EmbeddingProvider;
+  vectorService: VectorStore;
+  crossEncoder: Reranker | null;
   signal: AbortSignal;
   onPhase?: (phase: 'analyzing' | 'embedding' | 'recalling' | 'reranking') => void;
 }

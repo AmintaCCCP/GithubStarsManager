@@ -17,7 +17,11 @@ const {
   screen,
   powerMonitor,
   Notification,
+  utilityProcess,
 } = require('electron');
+const { createLocalVectorStoreManager } = require('./localVectorStore');
+const { createOnnxModelManager } = require('./onnxModelManager');
+const { createOnnxRuntimeManager } = require('./onnxRuntimeManager');
 // Windows can leave a minimized or occluded window's compositor parked (#533).
 // A page reload keeps the same window, so it does not resume painting. This
 // must be set before ready.
@@ -4051,6 +4055,112 @@ handleTrustedIpc('plugins:runExporter', async (_event, request) =>
 
 const approvedExportDirectories = new Set();
 
+function getRememberedExportDirsFilePath() {
+  return path.join(app.getPath('userData'), 'exporter-vault-dirs.json');
+}
+
+function sanitizeExporterKey(key) {
+  if (typeof key !== 'string') return '';
+  const trimmed = key.trim();
+  if (!trimmed || trimmed.length > 200) return '';
+  return trimmed;
+}
+
+function readRememberedExportDirectories() {
+  try {
+    const filePath = getRememberedExportDirsFilePath();
+    if (!fs.existsSync(filePath)) return {};
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const normalized = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof k === 'string' && typeof v === 'string' && v.trim()) {
+        normalized[k] = v;
+      }
+    }
+    return normalized;
+  } catch {
+    return {};
+  }
+}
+
+function writeRememberedExportDirectories(map) {
+  try {
+    const filePath = getRememberedExportDirsFilePath();
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(map, null, 2), 'utf8');
+  } catch (error) {
+    console.warn('[plugins] Failed to persist remembered export directories:', error);
+  }
+}
+
+function rememberExportDirectory(exporterKey, targetDir) {
+  const safeKey = sanitizeExporterKey(exporterKey);
+  if (!safeKey || typeof targetDir !== 'string' || !targetDir.trim()) return;
+  const current = readRememberedExportDirectories();
+  current[safeKey] = targetDir;
+  writeRememberedExportDirectories(current);
+}
+
+function isApprovedExportDirectory(targetDir) {
+  if (typeof targetDir !== 'string' || !targetDir.trim()) return false;
+  if (approvedExportDirectories.has(targetDir)) return true;
+  const remembered = readRememberedExportDirectories();
+  if (Object.values(remembered).includes(targetDir)) {
+    approvedExportDirectories.add(targetDir);
+    return true;
+  }
+  return false;
+}
+
+async function promptForExportDirectory() {
+  const dialogOptions = {
+    properties: ['openDirectory', 'createDirectory'],
+  };
+  const selection =
+    mainWindow && !mainWindow.isDestroyed()
+      ? await dialog.showOpenDialog(mainWindow, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions);
+  if (selection.canceled || !selection.filePaths || selection.filePaths.length === 0) {
+    return null;
+  }
+  return selection.filePaths[0];
+}
+
+handleTrustedIpc('plugins:getRememberedExportDirectory', async (_event, exporterKey) => {
+  const safeKey = sanitizeExporterKey(exporterKey);
+  if (!safeKey) return { targetDir: null };
+  const remembered = readRememberedExportDirectories();
+  const targetDir = remembered[safeKey] || null;
+  if (targetDir) {
+    approvedExportDirectories.add(targetDir);
+  }
+  return { targetDir };
+});
+
+handleTrustedIpc('plugins:selectExportDirectory', async (_event, exporterKey) => {
+  try {
+    const selectedDir = await promptForExportDirectory();
+    if (!selectedDir) {
+      return { success: false, canceled: true };
+    }
+    const resolvedDir = path.resolve(selectedDir);
+    approvedExportDirectories.add(resolvedDir);
+    if (exporterKey) {
+      rememberExportDirectory(exporterKey, resolvedDir);
+    }
+    return { success: true, targetDir: resolvedDir };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        code: 'PLUGIN_EXPORT_WRITE_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+      },
+    };
+  }
+});
+
 handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
   let validatedFiles;
   try {
@@ -4064,35 +4174,61 @@ handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
       },
     };
   }
-  const dialogOptions = {
-    properties: ['openDirectory', 'createDirectory'],
-  };
-  let selection;
-  try {
-    selection =
-      mainWindow && !mainWindow.isDestroyed()
-        ? await dialog.showOpenDialog(mainWindow, dialogOptions)
-        : await dialog.showOpenDialog(dialogOptions);
-  } catch (error) {
-    return {
-      success: false,
-      error: {
-        code: 'PLUGIN_EXPORT_WRITE_FAILED',
-        message: error instanceof Error ? error.message : String(error),
-      },
-    };
+
+  const exporterKey = sanitizeExporterKey(request?.exporterKey);
+  let targetDir = null;
+
+  if (!request?.promptForDirectory) {
+    if (typeof request?.targetDir === 'string' && isApprovedExportDirectory(request.targetDir)) {
+      targetDir = request.targetDir;
+    } else if (exporterKey) {
+      const remembered = readRememberedExportDirectories();
+      if (remembered[exporterKey]) {
+        targetDir = remembered[exporterKey];
+      }
+    }
   }
-  if (selection.canceled || !selection.filePaths || selection.filePaths.length === 0) {
-    return { success: false, canceled: true };
+
+  if (!targetDir) {
+    try {
+      targetDir = await promptForExportDirectory();
+    } catch (error) {
+      return {
+        success: false,
+        error: {
+          code: 'PLUGIN_EXPORT_WRITE_FAILED',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      };
+    }
+    if (!targetDir) {
+      return { success: false, canceled: true };
+    }
   }
-  const targetDir = selection.filePaths[0];
+
+  const unstarredPolicy =
+    request?.unstarredPolicy === 'mark-unstarred' || request?.unstarredPolicy === 'move-archived'
+      ? request.unstarredPolicy
+      : 'none';
+
   try {
-    const written = await writeExporterBundleToDirectory({ targetDir, files: validatedFiles });
+    const written = await writeExporterBundleToDirectory({
+      targetDir,
+      files: validatedFiles,
+      unstarredPolicy,
+    });
     approvedExportDirectories.add(written.targetDir);
+    if (exporterKey) {
+      rememberExportDirectory(exporterKey, written.targetDir);
+    }
     return {
       success: true,
       targetDir: written.targetDir,
       fileCount: written.fileCount,
+      createdCount: written.createdCount,
+      updatedCount: written.updatedCount,
+      skippedCount: written.skippedCount,
+      archivedCount: written.archivedCount,
       totalBytes: written.totalBytes,
     };
   } catch (error) {
@@ -4107,7 +4243,7 @@ handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
 });
 
 handleTrustedIpc('plugins:openExportDirectory', async (_event, targetDir) => {
-  if (typeof targetDir !== 'string' || !approvedExportDirectories.has(targetDir)) {
+  if (!isApprovedExportDirectory(targetDir)) {
     return {
       success: false,
       error: { code: 'PLUGIN_EXPORT_INVALID_DIR', message: 'Export directory is not approved' },
@@ -4782,6 +4918,99 @@ app.whenReady().then(() => {
   });
 });
 
+let localVectorStoreManager = null;
+let onnxModelManager = null;
+let onnxRuntimeManager = null;
+
+function getLocalVectorStoreManager() {
+  if (!localVectorStoreManager) {
+    localVectorStoreManager = createLocalVectorStoreManager({
+      baseDir: path.join(app.getPath('userData'), 'vector-store'),
+    });
+  }
+  return localVectorStoreManager;
+}
+
+function getOnnxModelManager() {
+  if (!onnxModelManager) {
+    onnxModelManager = createOnnxModelManager({
+      modelsRoot: path.join(app.getPath('userData'), 'models'),
+      fetchImpl: (url, init = {}) => {
+        const dispatcher = getFetchDispatcher();
+        return undiciFetch(url, {
+          ...init,
+          ...(dispatcher ? { dispatcher } : {}),
+        });
+      },
+      onProgress: (progress) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('onnxModels:downloadProgress', progress);
+        }
+      },
+    });
+  }
+  return onnxModelManager;
+}
+
+function getOnnxRuntimeManager() {
+  if (!onnxRuntimeManager) {
+    onnxRuntimeManager = createOnnxRuntimeManager({
+      modelsRoot: path.join(app.getPath('userData'), 'models'),
+      utilityProcess,
+      preferWasm: true,
+      isModelDownloaded: (modelId) => getOnnxModelManager().isModelDownloaded(modelId),
+    });
+  }
+  return onnxRuntimeManager;
+}
+
+handleTrustedIpc('vectorStore:upsert', (_event, payload = {}) =>
+  getLocalVectorStoreManager().upsert(payload.profileId, payload.vectors, payload.modelId),
+);
+handleTrustedIpc('vectorStore:query', (_event, payload = {}) =>
+  getLocalVectorStoreManager().query(payload.profileId, payload.vector, {
+    topK: payload.topK,
+    threshold: payload.threshold,
+    modelId: payload.modelId,
+  }),
+);
+handleTrustedIpc('vectorStore:delete', (_event, payload = {}) =>
+  getLocalVectorStoreManager().delete(payload.profileId, payload.ids, payload.modelId),
+);
+handleTrustedIpc('vectorStore:cleanup', (_event, payload = {}) =>
+  getLocalVectorStoreManager().cleanup(payload.profileId, payload.keepIds, payload.modelId),
+);
+handleTrustedIpc('vectorStore:getStatus', (_event, payload = {}) =>
+  getLocalVectorStoreManager().getStatus(payload.profileId, payload.modelId),
+);
+handleTrustedIpc('vectorStore:clear', (_event, payload = {}) =>
+  getLocalVectorStoreManager().clear(payload.profileId, payload.modelId),
+);
+handleTrustedIpc('vectorStore:dropProfile', (_event, payload = {}) =>
+  getLocalVectorStoreManager().dropProfile(payload.profileId),
+);
+
+handleTrustedIpc('onnxModels:list', () => getOnnxModelManager().listModels());
+handleTrustedIpc('onnxModels:download', (_event, payload = {}) =>
+  getOnnxModelManager().downloadModel(payload.modelId, payload.mirrorBaseUrl),
+);
+handleTrustedIpc('onnxModels:cancelDownload', (_event, payload = {}) =>
+  getOnnxModelManager().cancelDownload(payload.modelId),
+);
+handleTrustedIpc('onnxModels:delete', (_event, payload = {}) => {
+  onnxRuntimeManager?.unloadModel(payload.modelId);
+  return getOnnxModelManager().deleteModel(payload.modelId);
+});
+handleTrustedIpc('onnxModels:embed', (_event, payload = {}) =>
+  getOnnxRuntimeManager().embed(payload),
+);
+handleTrustedIpc('onnxModels:rerank', (_event, payload = {}) =>
+  getOnnxRuntimeManager().rerank(payload),
+);
+handleTrustedIpc('onnxModels:cancelInference', (_event, payload = {}) =>
+  getOnnxRuntimeManager().cancelInference(payload.requestId),
+);
+
 app.on('window-all-closed', () => {
   void mcpServer.stop();
   // #345: close-to-tray prevents this from firing while resident; when the
@@ -4852,6 +5081,16 @@ app.on('will-quit', (event) => {
   globalShortcut.unregisterAll();
   destroyTray();
   void mcpServer.stop();
+  try {
+    localVectorStoreManager?.closeAll();
+  } catch {
+    /* quit must never be blocked by local vector store cleanup */
+  }
+  try {
+    onnxRuntimeManager?.dispose();
+  } catch {
+    /* quit must never be blocked by ONNX worker cleanup */
+  }
   try {
     proxyDispatcher.close();
   } catch {

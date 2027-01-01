@@ -1492,6 +1492,7 @@ function createPluginManager({
         const result = await runtimes.get(validated.pluginId).runExporter({
           exporterId: validated.exporterId,
           repositories: validated.repositories,
+          ...(validated.options ? { options: validated.options } : {}),
         });
         const defaultName = `${validated.pluginId}-${validated.exporterId}${contribution.fileExtension}`;
         const fileName = result.fileName

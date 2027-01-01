@@ -27,6 +27,10 @@ import {
   DEFAULT_EMBED_CONCURRENCY,
   EMBEDDING_FORMAT_VERSION,
 } from '../services/vectorSearchService';
+import {
+  DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
+  DEFAULT_BUILTIN_RERANK_MODEL_ID,
+} from '../constants/builtinOnnxModels';
 import { MCP_DEFAULT_HOST, MCP_DEFAULT_PORT, normalizeMcpHost } from '../utils/mcpHost';
 import { PRESET_FILTERS } from '../constants/presetFilters';
 
@@ -285,6 +289,12 @@ export const normalizeNumberSet = (value: unknown): Set<number> => {
 // 新安装/重置配置的默认：已是最新格式版本，避免首次增量索引被误判为需要全量重建
 export const defaultVectorSearchConfig: VectorSearchConfig = {
   enabled: false,
+  storageBackend: 'local',
+  embeddingProvider: 'builtin-onnx',
+  builtinModelId: DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
+  modelDownloadMirror: '',
+  rerankEnabled: false,
+  rerankModelId: DEFAULT_BUILTIN_RERANK_MODEL_ID,
   workerUrl: '',
   authToken: '',
   embeddingConfigId: '',
@@ -332,6 +342,21 @@ export const normalizeVectorSearchStatus = (raw: unknown): VectorSearchStatus =>
       ? { lastSyncAt: status.lastSyncAt }
       : {}),
     ...(typeof status.error === 'string' ? { error: status.error } : {}),
+    ...(status.backend === 'local' || status.backend === 'cloudflare'
+      ? { backend: status.backend }
+      : {}),
+    ...(status.engine === 'sqlite' ||
+    status.engine === 'indexeddb' ||
+    status.engine === 'cloudflare'
+      ? { engine: status.engine }
+      : {}),
+    ...(typeof status.storageBytes === 'number' &&
+    Number.isFinite(status.storageBytes) &&
+    status.storageBytes >= 0
+      ? { storageBytes: status.storageBytes }
+      : {}),
+    ...(typeof status.dbPath === 'string' ? { dbPath: status.dbPath } : {}),
+    ...(typeof status.modelId === 'string' ? { modelId: status.modelId } : {}),
   };
 };
 
@@ -495,11 +520,42 @@ export const normalizeVectorSearchConfig = (
     ? config.embeddingFormatVersion
     : LEGACY_EMBEDDING_FORMAT_VERSION;
 
+  const workerUrl =
+    typeof config.workerUrl === 'string' ? config.workerUrl : defaultVectorSearchConfig.workerUrl;
+  const storageBackend =
+    config.storageBackend === 'local' || config.storageBackend === 'cloudflare'
+      ? config.storageBackend
+      : workerUrl.trim()
+        ? 'cloudflare'
+        : 'local';
+  const embeddingProvider =
+    config.embeddingProvider === 'builtin-onnx' || config.embeddingProvider === 'external-api'
+      ? config.embeddingProvider
+      : hasValidConfig || workerUrl.trim()
+        ? 'external-api'
+        : 'builtin-onnx';
+  const builtinModelId =
+    typeof config.builtinModelId === 'string' && config.builtinModelId.trim()
+      ? config.builtinModelId.trim()
+      : DEFAULT_BUILTIN_EMBEDDING_MODEL_ID;
+  const modelDownloadMirror =
+    typeof config.modelDownloadMirror === 'string' ? config.modelDownloadMirror : '';
+  const rerankEnabled = typeof config.rerankEnabled === 'boolean' ? config.rerankEnabled : false;
+  const rerankModelId =
+    typeof config.rerankModelId === 'string' && config.rerankModelId.trim()
+      ? config.rerankModelId.trim()
+      : DEFAULT_BUILTIN_RERANK_MODEL_ID;
+
   return {
     ...defaultVectorSearchConfig,
-    enabled: config.enabled === true && hasValidConfig,
-    workerUrl:
-      typeof config.workerUrl === 'string' ? config.workerUrl : defaultVectorSearchConfig.workerUrl,
+    enabled: config.enabled === true && (embeddingProvider === 'builtin-onnx' || hasValidConfig),
+    storageBackend,
+    embeddingProvider,
+    builtinModelId,
+    modelDownloadMirror,
+    rerankEnabled,
+    rerankModelId,
+    workerUrl,
     authToken:
       typeof config.authToken === 'string' ? config.authToken : defaultVectorSearchConfig.authToken,
     embeddingConfigId: hasValidConfig ? configId : defaultVectorSearchConfig.embeddingConfigId,

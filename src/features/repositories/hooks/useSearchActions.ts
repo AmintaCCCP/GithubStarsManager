@@ -20,8 +20,13 @@ import {
   NAVIGATE_SETTINGS_TAB_EVENT,
   PENDING_SETTINGS_TAB_KEY,
 } from '../../../hooks/useWebHashRouting';
-import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
-import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
+import { createEmbeddingClient, createVectorStore } from '../../../services/vectorSearchService';
+import { createCrossEncoderReranker } from '../../../services/crossEncoderReranker';
+import {
+  resolveEmbeddingModelId,
+  resolveEmbeddingProvider,
+  resolveVectorStorageBackend,
+} from '../../../constants/builtinOnnxModels';
 import type { VectorSearchDegradationReason } from '../../../services/vectorSearchPipeline';
 import {
   createGitHubApiService,
@@ -127,8 +132,8 @@ export const mergeStarredRepositories = (
         default_branch: newRepo.default_branch ?? existing.default_branch,
         // 若该仓库此前被标为失联墓碑或本地归档，重新出现在远端星标中时自动恢复为活跃态
         star_status: 'active' as const,
-        tombstoned_at: undefined,
-        tombstone_reason: undefined,
+        tombstoned_at: null,
+        tombstone_reason: null,
       };
     }
     return {
@@ -539,19 +544,36 @@ export const useSearchActions = (): SearchActions => {
         const activeEmbConfig = embConfigs.find((c) => c.id === vsConfig?.embeddingConfigId);
         let vectorFallbackReason: string | null = null;
 
-        if (vsConfig?.enabled && vsConfig?.workerUrl && activeEmbConfig) {
+        const storageBackend = resolveVectorStorageBackend(vsConfig);
+        const embeddingProvider = resolveEmbeddingProvider(vsConfig);
+        const storageReady = storageBackend === 'local' || Boolean(vsConfig?.workerUrl?.trim());
+        const embeddingReady = embeddingProvider === 'builtin-onnx' || Boolean(activeEmbConfig);
+
+        if (vsConfig?.enabled && storageReady && embeddingReady) {
           try {
-            const embeddingClient = new EmbeddingClient(activeEmbConfig);
-            const vectorService = new VectorSearchService(vsConfig);
+            const embeddingClient = createEmbeddingClient(vsConfig, activeEmbConfig, {
+              priority: 'high',
+            });
+            if (!embeddingClient) {
+              throw new Error('Embedding provider is not configured');
+            }
+            const vectorService = createVectorStore(vsConfig, {
+              modelId: resolveEmbeddingModelId(vsConfig, activeEmbConfig),
+            });
             const aiConfig = aiConfigs.find((config) => config.id === activeAIConfig);
             const aiService =
               aiConfig && (vsConfig.enableHyDE !== false || vsConfig.enableReranking !== false)
                 ? new AIService(aiConfig, language)
                 : null;
+            let notifiedMissingRerank = false;
             const crossEncoder =
-              activeEmbConfig.apiType === 'siliconflow'
-                ? new CrossEncoderReranker(activeEmbConfig)
-                : null;
+              createCrossEncoderReranker(vsConfig, activeEmbConfig, {
+                onMissingModel: () => {
+                  if (notifiedMissingRerank) return;
+                  notifiedMissingRerank = true;
+                  toast(t('useSearchActions.onnx-rerank-model-missing-skipped'), 'warning');
+                },
+              }) ?? null;
             const { runVectorSearchPipeline } =
               cachedVectorSearchPipeline ??
               (cachedVectorSearchPipeline = await import('../../../services/vectorSearchPipeline'));

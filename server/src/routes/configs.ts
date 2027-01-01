@@ -614,11 +614,19 @@ router.get('/api/configs/vector-search', (req, res) => {
     if (!row) {
       const emptyConfig = {
         enabled: false,
+        storageBackend: 'local',
+        embeddingProvider: 'builtin-onnx',
+        builtinModelId: 'bge-small-zh-v1.5',
+        modelDownloadMirror: '',
+        rerankEnabled: false,
+        rerankModelId: 'ms-marco-MiniLM-L-6-v2',
         workerUrl: '',
         authToken: '',
         embeddingConfigId: '',
         indexMode: 'readme',
         readmeMaxChars: 6000,
+        batchSize: 32,
+        embedConcurrency: 3,
         searchThreshold: 0.35,
         searchTopK: 30,
         enableHyDE: true,
@@ -655,12 +663,30 @@ router.get('/api/configs/vector-search', (req, res) => {
 
     const payload = {
       enabled: !!row.enabled,
+      ...(row.storage_backend === 'local' || row.storage_backend === 'cloudflare'
+        ? { storageBackend: row.storage_backend }
+        : {}),
+      ...(row.embedding_provider === 'builtin-onnx' || row.embedding_provider === 'external-api'
+        ? { embeddingProvider: row.embedding_provider }
+        : {}),
+      ...(typeof row.builtin_model_id === 'string' ? { builtinModelId: row.builtin_model_id } : {}),
+      ...(typeof row.model_download_mirror === 'string'
+        ? { modelDownloadMirror: row.model_download_mirror }
+        : {}),
+      ...(typeof row.rerank_enabled === 'number'
+        ? { rerankEnabled: row.rerank_enabled === 1 }
+        : {}),
+      ...(typeof row.rerank_model_id === 'string' ? { rerankModelId: row.rerank_model_id } : {}),
       workerUrl: row.worker_url ?? '',
       authToken,
       authTokenStatus,
       embeddingConfigId: row.embedding_config_id ?? '',
       indexMode: row.index_mode ?? 'readme',
       readmeMaxChars: row.readme_max_chars ?? 6000,
+      ...(typeof row.batch_size === 'number' ? { batchSize: row.batch_size } : {}),
+      ...(typeof row.embed_concurrency === 'number'
+        ? { embedConcurrency: row.embed_concurrency }
+        : {}),
       searchThreshold: typeof row.search_threshold === 'number' ? row.search_threshold : 0.35,
       searchTopK: typeof row.search_top_k === 'number' ? row.search_top_k : 30,
       enableHyDE: row.enable_hyde === 1,
@@ -701,6 +727,9 @@ router.put('/api/configs/vector-search', (req, res) => {
     } = req.body as Record<string, unknown>;
     const { searchThreshold, searchTopK, enableHyDE, enableReranking, embeddingFormatVersion } =
       req.body as Record<string, unknown>;
+    const existing = db
+      .prepare('SELECT * FROM vector_search_configs WHERE id = ?')
+      .get('default') as Record<string, unknown> | undefined;
 
     let encryptedToken = '';
     const hasAuthToken = Object.hasOwn(req.body, 'authToken');
@@ -711,9 +740,6 @@ router.put('/api/configs/vector-search', (req, res) => {
       encryptedToken = encrypt(authToken, config.encryptionKey);
     } else {
       // Omitted or masked = reuse existing
-      const existing = db
-        .prepare('SELECT auth_token_encrypted FROM vector_search_configs WHERE id = ?')
-        .get('default') as Record<string, unknown> | undefined;
       encryptedToken = (existing?.auth_token_encrypted as string) ?? '';
     }
 
@@ -743,13 +769,70 @@ router.put('/api/configs/vector-search', (req, res) => {
       embeddingFormatVersion >= 1
         ? embeddingFormatVersion
         : null;
+    const storageBackend =
+      req.body.storageBackend === 'local' || req.body.storageBackend === 'cloudflare'
+        ? req.body.storageBackend
+        : existing?.storage_backend === 'local' || existing?.storage_backend === 'cloudflare'
+          ? existing.storage_backend
+          : null;
+    const embeddingProvider =
+      req.body.embeddingProvider === 'builtin-onnx' || req.body.embeddingProvider === 'external-api'
+        ? req.body.embeddingProvider
+        : existing?.embedding_provider === 'builtin-onnx' ||
+            existing?.embedding_provider === 'external-api'
+          ? existing.embedding_provider
+          : null;
+    const builtinModelId =
+      typeof req.body.builtinModelId === 'string' && req.body.builtinModelId.trim()
+        ? req.body.builtinModelId.trim()
+        : typeof existing?.builtin_model_id === 'string'
+          ? existing.builtin_model_id
+          : null;
+    const modelDownloadMirror =
+      typeof req.body.modelDownloadMirror === 'string'
+        ? req.body.modelDownloadMirror
+        : typeof existing?.model_download_mirror === 'string'
+          ? existing.model_download_mirror
+          : null;
+    const rerankEnabled =
+      typeof req.body.rerankEnabled === 'boolean'
+        ? req.body.rerankEnabled
+          ? 1
+          : 0
+        : typeof existing?.rerank_enabled === 'number'
+          ? existing.rerank_enabled
+          : null;
+    const rerankModelId =
+      typeof req.body.rerankModelId === 'string' && req.body.rerankModelId.trim()
+        ? req.body.rerankModelId.trim()
+        : typeof existing?.rerank_model_id === 'string'
+          ? existing.rerank_model_id
+          : null;
+    const batchSize =
+      typeof req.body.batchSize === 'number' &&
+      Number.isInteger(req.body.batchSize) &&
+      req.body.batchSize >= 1 &&
+      req.body.batchSize <= 128
+        ? req.body.batchSize
+        : typeof existing?.batch_size === 'number'
+          ? existing.batch_size
+          : null;
+    const embedConcurrency =
+      typeof req.body.embedConcurrency === 'number' &&
+      Number.isInteger(req.body.embedConcurrency) &&
+      req.body.embedConcurrency >= 1 &&
+      req.body.embedConcurrency <= 8
+        ? req.body.embedConcurrency
+        : typeof existing?.embed_concurrency === 'number'
+          ? existing.embed_concurrency
+          : null;
 
     runInTransaction(db, () => {
       const result = db
         .prepare(
           `
-      INSERT OR REPLACE INTO vector_search_configs (id, enabled, worker_url, auth_token_encrypted, embedding_config_id, index_mode, readme_max_chars, search_threshold, search_top_k, enable_hyde, enable_reranking, embedding_format_version, status_json, last_sync_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+      INSERT OR REPLACE INTO vector_search_configs (id, enabled, worker_url, auth_token_encrypted, embedding_config_id, index_mode, readme_max_chars, search_threshold, search_top_k, enable_hyde, enable_reranking, embedding_format_version, storage_backend, embedding_provider, builtin_model_id, model_download_mirror, rerank_enabled, rerank_model_id, batch_size, embed_concurrency, status_json, last_sync_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
     `,
         )
         .run(
@@ -765,6 +848,14 @@ router.put('/api/configs/vector-search', (req, res) => {
           hyde,
           reranking,
           formatVersion,
+          storageBackend,
+          embeddingProvider,
+          builtinModelId,
+          modelDownloadMirror,
+          rerankEnabled,
+          rerankModelId,
+          batchSize,
+          embedConcurrency,
           statusJson,
           lastSyncAt ?? null,
         );
