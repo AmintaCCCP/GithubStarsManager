@@ -37,6 +37,22 @@ describe('GitHubApiService workflow Contents API & scope preflight', () => {
       expect(result).toEqual({ status: 'granted', scopes: ['repo', 'workflow'] });
     });
 
+    it('normalizes scope header whitespace and case before matching', async () => {
+      global.fetch = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ login: 'AmintaCCCP' }), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-OAuth-Scopes': ' repo , WORKFLOW ',
+          },
+        }),
+      );
+      const api = new GitHubApiService('ghp_test');
+      const result = await api.checkWorkflowScope();
+      expect(result.status).toBe('granted');
+      expect(result.scopes).toEqual(['repo', 'workflow']);
+    });
+
     it('returns missing when X-OAuth-Scopes lacks workflow', async () => {
       global.fetch = vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ login: 'AmintaCCCP' }), {
@@ -168,21 +184,62 @@ describe('GitHubApiService workflow Contents API & scope preflight', () => {
       );
     });
 
+    it('encodes non-ASCII workflow content as UTF-8-safe base64 on upsert', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            content: {
+              path: '.github/workflows/gsm-sync-upstream.yml',
+              sha: 'newsha-cjk',
+              html_url: null,
+            },
+            commit: { sha: 'commit-cjk' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+      global.fetch = fetchMock;
+
+      const yaml = 'name: GSM Sync Upstream\n# 中文注释 🚀 café\n';
+      const api = new GitHubApiService('ghp_test');
+      await api.upsertWorkflowFile('u', 'r', '.github/workflows/gsm-sync-upstream.yml', {
+        content: yaml,
+        message: 'chore: install',
+        branch: 'main',
+      });
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const body = JSON.parse(String(init.body)) as Record<string, string>;
+      expect(Buffer.from(body.content, 'base64').toString('utf-8')).toBe(yaml);
+      expect(Buffer.from(body.content, 'base64').toString('utf-8')).toContain('中文注释');
+    });
+
     it('rejects writing or deleting any non-managed workflow file path', async () => {
       const api = new GitHubApiService('ghp_test');
-      await expect(
-        api.upsertWorkflowFile('u', 'r', '.github/workflows/ci.yml', {
-          content: 'name: CI',
-          message: 'hack',
-        }),
-      ).rejects.toThrow(/non-managed workflow path/i);
+      const rejectedPaths = [
+        '.github/workflows/ci.yml',
+        '.github/workflows/gsm-sync-upstream.yml/../ci.yml',
+        '.github/workflows/../workflows/gsm-sync-upstream.yml',
+        './.github/workflows/gsm-sync-upstream.yml',
+        '.github/workflows/GSM-SYNC-UPSTREAM.YML',
+        'gsm-sync-upstream.yml',
+      ];
 
-      await expect(
-        api.deleteWorkflowFile('u', 'r', '.github/workflows/ci.yml', {
-          sha: 'abc',
-          message: 'hack',
-        }),
-      ).rejects.toThrow(/non-managed workflow path/i);
+      for (const rejected of rejectedPaths) {
+        await expect(
+          api.upsertWorkflowFile('u', 'r', rejected, {
+            content: 'name: CI',
+            message: 'hack',
+          }),
+        ).rejects.toThrow(/non-managed workflow path/i);
+
+        await expect(
+          api.deleteWorkflowFile('u', 'r', rejected, {
+            sha: 'abc',
+            message: 'hack',
+          }),
+        ).rejects.toThrow(/non-managed workflow path/i);
+      }
     });
 
     it('sends DELETE with sha and message for the managed workflow path', async () => {
