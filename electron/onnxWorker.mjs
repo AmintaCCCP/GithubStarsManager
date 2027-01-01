@@ -55,6 +55,7 @@ function normalizeWasmExecutionProviders(executionProviders) {
 function createOrtWebFallback(ortWeb) {
   if (ortWeb?.env?.wasm) {
     ortWeb.env.wasm.proxy = false;
+    ortWeb.env.wasm.numThreads = 1;
   }
   const wrapOptions = (opts) => {
     if (!opts || typeof opts !== 'object') {
@@ -65,7 +66,7 @@ function createOrtWebFallback(ortWeb) {
       executionProviders: normalizeWasmExecutionProviders(opts.executionProviders),
     };
   };
-  return {
+  const wrapped = {
     ...ortWeb,
     InferenceSession: {
       ...ortWeb.InferenceSession,
@@ -77,6 +78,8 @@ function createOrtWebFallback(ortWeb) {
       },
     },
   };
+  wrapped.default = wrapped;
+  return wrapped;
 }
 
 /**
@@ -111,7 +114,11 @@ function loadDefaultTransformers(options = {}) {
           simulateNativeLoadFailure(request);
         }
         return originalLoad.call(this, request, parent, isMain);
-      } catch {
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(
+          `[onnxWorker] Failed to load native onnxruntime-node, falling back to onnxruntime-web WASM: ${message}`,
+        );
         const ortWeb = originalLoad.call(this, 'onnxruntime-web', parent, false);
         return createOrtWebFallback(ortWeb);
       }

@@ -41,11 +41,13 @@ compression: normal
 # 的 fs shim / loadFile / nativeImage 可直接读取 asar 路径；../build/* 为遗留回退
 # 路径（files 配置包含 build/**/*，匹配文件会进入归档，asar 前后行为一致）。所有
 # 写入都落在 userData（proxy-config、数据库、日志、插件目录），不依赖 asar 外
-# 的可写路径。onnxruntime-node 原生绑定及其同级共享库（.dylib/.so/.dll）需通过
-# asarUnpack 解包以供系统动态链接器 dlopen 加载。
+# 的可写路径。onnxruntime-node 原生绑定及其同级共享库（.dylib/.so/.dll）以及
+# onnxruntime-web WASM 回退资源（.wasm/.mjs）需通过 asarUnpack 解包以供系统动态链接器
+# 与 Node WASM 加载器在打包环境下正常加载。
 asar: true
 asarUnpack:
   - '**/node_modules/onnxruntime-node/bin/**'
+  - '**/node_modules/onnxruntime-web/dist/**'
 
 # 发布统一由 release job（softprops/action-gh-release）完成；构建命令同时带
 # --publish=never，双重保证 electron-builder 不会尝试自行发布。
@@ -63,8 +65,8 @@ afterPack: scripts/mac/after-pack.cjs
 # Windows 配置
 win:
   files:
-    - '!**/node_modules/onnxruntime-node/bin/napi-v6/darwin/**'
-    - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/darwin/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/linux/**'
   target:
     - target: nsis
       arch:
@@ -85,8 +87,8 @@ nsis:
 # macOS 配置
 mac:
   files:
-    - '!**/node_modules/onnxruntime-node/bin/napi-v6/linux/**'
-    - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/linux/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/win32/**'
   target:
     - target: dmg
       arch:
@@ -121,8 +123,8 @@ dmg:
 # Linux 配置
 linux:
   files:
-    - '!**/node_modules/onnxruntime-node/bin/napi-v6/darwin/**'
-    - '!**/node_modules/onnxruntime-node/bin/napi-v6/win32/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/darwin/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/win32/**'
   target: AppImage
   icon: build/icon-512x512.png
   category: Office
