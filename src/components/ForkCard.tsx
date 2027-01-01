@@ -1,7 +1,7 @@
 import { getDateFnsLocale, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
-import React, { memo, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import {
   ExternalLink,
   GitFork,
@@ -117,6 +117,9 @@ const ForkCard: React.FC<ForkCardProps> = memo(
     const [cloudSyncOverride, setCloudSyncOverride] = useState<'installed' | 'uninstalled' | null>(
       null,
     );
+    useEffect(() => {
+      setCloudSyncOverride(null);
+    }, [workflows]);
     const defaultBranch = fork.default_branch || 'main';
     const managedCloudSync = findManagedCloudSyncWorkflow(workflows);
     const isCloudSyncInstalled =

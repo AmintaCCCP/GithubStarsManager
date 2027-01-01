@@ -134,17 +134,17 @@ describe('ForkCloudSyncModal', () => {
     });
 
     expect(screen.getByTestId('cloud-sync-diff-viewer').textContent).toContain(
-      'upstream_repository: vitejs/vite',
+      'UPSTREAM_REPO: vitejs/vite',
     );
     expect(screen.getByTestId('cloud-sync-diff-viewer').textContent).toContain(
-      'conflict_strategy: create_pr',
+      'CONFLICT_STRATEGY: create_pr',
     );
 
     // Toggle conflict strategy to skip_on_conflict and verify preview updates immediately
     const skipRadio = screen.getByDisplayValue('skip_on_conflict');
     fireEvent.click(skipRadio);
     expect(screen.getByTestId('cloud-sync-diff-viewer').textContent).toContain(
-      'conflict_strategy: skip_on_conflict',
+      'CONFLICT_STRATEGY: skip_on_conflict',
     );
     expect(screen.getByTestId('cloud-sync-diff-viewer').textContent).not.toContain(
       'pull-requests: write',

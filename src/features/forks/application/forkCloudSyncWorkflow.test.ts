@@ -106,7 +106,7 @@ describe('forkCloudSyncWorkflow', () => {
   });
 
   describe('generateCloudSyncWorkflowYaml & parseCloudSyncWorkflowYaml', () => {
-    it('generates valid YAML with pull-requests permission for create_pr strategy', () => {
+    it('generates self-contained gh api YAML with pull-requests permission for create_pr strategy', () => {
       const yaml = generateCloudSyncWorkflowYaml({
         upstreamRepository: 'vitejs/vite',
         targetBranch: 'main',
@@ -119,9 +119,17 @@ describe('forkCloudSyncWorkflow', () => {
       expect(yaml).toContain('workflow_dispatch:');
       expect(yaml).toContain('contents: write');
       expect(yaml).toContain('pull-requests: write');
-      expect(yaml).toContain('upstream_repository: vitejs/vite');
-      expect(yaml).toContain('target_sync_branch: main');
-      expect(yaml).toContain('conflict_strategy: create_pr');
+      expect(yaml).not.toContain('aormsby/Fork-Sync-With-Upstream-action');
+      expect(yaml).toContain('GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}');
+      expect(yaml).toContain('UPSTREAM_REPO: vitejs/vite');
+      expect(yaml).toContain('TARGET_BRANCH: main');
+      expect(yaml).toContain('CONFLICT_STRATEGY: create_pr');
+      expect(yaml).toContain(
+        'gh api -X POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch="$TARGET_BRANCH"',
+      );
+      expect(yaml).toContain('gh api -X POST "repos/$GITHUB_REPOSITORY/pulls"');
+      expect(yaml).toContain('HTTP 409');
+      expect(yaml).toContain('HTTP 422');
 
       const parsed = parseCloudSyncWorkflowYaml(yaml);
       expect(parsed).toEqual({
@@ -142,7 +150,9 @@ describe('forkCloudSyncWorkflow', () => {
 
       expect(yaml).toContain('contents: write');
       expect(yaml).not.toContain('pull-requests: write');
-      expect(yaml).toContain('conflict_strategy: skip_on_conflict');
+      expect(yaml).toContain('UPSTREAM_REPO: tailwindlabs/tailwindcss');
+      expect(yaml).toContain('TARGET_BRANCH: release/v4');
+      expect(yaml).toContain('CONFLICT_STRATEGY: skip_on_conflict');
 
       expect(parseCloudSyncWorkflowYaml(yaml)).toEqual({
         upstreamRepository: 'tailwindlabs/tailwindcss',
@@ -150,6 +160,21 @@ describe('forkCloudSyncWorkflow', () => {
         cron: '0 */12 * * *',
         conflictStrategy: 'skip_on_conflict',
       });
+    });
+
+    it('strips CR/LF characters from scalar values to prevent multiline YAML injection', () => {
+      const yaml = generateCloudSyncWorkflowYaml({
+        upstreamRepository: 'vitejs/vite\nFAKE_KEY: evil',
+        targetBranch: 'main\r\n  - run: echo pwned',
+        cron: '0 0 * * *',
+        conflictStrategy: 'create_pr',
+      });
+
+      expect(yaml).not.toMatch(/^\s*FAKE_KEY:/m);
+      expect(yaml).not.toMatch(/^\s*-\s*run:\s*echo pwned/m);
+      const parsed = parseCloudSyncWorkflowYaml(yaml);
+      expect(parsed.upstreamRepository).toBe('vitejs/vite FAKE_KEY: evil');
+      expect(parsed.targetBranch).toBe('main   - run: echo pwned');
     });
   });
 
@@ -297,6 +322,9 @@ describe('forkCloudSyncWorkflow', () => {
       expect(classifyCloudSyncError({ status: 429, message: 'API rate limit exceeded' }).kind).toBe(
         'rate_limit',
       );
+      expect(classifyCloudSyncError({ message: 'shared resource unavailable' }).kind).toBe('other');
+      expect(classifyCloudSyncError({ message: 'shadow copy failed' }).kind).toBe('other');
+      expect(classifyCloudSyncError({ message: 'Invalid SHA provided' }).kind).toBe('conflict');
     });
   });
 });

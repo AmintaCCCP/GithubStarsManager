@@ -175,4 +175,46 @@ describe('ForkCard cloud sync integration', () => {
     expect(screen.getByTestId('fork-card-cloud-sync-badge')).toBeInTheDocument();
     expect(onRetryWorkflows).toHaveBeenCalledTimes(1);
   });
+
+  it('resets optimistic cloudSyncOverride when parent workflows prop updates', () => {
+    const fork = makeFork();
+    const { rerender } = render(
+      <ForkCard
+        fork={fork}
+        isUnread={false}
+        isWorkflowsExpanded
+        onToggleWorkflows={vi.fn()}
+        onSyncUpstream={vi.fn()}
+        onMarkAsRead={vi.fn()}
+        onRunWorkflow={vi.fn()}
+        workflows={[]}
+        isLoadingWorkflows={false}
+        isSyncing={false}
+        language="en"
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('fork-card-cloud-sync-btn'));
+    fireEvent.click(screen.getByTestId('mock-install-trigger'));
+    expect(screen.getByTestId('fork-card-cloud-sync-badge')).toBeInTheDocument();
+
+    // Parent refreshes workflows with a new array reference showing managed workflow absent
+    rerender(
+      <ForkCard
+        fork={fork}
+        isUnread={false}
+        isWorkflowsExpanded
+        onToggleWorkflows={vi.fn()}
+        onSyncUpstream={vi.fn()}
+        onMarkAsRead={vi.fn()}
+        onRunWorkflow={vi.fn()}
+        workflows={[]}
+        isLoadingWorkflows={false}
+        isSyncing={false}
+        language="en"
+      />,
+    );
+
+    expect(screen.queryByTestId('fork-card-cloud-sync-badge')).not.toBeInTheDocument();
+  });
 });

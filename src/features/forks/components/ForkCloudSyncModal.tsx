@@ -144,6 +144,8 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
       return;
     }
 
+    let cancelled = false;
+
     const activeFork = forkRef.current;
     const nextMode: ForkCloudSyncModalMode =
       initialMode === 'single' && activeFork ? 'single' : 'batch';
@@ -169,6 +171,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
     if (activeFork) {
       void loadBranches(activeFork);
       void loadRemoteWorkflow(activeFork, activeFork.default_branch || 'main').then((snapshot) => {
+        if (cancelled) return;
         if (snapshot.exists && snapshot.content) {
           const parsed = parseCloudSyncWorkflowYaml(snapshot.content);
           if (parsed.cron) {
@@ -185,6 +188,10 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
         }
       });
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, initialMode, forkId, checkScope, loadBranches, loadRemoteWorkflow, resetState]);
 
   const effectiveCron = resolveCronExpression(cronPreset, customCron);

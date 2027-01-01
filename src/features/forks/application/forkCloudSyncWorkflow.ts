@@ -163,11 +163,11 @@ export function detectCronPreset(cron: string): CloudSyncCronPreset {
 }
 
 function formatYamlScalar(value: string): string {
-  const trimmed = value.trim();
-  if (/^[A-Za-z0-9._/-]+$/.test(trimmed)) {
-    return trimmed;
+  const sanitized = value.replace(/[\r\n]+/g, ' ').trim();
+  if (/^[A-Za-z0-9._/-]+$/.test(sanitized)) {
+    return sanitized;
   }
-  return `'${trimmed.replace(/'/g, "''")}'`;
+  return `'${sanitized.replace(/'/g, "''")}'`;
 }
 
 /**
@@ -176,8 +176,8 @@ function formatYamlScalar(value: string): string {
  */
 export function generateCloudSyncWorkflowYaml(config: CloudSyncWorkflowConfig): string {
   const cron = config.cron.trim().replace(/\s+/g, ' ') || '0 0 * * *';
-  const targetBranch = config.targetBranch.trim() || 'main';
-  const upstreamRepository = config.upstreamRepository.trim();
+  const targetBranch = config.targetBranch.replace(/[\r\n]+/g, ' ').trim() || 'main';
+  const upstreamRepository = config.upstreamRepository.replace(/[\r\n]+/g, ' ').trim();
   const strategy = config.conflictStrategy;
 
   const lines: string[] = [
@@ -201,16 +201,58 @@ export function generateCloudSyncWorkflowYaml(config: CloudSyncWorkflowConfig): 
     '  sync_upstream:',
     '    runs-on: ubuntu-latest',
     '    steps:',
-    '      - name: Checkout target branch',
-    '        uses: actions/checkout@v4',
-    '        with:',
-    `          ref: ${formatYamlScalar(targetBranch)}`,
     '      - name: Sync upstream repository',
-    '        uses: aormsby/Fork-Sync-With-Upstream-action@v3.4',
-    '        with:',
-    `          upstream_repository: ${formatYamlScalar(upstreamRepository)}`,
-    `          target_sync_branch: ${formatYamlScalar(targetBranch)}`,
-    `          conflict_strategy: ${strategy}`,
+    '        env:',
+    '          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}',
+    `          UPSTREAM_REPO: ${formatYamlScalar(upstreamRepository)}`,
+    `          TARGET_BRANCH: ${formatYamlScalar(targetBranch)}`,
+    `          CONFLICT_STRATEGY: ${strategy}`,
+    '        run: |',
+    '          set -euo pipefail',
+    '',
+    '          set +e',
+    '          MERGE_OUT=$(gh api -X POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch="$TARGET_BRANCH" 2>&1)',
+    '          MERGE_EXIT=$?',
+    '          set -e',
+    '',
+    '          if [ "$MERGE_EXIT" -eq 0 ]; then',
+    '            echo "$MERGE_OUT"',
+    '            exit 0',
+    '          fi',
+    '',
+    '          if printf \'%s\' "$MERGE_OUT" | grep -q "HTTP 409"; then',
+    '            if [ "$CONFLICT_STRATEGY" = "skip_on_conflict" ]; then',
+    '              echo "Upstream merge conflict on $TARGET_BRANCH; skipping per conflict strategy."',
+    '              exit 0',
+    '            fi',
+    '',
+    '            UPSTREAM_OWNER="${UPSTREAM_REPO%%/*}"',
+    '            UPSTREAM_HEAD="${UPSTREAM_OWNER}:${TARGET_BRANCH}"',
+    '            set +e',
+    '            PR_OUT=$(gh api -X POST "repos/$GITHUB_REPOSITORY/pulls" \\',
+    '              -f title="chore: sync upstream ($UPSTREAM_REPO -> $TARGET_BRANCH)" \\',
+    '              -f head="$UPSTREAM_HEAD" \\',
+    '              -f base="$TARGET_BRANCH" \\',
+    '              -f body="Automated upstream sync PR created due to merge conflict with \\`$UPSTREAM_REPO\\`." 2>&1)',
+    '            PR_EXIT=$?',
+    '            set -e',
+    '',
+    '            if [ "$PR_EXIT" -eq 0 ]; then',
+    '              echo "$PR_OUT"',
+    '              exit 0',
+    '            fi',
+    '',
+    '            if printf \'%s\' "$PR_OUT" | grep -q "HTTP 422"; then',
+    '              echo "Sync PR already exists or cannot be created (HTTP 422); skipping."',
+    '              exit 0',
+    '            fi',
+    '',
+    '            echo "$PR_OUT" >&2',
+    '            exit "$PR_EXIT"',
+    '          fi',
+    '',
+    '          echo "$MERGE_OUT" >&2',
+    '          exit "$MERGE_EXIT"',
   );
 
   return `${lines.join('\n')}\n`;
@@ -237,15 +279,15 @@ export function parseCloudSyncWorkflowYaml(yaml: string): Partial<CloudSyncWorkf
   if (cronMatch) {
     result.cron = unquoteYamlValue(cronMatch[1]);
   }
-  const branchMatch = /^\s*(?:target_sync_branch|ref):\s*(.+)$/m.exec(yaml);
+  const branchMatch = /^\s*(?:TARGET_BRANCH|target_sync_branch|ref):\s*(.+)$/m.exec(yaml);
   if (branchMatch) {
     result.targetBranch = unquoteYamlValue(branchMatch[1]);
   }
-  const upstreamMatch = /^\s*upstream_repository:\s*(.+)$/m.exec(yaml);
+  const upstreamMatch = /^\s*(?:UPSTREAM_REPO|upstream_repository):\s*(.+)$/m.exec(yaml);
   if (upstreamMatch) {
     result.upstreamRepository = unquoteYamlValue(upstreamMatch[1]);
   }
-  const strategyMatch = /^\s*conflict_strategy:\s*(.+)$/m.exec(yaml);
+  const strategyMatch = /^\s*(?:CONFLICT_STRATEGY|conflict_strategy):\s*(.+)$/m.exec(yaml);
   if (strategyMatch) {
     const rawStrategy = unquoteYamlValue(strategyMatch[1]);
     if (rawStrategy === 'skip_on_conflict' || rawStrategy === 'create_pr') {
@@ -468,7 +510,7 @@ export function classifyCloudSyncError(error: unknown): ClassifiedCloudSyncError
     return { kind: 'permission_missing', status: status ?? 403, message };
   }
 
-  if (status === 409 || /\b409\b|does not match|sha/i.test(message)) {
+  if (status === 409 || /\b409\b|does not match|\bsha\b/i.test(message)) {
     return { kind: 'conflict', status: status ?? 409, message };
   }
 
