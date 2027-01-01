@@ -61,12 +61,12 @@ npm run test:electron:unit
 # All Node.js test suites (Electron, scripts, UI preview — runs in dedicated `Node tests` CI job)
 npm run test:node
 
-# Sharded Vitest run (matches CI 5-shard matrix)
-npx vitest run --shard=1/5
-npx vitest run --shard=2/5
-npx vitest run --shard=3/5
-npx vitest run --shard=4/5
-npx vitest run --shard=5/5
+# Sharded Vitest run (matches CI 5-shard balanced matrix)
+node scripts/run-vitest-shard.cjs 1/5
+node scripts/run-vitest-shard.cjs 2/5
+node scripts/run-vitest-shard.cjs 3/5
+node scripts/run-vitest-shard.cjs 4/5
+node scripts/run-vitest-shard.cjs 5/5
 ```
 
 ### Production Build (`build` job)

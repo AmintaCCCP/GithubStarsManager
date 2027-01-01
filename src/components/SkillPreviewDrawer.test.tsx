@@ -195,9 +195,10 @@ describe('SkillPreviewDrawer (S1)', () => {
     expect(await screen.findByText(/name: Demo/)).toBeTruthy();
   });
 
-  it('toggles enable/disable and deletes with backup confirmation, dispatching local-changed event', async () => {
+  it('toggles enable/disable and deletes with backup confirmation using single refresh path when onSkillMutated is provided', async () => {
     const onSkillMutated = vi.fn();
     const onClose = vi.fn();
+    const onUndoDelete = vi.fn();
     const eventListener = vi.fn();
     window.addEventListener('gsm:skills-local-changed', eventListener);
 
@@ -222,6 +223,7 @@ describe('SkillPreviewDrawer (S1)', () => {
           onOpenDir={vi.fn()}
           onQuickStar={vi.fn()}
           onSkillMutated={onSkillMutated}
+          onUndoDelete={onUndoDelete}
         />,
       );
 
@@ -230,13 +232,61 @@ describe('SkillPreviewDrawer (S1)', () => {
         expect(setSkillEnabledMock).toHaveBeenCalledWith(expect.any(Object), false),
       );
       expect(onSkillMutated).toHaveBeenCalledTimes(1);
-      expect(eventListener).toHaveBeenCalledTimes(1);
+      // Single refresh path: do not dispatch global event when onSkillMutated is provided
+      expect(eventListener).toHaveBeenCalledTimes(0);
 
       fireEvent.click(screen.getByTestId('skill-delete-btn'));
       await waitFor(() => expect(mocks.confirm).toHaveBeenCalled());
       await waitFor(() => expect(deleteSkillMock).toHaveBeenCalled());
       expect(onClose).toHaveBeenCalledTimes(1);
-      expect(eventListener).toHaveBeenCalledTimes(2);
+      expect(onSkillMutated).toHaveBeenCalledTimes(2);
+      expect(eventListener).toHaveBeenCalledTimes(0);
+      // Delete toast attaches undo action when snapshotIds exist
+      expect(mocks.toast).toHaveBeenCalledWith(
+        'aiSkills.delete-success',
+        'success',
+        expect.objectContaining({
+          duration: 8000,
+          action: expect.objectContaining({ label: 'aiSkills.undo-delete' }),
+        }),
+      );
+    } finally {
+      window.removeEventListener('gsm:skills-local-changed', eventListener);
+    }
+  });
+
+  it('dispatches gsm:skills-local-changed when onSkillMutated is omitted', async () => {
+    const eventListener = vi.fn();
+    window.addEventListener('gsm:skills-local-changed', eventListener);
+
+    try {
+      render(
+        <SkillPreviewDrawer
+          skill={makeLocalSkill(true)}
+          onClose={vi.fn()}
+          isDesktop={true}
+          roots={[]}
+          previewFiles={[]}
+          localEntryContent="# Code Review Helper"
+          loadingPreview={false}
+          backups={[]}
+          isAnalyzing={false}
+          isSyncing={false}
+          isRollingBack={false}
+          isStarring={false}
+          onAnalyze={vi.fn()}
+          onInstallOrSync={vi.fn()}
+          onRollback={vi.fn()}
+          onOpenDir={vi.fn()}
+          onQuickStar={vi.fn()}
+        />,
+      );
+
+      fireEvent.click(screen.getByTestId('skill-toggle-enabled-btn'));
+      await waitFor(() =>
+        expect(setSkillEnabledMock).toHaveBeenCalledWith(expect.any(Object), false),
+      );
+      expect(eventListener).toHaveBeenCalledTimes(1);
     } finally {
       window.removeEventListener('gsm:skills-local-changed', eventListener);
     }
@@ -336,5 +386,161 @@ describe('SkillPreviewDrawer (S1)', () => {
 
     fireEvent.click(screen.getByTestId('agent-injection-toggle-windsurf'));
     expect(onToggleAgentInjection).toHaveBeenCalledWith(skillWithInstances, 'windsurf', true);
+  });
+
+  it('keeps a single Copy button in preview tab, hides Copy in local sync tab, and resets activeTab when skill switches', async () => {
+    const skillA = makeLocalSkill(true);
+    const skillB: UnifiedSkillItem = {
+      ...makeLocalSkill(true),
+      id: 'local:second-skill',
+      name: 'Second Skill',
+      slug: 'second-skill',
+    };
+
+    const { rerender } = render(
+      <SkillPreviewDrawer
+        skill={skillA}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent="# Skill A"
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    // Exactly one Copy button in Preview tab
+    expect(screen.getAllByText('aiSkills.copy')).toHaveLength(1);
+
+    // Switch to Local Sync tab -> zero Copy buttons
+    fireEvent.click(screen.getByText('aiSkills.tab-local-sync'));
+    expect(screen.queryByText('aiSkills.copy')).toBeNull();
+
+    // Switch to skillB -> activeTab resets to Preview and Copy button reappears
+    rerender(
+      <SkillPreviewDrawer
+        skill={skillB}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent="# Skill B"
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findAllByText('aiSkills.copy')).toHaveLength(1);
+  });
+
+  it('locks Analyze Skill to canonical SKILL.md and disables Copy when viewing unreadable subfile', async () => {
+    const onAnalyze = vi.fn();
+    readSkillFileMock.mockResolvedValue({
+      ok: false,
+      error: 'File too large to preview',
+    });
+
+    render(
+      <SkillPreviewDrawer
+        skill={makeLocalSkill(true)}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent="# Canonical Entry Doc"
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={onAnalyze}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={vi.fn()}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    // Wait for tree to load and select subfile (scripts folder is expanded by default)
+    fireEvent.click(await screen.findByText('check.sh'));
+
+    await waitFor(() => expect(screen.getByText('File too large to preview')).toBeTruthy());
+
+    // Copy must be disabled and NOT fall back to SKILL.md
+    const copyBtn = screen.getByTestId('skill-file-copy-btn') as HTMLButtonElement;
+    expect(copyBtn.disabled).toBe(true);
+
+    // Analyze Skill still passes canonical SKILL.md entry content
+    fireEvent.click(screen.getByTestId('skill-drawer-analyze-btn'));
+    expect(onAnalyze).toHaveBeenCalledWith(expect.any(Object), '# Canonical Entry Doc');
+  });
+
+  it('shows quarantine directory path and Open Quarantine Dir button when local skill is disabled', async () => {
+    const onOpenDir = vi.fn();
+    const disabledSkill: UnifiedSkillItem = {
+      ...makeLocalSkill(false),
+      local: {
+        ...makeLocalSkill(false).local!,
+        enabled: false,
+        dirPath: '/Users/tester/.gsm/disabled/code-review',
+        originalDir: '/Users/tester/.claude/skills/code-review',
+      },
+    };
+
+    render(
+      <SkillPreviewDrawer
+        skill={disabledSkill}
+        onClose={vi.fn()}
+        isDesktop={true}
+        roots={[]}
+        previewFiles={[]}
+        localEntryContent="# Code Review"
+        loadingPreview={false}
+        backups={[]}
+        isAnalyzing={false}
+        isSyncing={false}
+        isRollingBack={false}
+        isStarring={false}
+        onAnalyze={vi.fn()}
+        onInstallOrSync={vi.fn()}
+        onRollback={vi.fn()}
+        onOpenDir={onOpenDir}
+        onQuickStar={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByText('aiSkills.tab-local-sync'));
+
+    expect(await screen.findByTestId('skill-local-dir-path')).toBeTruthy();
+    expect(screen.getByTestId('skill-local-dir-path').textContent).toContain(
+      '/Users/tester/.gsm/disabled/code-review',
+    );
+    expect(screen.getByTestId('skill-original-dir-path').textContent).toContain(
+      '/Users/tester/.claude/skills/code-review',
+    );
+
+    const openQuarantineBtn = screen.getByTestId('skill-open-dir-btn');
+    fireEvent.click(openQuarantineBtn);
+    expect(onOpenDir).toHaveBeenCalledWith('/Users/tester/.gsm/disabled/code-review');
   });
 });
