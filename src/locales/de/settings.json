@@ -294,7 +294,7 @@
     "auth-required-desc": "Die Secret-Gist-Cloud-Synchronisierung erfordert ein authentifiziertes GitHub-Token mit dem Bereich gist.",
     "token-permission-title": "GitHub-Token mit gist-Berechtigung erforderlich",
     "token-permission-desc": "Für die Secret-Gist-Cloud-Synchronisierung benötigt dein Token die gist-Berechtigung (Classic PAT: gist aktivieren; Fine-grained PAT: Account permissions → Gists Lese- und Schreibzugriff gewähren). Ältere, früher erstellte Tokens enthalten möglicherweise kein gist-Recht – aktualisiere bei Erstellungs- oder Lesefehlern die Token-Berechtigungen.",
-    "token-permission-link": "Token erstellen oder aktualisieren",
+    "token-permission-link": "Klassisches Token erstellen oder aktualisieren",
     "owner-mismatch-title": "Der verknüpfte Secret Gist gehört zu einem anderen GitHub-Konto",
     "owner-mismatch-desc": "Das verknüpfte Manifest gehört zu @{{boundOwner}}, während du als @{{currentOwner}} angemeldet bist. Hebe zuerst die Verknüpfung auf, bevor du das aktuelle Konto verknüpfst.",
     "pull-first-notice": "Führe nach der Verknüpfung auf einem neuen Gerät zuerst einen Cloud-Abruf mit Wiederherstellung durch. Das Hochladen wird nach der Prüfung automatisch entsperrt, um versehentliches Überschreiben zu verhindern.",

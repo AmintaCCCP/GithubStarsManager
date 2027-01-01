@@ -101,10 +101,13 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
     expect(screen.getByText('请先登录 GitHub 账号并授予 gist 权限')).toBeInTheDocument();
     expect(screen.getByText('需要具备 gist 权限的 GitHub Token')).toBeInTheDocument();
     expect(screen.getByText(/早期创建的旧 Token 可能缺少 gist 权限/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '更新或创建 Token' })).toHaveAttribute(
+    const tokenLink = screen.getByRole('link', { name: '更新或创建经典 Token' });
+    expect(tokenLink).toHaveAttribute(
       'href',
       expect.stringContaining('scopes=public_repo,gist,user,notifications'),
     );
+    expect(tokenLink).toHaveAttribute('target', '_blank');
+    expect(tokenLink).toHaveAttribute('rel', 'noopener noreferrer');
     expect(screen.getByRole('button', { name: '一键创建并绑定' })).toBeDisabled();
     expect(screen.getByText('同步包含（仅不可再生数据）')).toBeInTheDocument();
     expect(screen.getByText('不包含（可从 GitHub 重新拉取）')).toBeInTheDocument();

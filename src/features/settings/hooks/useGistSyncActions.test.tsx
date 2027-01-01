@@ -284,8 +284,11 @@ describe('useGistSyncActions', () => {
       await result.current.createAndBind();
     });
 
-    expect(result.current.lastError).toContain('gist');
-    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('gist'), 'error');
+    expect(result.current.lastError).toContain('当前 GitHub Token 缺少 gist 权限');
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.stringContaining('当前 GitHub Token 缺少 gist 权限'),
+      'error',
+    );
   });
 
   it('surfaces missing gist permission error instead of not_found when createAndBind hits HTTP 404', async () => {
@@ -296,7 +299,7 @@ describe('useGistSyncActions', () => {
       await result.current.createAndBind();
     });
 
-    expect(result.current.lastError).toContain('gist');
+    expect(result.current.lastError).toContain('当前 GitHub Token 缺少 gist 权限');
     expect(result.current.lastError).not.toContain('未找到对应的 Secret Gist');
   });
 

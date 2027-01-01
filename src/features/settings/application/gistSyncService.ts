@@ -168,7 +168,7 @@ function extractStatusCode(err: GitHubLikeApiError | null, message: string): num
   if (typeof err?.statusCode === 'number' && Number.isFinite(err.statusCode)) {
     return err.statusCode;
   }
-  const match = message.match(/\b(401|403|404)\b/);
+  const match = message.match(/\b(401|403|404|429)\b/);
   return match ? Number(match[1]) : null;
 }
 
@@ -205,12 +205,18 @@ export function classifyGistApiError(
   const githubMessage = typeof errObj?.githubMessage === 'string' ? errObj.githubMessage : '';
   const combinedLower = `${message} ${githubMessage}`.toLowerCase();
 
+  const status = extractStatusCode(errObj, message);
   // Preserve rate-limit errors instead of misclassifying HTTP 403 quota exhaustion as missing gist scope.
-  if (combinedLower.includes('rate limit')) {
-    return new GistSyncError('unknown', message || 'GitHub API rate limit exceeded');
+  const isRateLimit =
+    status === 429 ||
+    /rate[\s_-]*limit|secondary rate limit|abuse detection|too many requests/i.test(combinedLower);
+  if (isRateLimit) {
+    return new GistSyncError(
+      'unknown',
+      githubMessage || message || 'GitHub API rate limit exceeded',
+    );
   }
 
-  const status = extractStatusCode(errObj, message);
   const oauthScopes = normalizeScopeList(errObj?.oauthScopes);
   const acceptedOAuthScopes = normalizeScopeList(errObj?.acceptedOAuthScopes);
   const method = typeof errObj?.method === 'string' ? errObj.method.trim().toUpperCase() : null;
@@ -221,18 +227,15 @@ export function classifyGistApiError(
 
   if (
     name === 'GitHubTokenPermissionError' ||
-    status === 401 ||
     status === 403 ||
     combinedLower.includes('resource not accessible') ||
-    combinedLower.includes('bad credentials') ||
     combinedLower.includes('forbidden') ||
-    combinedLower.includes('token expired or invalid') ||
     combinedLower.includes('missing gist') ||
     combinedLower.includes('gist scope') ||
     (explicitlyMissingGistScope &&
       (status === 404 ||
         combinedLower.includes('not found') ||
-        Boolean(acceptedOAuthScopes?.includes('gist'))))
+        (status === null && Boolean(acceptedOAuthScopes?.includes('gist')))))
   ) {
     return new GistSyncError('missing_gist_scope', message || githubMessage);
   }
@@ -241,17 +244,25 @@ export function classifyGistApiError(
     status === 404 || combinedLower.includes('not found') || message.includes('未找到');
 
   if (isNotFound) {
+    const isGistEndpoint =
+      endpoint === null || endpoint === '/gists' || endpoint.startsWith('/gists/');
+    if (!isGistEndpoint) {
+      return new GistSyncError('unknown', githubMessage || message);
+    }
+
     // Classic PATs without the `gist` scope (and some Fine-grained PATs) receive 404 on
     // collection-level endpoints like `POST /gists` or `GET /gists`, which can never mean
     // a specific Secret Gist ID does not exist.
     const isGistCollectionEndpoint = endpoint === '/gists' || endpoint === '/gists/starred';
-    const isCreateOrListOperation =
-      operation === 'create' ||
-      operation === 'list' ||
-      operation === 'check' ||
-      (isGistCollectionEndpoint && (method === 'POST' || method === 'GET' || !method));
+    const isCreateOperation =
+      operation === 'create' && (endpoint === null || endpoint === '/gists');
+    const isListOperation =
+      (operation === 'list' || operation === 'check') &&
+      (endpoint === null || isGistCollectionEndpoint);
+    const isCollectionRequest =
+      isGistCollectionEndpoint && (method === 'POST' || method === 'GET' || !method);
 
-    if (isCreateOrListOperation) {
+    if (isCreateOperation || isListOperation || isCollectionRequest) {
       return new GistSyncError('missing_gist_scope', message || githubMessage);
     }
 

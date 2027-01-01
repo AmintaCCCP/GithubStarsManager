@@ -294,7 +294,7 @@
     "auth-required-desc": "Secret Gist クラウド同期には、gist スコープを持つ認証済み GitHub トークンが必要です。",
     "token-permission-title": "gist 権限を持つ GitHub トークンが必要です",
     "token-permission-desc": "Secret Gist クラウド同期には gist 権限が必要です（Classic トークンは gist を選択、Fine-grained トークンは Account permissions → Gists の読み書き権限を付与）。以前に作成した古いトークンには gist 権限が含まれていない場合があるため、作成や読み込みに失敗する場合はトークン権限を更新してください。",
-    "token-permission-link": "トークンを作成・更新",
+    "token-permission-link": "クラシックトークンを作成・更新",
     "owner-mismatch-title": "バインド済みの Secret Gist は別の GitHub アカウントに属しています",
     "owner-mismatch-desc": "バインド中のマニフェストは @{{boundOwner}} の所有ですが、現在は @{{currentOwner}} としてサインインしています。現在のアカウントでバインドする前に、先にバインドを解除してください。",
     "pull-first-notice": "新しい端末でバインドした後は、最初にクラウドからのプルと復元を実行してください。誤上書きを防ぐため、検証完了後にプッシュが自動的に解除されます。",

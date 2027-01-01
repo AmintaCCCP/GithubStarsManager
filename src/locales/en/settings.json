@@ -294,7 +294,7 @@
     "auth-required-desc": "Secret Gist cloud sync requires an authenticated GitHub token with the gist scope.",
     "token-permission-title": "GitHub Token with gist Permission Required",
     "token-permission-desc": "Secret Gist cloud sync requires a token with gist permission (Classic PAT: check gist; Fine-grained PAT: grant Account permissions → Gists read & write). Older tokens created earlier may lack gist access—if creating or reading fails, update your token permissions and try again.",
-    "token-permission-link": "Create or update token",
+    "token-permission-link": "Create or update Classic token",
     "owner-mismatch-title": "Bound Secret Gist belongs to a different GitHub account",
     "owner-mismatch-desc": "The bound manifest belongs to @{{boundOwner}}, while you are signed in as @{{currentOwner}}. Unbind first before binding for the current account.",
     "pull-first-notice": "After binding on a new device, run a cloud pull & restore first. Push will unlock automatically after verification to prevent accidental overwrites.",

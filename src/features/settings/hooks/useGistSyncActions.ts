@@ -766,7 +766,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         );
         return true;
       } catch (err) {
-        const syncErr = classifyGistApiError(err, { operation: 'update' });
+        const syncErr = classifyGistApiError(err, { operation: 'read' });
         if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
           return false;
         }

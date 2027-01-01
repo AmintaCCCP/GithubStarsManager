@@ -294,7 +294,7 @@
     "auth-required-desc": "Secret Gist 云端同步需要已登录的 GitHub Token 且包含 gist 权限范围。",
     "token-permission-title": "需要具备 gist 权限的 GitHub Token",
     "token-permission-desc": "使用 Secret Gist 云端同步需为 Token 授予 gist 权限（经典 Token 勾选 gist；细粒度 Token 授予 Account permissions → Gists 读写权限）。早期创建的旧 Token 可能缺少 gist 权限，如遇创建或读取失败请更新 Token 权限后重试。",
-    "token-permission-link": "更新或创建 Token",
+    "token-permission-link": "更新或创建经典 Token",
     "owner-mismatch-title": "当前登录账号与已绑定的 Secret Gist 归属不一致",
     "owner-mismatch-desc": "当前绑定的主清单归属 @{{boundOwner}}，而当前登录账号为 @{{currentOwner}}。请先解绑后再为当前账号重新绑定。",
     "pull-first-notice": "新设备首次绑定后，请先执行一次云端拉取恢复，校验完成后将自动解锁推送，防止误覆盖远端备份。",

@@ -294,7 +294,7 @@
     "auth-required-desc": "La sincronización con Secret Gist requiere un token autenticado de GitHub con el alcance gist.",
     "token-permission-title": "Se requiere un token de GitHub con permiso gist",
     "token-permission-desc": "La sincronización con Secret Gist necesita permiso gist (token clásico: marca gist; token de grano fino: concede lectura y escritura en Account permissions → Gists). Los tokens antiguos creados anteriormente pueden carecer de este permiso; si falla la creación o lectura, actualiza los permisos de tu token.",
-    "token-permission-link": "Crear o actualizar token",
+    "token-permission-link": "Crear o actualizar token clásico",
     "owner-mismatch-title": "El Secret Gist vinculado pertenece a otra cuenta de GitHub",
     "owner-mismatch-desc": "El manifiesto vinculado pertenece a @{{boundOwner}}, pero has iniciado sesión como @{{currentOwner}}. Desvincula primero antes de vincular la cuenta actual.",
     "pull-first-notice": "Tras vincular en un dispositivo nuevo, ejecuta primero una descarga y restauración desde la nube. La subida se desbloqueará automáticamente tras la verificación para evitar sobrescrituras accidentales.",

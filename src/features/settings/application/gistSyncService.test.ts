@@ -420,55 +420,6 @@ describe('gistSyncService', () => {
     expect(inspection.nextConfig.requiresInitialPull).toBe(false);
   });
 
-  it('rejects a module payload whose decoded content hash differs from the manifest', async () => {
-    const { client, store } = createInMemoryGistClient('AmintaCCCP');
-    const state = makeState({
-      repositories: [
-        makeRepo(1, {
-          custom_category: 'devtools',
-          custom_notes: 'Original note',
-        }),
-      ],
-    });
-    const config = await bootstrapGistSync(client, state, 'AmintaCCCP');
-
-    const annotationsGist = store.get(config.modules.annotations.gistId!)!;
-    const filename = Object.keys(annotationsGist.files)[0];
-    const payload = JSON.parse(annotationsGist.files[filename].content!) as {
-      items: Array<Record<string, unknown>>;
-    };
-    payload.items[0].custom_notes = 'Tampered note';
-    annotationsGist.files[filename].content = JSON.stringify(payload);
-
-    await expect(inspectRemoteGistSync(client, config, 'AmintaCCCP')).rejects.toMatchObject({
-      code: 'corrupted_module',
-    });
-  });
-
-  it('detects module Gist updated_at drift as a conflict unless forceOverwrite is set', async () => {
-    const { client, store } = createInMemoryGistClient('AmintaCCCP');
-    const initialState = makeState({
-      repositories: [makeRepo(1, { custom_notes: 'Initial note' })],
-    });
-    const config = await bootstrapGistSync(client, initialState, 'AmintaCCCP');
-    const annotationsGist = store.get(config.modules.annotations.gistId!)!;
-    annotationsGist.updated_at = '2026-12-30T23:59:59Z';
-
-    const changedState = makeState({
-      repositories: [makeRepo(1, { custom_notes: 'Changed note' })],
-    });
-
-    await expect(pushGistSync(client, changedState, config, 'AmintaCCCP')).rejects.toMatchObject({
-      code: 'conflict',
-    });
-
-    await expect(
-      pushGistSync(client, changedState, config, 'AmintaCCCP', { forceOverwrite: true }),
-    ).resolves.toMatchObject({
-      updatedModules: ['annotations'],
-    });
-  });
-
   describe('permission vs not_found error classification', () => {
     it('classifies Classic PAT missing gist scope returning 404 on POST /gists as missing_gist_scope', async () => {
       const { client } = createInMemoryGistClient('AmintaCCCP');
@@ -588,6 +539,110 @@ describe('gistSyncService', () => {
 
       const rateLimitError = new Error('GitHub API rate limit exceeded. Resets at 12:00:00');
       expect(classifyGistApiError(rateLimitError, { operation: 'create' }).code).toBe('unknown');
+
+      const secondaryRateLimit403 = Object.assign(new Error('GitHub API error: 403 Forbidden'), {
+        status: 403,
+        githubMessage: 'You have exceeded a secondary rate limit. Please wait a few minutes.',
+      });
+      expect(classifyGistApiError(secondaryRateLimit403, { operation: 'create' })).toMatchObject({
+        code: 'unknown',
+        message: 'You have exceeded a secondary rate limit. Please wait a few minutes.',
+      });
+
+      const abuseDetection403 = Object.assign(new Error('GitHub API error: 403 Forbidden'), {
+        status: 403,
+        githubMessage: 'You have triggered an abuse detection mechanism.',
+      });
+      expect(classifyGistApiError(abuseDetection403, { operation: 'create' })).toMatchObject({
+        code: 'unknown',
+        message: 'You have triggered an abuse detection mechanism.',
+      });
+
+      const tooManyRequests429 = Object.assign(
+        new Error('GitHub API error: 429 Too Many Requests'),
+        {
+          status: 429,
+          githubMessage: 'Too Many Requests',
+        },
+      );
+      expect(classifyGistApiError(tooManyRequests429, { operation: 'create' }).code).toBe(
+        'unknown',
+      );
+    });
+
+    it('keeps auth failures, server errors, and non-gist 404s out of missing_gist_scope', () => {
+      const unauthorized = Object.assign(new Error('GitHub token expired or invalid'), {
+        status: 401,
+      });
+      expect(classifyGistApiError(unauthorized, { operation: 'create' })).toMatchObject({
+        code: 'unknown',
+        message: 'GitHub token expired or invalid',
+      });
+
+      const serverError = Object.assign(new Error('GitHub API error: 502 Bad Gateway'), {
+        status: 502,
+        oauthScopes: ['public_repo', 'user'],
+        acceptedOAuthScopes: ['gist'],
+        endpoint: '/gists',
+        method: 'POST',
+      });
+      expect(classifyGistApiError(serverError, { operation: 'create' }).code).toBe('unknown');
+
+      const preflight404 = Object.assign(new Error('GitHub API error: 404 Not Found'), {
+        status: 404,
+        endpoint: '/user',
+        method: 'GET',
+      });
+      expect(classifyGistApiError(preflight404, { operation: 'create' }).code).toBe('unknown');
+    });
+  });
+
+  it('rejects a module payload whose decoded content hash differs from the manifest', async () => {
+    const { client, store } = createInMemoryGistClient('AmintaCCCP');
+    const state = makeState({
+      repositories: [
+        makeRepo(1, {
+          custom_category: 'devtools',
+          custom_notes: 'Original note',
+        }),
+      ],
+    });
+    const config = await bootstrapGistSync(client, state, 'AmintaCCCP');
+
+    const annotationsGist = store.get(config.modules.annotations.gistId!)!;
+    const filename = Object.keys(annotationsGist.files)[0];
+    const payload = JSON.parse(annotationsGist.files[filename].content!) as {
+      items: Array<Record<string, unknown>>;
+    };
+    payload.items[0].custom_notes = 'Tampered note';
+    annotationsGist.files[filename].content = JSON.stringify(payload);
+
+    await expect(inspectRemoteGistSync(client, config, 'AmintaCCCP')).rejects.toMatchObject({
+      code: 'corrupted_module',
+    });
+  });
+
+  it('detects module Gist updated_at drift as a conflict unless forceOverwrite is set', async () => {
+    const { client, store } = createInMemoryGistClient('AmintaCCCP');
+    const initialState = makeState({
+      repositories: [makeRepo(1, { custom_notes: 'Initial note' })],
+    });
+    const config = await bootstrapGistSync(client, initialState, 'AmintaCCCP');
+    const annotationsGist = store.get(config.modules.annotations.gistId!)!;
+    annotationsGist.updated_at = '2026-12-30T23:59:59Z';
+
+    const changedState = makeState({
+      repositories: [makeRepo(1, { custom_notes: 'Changed note' })],
+    });
+
+    await expect(pushGistSync(client, changedState, config, 'AmintaCCCP')).rejects.toMatchObject({
+      code: 'conflict',
+    });
+
+    await expect(
+      pushGistSync(client, changedState, config, 'AmintaCCCP', { forceOverwrite: true }),
+    ).resolves.toMatchObject({
+      updatedModules: ['annotations'],
     });
   });
 });

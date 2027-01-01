@@ -294,7 +294,7 @@
     "auth-required-desc": "La synchronisation Secret Gist nécessite un jeton GitHub authentifié disposant de la portée gist.",
     "token-permission-title": "Jeton GitHub avec autorisation gist requis",
     "token-permission-desc": "La synchronisation Secret Gist nécessite l’autorisation gist (jeton classique : cochez gist ; jeton à granularité fine : accordez Account permissions → Gists en lecture et écriture). Les anciens jetons peuvent ne pas disposer de cette autorisation : mettez à jour votre jeton en cas d’échec de création ou de lecture.",
-    "token-permission-link": "Créer ou mettre à jour le jeton",
+    "token-permission-link": "Créer ou mettre à jour un jeton classique",
     "owner-mismatch-title": "Le Secret Gist associé appartient à un autre compte GitHub",
     "owner-mismatch-desc": "Le manifeste associé appartient à @{{boundOwner}}, alors que vous êtes connecté en tant que @{{currentOwner}}. Dissociez-le d’abord avant d’associer le compte actuel.",
     "pull-first-notice": "Après l’association sur un nouvel appareil, effectuez d’abord une récupération et restauration depuis le cloud. L’envoi sera déverrouillé automatiquement après vérification pour éviter tout écrasement accidentel.",
