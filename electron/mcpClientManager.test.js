@@ -10,7 +10,9 @@ const {
   applyClientConfig,
   detectClients,
   ensureBridgeScriptSynced,
+  getClientOutdatedReasons,
   previewClientConfig,
+  resolveBridgeRuntime,
   testBridgeConnection,
 } = require('./mcpClientManager');
 const { createMcpLocalServer } = require('./mcpLocalServer');
@@ -307,6 +309,124 @@ test('testBridgeConnection performs real stdio initialize + tools/list handshake
     assert.ok(!text.includes('mysecret'), 'URL token query param must be redacted');
   } finally {
     await mcpServer.stop();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test('resolveBridgeRuntime resolves from PATH or common paths and reports missing cleanly without fake fallback', async () => {
+  const fromPath = resolveBridgeRuntime({
+    platform: 'darwin',
+    env: { PATH: '/custom/bin:/usr/bin' },
+    commonPaths: [],
+    isExecutable: (p) => p === '/custom/bin/node',
+  });
+  assert.equal(fromPath.available, true);
+  assert.equal(fromPath.command, '/custom/bin/node');
+  assert.equal(fromPath.source, 'path');
+
+  const fromCommon = resolveBridgeRuntime({
+    platform: 'darwin',
+    env: { PATH: '' },
+    commonPaths: ['/opt/homebrew/bin/node', '/usr/local/bin/node'],
+    isExecutable: (p) => p === '/opt/homebrew/bin/node',
+  });
+  assert.equal(fromCommon.available, true);
+  assert.equal(fromCommon.command, '/opt/homebrew/bin/node');
+  assert.equal(fromCommon.source, 'common_path');
+
+  const missing = resolveBridgeRuntime({
+    platform: 'linux',
+    env: { PATH: '' },
+    commonPaths: [],
+    isExecutable: () => false,
+  });
+  assert.equal(missing.available, false);
+  assert.equal(missing.command, 'node');
+  assert.equal(missing.source, 'missing');
+
+  // Self-test must fail honestly when runtime is missing (no silent ELECTRON_RUN_AS_NODE fallback)
+  const selfTestRes = await testBridgeConnection({
+    mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: 'tok' },
+    bridgePath: '/tmp/bridge.cjs',
+    bridgeRuntime: missing,
+  });
+  assert.equal(selfTestRes.ok, false);
+  assert.equal(selfTestRes.runtimeSource, 'missing');
+  assert.ok(selfTestRes.error);
+});
+
+test('detectClients and getClientOutdatedReasons return structured drift reasons across all 5 dimensions', () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-mcp-reasons-'));
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-mcp-reasons-ud-'));
+  try {
+    const cursorDir = path.join(homeDir, '.cursor');
+    const cursorConfigPath = path.join(cursorDir, 'mcp.json');
+    fs.mkdirSync(cursorDir, { recursive: true });
+    fs.writeFileSync(cursorConfigPath, '{}', 'utf8');
+
+    const bridgePath = ensureBridgeScriptSynced(userDataDir);
+    const mcpConfig = {
+      enabled: true,
+      host: '127.0.0.1',
+      port: 3927,
+      token: 'gsm_mcp_token_1',
+      redactSensitive: true,
+    };
+    const runtimeA = {
+      available: true,
+      command: '/opt/homebrew/bin/node',
+      env: {},
+      source: 'common_path',
+      error: null,
+    };
+    const runtimeB = {
+      available: true,
+      command: '/usr/local/bin/node',
+      env: {},
+      source: 'path',
+      error: null,
+    };
+    const baseOpts = {
+      platform: 'darwin',
+      homedir: () => homeDir,
+      env: {},
+      bridgeRuntime: runtimeA,
+    };
+
+    const applied = applyClientConfig({
+      clientId: 'cursor',
+      mcpConfig,
+      bridgePath,
+      options: baseOpts,
+    });
+    assert.equal(applied.ok, true);
+
+    const written = JSON.parse(fs.readFileSync(cursorConfigPath, 'utf8'));
+    assert.equal(written.mcpServers[SERVER_KEY].command, '/opt/homebrew/bin/node');
+
+    const cursorMatch = detectClients({ mcpConfig, bridgePath, options: baseOpts }).find(
+      (c) => c.id === 'cursor',
+    );
+    assert.equal(cursorMatch.status, 'configured');
+    assert.deepEqual(cursorMatch.outdatedReasons, []);
+
+    const cursorDrifted = detectClients({
+      mcpConfig: { ...mcpConfig, token: 'gsm_mcp_token_2', port: 3928, redactSensitive: false },
+      bridgePath: path.join(userDataDir, 'new-bridge.cjs'),
+      options: { ...baseOpts, bridgeRuntime: runtimeB },
+    }).find((c) => c.id === 'cursor');
+
+    assert.equal(cursorDrifted.status, 'token_outdated');
+    assert.deepEqual(cursorDrifted.outdatedReasons, [
+      'token',
+      'url',
+      'bridge_path',
+      'redact_sensitive',
+      'runtime_command',
+    ]);
+    assert.equal(typeof getClientOutdatedReasons, 'function');
+  } finally {
+    fs.rmSync(homeDir, { recursive: true, force: true });
     fs.rmSync(userDataDir, { recursive: true, force: true });
   }
 });
