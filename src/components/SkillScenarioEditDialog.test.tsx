@@ -114,4 +114,153 @@ describe('SkillScenarioEditDialog', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('supports create mode with empty default selection, hides delete button, and submits via onCreate', () => {
+    const onCreate = vi.fn();
+    const onClose = vi.fn();
+    const skillsWithTypes: UnifiedSkillItem[] = [
+      {
+        ...SKILLS[0],
+        local: {
+          id: 'skill-1',
+          name: 'Code Review',
+          slug: 'code-review',
+          description: '',
+          rootId: 'claude',
+          rootLabel: 'Claude',
+          dirPath: '/tmp/skill-1',
+          entryFilePath: '/tmp/skill-1/SKILL.md',
+          entryFileName: 'SKILL.md',
+          contentHash: 'h1',
+          content: '# Review',
+          isManaged: false,
+          isReadOnly: false,
+          enabled: true,
+          files: ['SKILL.md'],
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      },
+      {
+        id: 'skill-remote',
+        slug: 'remote-skill',
+        name: 'Remote Skill',
+        description: 'Remote only',
+        status: 'remote_only',
+      },
+    ];
+
+    render(
+      <SkillScenarioEditDialog
+        mode="create"
+        open={true}
+        scenario={null}
+        allSkills={skillsWithTypes}
+        onClose={onClose}
+        onSave={vi.fn()}
+        onCreate={onCreate}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('scenario-edit-delete-btn')).toBeNull();
+    const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(checkboxes.every((c) => !c.checked)).toBe(true);
+
+    // Writability badges are displayed
+    expect(screen.getByText('aiSkills.skill-writable-local')).toBeTruthy();
+    expect(screen.getByText('aiSkills.skill-remote-only')).toBeTruthy();
+
+    fireEvent.change(screen.getByTestId('scenario-edit-name-input'), {
+      target: { value: 'Daily Dev' },
+    });
+    fireEvent.change(screen.getByTestId('scenario-edit-desc-input'), {
+      target: { value: 'Core daily tools' },
+    });
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(screen.getByTestId('scenario-edit-save-btn'));
+
+    expect(onCreate).toHaveBeenCalledWith({
+      name: 'Daily Dev',
+      description: 'Core daily tools',
+      skillIds: ['skill-1'],
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefills initialSkillIds from batch selection in create mode', () => {
+    const onCreate = vi.fn();
+
+    render(
+      <SkillScenarioEditDialog
+        mode="create"
+        open={true}
+        scenario={null}
+        initialSkillIds={['skill-2']}
+        allSkills={SKILLS}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        onCreate={onCreate}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(checkboxes[0].checked).toBe(false);
+    expect(checkboxes[1].checked).toBe(true);
+    expect(screen.getByText('aiSkills.scenario-prefilled-batch')).toBeTruthy();
+  });
+
+  it('keeps the in-progress create draft when the parent passes a new initialSkillIds array identity', () => {
+    const onCreate = vi.fn();
+    const props = {
+      mode: 'create' as const,
+      open: true,
+      scenario: null,
+      allSkills: SKILLS,
+      onClose: vi.fn(),
+      onSave: vi.fn(),
+      onCreate,
+      onDelete: vi.fn(),
+    };
+    const { rerender } = render(
+      <SkillScenarioEditDialog {...props} initialSkillIds={['skill-2']} />,
+    );
+
+    fireEvent.change(screen.getByTestId('scenario-edit-name-input'), {
+      target: { value: 'Daily Dev' },
+    });
+    fireEvent.change(screen.getByTestId('scenario-edit-desc-input'), {
+      target: { value: 'typed by the user' },
+    });
+    const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    fireEvent.click(checkboxes[0]); // skill-1 on
+    fireEvent.click(checkboxes[1]); // skill-2 off
+
+    // Simulate a background list refresh in the parent: same contents, new identities.
+    rerender(
+      <SkillScenarioEditDialog
+        {...props}
+        allSkills={SKILLS.map((s) => ({ ...s }))}
+        initialSkillIds={['skill-2']}
+      />,
+    );
+
+    expect((screen.getByTestId('scenario-edit-name-input') as HTMLInputElement).value).toBe(
+      'Daily Dev',
+    );
+    expect((screen.getByTestId('scenario-edit-desc-input') as HTMLInputElement).value).toBe(
+      'typed by the user',
+    );
+    const after = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(after[0].checked).toBe(true);
+    expect(after[1].checked).toBe(false);
+
+    // The submitted payload reflects the user's edits, not the re-seeded prefill.
+    fireEvent.click(screen.getByTestId('scenario-edit-save-btn'));
+    expect(onCreate).toHaveBeenCalledWith({
+      name: 'Daily Dev',
+      description: 'typed by the user',
+      skillIds: ['skill-1'],
+    });
+  });
 });

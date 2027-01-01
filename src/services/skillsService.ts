@@ -79,10 +79,12 @@ export function computeSkillContentFingerprint(
   let basis: string;
   if (!hasLocalContent && skill.remote) {
     basis = buildRemoteSkillFingerprintBasis(skill);
+  } else if (hasLocalContent) {
+    basis = skill.local?.content || skill.local?.contentHash || skill.name;
   } else if (typeof contentOverride === 'string' && contentOverride.length > 0) {
     basis = contentOverride;
   } else {
-    basis = skill.local?.content || skill.local?.contentHash || skill.name;
+    basis = skill.name;
   }
   return computeGitBlobSha1(basis).slice(0, 16);
 }
@@ -893,7 +895,8 @@ export async function analyzeSkillWithAi(params: {
 }): Promise<SkillAiAnalysis> {
   const aiService = new AIService(params.aiConfig);
   const targetLanguage = LANGUAGE_LABELS[params.language] || params.language || 'English';
-  const snippet = params.content.slice(0, 6000);
+  const canonicalContent = params.skill.local?.content || params.content;
+  const snippet = canonicalContent.slice(0, 6000);
   const maxRetries = Math.max(0, params.maxRetries ?? 3);
   const baseDelayMs = Math.max(0, params.baseDelayMs ?? 1200);
 
@@ -972,7 +975,7 @@ export async function analyzeSkillWithAi(params: {
     tags,
     language: params.language,
     analyzedAt: new Date().toISOString(),
-    contentHash: computeSkillContentFingerprint(params.skill, params.content),
+    contentHash: computeSkillContentFingerprint(params.skill),
     promptVersion: SKILL_AI_PROMPT_VERSION,
   };
   saveSkillAiAnalysis(analysis);
