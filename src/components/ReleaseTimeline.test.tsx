@@ -6,7 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReleaseTimeline } from './ReleaseTimeline';
 import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
-import { updateRepoMonitorHealthBatch } from '../services/releaseMonitorStorage';
+import {
+  saveRepoReleaseRule,
+  updateRepoMonitorHealthBatch,
+} from '../services/releaseMonitorStorage';
 import {
   resetLocalAppBackupCacheForTests,
   resetLocalAppScanCacheForTests,
@@ -2771,6 +2774,301 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
         value: originalElectronAPI,
       });
       resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('refreshes already-bound app versions and removes upgraded apps from Updatable Only when clicking Rescan Local Apps', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const scanMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '0.8.0',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '0.9.0',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '1.0.0',
+          },
+        ],
+      });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      // Initial scan binds 0.8.0 -> shown in Updatable Only
+      await waitFor(() => {
+        expect(screen.getByText(/0\.8\.0.*v1\.0\.0/)).toBeInTheDocument();
+      });
+
+      // Click Rescan after upgrading to 0.9.0 -> badge immediately refreshes to 0.9.0 -> v1.0.0
+      await user.click(screen.getByTestId('rescan-local-apps-btn'));
+      await waitFor(() => {
+        expect(screen.getByText(/0\.9\.0.*v1\.0\.0/)).toBeInTheDocument();
+      });
+      expect(scanMock).toHaveBeenCalledTimes(2);
+
+      // Click Rescan after upgrading to latest 1.0.0 -> disappears from Updatable Only
+      await user.click(screen.getByTestId('rescan-local-apps-btn'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('release-installed-vs-latest-badge')).not.toBeInTheDocument();
+      });
+      expect(scanMock).toHaveBeenCalledTimes(3);
+      expect(screen.getByTestId('release-filter-updatable')).toHaveTextContent('0');
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('syncs pre-persisted bound repo rules into ReleaseTimeline state on rescan without re-triggering background scans', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    // Pre-persist an already-bound rule in localStorage (simulating restart with stale installed_version)
+    saveRepoReleaseRule('default', 'owner/alpha', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '0.8.0',
+      local_target: {
+        type: 'macos_app',
+        display_name: 'Alpha',
+        bundle_id: 'com.owner.alpha',
+        install_path: '/Applications/Alpha.app',
+      },
+    });
+
+    const scanMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '0.8.0',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '1.0.0',
+          },
+        ],
+      });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/0\.8\.0.*v1\.0\.0/)).toBeInTheDocument();
+      });
+      expect(scanMock).toHaveBeenCalledTimes(1);
+
+      // Click Rescan -> pre-persisted monitorSnapshot.repoRules must sync via syncRepoRules and clear Updatable Only
+      await user.click(screen.getByTestId('rescan-local-apps-btn'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('release-installed-vs-latest-badge')).not.toBeInTheDocument();
+      });
+      expect(screen.getByTestId('release-filter-updatable')).toHaveTextContent('0');
+      // Updating repoRules must NOT trigger an extra background scan effect
+      expect(scanMock).toHaveBeenCalledTimes(2);
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('selects the highest comparable release version rather than a later-published maintenance patch in Updatable Only', async () => {
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    // User has installed 1.9.1; v2.0.0 was published earlier, while maintenance patch v1.9.1 was published later
+    saveRepoReleaseRule('default', 'owner/alpha', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '1.9.1',
+    });
+
+    const latestMajorEarlier: Release = {
+      ...createRelease(),
+      id: 201,
+      tag_name: 'v2.0.0',
+      name: 'Release v2.0.0',
+      published_at: '2026-08-01T00:00:00.000Z',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+    };
+    const maintenancePatchLater: Release = {
+      ...createRelease(),
+      id: 202,
+      tag_name: 'v1.9.1',
+      name: 'Maintenance v1.9.1',
+      published_at: '2026-08-20T00:00:00.000Z',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+    };
+
+    try {
+      (storeState as { releases: Release[] }).releases = [
+        maintenancePatchLater,
+        latestMajorEarlier,
+      ];
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+
+      render(<ReleaseTimeline />);
+
+      // Must compare against v2.0.0 (not v1.9.1) and show owner/alpha as updatable
+      await waitFor(() => {
+        expect(screen.getByText(/1\.9\.1.*v2\.0\.0/)).toBeInTheDocument();
+      });
+      expect(screen.getByTestId('release-filter-updatable')).toHaveTextContent('1');
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  it('keeps Updatable Only badge count and Latest Only list consistent when a maintenance patch is published later than a newer major release', async () => {
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    saveRepoReleaseRule('default', 'owner/alpha', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '1.9.5',
+    });
+
+    const latestMajorEarlier: Release = {
+      ...createRelease(),
+      id: 211,
+      tag_name: 'v2.0.0',
+      name: 'Release v2.0.0',
+      published_at: '2026-08-01T00:00:00.000Z',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+    };
+    const maintenancePatchLater: Release = {
+      ...createRelease(),
+      id: 212,
+      tag_name: 'v1.9.5',
+      name: 'Maintenance v1.9.5',
+      published_at: '2026-08-25T00:00:00.000Z',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+    };
+
+    try {
+      (storeState as { releases: Release[] }).releases = [
+        maintenancePatchLater,
+        latestMajorEarlier,
+      ];
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      (storeState as { releaseLatestMode: 'all' | 'latest' }).releaseLatestMode = 'latest';
+
+      render(<ReleaseTimeline />);
+
+      // Badge count is 1 and Latest Only keeps v2.0.0 (not v1.9.5), so the list renders v2.0.0 instead of empty
+      expect(screen.getByTestId('release-filter-updatable')).toHaveTextContent('1');
+      await waitFor(() => {
+        expect(screen.getByText('Release v2.0.0')).toBeInTheDocument();
+        expect(screen.getByText(/1\.9\.5.*v2\.0\.0/)).toBeInTheDocument();
+      });
+      expect(screen.queryByText('Maintenance v1.9.5')).not.toBeInTheDocument();
+    } finally {
+      (storeState as { releaseLatestMode: 'all' | 'latest' }).releaseLatestMode = 'all';
       localStorage.clear();
     }
   });

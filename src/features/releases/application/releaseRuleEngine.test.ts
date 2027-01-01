@@ -145,4 +145,42 @@ describe('releaseRuleEngine', () => {
       }),
     ).toBe(false);
   });
+
+  it('handles uppercase V prefixes, non-prerelease platform/channel suffixes, and CalVer dates', () => {
+    expect(compareReleaseVersions('V2.0.0', 'v2.0.0')).toBe(0);
+    expect(compareReleaseVersions('V2.1.0', '2.0.0')).toBe(1);
+    expect(isReleaseNewerThanInstalled('v2.0.0', 'V2.0.0')).toBe(false);
+
+    // Installed versions carrying arch/platform/channel suffixes are NOT prereleases
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-arm64')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-x64')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-x86_64')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-linux-x86_64')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-x86')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-i386')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-i686')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-ia32')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-universal')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-stable')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-macos-arm64')).toBe(0);
+    expect(compareReleaseVersions('v1.2.3', '1.2.3-macos_arm64')).toBe(0);
+    expect(isReleaseNewerThanInstalled('v1.2.3', '1.2.3-arm64')).toBe(false);
+    expect(isReleaseNewerThanInstalled('v1.2.3', '1.2.3-x86_64')).toBe(false);
+    expect(isReleaseNewerThanInstalled('v1.2.4', '1.2.3-arm64')).toBe(true);
+
+    // Genuine prereleases (including mixed prerelease + arch suffixes) still compare older than stable
+    expect(isReleaseNewerThanInstalled('v1.2.3', '1.2.3-beta.1')).toBe(true);
+    expect(isReleaseNewerThanInstalled('v1.2.3', '1.2.3-rc.1')).toBe(true);
+    expect(isReleaseNewerThanInstalled('v1.2.3', '1.2.3-beta-arm64')).toBe(true);
+    expect(isReleaseNewerThanInstalled('v1.2.3', '1.2.3-rc.1-x64')).toBe(true);
+
+    // 8-digit CalVer dates (e.g. WezTerm) compare equivalently with dotted YYYY.MM.DD
+    expect(compareReleaseVersions('20240203-110809-5046fc22', '20240203')).toBe(0);
+    expect(compareReleaseVersions('20240203', '2024.02.03')).toBe(0);
+    expect(compareReleaseVersions('2024.02.03', '20240203-110809-5046fc22')).toBe(0);
+    expect(compareReleaseVersions('2024.09.01', '20240203')).toBe(1);
+    expect(isReleaseNewerThanInstalled('20240203-110809-5046fc22', '20240203')).toBe(false);
+    expect(isReleaseNewerThanInstalled('2024.02.03', '20240203')).toBe(false);
+    expect(isReleaseNewerThanInstalled('20240901-120000-abcdef12', '20240203')).toBe(true);
+  });
 });

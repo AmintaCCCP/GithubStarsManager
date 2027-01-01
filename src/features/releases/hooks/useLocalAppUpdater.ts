@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isElectron } from '../../../services/electronProxy';
 import {
   applyAutoBoundLocalApps,
+  loadReleaseMonitorSnapshot,
+  refreshBoundLocalAppVersions,
   updateRepoInstalledVersion,
+  type RefreshBoundLocalAppEntry,
 } from '../../../services/releaseMonitorStorage';
 import {
   matchLocalAppsToRepos,
+  resolveBoundTargetUpdates,
   toLocalAppTarget,
   type LocalAppMatchRepoInput,
   type LocalAppMatchResult,
@@ -27,10 +31,15 @@ import type { LocalAppErrorMeta } from '../application/localAppUpdaterErrors';
 export const LOCAL_APP_SCAN_CACHE_TTL_MS = 15 * 60 * 1000;
 const BACKUP_FETCH_BATCH_SIZE = 4;
 
+interface LocalAppScanResult {
+  apps: ElectronLocalAppInfo[];
+  didScan: boolean;
+}
+
 interface LocalAppScanCacheState {
   apps: ElectronLocalAppInfo[];
   scannedAt: number;
-  inFlight: Promise<ElectronLocalAppInfo[]> | null;
+  inFlight: Promise<LocalAppScanResult> | null;
 }
 
 const localAppScanCache: LocalAppScanCacheState = {
@@ -94,12 +103,25 @@ export interface ScanLocalAppsOptions {
   force?: boolean;
 }
 
-export function useLocalAppUpdater(accountKey: string | null | undefined) {
+export interface UseLocalAppUpdaterOptions {
+  onRepoRulesUpdated?: (repoRules: Record<string, RepoReleaseRule>) => void;
+}
+
+const PROBE_BATCH_SIZE = 4;
+
+export function useLocalAppUpdater(
+  accountKey: string | null | undefined,
+  options?: UseLocalAppUpdaterOptions,
+) {
   const isDesktop = isElectron() && Boolean(window.electronAPI?.localApps);
   const mountedRef = useRef(true);
   const accountKeyRef = useRef(accountKey);
   accountKeyRef.current = accountKey;
+  const onRepoRulesUpdatedRef = useRef(options?.onRepoRulesUpdated);
+  onRepoRulesUpdatedRef.current = options?.onRepoRulesUpdated;
   const userModifiedRepoKeysRef = useRef<Set<string>>(new Set());
+  const repoEditVersionsRef = useRef<Map<string, number>>(new Map());
+  const lastRefreshedScanAtByAccountRef = useRef<Map<string, number>>(new Map());
   const [scanningApps, setScanningApps] = useState(false);
   const [scannedApps, setScannedApps] = useState<ElectronLocalAppInfo[]>(() =>
     localAppScanCache.scannedAt > 0 ? localAppScanCache.apps : [],
@@ -127,14 +149,17 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
 
   useEffect(() => {
     userModifiedRepoKeysRef.current.clear();
+    repoEditVersionsRef.current.clear();
     setAutoBoundRules({});
   }, [accountKey]);
 
-  const scanApps = useCallback(
-    async (options?: ScanLocalAppsOptions): Promise<ElectronLocalAppInfo[]> => {
-      if (!isDesktop || !window.electronAPI?.localApps) return [];
+  const performScan = useCallback(
+    async (scanOptions?: ScanLocalAppsOptions): Promise<LocalAppScanResult> => {
+      if (!isDesktop || !window.electronAPI?.localApps) {
+        return { apps: [], didScan: false };
+      }
 
-      const force = Boolean(options?.force);
+      const force = Boolean(scanOptions?.force);
       const now = Date.now();
       const cacheFresh =
         !force &&
@@ -146,18 +171,18 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           setScannedApps(localAppScanCache.apps);
           setLastScannedAt(localAppScanCache.scannedAt);
         }
-        return localAppScanCache.apps;
+        return { apps: localAppScanCache.apps, didScan: false };
       }
 
       if (localAppScanCache.inFlight) {
         if (mountedRef.current) setScanningApps(true);
         try {
-          const apps = await localAppScanCache.inFlight;
+          const result = await localAppScanCache.inFlight;
           if (mountedRef.current) {
-            setScannedApps(apps);
+            setScannedApps(result.apps);
             setLastScannedAt(localAppScanCache.scannedAt);
           }
-          return apps;
+          return result;
         } finally {
           if (mountedRef.current) setScanningApps(false);
         }
@@ -165,18 +190,24 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
 
       if (mountedRef.current) setScanningApps(true);
       const localAppsApi = window.electronAPI.localApps;
-      const runPromise = (async (): Promise<ElectronLocalAppInfo[]> => {
+      const runPromise = (async (): Promise<LocalAppScanResult> => {
         try {
           const res = await localAppsApi.scan();
           if (res.ok && Array.isArray(res.apps)) {
             localAppScanCache.apps = res.apps;
             localAppScanCache.scannedAt = Date.now();
-            return res.apps;
+            return { apps: res.apps, didScan: true };
           }
-          return localAppScanCache.scannedAt > 0 ? localAppScanCache.apps : [];
+          return {
+            apps: localAppScanCache.scannedAt > 0 ? localAppScanCache.apps : [],
+            didScan: false,
+          };
         } catch (error) {
           console.error('Failed to scan local apps:', error);
-          return localAppScanCache.scannedAt > 0 ? localAppScanCache.apps : [];
+          return {
+            apps: localAppScanCache.scannedAt > 0 ? localAppScanCache.apps : [],
+            didScan: false,
+          };
         } finally {
           localAppScanCache.inFlight = null;
         }
@@ -184,17 +215,25 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
 
       localAppScanCache.inFlight = runPromise;
       try {
-        const apps = await runPromise;
+        const result = await runPromise;
         if (mountedRef.current) {
-          setScannedApps(apps);
+          setScannedApps(result.apps);
           setLastScannedAt(localAppScanCache.scannedAt);
         }
-        return apps;
+        return result;
       } finally {
         if (mountedRef.current) setScanningApps(false);
       }
     },
     [isDesktop],
+  );
+
+  const scanApps = useCallback(
+    async (scanOptions?: ScanLocalAppsOptions): Promise<ElectronLocalAppInfo[]> => {
+      const { apps } = await performScan(scanOptions);
+      return apps;
+    },
+    [performScan],
   );
 
   const autoBindHighConfidenceApps = useCallback(
@@ -236,6 +275,7 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           }
           return next;
         });
+        onRepoRulesUpdatedRef.current?.(snapshot.repoRules);
       }
 
       return { matchResult, appliedRepoKeys };
@@ -246,32 +286,138 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
   const syncLocalAppsInBackground = useCallback(
     async (
       repositories: readonly LocalAppMatchRepoInput[],
-      existingRules: Record<string, RepoReleaseRule>,
-      options?: ScanLocalAppsOptions,
+      _existingRules: Record<string, RepoReleaseRule>,
+      scanOptions?: ScanLocalAppsOptions,
     ): Promise<{
       apps: ElectronLocalAppInfo[];
       matchResult: LocalAppMatchResult;
       appliedRepoKeys: string[];
+      refreshedRepoKeys: string[];
     } | null> => {
+      void _existingRules;
       if (!isDesktop || !window.electronAPI?.localApps || repositories.length === 0) {
         return null;
       }
-      const apps = await scanApps(options);
+      const editVersionSnapshot = new Map(repoEditVersionsRef.current);
+      const wasEditedSinceStart = (repoKey: string): boolean =>
+        (repoEditVersionsRef.current.get(repoKey) ?? 0) !== (editVersionSnapshot.get(repoKey) ?? 0);
+
+      const { apps, didScan } = await performScan(scanOptions);
       if (!mountedRef.current || accountKeyRef.current !== accountKey) return null;
+
+      let latestRules: Record<string, RepoReleaseRule> =
+        loadReleaseMonitorSnapshot(accountKey).repoRules;
+      let refreshedRepoKeys: string[] = [];
+
+      const accountScope = accountKey?.trim() || 'default';
+      const currentScannedAt = localAppScanCache.scannedAt;
+      const needsAccountRefreshForCachedScan =
+        !didScan &&
+        currentScannedAt > 0 &&
+        lastRefreshedScanAtByAccountRef.current.get(accountScope) !== currentScannedAt;
+
+      if (didScan || scanOptions?.force || needsAccountRefreshForCachedScan) {
+        const refreshPlan = resolveBoundTargetUpdates(apps, repositories, latestRules);
+        const refreshEntries: RefreshBoundLocalAppEntry[] = refreshPlan.scannedUpdates
+          .filter((entry) => !wasEditedSinceStart(entry.repoKey))
+          .map((entry) => ({
+            repoFullName: entry.repoFullName,
+            installedVersion: entry.installedVersion,
+            localTarget: entry.localTarget,
+          }));
+
+        const targetsToProbe = refreshPlan.targetsToProbe.filter(
+          (item) => !wasEditedSinceStart(item.repoKey),
+        );
+        const probeFn = window.electronAPI.localApps.probeVersion;
+        if (targetsToProbe.length > 0 && typeof probeFn === 'function') {
+          for (let i = 0; i < targetsToProbe.length; i += PROBE_BATCH_SIZE) {
+            const batch = targetsToProbe.slice(i, i + PROBE_BATCH_SIZE);
+            const probedBatch = await Promise.all(
+              batch.map(async (item) => {
+                if (wasEditedSinceStart(item.repoKey)) return null;
+                try {
+                  const res = await probeFn(item.target);
+                  const probedBundleId =
+                    typeof res?.bundleId === 'string' ? res.bundleId.trim().toLowerCase() : '';
+                  const targetBundleId = item.target.bundle_id?.trim().toLowerCase() || '';
+                  const bundleIdConflict = Boolean(
+                    probedBundleId && targetBundleId && probedBundleId !== targetBundleId,
+                  );
+                  const nextVersion =
+                    !bundleIdConflict && res?.ok && typeof res.version === 'string'
+                      ? res.version.trim()
+                      : '';
+                  if (nextVersion && nextVersion !== item.currentVersion) {
+                    return {
+                      repoFullName: item.repoFullName,
+                      installedVersion: nextVersion,
+                    };
+                  }
+                } catch (error) {
+                  console.error('Failed to probe bound local target during rescan:', error);
+                }
+                return null;
+              }),
+            );
+            for (const entry of probedBatch) {
+              if (entry) refreshEntries.push(entry);
+            }
+          }
+        }
+
+        if (!mountedRef.current || accountKeyRef.current !== accountKey) return null;
+
+        const safeRefreshEntries = refreshEntries.filter(
+          (entry) => !wasEditedSinceStart(entry.repoFullName.trim().toLowerCase()),
+        );
+
+        if (safeRefreshEntries.length > 0) {
+          const { snapshot, updatedRepoKeys } = refreshBoundLocalAppVersions(
+            accountKey,
+            safeRefreshEntries,
+          );
+          refreshedRepoKeys = updatedRepoKeys;
+          latestRules = snapshot.repoRules;
+          if (updatedRepoKeys.length > 0) {
+            setAutoBoundRules((prev) => {
+              const next = { ...prev };
+              for (const key of updatedRepoKeys) {
+                const persisted = snapshot.repoRules[key];
+                if (persisted) {
+                  next[key] = persisted;
+                }
+              }
+              return next;
+            });
+            onRepoRulesUpdatedRef.current?.(snapshot.repoRules);
+          }
+        } else {
+          latestRules = loadReleaseMonitorSnapshot(accountKey).repoRules;
+        }
+
+        if (currentScannedAt > 0) {
+          lastRefreshedScanAtByAccountRef.current.set(accountScope, currentScannedAt);
+        }
+      }
+
       const { matchResult, appliedRepoKeys } = autoBindHighConfidenceApps(
         apps,
         repositories,
-        existingRules,
+        latestRules,
       );
-      return { apps, matchResult, appliedRepoKeys };
+      return { apps, matchResult, appliedRepoKeys, refreshedRepoKeys };
     },
-    [accountKey, isDesktop, scanApps, autoBindHighConfidenceApps],
+    [accountKey, isDesktop, performScan, autoBindHighConfidenceApps],
   );
 
   const clearAutoBoundRule = useCallback((repoFullName: string) => {
     const key = repoFullName.trim().toLowerCase();
     if (!key) return;
     userModifiedRepoKeysRef.current.add(key);
+    repoEditVersionsRef.current.set(key, (repoEditVersionsRef.current.get(key) ?? 0) + 1);
+    // 规则/安装版本刚被改写（如应用内更新或回滚），旧扫描缓存可能回退版本，必须重新扫描
+    localAppScanCache.scannedAt = 0;
     setAutoBoundRules((prev) => {
       if (!(key in prev)) return prev;
       const next = { ...prev };

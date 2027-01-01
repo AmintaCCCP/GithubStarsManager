@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ElectronLocalAppInfo } from '../../../types/electron-desktop-extensions';
 import type { RepoReleaseRule } from '../../../types/releaseMonitor';
-import { matchLocalAppsToRepos } from './localAppMatcher';
+import {
+  findMatchingScannedAppForTarget,
+  matchLocalAppsToRepos,
+  resolveBoundTargetUpdates,
+} from './localAppMatcher';
 
 describe('localAppMatcher', () => {
   it('auto-binds high-confidence unique matches by bundle_id or exact non-generic name and path', () => {
@@ -269,5 +273,269 @@ describe('localAppMatcher', () => {
 
     expect(result.autoBindable).toEqual([]);
     expect(result.candidatesByRepo['meta/react']?.[0]?.confidence).toBe('low');
+  });
+
+  it('resolves bound target version refreshes across macOS moves, Windows GUID changes, and executables', () => {
+    const winUninstallPath = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+    const hkcuNewEntry = `HKCU\\${winUninstallPath}\\{NEW-GUID}`;
+    const hklmOldEntry = `HKLM\\${winUninstallPath}\\{OLD-GUID}`;
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+        version: '2.60.0',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'WezTerm',
+        registry_key: hkcuNewEntry,
+        install_path: 'C:\\Program Files\\WezTerm',
+        version: '20250101',
+      },
+    ];
+
+    const repos = [
+      { full_name: 'sindresorhus/caprine', name: 'caprine' },
+      { full_name: 'wez/wezterm', name: 'wezterm' },
+      { full_name: 'BurntSushi/ripgrep', name: 'ripgrep' },
+      { full_name: 'owner/manual-only', name: 'manual-only' },
+    ];
+
+    const existingRules: Record<string, RepoReleaseRule> = {
+      'sindresorhus/caprine': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '2.58.0',
+        local_target: {
+          type: 'macos_app',
+          display_name: 'Caprine',
+          bundle_id: 'com.sindresorhus.caprine',
+          install_path: '/Users/dev/Applications/Caprine.app',
+          team_id: 'TEAM123',
+        },
+      },
+      'wez/wezterm': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '20240203',
+        local_target: {
+          type: 'windows_registry',
+          display_name: 'WezTerm',
+          registry_key: hklmOldEntry,
+          install_path: 'C:\\Program Files\\WezTerm',
+        },
+      },
+      'burntsushi/ripgrep': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '14.0.0',
+        local_target: {
+          type: 'executable',
+          display_name: 'rg',
+          install_path: '/usr/local/bin/rg',
+          version_args: ['--version'],
+        },
+      },
+      'owner/manual-only': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '1.0.0',
+        local_target: { type: 'manual', display_name: 'Manual' },
+      },
+    };
+
+    const caprineRepo = 'sindresorhus/caprine';
+    const plan = resolveBoundTargetUpdates(apps, repos, existingRules);
+    expect(plan.scannedUpdates).toHaveLength(2);
+    const caprineUpdate = plan.scannedUpdates.find((u) => u.repoKey === caprineRepo);
+    expect(caprineUpdate?.installedVersion).toBe('2.60.0');
+    expect(caprineUpdate?.localTarget.install_path).toBe('/Applications/Caprine.app');
+    expect(caprineUpdate?.localTarget.team_id).toBe('TEAM123');
+
+    const wezUpdate = plan.scannedUpdates.find((u) => u.repoKey === 'wez/wezterm');
+    expect(wezUpdate?.installedVersion).toBe('20250101');
+    expect(wezUpdate?.localTarget.registry_key).toContain('{NEW-GUID}');
+
+    expect(plan.targetsToProbe).toHaveLength(1);
+    expect(plan.targetsToProbe[0].repoKey).toBe('burntsushi/ripgrep');
+
+    expect(
+      findMatchingScannedAppForTarget({ type: 'manual', display_name: 'Manual' }, apps),
+    ).toBeNull();
+  });
+
+  it('does not hijack Windows registry targets via shared install_path with higher-version unrelated apps', () => {
+    const winUninstallPath = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'windows_registry',
+        display_name: 'MyBoundApp',
+        registry_key: `HKLM\\${winUninstallPath}\\{APP-A-V2}`,
+        install_path: 'C:\\Program Files',
+        version: '1.2.0',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'UnrelatedMegaSuite',
+        registry_key: `HKLM\\${winUninstallPath}\\{OTHER-APP}`,
+        install_path: 'C:\\Program Files',
+        version: '9.9.9',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'AnotherToolsApp',
+        registry_key: `HKCU\\${winUninstallPath}\\{TOOLS-APP}`,
+        install_path: 'C:\\Users\\dev\\AppData\\Local\\Programs',
+        version: '8.0.0',
+      },
+    ];
+
+    // Tier 1 matches MyBoundApp by display_name even though UnrelatedMegaSuite has a higher version in C:\Program Files
+    const matchedOwn = findMatchingScannedAppForTarget(
+      {
+        type: 'windows_registry',
+        display_name: 'MyBoundApp',
+        registry_key: `HKLM\\${winUninstallPath}\\{APP-A-V1}`,
+        install_path: 'C:\\Program Files',
+      },
+      apps,
+    );
+    expect(matchedOwn?.display_name).toBe('MyBoundApp');
+    expect(matchedOwn?.version).toBe('1.2.0');
+
+    // When Tier 1 misses, shared root directories (C:\Program Files, AppData\Local\Programs) must never match an unrelated app
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'RemovedApp',
+          registry_key: `HKLM\\${winUninstallPath}\\{REMOVED-GUID}`,
+          install_path: 'C:\\Program Files',
+        },
+        apps,
+      ),
+    ).toBeNull();
+
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'MissingUserApp',
+          registry_key: `HKCU\\${winUninstallPath}\\{MISSING-GUID}`,
+          install_path: 'C:\\Users\\dev\\AppData\\Local\\Programs',
+        },
+        apps,
+      ),
+    ).toBeNull();
+
+    // Non-shared directory with multiple apps requires display_name token overlap and rejects unrelated higher-version apps
+    const suiteApps: ElectronLocalAppInfo[] = [
+      {
+        type: 'windows_registry',
+        display_name: 'Gamma Studio',
+        registry_key: `HKLM\\${winUninstallPath}\\{GAMMA}`,
+        install_path: 'C:\\CustomVendor\\SuiteBin',
+        version: '9.5.0',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'WezTerm Nightly',
+        registry_key: `HKLM\\${winUninstallPath}\\{WEZ-PRO}`,
+        install_path: 'C:\\CustomVendor\\SuiteBin',
+        version: '2.4.0',
+      },
+    ];
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'WezTerm',
+          registry_key: `HKLM\\${winUninstallPath}\\{WEZ-OLD}`,
+          install_path: 'C:\\CustomVendor\\SuiteBin',
+        },
+        suiteApps,
+      )?.display_name,
+    ).toBe('WezTerm Nightly');
+
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'CompletelyDifferent',
+          registry_key: `HKLM\\${winUninstallPath}\\{DIFF-OLD}`,
+          install_path: 'C:\\CustomVendor\\SuiteBin',
+        },
+        suiteApps,
+      ),
+    ).toBeNull();
+
+    // Unique non-shared install_path also rejects conflicting display_name and accepts overlapping display_name
+    const singleDirApps: ElectronLocalAppInfo[] = [
+      {
+        type: 'windows_registry',
+        display_name: 'Gamma Studio',
+        registry_key: `HKLM\\${winUninstallPath}\\{GAMMA-ONLY}`,
+        install_path: 'D:\\PortableApps\\ToolBox',
+        version: '9.5.0',
+      },
+    ];
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'OldUnrelatedTool',
+          registry_key: `HKLM\\${winUninstallPath}\\{OLD-TOOL}`,
+          install_path: 'D:\\PortableApps\\ToolBox',
+        },
+        singleDirApps,
+      ),
+    ).toBeNull();
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'Gamma',
+          registry_key: `HKLM\\${winUninstallPath}\\{GAMMA-OLD}`,
+          install_path: 'D:\\PortableApps\\ToolBox',
+        },
+        singleDirApps,
+      )?.display_name,
+    ).toBe('Gamma Studio');
+  });
+
+  it('rejects macOS exact-path matches with a conflicting bundle_id and falls back to bundle_id match', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Different App',
+        bundle_id: 'com.other.beta',
+        install_path: '/Applications/Alpha.app',
+        version: '9.0.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Alpha',
+        bundle_id: 'com.owner.alpha',
+        install_path: '/Users/dev/Applications/Alpha.app',
+        version: '2.0.0',
+      },
+    ];
+    const matched = findMatchingScannedAppForTarget(
+      {
+        type: 'macos_app',
+        display_name: 'Alpha',
+        bundle_id: 'com.owner.alpha',
+        install_path: '/Applications/Alpha.app',
+      },
+      apps,
+    );
+    expect(matched?.version).toBe('2.0.0');
+    expect(matched?.install_path).toBe('/Users/dev/Applications/Alpha.app');
   });
 });

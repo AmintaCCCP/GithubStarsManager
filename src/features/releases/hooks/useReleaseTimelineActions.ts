@@ -1278,6 +1278,13 @@ export const useReleaseTimelineActions = ({
     [currentAccountId, syncMonitorToRuntime, toast, t],
   );
 
+  const syncRepoRules = useCallback((nextRepoRules: Record<string, RepoReleaseRule>) => {
+    setMonitorSnapshot((prev) => ({
+      ...prev,
+      repoRules: nextRepoRules,
+    }));
+  }, []);
+
   const formatLocalizedWebhookError = useCallback(
     (message: string, statusCode?: number) => {
       const classified = classifyWebhookError({ message, statusCode });
@@ -1395,6 +1402,7 @@ export const useReleaseTimelineActions = ({
     failedDeliveries: monitorSnapshot.failedDeliveries,
     saveMonitorConfig,
     saveRepoRule,
+    syncRepoRules,
     testWebhookChannel,
     resendFailedWebhook,
     dismissFailedWebhook,

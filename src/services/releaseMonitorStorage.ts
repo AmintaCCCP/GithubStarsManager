@@ -295,6 +295,69 @@ export const applyAutoBoundLocalApps = (
   return { snapshot, appliedRepoKeys };
 };
 
+export interface RefreshBoundLocalAppEntry {
+  repoFullName: string;
+  installedVersion: string;
+  localTarget?: NonNullable<RepoReleaseRule['local_target']>;
+  installedAt?: string;
+}
+
+/**
+ * 刷新已绑定具体本机目标（macos_app / windows_registry / executable）的仓库已安装版本。
+ * 严格跳过未绑定 local_target 或仅手动标记（type === 'manual'）的仓库。
+ */
+export const refreshBoundLocalAppVersions = (
+  accountKey: string | null | undefined,
+  entries: readonly RefreshBoundLocalAppEntry[],
+): { snapshot: ReleaseMonitorStorageSnapshot; updatedRepoKeys: string[] } => {
+  let snapshot = loadReleaseMonitorSnapshot(accountKey);
+  const updatedRepoKeys: string[] = [];
+
+  for (const entry of entries) {
+    const key = normalizeRepoKey(entry.repoFullName);
+    const version = entry.installedVersion.trim();
+    if (!key || !version) continue;
+
+    const existing = snapshot.repoRules[key];
+    const existingTarget = existing?.local_target;
+    if (!existingTarget || existingTarget.type === 'manual') {
+      continue;
+    }
+
+    const mergedTarget = entry.localTarget
+      ? normalizeLocalTarget({
+          ...entry.localTarget,
+          ...(existingTarget.team_id && !entry.localTarget.team_id
+            ? { team_id: existingTarget.team_id }
+            : {}),
+          ...(existingTarget.version_args?.length && !entry.localTarget.version_args?.length
+            ? { version_args: existingTarget.version_args }
+            : {}),
+        })
+      : undefined;
+
+    const prevVersion = existing.installed_version?.trim() || '';
+    const versionChanged = prevVersion !== version;
+    const targetChanged =
+      mergedTarget !== undefined &&
+      JSON.stringify(mergedTarget) !== JSON.stringify(normalizeLocalTarget(existingTarget));
+
+    if (!versionChanged && !targetChanged) {
+      continue;
+    }
+
+    snapshot = updateRepoInstalledVersion(accountKey, entry.repoFullName, version, {
+      installedAt: versionChanged
+        ? entry.installedAt || new Date().toISOString()
+        : existing.installed_at,
+      ...(mergedTarget !== undefined ? { localTarget: mergedTarget } : {}),
+    });
+    updatedRepoKeys.push(key);
+  }
+
+  return { snapshot, updatedRepoKeys };
+};
+
 export const updateRepoMonitorHealthBatch = (
   accountKey: string | null | undefined,
   updates: Record<string, RepoMonitorHealth>,

@@ -1,3 +1,7 @@
 # False positive in commit d95001bd: public GitHub repo slug fixture in unit test
 # (refactored in a subsequent commit; fingerprint kept so commit-range and full-history scans pass).
 d95001bd46277d8ac35a2f47e423dbc126980afc:src/components/RepoReleaseRuleModal.test.tsx:generic-api-key:188
+
+# False positive in commit 1128ab7a: public GitHub repo slug fixture in unit test
+# (refactored in a subsequent commit; fingerprint kept so commit-range and full-history scans pass).
+1128ab7a49f81cb0c53980eb906b63eaf943156b:src/features/releases/application/localAppMatcher.test.ts:generic-api-key:352

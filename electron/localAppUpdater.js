@@ -101,10 +101,103 @@ function sanitizeRepoDirName(repoFullName) {
   return `${safe}-${digest}`;
 }
 
+const NON_PRERELEASE_SUFFIX_TOKENS = new Set([
+  'stable',
+  'release',
+  'final',
+  'ga',
+  'x86',
+  'x64',
+  'x86_64',
+  'i386',
+  'i686',
+  'ia32',
+  'amd64',
+  'arm64',
+  'aarch64',
+  'universal',
+  'mac',
+  'macos',
+  'osx',
+  'darwin',
+  'win',
+  'win32',
+  'win64',
+  'windows',
+  'linux',
+]);
+
+function isNonPrereleaseSuffixToken(token) {
+  if (NON_PRERELEASE_SUFFIX_TOKENS.has(token)) return true;
+  if (token.includes('_')) {
+    const subTokens = token.split('_').filter(Boolean);
+    return subTokens.length > 0 && subTokens.every((sub) => NON_PRERELEASE_SUFFIX_TOKENS.has(sub));
+  }
+  return false;
+}
+
+function isPrereleaseSuffix(rawSuffix) {
+  if (!rawSuffix) return false;
+  const parts = rawSuffix.split('.').filter(Boolean);
+  if (parts.length === 0) return false;
+  const tokens = parts.flatMap((part) => part.toLowerCase().split('-').filter(Boolean));
+  if (tokens.length > 0 && tokens.every((token) => isNonPrereleaseSuffixToken(token))) {
+    return false;
+  }
+  return true;
+}
+
 function extractVersionFromOutput(text) {
   if (typeof text !== 'string') return null;
-  const match = text.match(/(?:^|[^0-9A-Za-z])v?(\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.-]+)?)/);
-  return match ? match[1] : null;
+  const match = text.match(/(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z._-]+)?)/);
+  if (match) return match[1];
+  const calver = text.match(
+    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:-[0-9A-Za-z._-]+)?)(?:$|[^0-9A-Za-z])/,
+  );
+  return calver ? calver[1] : null;
+}
+
+function parseComparableVersionForScan(version) {
+  if (typeof version !== 'string') return null;
+  const trimmed = version.trim();
+  if (!trimmed) return null;
+  const semver = trimmed.match(/(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z._-]+))?/);
+  if (semver) {
+    const core = semver[1].split('.').map((part) => Number.parseInt(part, 10));
+    if (core.every((n) => Number.isFinite(n))) {
+      return { core, isPrerelease: isPrereleaseSuffix(semver[2]) };
+    }
+  }
+  const calver = trimmed.match(
+    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:$|[^0-9])/,
+  );
+  if (calver) {
+    const year = Number.parseInt(calver[1], 10);
+    const month = Number.parseInt(calver[2], 10);
+    const day = Number.parseInt(calver[3], 10);
+    if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)) {
+      return { core: [year, month, day], isPrerelease: false };
+    }
+  }
+  return null;
+}
+
+function compareScannedVersions(a, b) {
+  const parsedA = parseComparableVersionForScan(a);
+  const parsedB = parseComparableVersionForScan(b);
+  if (!parsedA && !parsedB) return 0;
+  if (parsedA && !parsedB) return 1;
+  if (!parsedA && parsedB) return -1;
+  const maxLen = Math.max(parsedA.core.length, parsedB.core.length);
+  for (let i = 0; i < maxLen; i += 1) {
+    const left = parsedA.core[i] ?? 0;
+    const right = parsedB.core[i] ?? 0;
+    if (left !== right) return left > right ? 1 : -1;
+  }
+  if (parsedA.isPrerelease !== parsedB.isPrerelease) {
+    return parsedA.isPrerelease ? -1 : 1;
+  }
+  return 0;
 }
 
 /**
@@ -224,8 +317,7 @@ async function scanWindowsRegistryApps(options = {}) {
     'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
   ];
 
-  const results = [];
-  const seen = new Set();
+  const byDisplayName = new Map();
 
   for (const rootKey of regKeys) {
     let stdout;
@@ -259,20 +351,33 @@ async function scanWindowsRegistryApps(options = {}) {
       }
 
       if (!displayName) continue;
-      const dedupeKey = `${displayName.toLowerCase()}::${displayVersion}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
-
-      results.push({
+      const candidate = {
         type: 'windows_registry',
         display_name: displayName,
         version: displayVersion || undefined,
         registry_key: keyLine,
         install_path: installLocation || undefined,
-      });
+      };
+
+      const dedupeKey = displayName.toLowerCase();
+      const existing = byDisplayName.get(dedupeKey);
+      if (!existing) {
+        byDisplayName.set(dedupeKey, candidate);
+        continue;
+      }
+
+      const cmp = compareScannedVersions(candidate.version, existing.version);
+      if (
+        cmp > 0 ||
+        (cmp === 0 && !existing.version && candidate.version) ||
+        (cmp === 0 && !existing.install_path && candidate.install_path)
+      ) {
+        byDisplayName.set(dedupeKey, candidate);
+      }
     }
   }
 
+  const results = Array.from(byDisplayName.values());
   results.sort((a, b) => a.display_name.localeCompare(b.display_name));
   return results;
 }

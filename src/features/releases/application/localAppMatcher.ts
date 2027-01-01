@@ -1,5 +1,6 @@
 import type { ElectronLocalAppInfo } from '../../../types/electron-desktop-extensions';
 import type { LocalAppTarget, RepoReleaseRule } from '../../../types/releaseMonitor';
+import { compareReleaseVersions } from './releaseRuleEngine';
 
 export interface LocalAppMatchRepoInput {
   full_name: string;
@@ -172,6 +173,261 @@ export function toLocalAppTarget(app: ElectronLocalAppInfo): LocalAppTarget {
 export function hasManualLocalBinding(rule: RepoReleaseRule | undefined): boolean {
   if (!rule) return false;
   return Boolean(rule.installed_version?.trim() || rule.local_target);
+}
+
+function normalizePathKey(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
+function normalizeLowerTrim(raw: string | undefined): string {
+  return raw ? raw.trim().toLowerCase() : '';
+}
+
+function pickHighestVersionApp(
+  candidates: readonly ElectronLocalAppInfo[],
+  tieBreaker?: (a: ElectronLocalAppInfo, b: ElectronLocalAppInfo) => number,
+): ElectronLocalAppInfo {
+  return [...candidates].sort((a, b) => {
+    const cmp = compareReleaseVersions(b.version, a.version);
+    if (cmp !== null && cmp !== 0) return cmp;
+    const aHasVer = Boolean(a.version?.trim());
+    const bHasVer = Boolean(b.version?.trim());
+    if (aHasVer !== bHasVer) return bHasVer ? 1 : -1;
+    if (tieBreaker) {
+      const tie = tieBreaker(a, b);
+      if (tie !== 0) return tie;
+    }
+    return 0;
+  })[0];
+}
+
+const SHARED_WINDOWS_INSTALL_ROOT_RE =
+  /^[a-z]:\/(?:program files|program files \(x86\)|windows(?:\/(?:system32|syswow64))?|programdata|tools|apps|applications|bin|usr|opt|temp|tmp)$/;
+
+const SHARED_WINDOWS_USER_DIR_RE =
+  /^[a-z]:\/users\/[^/]+(?:\/(?:appdata(?:\/(?:local|local\/programs|roaming|locallow))?|desktop|downloads|documents|programs|tools|bin))?$/;
+
+function isSharedWindowsInstallDir(normalizedPath: string): boolean {
+  if (!normalizedPath || normalizedPath === '/' || /^[a-z]:$/.test(normalizedPath)) {
+    return true;
+  }
+  return (
+    SHARED_WINDOWS_INSTALL_ROOT_RE.test(normalizedPath) ||
+    SHARED_WINDOWS_USER_DIR_RE.test(normalizedPath)
+  );
+}
+
+function extractDisplayNameTokens(raw: string | undefined): Set<string> {
+  if (!raw) return new Set();
+  const tokens = raw
+    .trim()
+    .toLowerCase()
+    .split(/[^a-z0-9]+/g)
+    .filter((token) => token.length >= 2 && !GENERIC_APP_NAMES.has(token));
+  return new Set(tokens);
+}
+
+function hasDisplayNameTokenOverlap(a: string | undefined, b: string | undefined): boolean {
+  const tokensA = extractDisplayNameTokens(a);
+  if (tokensA.size === 0) return false;
+  const tokensB = extractDisplayNameTokens(b);
+  for (const token of tokensA) {
+    if (tokensB.has(token)) return true;
+  }
+  return false;
+}
+
+/**
+ * Matches an existing concrete `LocalAppTarget` against freshly scanned desktop apps
+ * so already-bound repos can detect externally installed version updates.
+ */
+export function findMatchingScannedAppForTarget(
+  target: LocalAppTarget,
+  apps: readonly ElectronLocalAppInfo[],
+): ElectronLocalAppInfo | null {
+  if (!target || target.type === 'manual' || apps.length === 0) return null;
+
+  const targetPathKey = normalizePathKey(target.install_path);
+  const targetBundleId = normalizeLowerTrim(target.bundle_id);
+  const targetRegistryKey = normalizeLowerTrim(target.registry_key);
+  const targetDisplayName = normalizeLowerTrim(target.display_name);
+
+  if (target.type === 'macos_app') {
+    const macApps = apps.filter((app) => app.type === 'macos_app');
+    if (targetPathKey) {
+      const exactPath = macApps.find((app) => {
+        if (normalizePathKey(app.install_path) !== targetPathKey) return false;
+        const appBundleId = normalizeLowerTrim(app.bundle_id);
+        return !targetBundleId || !appBundleId || appBundleId === targetBundleId;
+      });
+      if (exactPath) return exactPath;
+    }
+    if (targetBundleId) {
+      const sameBundle = macApps.filter(
+        (app) => normalizeLowerTrim(app.bundle_id) === targetBundleId,
+      );
+      if (sameBundle.length === 1) return sameBundle[0];
+      if (sameBundle.length > 1) return pickHighestVersionApp(sameBundle);
+    }
+    return null;
+  }
+
+  if (target.type === 'windows_registry') {
+    const winApps = apps.filter((app) => app.type === 'windows_registry');
+
+    // Tier 1: high-confidence identity match via registry_key or exact display_name
+    // (scanWindowsRegistryApps deduplicates by display_name keeping highest version,
+    // so upgrades that rotate uninstall GUIDs still match here).
+    const identityMatches = winApps.filter((app) => {
+      if (targetRegistryKey && normalizeLowerTrim(app.registry_key) === targetRegistryKey) {
+        return true;
+      }
+      if (targetDisplayName && normalizeLowerTrim(app.display_name) === targetDisplayName) {
+        return true;
+      }
+      return false;
+    });
+    if (identityMatches.length === 1) return identityMatches[0];
+    if (identityMatches.length > 1) {
+      return pickHighestVersionApp(identityMatches, (a, b) => {
+        const aReg = targetRegistryKey && normalizeLowerTrim(a.registry_key) === targetRegistryKey;
+        const bReg = targetRegistryKey && normalizeLowerTrim(b.registry_key) === targetRegistryKey;
+        if (aReg !== bReg) return bReg ? 1 : -1;
+        return 0;
+      });
+    }
+
+    // Tier 2: install_path fallback only when Tier 1 misses, excluding shared/system root dirs,
+    // and requiring non-conflicting display_name (token overlap when both sides have tokens).
+    if (targetPathKey && !isSharedWindowsInstallDir(targetPathKey)) {
+      const pathMatches = winApps.filter(
+        (app) => normalizePathKey(app.install_path) === targetPathKey,
+      );
+      if (pathMatches.length === 1) {
+        const candidate = pathMatches[0];
+        const targetTokens = extractDisplayNameTokens(target.display_name);
+        const candidateTokens = extractDisplayNameTokens(candidate.display_name);
+        if (
+          targetTokens.size === 0 ||
+          candidateTokens.size === 0 ||
+          hasDisplayNameTokenOverlap(target.display_name, candidate.display_name)
+        ) {
+          return candidate;
+        }
+        return null;
+      }
+      if (pathMatches.length > 1) {
+        const nameOverlapped = pathMatches.filter((app) =>
+          hasDisplayNameTokenOverlap(target.display_name, app.display_name),
+        );
+        if (nameOverlapped.length === 1) return nameOverlapped[0];
+        if (nameOverlapped.length > 1) return pickHighestVersionApp(nameOverlapped);
+      }
+    }
+
+    return null;
+  }
+
+  if (target.type === 'executable' && targetPathKey) {
+    return (
+      apps.find(
+        (app) => app.type === 'executable' && normalizePathKey(app.install_path) === targetPathKey,
+      ) ?? null
+    );
+  }
+
+  return null;
+}
+
+export interface BoundTargetUpdateEntry {
+  repoFullName: string;
+  repoKey: string;
+  installedVersion: string;
+  localTarget: LocalAppTarget;
+}
+
+export interface BoundTargetProbeEntry {
+  repoFullName: string;
+  repoKey: string;
+  target: LocalAppTarget;
+  currentVersion: string;
+}
+
+export interface BoundTargetRefreshPlan {
+  scannedUpdates: BoundTargetUpdateEntry[];
+  targetsToProbe: BoundTargetProbeEntry[];
+}
+
+function hasTargetMetadataChanged(prev: LocalAppTarget, next: LocalAppTarget): boolean {
+  return (
+    prev.type !== next.type ||
+    normalizeLowerTrim(prev.display_name) !== normalizeLowerTrim(next.display_name) ||
+    normalizeLowerTrim(prev.bundle_id) !== normalizeLowerTrim(next.bundle_id) ||
+    normalizeLowerTrim(prev.registry_key) !== normalizeLowerTrim(next.registry_key) ||
+    normalizePathKey(prev.install_path) !== normalizePathKey(next.install_path) ||
+    normalizeLowerTrim(prev.team_id) !== normalizeLowerTrim(next.team_id)
+  );
+}
+
+/**
+ * Resolves version and metadata refreshes for subscribed repositories that are
+ * already bound to a concrete local target (`macos_app`, `windows_registry`, or `executable`).
+ * Manual-only rules (no `local_target` or `type === 'manual'`) are strictly untouched.
+ */
+export function resolveBoundTargetUpdates(
+  apps: readonly ElectronLocalAppInfo[],
+  repositories: readonly LocalAppMatchRepoInput[],
+  existingRules: Record<string, RepoReleaseRule> = {},
+): BoundTargetRefreshPlan {
+  const uniqueRepos = new Map<string, LocalAppMatchRepoInput>();
+  for (const repo of repositories) {
+    const key = normalizeRepoKey(repo.full_name);
+    if (key && !uniqueRepos.has(key)) {
+      uniqueRepos.set(key, repo);
+    }
+  }
+
+  const scannedUpdates: BoundTargetUpdateEntry[] = [];
+  const targetsToProbe: BoundTargetProbeEntry[] = [];
+
+  for (const [repoKey, repo] of uniqueRepos) {
+    const rule = existingRules[repoKey];
+    const target = rule?.local_target;
+    if (!target || target.type === 'manual') continue;
+
+    const repoFullName = repo.full_name.trim();
+    const currentVersion = rule.installed_version?.trim() || '';
+    const matchedApp = findMatchingScannedAppForTarget(target, apps);
+
+    if (matchedApp) {
+      const nextVersion = matchedApp.version?.trim() || '';
+      if (!nextVersion) continue;
+      const mergedTarget: LocalAppTarget = {
+        ...toLocalAppTarget(matchedApp),
+        ...(target.team_id && !matchedApp.team_id ? { team_id: target.team_id } : {}),
+        ...(target.version_args?.length ? { version_args: target.version_args } : {}),
+      };
+      if (nextVersion !== currentVersion || hasTargetMetadataChanged(target, mergedTarget)) {
+        scannedUpdates.push({
+          repoFullName,
+          repoKey,
+          installedVersion: nextVersion,
+          localTarget: mergedTarget,
+        });
+      }
+      continue;
+    }
+
+    targetsToProbe.push({
+      repoFullName,
+      repoKey,
+      target,
+      currentVersion,
+    });
+  }
+
+  return { scannedUpdates, targetsToProbe };
 }
 
 function evaluatePair(
