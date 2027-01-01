@@ -22,6 +22,10 @@ const mocks = vi.hoisted(() => ({
   preparePull: vi.fn(),
   cancelPull: vi.fn(),
   confirmRestore: vi.fn(),
+  cancelConflict: vi.fn(),
+  resolveConflictMergeAndPush: vi.fn(),
+  resolveConflictPullRestore: vi.fn(),
+  resolveConflictForceOverwrite: vi.fn(),
   setPassphrase: vi.fn(),
   setEncryptionEnabled: vi.fn(),
   clearError: vi.fn(),
@@ -180,6 +184,24 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
       lastError: null,
       clearError: mocks.clearError,
       pendingInspection,
+      pendingRestoreDiff: {
+        localCustomCategoryCount: 2,
+        remoteCustomCategoryCount: 1,
+        localOnlyCustomCategoryCount: 1,
+        localReleaseSubscriptionCount: 4,
+        remoteReleaseSubscriptionCount: 2,
+        localOnlyReleaseSubscriptionCount: 2,
+        localAnnotatedRepoCount: 10,
+        remoteAnnotatedRepoCount: 2,
+        localOnlyAnnotatedRepoCount: 8,
+        localAiAnalyzedRepoCount: 6,
+        remoteAiAnalyzedRepoCount: 3,
+        localOnlyAiAnalyzedRepoCount: 3,
+      },
+      pendingConflict: null,
+      remoteHasEncryptedModules: false,
+      decryptionRequested: false,
+      isResolvingConflict: false,
       createAndBind: mocks.createAndBind,
       bindManifest: mocks.bindManifest,
       unbind: mocks.unbind,
@@ -187,6 +209,10 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
       preparePull: mocks.preparePull,
       cancelPull: mocks.cancelPull,
       confirmRestore: mocks.confirmRestore,
+      cancelConflict: mocks.cancelConflict,
+      resolveConflictMergeAndPush: mocks.resolveConflictMergeAndPush,
+      resolveConflictPullRestore: mocks.resolveConflictPullRestore,
+      resolveConflictForceOverwrite: mocks.resolveConflictForceOverwrite,
     });
 
     render(<BackupPanel t={t} />);
@@ -200,11 +226,114 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
     const pushButton = screen.getByRole('button', { name: '推送到云端（需先拉取）', hidden: true });
     expect(pushButton).toBeDisabled();
 
-    // Restore confirmation dialog is open
+    // Restore confirmation dialog is open with merge selected by default
     expect(screen.getByText('确认从 Secret Gist 拉取恢复')).toBeInTheDocument();
     expect(screen.getByText('以下可再生缓存不会被覆盖，恢复后可按需重新拉取')).toBeInTheDocument();
+    expect(screen.queryByTestId('gist-restore-replace-warning')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '确认恢复并解锁推送' }));
-    expect(mocks.confirmRestore).toHaveBeenCalledWith({ keepCurrentWebDAV: true });
+    // Clicking replace shows high-risk warning for local-only data including custom categories
+    fireEvent.click(screen.getByTestId('gist-restore-mode-replace'));
+    const replaceWarning = screen.getByTestId('gist-restore-replace-warning');
+    expect(replaceWarning).toBeInTheDocument();
+    expect(replaceWarning.textContent).toContain('8 条备注');
+    expect(replaceWarning.textContent).toContain('3 条 AI 分析');
+    expect(replaceWarning.textContent).toContain('1 个自定义分类');
+    expect(replaceWarning.textContent).toContain('Release 订阅: 2');
+
+    // Switch back to merge and confirm
+    fireEvent.click(screen.getByTestId('gist-restore-mode-merge'));
+    fireEvent.click(screen.getByRole('button', { name: '确认合并恢复' }));
+    expect(mocks.confirmRestore).toHaveBeenCalledWith({ keepCurrentWebDAV: true, mode: 'merge' });
+  });
+
+  it('renders conflict resolution dialog with merge-and-push, pull-restore, and force-overwrite actions', () => {
+    const config = createDefaultGistSyncConfig();
+    config.manifestGistId = '8f3a9c2e99884b1d';
+    config.ownerLogin = 'AmintaCCCP';
+    config.requiresInitialPull = false;
+
+    const hookState = {
+      isAuthenticated: true,
+      ownerLogin: 'AmintaCCCP',
+      config,
+      isBound: true,
+      isOwnerMismatch: false,
+      localStats: {
+        customCategoryCount: 2,
+        releaseSubscriptionCount: 4,
+        annotatedRepoCount: 10,
+        aiAnalyzedRepoCount: 6,
+      },
+      passphrase: '',
+      setPassphrase: mocks.setPassphrase,
+      setEncryptionEnabled: mocks.setEncryptionEnabled,
+      isCreating: false,
+      isBinding: false,
+      isPushing: false,
+      isPulling: false,
+      isRestoring: false,
+      isResolvingConflict: false,
+      isBusy: false,
+      lastError: null,
+      clearError: mocks.clearError,
+      pendingInspection: null,
+      pendingRestoreDiff: null,
+      pendingConflict: {
+        remoteUpdatedAt: '2026-12-30T10:00:00Z',
+        localUpdatedAt: '2026-12-29T10:00:00Z',
+        remoteEncrypted: false,
+        inspection: null,
+        remoteSummary: {
+          customCategoryCount: 1,
+          releaseSubscriptionCount: 2,
+          annotatedRepoCount: 4,
+          aiAnalyzedRepoCount: 2,
+        },
+        diff: {
+          localCustomCategoryCount: 2,
+          remoteCustomCategoryCount: 1,
+          localOnlyCustomCategoryCount: 1,
+          localReleaseSubscriptionCount: 4,
+          remoteReleaseSubscriptionCount: 2,
+          localOnlyReleaseSubscriptionCount: 2,
+          localAnnotatedRepoCount: 10,
+          remoteAnnotatedRepoCount: 4,
+          localOnlyAnnotatedRepoCount: 6,
+          localAiAnalyzedRepoCount: 6,
+          remoteAiAnalyzedRepoCount: 2,
+          localOnlyAiAnalyzedRepoCount: 4,
+        },
+      },
+      remoteHasEncryptedModules: false,
+      decryptionRequested: false,
+      createAndBind: mocks.createAndBind,
+      bindManifest: mocks.bindManifest,
+      unbind: mocks.unbind,
+      push: mocks.push,
+      preparePull: mocks.preparePull,
+      cancelPull: mocks.cancelPull,
+      confirmRestore: mocks.confirmRestore,
+      cancelConflict: mocks.cancelConflict,
+      resolveConflictMergeAndPush: mocks.resolveConflictMergeAndPush,
+      resolveConflictPullRestore: mocks.resolveConflictPullRestore,
+      resolveConflictForceOverwrite: mocks.resolveConflictForceOverwrite,
+    };
+    mocks.useGistSyncActions.mockReturnValue(hookState);
+
+    const { rerender } = render(<BackupPanel t={t} />);
+
+    expect(screen.getByTestId('gist-conflict-dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '确认合并并推送' }));
+    expect(mocks.resolveConflictMergeAndPush).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByDisplayValue('pull-restore'));
+    hookState.passphrase = 'updated-passphrase';
+    rerender(<BackupPanel t={t} />);
+    expect(screen.getByDisplayValue('pull-restore')).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: '查看云端恢复预览' }));
+    expect(mocks.resolveConflictPullRestore).toHaveBeenCalledWith('updated-passphrase');
+
+    fireEvent.click(screen.getByRole('button', { name: '强制以本地覆盖云端' }));
+    expect(mocks.resolveConflictForceOverwrite).toHaveBeenCalledTimes(1);
   });
 });

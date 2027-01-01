@@ -4055,6 +4055,112 @@ handleTrustedIpc('plugins:runExporter', async (_event, request) =>
 
 const approvedExportDirectories = new Set();
 
+function getRememberedExportDirsFilePath() {
+  return path.join(app.getPath('userData'), 'exporter-vault-dirs.json');
+}
+
+function sanitizeExporterKey(key) {
+  if (typeof key !== 'string') return '';
+  const trimmed = key.trim();
+  if (!trimmed || trimmed.length > 200) return '';
+  return trimmed;
+}
+
+function readRememberedExportDirectories() {
+  try {
+    const filePath = getRememberedExportDirsFilePath();
+    if (!fs.existsSync(filePath)) return {};
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const normalized = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof k === 'string' && typeof v === 'string' && v.trim()) {
+        normalized[k] = v;
+      }
+    }
+    return normalized;
+  } catch {
+    return {};
+  }
+}
+
+function writeRememberedExportDirectories(map) {
+  try {
+    const filePath = getRememberedExportDirsFilePath();
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(map, null, 2), 'utf8');
+  } catch (error) {
+    console.warn('[plugins] Failed to persist remembered export directories:', error);
+  }
+}
+
+function rememberExportDirectory(exporterKey, targetDir) {
+  const safeKey = sanitizeExporterKey(exporterKey);
+  if (!safeKey || typeof targetDir !== 'string' || !targetDir.trim()) return;
+  const current = readRememberedExportDirectories();
+  current[safeKey] = targetDir;
+  writeRememberedExportDirectories(current);
+}
+
+function isApprovedExportDirectory(targetDir) {
+  if (typeof targetDir !== 'string' || !targetDir.trim()) return false;
+  if (approvedExportDirectories.has(targetDir)) return true;
+  const remembered = readRememberedExportDirectories();
+  if (Object.values(remembered).includes(targetDir)) {
+    approvedExportDirectories.add(targetDir);
+    return true;
+  }
+  return false;
+}
+
+async function promptForExportDirectory() {
+  const dialogOptions = {
+    properties: ['openDirectory', 'createDirectory'],
+  };
+  const selection =
+    mainWindow && !mainWindow.isDestroyed()
+      ? await dialog.showOpenDialog(mainWindow, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions);
+  if (selection.canceled || !selection.filePaths || selection.filePaths.length === 0) {
+    return null;
+  }
+  return selection.filePaths[0];
+}
+
+handleTrustedIpc('plugins:getRememberedExportDirectory', async (_event, exporterKey) => {
+  const safeKey = sanitizeExporterKey(exporterKey);
+  if (!safeKey) return { targetDir: null };
+  const remembered = readRememberedExportDirectories();
+  const targetDir = remembered[safeKey] || null;
+  if (targetDir) {
+    approvedExportDirectories.add(targetDir);
+  }
+  return { targetDir };
+});
+
+handleTrustedIpc('plugins:selectExportDirectory', async (_event, exporterKey) => {
+  try {
+    const selectedDir = await promptForExportDirectory();
+    if (!selectedDir) {
+      return { success: false, canceled: true };
+    }
+    const resolvedDir = path.resolve(selectedDir);
+    approvedExportDirectories.add(resolvedDir);
+    if (exporterKey) {
+      rememberExportDirectory(exporterKey, resolvedDir);
+    }
+    return { success: true, targetDir: resolvedDir };
+  } catch (error) {
+    return {
+      success: false,
+      error: {
+        code: 'PLUGIN_EXPORT_WRITE_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+      },
+    };
+  }
+});
+
 handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
   let validatedFiles;
   try {
@@ -4068,35 +4174,61 @@ handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
       },
     };
   }
-  const dialogOptions = {
-    properties: ['openDirectory', 'createDirectory'],
-  };
-  let selection;
-  try {
-    selection =
-      mainWindow && !mainWindow.isDestroyed()
-        ? await dialog.showOpenDialog(mainWindow, dialogOptions)
-        : await dialog.showOpenDialog(dialogOptions);
-  } catch (error) {
-    return {
-      success: false,
-      error: {
-        code: 'PLUGIN_EXPORT_WRITE_FAILED',
-        message: error instanceof Error ? error.message : String(error),
-      },
-    };
+
+  const exporterKey = sanitizeExporterKey(request?.exporterKey);
+  let targetDir = null;
+
+  if (!request?.promptForDirectory) {
+    if (typeof request?.targetDir === 'string' && isApprovedExportDirectory(request.targetDir)) {
+      targetDir = request.targetDir;
+    } else if (exporterKey) {
+      const remembered = readRememberedExportDirectories();
+      if (remembered[exporterKey]) {
+        targetDir = remembered[exporterKey];
+      }
+    }
   }
-  if (selection.canceled || !selection.filePaths || selection.filePaths.length === 0) {
-    return { success: false, canceled: true };
+
+  if (!targetDir) {
+    try {
+      targetDir = await promptForExportDirectory();
+    } catch (error) {
+      return {
+        success: false,
+        error: {
+          code: 'PLUGIN_EXPORT_WRITE_FAILED',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      };
+    }
+    if (!targetDir) {
+      return { success: false, canceled: true };
+    }
   }
-  const targetDir = selection.filePaths[0];
+
+  const unstarredPolicy =
+    request?.unstarredPolicy === 'mark-unstarred' || request?.unstarredPolicy === 'move-archived'
+      ? request.unstarredPolicy
+      : 'none';
+
   try {
-    const written = await writeExporterBundleToDirectory({ targetDir, files: validatedFiles });
+    const written = await writeExporterBundleToDirectory({
+      targetDir,
+      files: validatedFiles,
+      unstarredPolicy,
+    });
     approvedExportDirectories.add(written.targetDir);
+    if (exporterKey) {
+      rememberExportDirectory(exporterKey, written.targetDir);
+    }
     return {
       success: true,
       targetDir: written.targetDir,
       fileCount: written.fileCount,
+      createdCount: written.createdCount,
+      updatedCount: written.updatedCount,
+      skippedCount: written.skippedCount,
+      archivedCount: written.archivedCount,
       totalBytes: written.totalBytes,
     };
   } catch (error) {
@@ -4111,7 +4243,7 @@ handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
 });
 
 handleTrustedIpc('plugins:openExportDirectory', async (_event, targetDir) => {
-  if (typeof targetDir !== 'string' || !approvedExportDirectories.has(targetDir)) {
+  if (!isApprovedExportDirectory(targetDir)) {
     return {
       success: false,
       error: { code: 'PLUGIN_EXPORT_INVALID_DIR', message: 'Export directory is not approved' },

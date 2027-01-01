@@ -112,9 +112,9 @@ export interface Repository {
   /** 本地星标状态：active=正常星标（默认），missing_remote=远端失联墓碑，local_archived_unstarred=取消星标后保留的本地归档 */
   star_status?: 'active' | 'missing_remote' | 'local_archived_unstarred';
   /** 转为墓碑或本地归档的时间（ISO 字符串） */
-  tombstoned_at?: string;
+  tombstoned_at?: string | null;
   /** 墓碑化原因：remote_missing=远端消失/404/转私，manual_unstar=手动批量清理取消星标 */
-  tombstone_reason?: 'remote_missing' | 'manual_unstar';
+  tombstone_reason?: 'remote_missing' | 'manual_unstar' | null;
   /** 个人采纳生命周期阶段：未设置时界面默认视为 inbox（待评估） */
   adoption_status?: AdoptionStatus;
   /** 最近一次采纳状态更新时间（ISO 字符串） */

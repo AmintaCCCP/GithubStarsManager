@@ -354,6 +354,33 @@ describe('gistSyncService', () => {
     ).resolves.toMatchObject({ config: { encryptionEnabled: false } });
   });
 
+  it('blocks silent encryption downgrade based on actual remote manifest even when local config.encryptionEnabled is false', async () => {
+    const { client } = createInMemoryGistClient('AmintaCCCP');
+    const state = makeState({ repositories: [makeRepo(1, { custom_category: 'ai' })] });
+    const encryptedConfig = await bootstrapGistSync(client, state, 'AmintaCCCP', {
+      passphrase: 'secret-passphrase',
+    });
+
+    // Simulate user toggling local encryption off before pushing
+    const locallyDisabledConfig = {
+      ...encryptedConfig,
+      encryptionEnabled: false,
+    };
+
+    await expect(
+      pushGistSync(client, state, locallyDisabledConfig, 'AmintaCCCP'),
+    ).rejects.toMatchObject({
+      code: 'passphrase_required',
+      isEncryptionDowngrade: true,
+    });
+
+    await expect(
+      pushGistSync(client, state, locallyDisabledConfig, 'AmintaCCCP', {
+        allowEncryptionDowngrade: true,
+      }),
+    ).resolves.toMatchObject({ config: { encryptionEnabled: false } });
+  });
+
   it('falls back to getGistFileRaw when remote Gist file is truncated (>1MB)', async () => {
     const { client, store } = createInMemoryGistClient('AmintaCCCP');
     const state = makeState({
@@ -390,5 +417,54 @@ describe('gistSyncService', () => {
     expect(client.getGistFileRaw).toHaveBeenCalledTimes(1);
     expect(inspection.bundle.aiAnalysis.items[0].ai_summary).toBe('Truncated file summary');
     expect(inspection.nextConfig.requiresInitialPull).toBe(false);
+  });
+
+  it('rejects a module payload whose decoded content hash differs from the manifest', async () => {
+    const { client, store } = createInMemoryGistClient('AmintaCCCP');
+    const state = makeState({
+      repositories: [
+        makeRepo(1, {
+          custom_category: 'devtools',
+          custom_notes: 'Original note',
+        }),
+      ],
+    });
+    const config = await bootstrapGistSync(client, state, 'AmintaCCCP');
+
+    const annotationsGist = store.get(config.modules.annotations.gistId!)!;
+    const filename = Object.keys(annotationsGist.files)[0];
+    const payload = JSON.parse(annotationsGist.files[filename].content!) as {
+      items: Array<Record<string, unknown>>;
+    };
+    payload.items[0].custom_notes = 'Tampered note';
+    annotationsGist.files[filename].content = JSON.stringify(payload);
+
+    await expect(inspectRemoteGistSync(client, config, 'AmintaCCCP')).rejects.toMatchObject({
+      code: 'corrupted_module',
+    });
+  });
+
+  it('detects module Gist updated_at drift as a conflict unless forceOverwrite is set', async () => {
+    const { client, store } = createInMemoryGistClient('AmintaCCCP');
+    const initialState = makeState({
+      repositories: [makeRepo(1, { custom_notes: 'Initial note' })],
+    });
+    const config = await bootstrapGistSync(client, initialState, 'AmintaCCCP');
+    const annotationsGist = store.get(config.modules.annotations.gistId!)!;
+    annotationsGist.updated_at = '2026-12-30T23:59:59Z';
+
+    const changedState = makeState({
+      repositories: [makeRepo(1, { custom_notes: 'Changed note' })],
+    });
+
+    await expect(pushGistSync(client, changedState, config, 'AmintaCCCP')).rejects.toMatchObject({
+      code: 'conflict',
+    });
+
+    await expect(
+      pushGistSync(client, changedState, config, 'AmintaCCCP', { forceOverwrite: true }),
+    ).resolves.toMatchObject({
+      updatedModules: ['annotations'],
+    });
   });
 });

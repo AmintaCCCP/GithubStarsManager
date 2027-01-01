@@ -33,13 +33,42 @@ function validateRunActionRequest(input) {
   return validateRepositoryRequest(input, 'actionId');
 }
 
+function sanitizeExporterOptions(rawOptions) {
+  if (rawOptions === undefined) return undefined;
+  if (!isRecord(rawOptions)) {
+    throw protocolError('PLUGIN_REQUEST_INVALID', 'Plugin exporter options must be an object');
+  }
+  const entries = Object.entries(rawOptions);
+  if (entries.length > 32) {
+    throw protocolError('PLUGIN_REQUEST_INVALID', 'Plugin exporter options has too many fields');
+  }
+  const sanitized = {};
+  for (const [key, value] of entries) {
+    if (typeof key !== 'string' || key.length === 0 || key.length > 64) {
+      throw protocolError('PLUGIN_REQUEST_INVALID', 'Plugin exporter option key is invalid');
+    }
+    if (typeof value === 'boolean' || typeof value === 'number') {
+      sanitized[key] = value;
+    } else if (typeof value === 'string' && value.length <= 256) {
+      sanitized[key] = value;
+    } else {
+      throw protocolError(
+        'PLUGIN_REQUEST_INVALID',
+        `Plugin exporter option '${key}' must be a boolean, number, or short string`,
+      );
+    }
+  }
+  return sanitized;
+}
+
 function validateRepositoryRequest(input, contributionField, options = {}) {
   if (!isRecord(input)) {
     throw protocolError('PLUGIN_REQUEST_INVALID', 'Plugin action request must be an object');
   }
-  const unknown = Object.keys(input).find(
-    (key) => !['pluginId', contributionField, 'repositories'].includes(key),
-  );
+  const allowedKeys = options.allowOptions
+    ? ['pluginId', contributionField, 'repositories', 'options']
+    : ['pluginId', contributionField, 'repositories'];
+  const unknown = Object.keys(input).find((key) => !allowedKeys.includes(key));
   if (unknown) {
     throw protocolError('PLUGIN_REQUEST_INVALID', `Unknown plugin action field '${unknown}'`);
   }
@@ -68,8 +97,16 @@ function validateRepositoryRequest(input, contributionField, options = {}) {
   }
 
   const repositories = input.repositories.map((repo) => sanitizeRepository(repo, options));
+  const sanitizedOptions = options.allowOptions
+    ? sanitizeExporterOptions(input.options)
+    : undefined;
 
-  return { pluginId: input.pluginId, [contributionField]: input[contributionField], repositories };
+  return {
+    pluginId: input.pluginId,
+    [contributionField]: input[contributionField],
+    repositories,
+    ...(sanitizedOptions !== undefined ? { options: sanitizedOptions } : {}),
+  };
 }
 
 function sanitizeRepository(repository, options = {}) {
@@ -313,6 +350,7 @@ function validateRunProcessorRequest(input) {
 function validateRunExporterRequest(input, options = {}) {
   return validateRepositoryRequest(input, 'exporterId', {
     ...options,
+    allowOptions: true,
     maxRepositories: options.maxRepositories ?? MAX_REPOSITORIES_PER_EXPORT,
     overflowErrorCode: options.overflowErrorCode ?? 'PLUGIN_EXPORT_TOO_MANY_REPOSITORIES',
   });
@@ -473,6 +511,17 @@ function validateExporterRelativePath(relativePath) {
 }
 
 /**
+ * Normalize an exporter relative path into a collision key that mirrors
+ * case-insensitive and Unicode-normalizing desktop filesystems (Windows/macOS).
+ */
+function normalizeExporterPathKey(relativePath) {
+  return String(relativePath)
+    .split('/')
+    .map((segment) => segment.normalize('NFC').toLowerCase())
+    .join('/');
+}
+
+/**
  * Validate a multi-file exporter bundle and detect duplicate or file/directory
  * path conflicts before any caller touches disk.
  * @param {unknown} files
@@ -493,8 +542,8 @@ function validateExporterFiles(files, options = {}) {
     );
   }
 
-  const seen = new Set();
-  const directoryPaths = new Set();
+  const seen = new Map();
+  const directoryPaths = new Map();
   let totalBytes = 0;
   const validated = files.map((item) => {
     if (!isRecord(item) || typeof item.content !== 'string') {
@@ -504,16 +553,18 @@ function validateExporterFiles(files, options = {}) {
       );
     }
     const relativePath = validateExporterRelativePath(item.relativePath);
-    if (seen.has(relativePath)) {
+    const normalizedKey = normalizeExporterPathKey(relativePath);
+    if (seen.has(normalizedKey)) {
       throw protocolError(
         'PLUGIN_RESULT_INVALID',
         `Duplicate exporter relativePath '${relativePath}'`,
       );
     }
-    seen.add(relativePath);
+    seen.set(normalizedKey, relativePath);
     const segments = relativePath.split('/');
     for (let index = 1; index < segments.length; index += 1) {
-      directoryPaths.add(segments.slice(0, index).join('/'));
+      const directoryPath = segments.slice(0, index).join('/');
+      directoryPaths.set(normalizeExporterPathKey(directoryPath), directoryPath);
     }
     totalBytes += Buffer.byteLength(item.content, 'utf8');
     if (totalBytes > MAX_EXPORTER_BUNDLE_BYTES) {
@@ -525,8 +576,8 @@ function validateExporterFiles(files, options = {}) {
     return { relativePath, content: item.content };
   });
 
-  for (const relativePath of seen) {
-    if (directoryPaths.has(relativePath)) {
+  for (const [normalizedKey, relativePath] of seen) {
+    if (directoryPaths.has(normalizedKey)) {
       throw protocolError(
         'PLUGIN_RESULT_INVALID',
         `Exporter path '${relativePath}' conflicts with a directory of the same name`,
@@ -586,6 +637,7 @@ module.exports = {
   MAX_EXPORTER_FILES,
   MAX_EXPORTER_BUNDLE_BYTES,
   protocolError,
+  normalizeExporterPathKey,
   validateExporterRelativePath,
   validateExporterFiles,
   validateRunActionRequest,

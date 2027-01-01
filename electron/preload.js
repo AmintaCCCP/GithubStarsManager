@@ -221,6 +221,10 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
         ipcRenderer.invoke('plugins:downloadReleaseAsset', request),
       runExporter: (request) => ipcRenderer.invoke('plugins:runExporter', request),
       saveExporterBundle: (request) => ipcRenderer.invoke('plugins:saveExporterBundle', request),
+      getRememberedExportDirectory: (exporterKey) =>
+        ipcRenderer.invoke('plugins:getRememberedExportDirectory', exporterKey),
+      selectExportDirectory: (exporterKey) =>
+        ipcRenderer.invoke('plugins:selectExportDirectory', exporterKey),
       openExportDirectory: (targetDir) =>
         ipcRenderer.invoke('plugins:openExportDirectory', targetDir),
       getPage: (pluginId, pageId) => ipcRenderer.invoke('plugins:getPage', pluginId, pageId),

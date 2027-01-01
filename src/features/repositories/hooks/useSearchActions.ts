@@ -132,8 +132,8 @@ export const mergeStarredRepositories = (
         default_branch: newRepo.default_branch ?? existing.default_branch,
         // 若该仓库此前被标为失联墓碑或本地归档，重新出现在远端星标中时自动恢复为活跃态
         star_status: 'active' as const,
-        tombstoned_at: undefined,
-        tombstone_reason: undefined,
+        tombstoned_at: null,
+        tombstone_reason: null,
       };
     }
     return {

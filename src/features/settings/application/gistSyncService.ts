@@ -75,11 +75,17 @@ export type GistSyncErrorCode =
 
 export class GistSyncError extends Error {
   readonly code: GistSyncErrorCode;
+  readonly isEncryptionDowngrade?: boolean;
 
-  constructor(code: GistSyncErrorCode, message: string) {
+  constructor(
+    code: GistSyncErrorCode,
+    message: string,
+    meta?: { isEncryptionDowngrade?: boolean },
+  ) {
     super(message);
     this.name = 'GistSyncError';
     this.code = code;
+    this.isEncryptionDowngrade = meta?.isEncryptionDowngrade;
   }
 }
 
@@ -88,6 +94,12 @@ export interface GistSyncPushResult {
   updatedModules: GistSyncModuleKey[];
   skippedModules: GistSyncModuleKey[];
   manifestUpdated: boolean;
+}
+
+export interface RemoteGistManifestMetadata {
+  manifest: GistSyncManifest;
+  manifestUpdatedAt: string;
+  anyEncrypted: boolean;
 }
 
 export interface RemoteGistSyncInspection {
@@ -437,12 +449,6 @@ export async function pushGistSync(
   const nowIso = options.nowIso ?? new Date().toISOString();
   const passphrase = options.passphrase?.trim() ?? '';
   const wantEncrypted = Boolean(passphrase);
-  if (config.encryptionEnabled && !wantEncrypted && !options.allowEncryptionDowngrade) {
-    throw new GistSyncError(
-      'passphrase_required',
-      'Encrypted sync cannot downgrade to plaintext without explicit confirmation',
-    );
-  }
 
   try {
     const remoteManifestGist = await client.getGist(config.manifestGistId);
@@ -458,6 +464,21 @@ export async function pushGistSync(
       throw new GistSyncError(
         'conflict',
         `Remote Manifest was updated at ${remoteUpdatedAt} (local cursor: ${config.lastManifestUpdatedAt}). Pull first to avoid overwriting remote changes.`,
+      );
+    }
+
+    const remoteAnyEncrypted = GIST_SYNC_MODULE_KEYS.some(
+      (key) => remoteManifest.modules[key].encrypted,
+    );
+    if (
+      (remoteAnyEncrypted || config.encryptionEnabled) &&
+      !wantEncrypted &&
+      !options.allowEncryptionDowngrade
+    ) {
+      throw new GistSyncError(
+        'passphrase_required',
+        'Encrypted sync cannot downgrade to plaintext without explicit confirmation',
+        { isEncryptionDowngrade: true },
       );
     }
 
@@ -487,6 +508,17 @@ export async function pushGistSync(
 
       const existingModuleGist = await client.getGist(remoteEntry.gistId);
       assertSecretOwnedGist(existingModuleGist, ownerLogin, `Module "${key}" Gist`);
+      if (
+        !options.forceOverwrite &&
+        remoteEntry.updatedAt &&
+        existingModuleGist.updated_at &&
+        existingModuleGist.updated_at !== remoteEntry.updatedAt
+      ) {
+        throw new GistSyncError(
+          'conflict',
+          `Module "${key}" Gist was updated at ${existingModuleGist.updated_at} (manifest recorded ${remoteEntry.updatedAt}). Pull first to avoid overwriting remote changes.`,
+        );
+      }
 
       const encoded = await encodeModuleFiles(key, payload, options);
       const fileOps = buildUpdateFileOperations(existingModuleGist, encoded.files);
@@ -564,6 +596,35 @@ export async function pushGistSync(
 }
 
 /**
+ * Reads only the bound Manifest Secret Gist metadata (timestamps, module item counts,
+ * and encryption flags) without decrypting module payloads.
+ */
+export async function inspectRemoteGistManifest(
+  client: GistSyncApiClient,
+  config: GistSyncConfig,
+  ownerLogin: string,
+  signal?: AbortSignal,
+): Promise<RemoteGistManifestMetadata> {
+  if (!config.manifestGistId) {
+    throw new GistSyncError('invalid_gist_id', 'No bound Manifest Secret Gist');
+  }
+
+  try {
+    const manifestGist = await client.getGist(config.manifestGistId, undefined, signal);
+    const manifest = await readAndValidateManifest(client, manifestGist, ownerLogin, signal);
+    const manifestUpdatedAt = manifestGist.updated_at || manifest.updatedAt;
+    const anyEncrypted = GIST_SYNC_MODULE_KEYS.some((key) => manifest.modules[key].encrypted);
+    return {
+      manifest,
+      manifestUpdatedAt,
+      anyEncrypted,
+    };
+  } catch (error) {
+    throw classifyGistApiError(error);
+  }
+}
+
+/**
  * Downloads, verifies, and decodes all 3 module Secret Gists referenced by the bound Manifest.
  * Automatically falls back to `getGistFileRaw` when any file has `truncated: true`.
  * Atomic: throws on any validation, ownership, privacy, shard, or decryption error without
@@ -612,6 +673,20 @@ export async function inspectRemoteGistSync(
       const decoded = await decodeModuleFiles(key, fileContents, entry.files, {
         passphrase: options.passphrase,
       });
+      const expectsFallbackHash = entry.hash.startsWith('fnv-');
+      const canVerifySha256 = typeof globalThis.crypto?.subtle?.digest === 'function';
+      if (expectsFallbackHash || canVerifySha256) {
+        const decodedHash = await computeModuleContentHash(decoded, {
+          forceFallback: expectsFallbackHash,
+        });
+        if (decodedHash !== entry.hash) {
+          throw new GistSyncError(
+            'corrupted_module',
+            `Module "${key}" content hash mismatch (expected ${entry.hash}, got ${decodedHash})`,
+          );
+        }
+      }
+      // shortcut: insecure LAN pages may lack WebCrypto and cannot verify SHA-256 writes from another client.
 
       if (key === 'settings') {
         decodedModules.settings = decoded as GistSyncBundle['settings'];
