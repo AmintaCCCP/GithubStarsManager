@@ -5,6 +5,7 @@
  * Keeps CPU-intensive WASM / ONNX tensor operations completely off the Electron
  * main thread and renderer UI thread.
  */
+import Module, { createRequire } from 'node:module';
 import path from 'node:path';
 
 const modelsRoot = process.env.GSM_ONNX_MODELS_ROOT || '';
@@ -15,6 +16,122 @@ let transformersPromise = null;
 let transformersLoader = null;
 let embeddingPipeline = null;
 let rerankPipeline = null;
+
+function createSharpStub() {
+  const stub = function sharpDisabledStub() {
+    throw new Error('Image processing ("sharp") is disabled in the text-only local ONNX worker.');
+  };
+  stub.default = stub;
+  return stub;
+}
+
+function normalizeWasmExecutionProviders(executionProviders) {
+  if (!Array.isArray(executionProviders) || executionProviders.length === 0) {
+    return ['wasm'];
+  }
+  const mapped = [];
+  let hasWasm = false;
+  for (const ep of executionProviders) {
+    const name = typeof ep === 'string' ? ep : ep?.name;
+    if (name === 'wasm') {
+      if (!hasWasm) {
+        mapped.push(ep);
+        hasWasm = true;
+      }
+      continue;
+    }
+    if (name === 'cpu' || name === 'coreml' || name === 'dml' || name === 'cuda') {
+      if (!hasWasm) {
+        mapped.push('wasm');
+        hasWasm = true;
+      }
+      continue;
+    }
+    mapped.push(ep);
+  }
+  return mapped.length > 0 ? mapped : ['wasm'];
+}
+
+function createOrtWebFallback(ortWeb) {
+  if (ortWeb?.env?.wasm) {
+    ortWeb.env.wasm.proxy = false;
+    ortWeb.env.wasm.numThreads = 1;
+  }
+  const wrapOptions = (opts) => {
+    if (!opts || typeof opts !== 'object') {
+      return { executionProviders: ['wasm'] };
+    }
+    return {
+      ...opts,
+      executionProviders: normalizeWasmExecutionProviders(opts.executionProviders),
+    };
+  };
+  const wrapped = {
+    ...ortWeb,
+    InferenceSession: {
+      ...ortWeb.InferenceSession,
+      create: (arg0, arg1, arg2, arg3) => {
+        if (typeof arg1 === 'number' && typeof arg2 === 'number') {
+          return ortWeb.InferenceSession.create(arg0, arg1, arg2, wrapOptions(arg3));
+        }
+        return ortWeb.InferenceSession.create(arg0, wrapOptions(arg1));
+      },
+    },
+  };
+  wrapped.default = wrapped;
+  return wrapped;
+}
+
+/**
+ * Loads @huggingface/transformers via its CommonJS Node entry while intercepting:
+ * 1. `sharp`: never loaded — our worker only performs text embedding and text
+ *    cross-encoder rerank, so native libvips/sharp binaries are unnecessary and
+ *    break cross-arch Electron builds (e.g. darwin-arm64 built on x64 runners).
+ * 2. `onnxruntime-node`: prefers the native binding when available, and falls
+ *    back to `onnxruntime-web` (Node WASM) when a platform lacks a native binary
+ *    (e.g. darwin-x64) or native dlopen fails.
+ */
+function loadDefaultTransformers(options = {}) {
+  const { forceReload = false, simulateNativeLoadFailure } = options;
+  const requireFromHere = createRequire(import.meta.url);
+  if (forceReload) {
+    try {
+      const resolved = requireFromHere.resolve('@huggingface/transformers');
+      delete requireFromHere.cache[resolved];
+    } catch {
+      // Ignore if not yet cached.
+    }
+  }
+
+  const originalLoad = Module._load;
+  Module._load = function patchedModuleLoad(request, parent, isMain) {
+    if (request === 'sharp' || request.startsWith('sharp/')) {
+      return createSharpStub();
+    }
+    if (request === 'onnxruntime-node') {
+      try {
+        if (typeof simulateNativeLoadFailure === 'function') {
+          simulateNativeLoadFailure(request);
+        }
+        return originalLoad.call(this, request, parent, isMain);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.warn(
+          `[onnxWorker] Failed to load native onnxruntime-node, falling back to onnxruntime-web WASM: ${message}`,
+        );
+        const ortWeb = originalLoad.call(this, 'onnxruntime-web', parent, false);
+        return createOrtWebFallback(ortWeb);
+      }
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+
+  try {
+    return requireFromHere('@huggingface/transformers');
+  } finally {
+    Module._load = originalLoad;
+  }
+}
 
 function postMessageToParent(message) {
   if (process.parentPort && typeof process.parentPort.postMessage === 'function') {
@@ -27,9 +144,7 @@ function postMessageToParent(message) {
 async function getTransformers() {
   if (!transformersPromise) {
     transformersPromise = (async () => {
-      const mod = transformersLoader
-        ? await transformersLoader()
-        : await import('@huggingface/transformers');
+      const mod = transformersLoader ? await transformersLoader() : loadDefaultTransformers();
       mod.env.allowRemoteModels = false;
       mod.env.allowLocalModels = true;
       if (modelsRoot) {
@@ -41,7 +156,10 @@ async function getTransformers() {
         mod.env.backends.onnx.wasm.proxy = false;
       }
       return mod;
-    })();
+    })().catch((err) => {
+      transformersPromise = null;
+      throw err;
+    });
   }
   return transformersPromise;
 }
@@ -345,9 +463,13 @@ function setTransformersLoaderForTests(loader) {
 }
 
 export {
+  createOrtWebFallback,
+  createSharpStub,
   getEmbeddingPipeline,
   getRerankPipeline,
   handleUnload,
+  loadDefaultTransformers,
+  normalizeWasmExecutionProviders,
   onMessage as handleWorkerMessage,
   resetWorkerStateForTests,
   setTransformersLoaderForTests,

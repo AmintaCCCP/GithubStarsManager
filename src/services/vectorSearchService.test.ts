@@ -6,6 +6,7 @@ import {
   truncateForRetry,
   embedWithFallback,
   indexAllRepos,
+  isFatalEmbeddingEnvironmentError,
   needsReindex,
   sanitizeEmbeddingText,
   selectIndexableRepos,
@@ -655,6 +656,45 @@ describe('indexAllRepos rate-limit circuit breaker', () => {
     // 只有第一批被发送，后续批次被熔断，避免 429 雪崩
     expect(embed).toHaveBeenCalledTimes(1);
     expect(result.errors).toBe(10);
+  });
+
+  it('stops immediately on fatal local ONNX environment/initialization errors without repeating across all batches', async () => {
+    const sharpError =
+      'Could not load the "sharp" module using the darwin-arm64 runtime Possible solutions: - Ensure optional dependencies can be installed';
+    expect(isFatalEmbeddingEnvironmentError(new Error(sharpError))).toBe(true);
+    expect(
+      isFatalEmbeddingEnvironmentError(
+        new Error('ONNX model "bge-small-zh-v1.5" is not downloaded'),
+      ),
+    ).toBe(true);
+    expect(
+      isFatalEmbeddingEnvironmentError(new Error('ONNX worker exited unexpectedly (code 1)')),
+    ).toBe(true);
+    expect(isFatalEmbeddingEnvironmentError(new Error('Temporary network timeout'))).toBe(false);
+
+    const embed = vi.fn(async () => {
+      throw new Error(sharpError);
+    });
+    const readmeBatchFetcher = vi.fn(async (fullNames: string[]) => {
+      return new Map(fullNames.map((name) => [name, `# ${name}`]));
+    });
+    const client = { embed } as unknown as Parameters<typeof indexAllRepos>[1];
+    const repos = Array.from({ length: 10 }, (_, i) => makeRepository(i + 1));
+
+    const result = await indexAllRepos(repos, client, makeVectorService(), {
+      batchSize: 2,
+      embedConcurrency: 1,
+      indexMode: 'readme',
+      readmeBatchFetcher,
+    });
+
+    expect(embed).toHaveBeenCalledTimes(1);
+    expect(readmeBatchFetcher).toHaveBeenCalledTimes(1);
+    expect(result.indexed).toBe(0);
+    expect(result.errors).toBe(10);
+    expect(result.error).toContain('Could not load the "sharp" module');
+    expect(result.error).toContain('indexing stopped due to initialization error');
+    expect(result.error).not.toContain('rate limit');
   });
 });
 

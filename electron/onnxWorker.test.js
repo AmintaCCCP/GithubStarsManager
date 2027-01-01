@@ -2,6 +2,9 @@
 
 const { describe, it, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const Module = require('node:module');
+const path = require('node:path');
 
 function createLog() {
   return {
@@ -143,5 +146,150 @@ describe('electron/onnxWorker', () => {
     await worker.getRerankPipeline('shared-model');
     assert.equal(log.embedLoads.length, 2);
     assert.equal(log.rerankModelLoads.length, 2);
+  });
+
+  it('loads @huggingface/transformers without requiring native sharp even when sharp throws darwin-arm64 error', async () => {
+    worker = await import('./onnxWorker.mjs');
+    const originalLoad = Module._load;
+    let sharpLoadAttempted = false;
+    Module._load = function poisonedSharpLoad(request, parent, isMain) {
+      if (request === 'sharp' || request.startsWith('sharp/')) {
+        sharpLoadAttempted = true;
+        throw new Error('Could not load the "sharp" module using the darwin-arm64 runtime');
+      }
+      return originalLoad.call(this, request, parent, isMain);
+    };
+
+    try {
+      const mod = worker.loadDefaultTransformers({ forceReload: true });
+      assert.equal(sharpLoadAttempted, false, 'real sharp module must never be loaded');
+      assert.equal(typeof mod.pipeline, 'function');
+      assert.equal(typeof mod.AutoTokenizer?.from_pretrained, 'function');
+      assert.equal(typeof mod.AutoModelForSequenceClassification?.from_pretrained, 'function');
+      assert.ok(mod.env);
+
+      const stub = worker.createSharpStub();
+      assert.equal(stub.default, stub);
+      assert.throws(() => stub(), /disabled in the text-only local ONNX worker/);
+    } finally {
+      Module._load = originalLoad;
+    }
+  });
+
+  it('falls back to onnxruntime-web WASM when onnxruntime-node native binding fails to load', async () => {
+    worker = await import('./onnxWorker.mjs');
+    let nativeFailed = false;
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => {
+      warnings.push(args.join(' '));
+    };
+
+    let mod;
+    try {
+      mod = worker.loadDefaultTransformers({
+        forceReload: true,
+        simulateNativeLoadFailure: () => {
+          nativeFailed = true;
+          throw new Error(
+            "Cannot find module '../bin/napi-v6/darwin/x64/onnxruntime_binding.node'",
+          );
+        },
+      });
+    } finally {
+      console.warn = originalWarn;
+    }
+
+    assert.equal(nativeFailed, true);
+    assert.ok(
+      warnings.some(
+        (line) =>
+          line.includes('onnxruntime-web') &&
+          line.includes("Cannot find module '../bin/napi-v6/darwin/x64/onnxruntime_binding.node'"),
+      ),
+      'expected diagnostic warning containing original native load error',
+    );
+    assert.equal(typeof mod.pipeline, 'function');
+    assert.equal(typeof mod.AutoTokenizer?.from_pretrained, 'function');
+    assert.equal(typeof mod.AutoModelForSequenceClassification?.from_pretrained, 'function');
+
+    assert.deepEqual(worker.normalizeWasmExecutionProviders(['cpu']), ['wasm']);
+    assert.deepEqual(worker.normalizeWasmExecutionProviders(['coreml', 'cpu']), ['wasm']);
+    assert.deepEqual(worker.normalizeWasmExecutionProviders(undefined), ['wasm']);
+
+    const captured = [];
+    const rawOrtWeb = {
+      env: { wasm: { proxy: true, numThreads: 4 } },
+      InferenceSession: {
+        create: async (model, opts) => {
+          captured.push({ model, opts });
+          return { ok: true };
+        },
+      },
+    };
+    rawOrtWeb.default = rawOrtWeb;
+
+    const wrapped = worker.createOrtWebFallback(rawOrtWeb);
+    assert.equal(wrapped.env.wasm.proxy, false);
+    assert.equal(wrapped.env.wasm.numThreads, 1);
+    assert.equal(wrapped.default, wrapped);
+
+    await wrapped.InferenceSession.create(new Uint8Array([1, 2, 3]), {
+      executionProviders: ['cpu'],
+      logSeverityLevel: 2,
+    });
+    assert.deepEqual(captured[0].opts, {
+      executionProviders: ['wasm'],
+      logSeverityLevel: 2,
+    });
+
+    await wrapped.default.InferenceSession.create(new Uint8Array([4, 5, 6]), {
+      executionProviders: ['coreml', 'cpu'],
+      logSeverityLevel: 3,
+    });
+    assert.deepEqual(captured[1].opts, {
+      executionProviders: ['wasm'],
+      logSeverityLevel: 3,
+    });
+  });
+
+  it('electron-builder.yml excludes sharp/@img and unpacks platform-scoped onnxruntime-node and onnxruntime-web assets', () => {
+    const builderPath = path.resolve(__dirname, '..', 'electron-builder.yml');
+    const content = fs.readFileSync(builderPath, 'utf8');
+
+    assert.match(content, /'!(\*\*\/)?node_modules\/sharp\/\*\*'/);
+    assert.match(content, /'!(\*\*\/)?node_modules\/@img\/\*\*'/);
+    assert.match(
+      content,
+      /asarUnpack:\s*\n(?:\s*-\s*'[^']+'\s*\n)*\s*-\s*'(\*\*\/)?node_modules\/onnxruntime-node\/bin\/\*\*'/,
+    );
+    assert.match(
+      content,
+      /asarUnpack:\s*\n(?:\s*-\s*'[^']+'\s*\n)*\s*-\s*'(\*\*\/)?node_modules\/onnxruntime-web\/dist\/\*\*'/,
+    );
+    assert.match(
+      content,
+      /mac:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/linux\/\*\*'/,
+    );
+    assert.match(
+      content,
+      /mac:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/win32\/\*\*'/,
+    );
+    assert.match(
+      content,
+      /win:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/darwin\/\*\*'/,
+    );
+    assert.match(
+      content,
+      /win:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/linux\/\*\*'/,
+    );
+    assert.match(
+      content,
+      /linux:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/darwin\/\*\*'/,
+    );
+    assert.match(
+      content,
+      /linux:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/win32\/\*\*'/,
+    );
   });
 });
