@@ -54,8 +54,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
   onSave,
   onClose,
 }) => {
-  const t = useT('app');
-  const tGists = useT('gists');
+  const t = useT('gists');
   const [description, setDescription] = useState(request.title || '');
   const [filename, setFilename] = useState(request.filename || 'snippet.txt');
   const [content, setContent] = useState(request.content || '');
@@ -123,7 +122,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
         const key =
           fetchError.messageKey ??
           (fetchError.errorCode ? FETCH_ERROR_KEY_BY_CODE[fetchError.errorCode] : undefined);
-        return key ? tGists(key) : fetchError.message;
+        return key ? t(key) : fetchError.message;
       })()
     : null;
 
@@ -220,12 +219,12 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Code2 className="size-4 text-secondary" aria-hidden="true" />
-            <span>{t('quickSnippetDialog.title')}</span>
+            <span>{t('app:quickSnippetDialog.title')}</span>
           </DialogTitle>
           <DialogDescription>
             {request.gistUrl
-              ? t('quickSnippetDialog.gist-source-hint', { url: request.gistUrl })
-              : t('quickSnippetDialog.subtitle')}
+              ? t('app:quickSnippetDialog.gist-source-hint', { url: request.gistUrl })
+              : t('app:quickSnippetDialog.subtitle')}
           </DialogDescription>
         </DialogHeader>
 
@@ -239,7 +238,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
               <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
               <div className="min-w-0 space-y-0.5">
                 <p className="font-medium text-foreground">
-                  {tGists('quickSnippetDialog.fetch-failed-title')}
+                  {t('quickSnippetDialog.fetch-failed-title')}
                 </p>
                 <p className="leading-[18px] text-secondary">{fetchErrorMessage}</p>
               </div>
@@ -257,7 +256,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
                   className={loadingGist ? 'size-3 animate-spin' : 'size-3'}
                   aria-hidden="true"
                 />
-                <span>{tGists('quickSnippetDialog.retry-fetch')}</span>
+                <span>{t('quickSnippetDialog.retry-fetch')}</span>
               </Button>
             )}
           </div>
@@ -270,7 +269,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
             className="flex items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning-tint px-3.5 py-2.5 text-label-sm text-foreground"
           >
             <p className="min-w-0 leading-[18px]">
-              {tGists('quickSnippetDialog.overwrite-confirm-message')}
+              {t('quickSnippetDialog.overwrite-confirm-message')}
             </p>
             <div className="flex shrink-0 items-center gap-1.5">
               <Button
@@ -279,10 +278,10 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
                 size="sm"
                 onClick={() => setPendingOverwrite(null)}
               >
-                {tGists('quickSnippetDialog.overwrite-cancel-action')}
+                {t('quickSnippetDialog.overwrite-cancel-action')}
               </Button>
               <Button type="button" variant="primary" size="sm" onClick={handleConfirmOverwrite}>
-                {tGists('quickSnippetDialog.overwrite-confirm-action')}
+                {t('quickSnippetDialog.overwrite-confirm-action')}
               </Button>
             </div>
           </div>
@@ -291,13 +290,13 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
         <form onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-3.5">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="quick-snippet-description">
-              {t('quickSnippetDialog.description-label')}
+              {t('app:quickSnippetDialog.description-label')}
             </Label>
             <Input
               id="quick-snippet-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder={t('quickSnippetDialog.description-placeholder')}
+              placeholder={t('app:quickSnippetDialog.description-placeholder')}
               disabled={loadingGist || saving}
             />
           </div>
@@ -310,7 +309,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
               <div className="flex items-center gap-2 text-label-sm text-secondary">
                 <Files className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
                 <span>
-                  {tGists('quickSnippetDialog.multi-file-notice', { count: gistFiles.length })}
+                  {t('quickSnippetDialog.multi-file-notice', { count: gistFiles.length })}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -318,7 +317,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
                   htmlFor="quick-snippet-file-select"
                   className="shrink-0 text-label-sm text-secondary"
                 >
-                  {tGists('quickSnippetDialog.select-file-label')}
+                  {t('quickSnippetDialog.select-file-label')}
                 </Label>
                 <select
                   id="quick-snippet-file-select"
@@ -338,7 +337,9 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
           )}
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="quick-snippet-filename">{t('quickSnippetDialog.filename-label')}</Label>
+            <Label htmlFor="quick-snippet-filename">
+              {t('app:quickSnippetDialog.filename-label')}
+            </Label>
             <Input
               id="quick-snippet-filename"
               value={filename}
@@ -351,11 +352,13 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
 
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="quick-snippet-content">{t('quickSnippetDialog.content-label')}</Label>
+              <Label htmlFor="quick-snippet-content">
+                {t('app:quickSnippetDialog.content-label')}
+              </Label>
               {loadingGist && (
                 <span className="inline-flex items-center gap-1 text-label-sm text-secondary">
                   <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-                  <span>{t('quickSnippetDialog.loading-gist')}</span>
+                  <span>{t('app:quickSnippetDialog.loading-gist')}</span>
                 </span>
               )}
             </div>
@@ -366,7 +369,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
                 setContent(event.target.value);
                 setIsContentEdited(true);
               }}
-              placeholder={t('quickSnippetDialog.content-placeholder')}
+              placeholder={t('app:quickSnippetDialog.content-placeholder')}
               rows={8}
               className="font-mono text-label-sm"
               disabled={loadingGist || saving}
@@ -378,7 +381,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
               htmlFor="quick-snippet-public"
               className="cursor-pointer text-label-sm text-secondary"
             >
-              {t('quickSnippetDialog.public-toggle')}
+              {t('app:quickSnippetDialog.public-toggle')}
             </Label>
             <Switch
               id="quick-snippet-public"
@@ -390,10 +393,10 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
-              {t('quickSnippetDialog.cancel')}
+              {t('app:quickSnippetDialog.cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={!canSubmit}>
-              {saving ? t('quickSnippetDialog.saving') : t('quickSnippetDialog.save')}
+              {saving ? t('app:quickSnippetDialog.saving') : t('app:quickSnippetDialog.save')}
             </Button>
           </DialogFooter>
         </form>
