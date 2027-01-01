@@ -413,4 +413,101 @@ describe('useLocalAppUpdater', () => {
     expect(result.current.logsByTaskId['task-inst']?.kind).toBe('rollback');
     expect(result.current.logsByTaskId['task-inst']?.restoredVersion).toBe('1.0.0');
   });
+
+  it('re-reads the disk backup list after a failed rollback so a stale quick-rollback entry disappears', async () => {
+    const backup = {
+      id: 'bk-1',
+      repoFullName: 'owner/demo',
+      targetPath: '/Applications/Demo.app',
+      payloadPath: '/tmp/bk-1/Demo.app',
+      targetType: 'macos_app',
+      previousVersion: '1.0.0',
+      createdAt: '2026-06-05T10:00:00.000Z',
+    };
+    const listBackupsMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, backups: [backup] })
+      .mockResolvedValueOnce({ ok: true, backups: [] });
+    const rollbackMock = vi.fn(async () => ({
+      ok: false,
+      errorCode: 'NO_BACKUP_FOUND',
+      error: 'No rollback backup found',
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({ ok: true, apps: [] })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: rollbackMock,
+          listBackups: listBackupsMock,
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    const { result } = renderHook(() => useLocalAppUpdater('acct-stale'));
+    await act(async () => {
+      await result.current.ensureBackupsLoaded(['owner/demo']);
+    });
+    expect(result.current.backupsByRepo['owner/demo']).toEqual([backup]);
+
+    await act(async () => {
+      const res = await result.current.rollbackUpdate('owner/demo', { backupId: 'bk-1' });
+      expect(res.ok).toBe(false);
+    });
+    // The failed attempt triggered a fresh listing, which now reports no backups.
+    expect(listBackupsMock).toHaveBeenCalledTimes(2);
+    expect(result.current.backupsByRepo['owner/demo']).toEqual([]);
+    expect(result.current.rollbackLogsByRepo['owner/demo']?.errorCode).toBe('NO_BACKUP_FOUND');
+  });
+
+  it('keeps the previously known backup list when a refresh fails', async () => {
+    const backup = {
+      id: 'bk-1',
+      repoFullName: 'owner/demo',
+      targetPath: '/Applications/Demo.app',
+      payloadPath: '/tmp/bk-1/Demo.app',
+      targetType: 'macos_app',
+      previousVersion: '1.0.0',
+      createdAt: '2026-06-05T10:00:00.000Z',
+    };
+    const listBackupsMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, backups: [backup] })
+      .mockResolvedValueOnce({ ok: false, backups: [] });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({ ok: true, apps: [] })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: listBackupsMock,
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    const { result } = renderHook(() => useLocalAppUpdater('acct-refresh-fail'));
+    await act(async () => {
+      await result.current.refreshBackups('owner/demo');
+    });
+    expect(result.current.backupsByRepo['owner/demo']).toEqual([backup]);
+
+    await act(async () => {
+      await result.current.refreshBackups('owner/demo');
+    });
+    expect(result.current.backupsByRepo['owner/demo']).toEqual([backup]);
+  });
 });

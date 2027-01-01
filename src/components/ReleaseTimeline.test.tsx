@@ -3109,13 +3109,21 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
         expect(rollbackMock).toHaveBeenCalledTimes(2);
       });
       expect(confirmMock).toHaveBeenCalledTimes(2);
+      // Both attempts are bound to the exact backup whose version was shown.
       expect(rollbackMock).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ repoFullName: 'owner/alpha' }),
+        expect.objectContaining({ repoFullName: 'owner/alpha', backupId: 'bk-alpha-1' }),
       );
       expect(rollbackMock).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ repoFullName: 'owner/alpha', quitRunningApp: true }),
+        expect.objectContaining({
+          repoFullName: 'owner/alpha',
+          quitRunningApp: true,
+          backupId: 'bk-alpha-1',
+        }),
+      );
+      expect(confirmMock.mock.calls.some(([, message]) => String(message).includes('v0.9.5'))).toBe(
+        true,
       );
     } finally {
       Object.defineProperty(window, 'electronAPI', {

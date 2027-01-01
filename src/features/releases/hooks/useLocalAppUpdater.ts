@@ -342,10 +342,13 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       const promise = (async (): Promise<ElectronLocalAppBackup[]> => {
         try {
           const res = await localAppsApi.listBackups?.(repoFullName);
-          const list = res?.ok && Array.isArray(res.backups) ? res.backups : [];
-          localAppBackupCache.byRepo[normalizedKey] = list;
-          localAppBackupCache.loadedRepos.add(normalizedKey);
-          return list;
+          if (res?.ok && Array.isArray(res.backups)) {
+            localAppBackupCache.byRepo[normalizedKey] = res.backups;
+            localAppBackupCache.loadedRepos.add(normalizedKey);
+            return res.backups;
+          }
+          // A failed listing must not erase a previously known-good list.
+          return localAppBackupCache.byRepo[normalizedKey] ?? [];
         } catch (error) {
           console.error('Failed to refresh local app backups:', error);
           return localAppBackupCache.byRepo[normalizedKey] ?? [];
@@ -537,6 +540,11 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
               rawDetail: res.error,
             },
           }));
+          // A macOS swap failure happens after the backup was written, so the
+          // rollback-able list on disk has changed even though the update failed.
+          if (res.errorCode === 'APPLY_FAILED') {
+            void refreshBackups(request.task.repoFullName);
+          }
         }
         return res;
       } catch (error) {
@@ -678,7 +686,6 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
             restoredVersion: res.restoredVersion,
             backupId: res.backupId,
           });
-          void refreshBackups(repoFullName);
         } else {
           recordRollbackLog({
             status: res.appRunning ? 'warning' : 'error',
@@ -688,6 +695,11 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
             rawDetail: res.error,
           });
         }
+        // Re-read the disk list after every attempt: a failure such as
+        // NO_BACKUP_FOUND / BACKUP_MISSING means the cached quick-rollback entry
+        // no longer exists and must disappear instead of lingering for the
+        // session behind the module-level "hydrated" latch.
+        void refreshBackups(repoFullName);
         return res;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

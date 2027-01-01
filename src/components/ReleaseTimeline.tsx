@@ -1514,8 +1514,12 @@ export const ReleaseTimeline: React.FC = () => {
       void (async () => {
         try {
           const repoKey = normalizeRepoKey(repoFullName);
-          const latestBackupVersion =
-            localUpdater.backupsByRepo[repoKey]?.[0]?.previousVersion?.trim() || '';
+          const latestBackup = localUpdater.backupsByRepo[repoKey]?.[0];
+          const latestBackupVersion = latestBackup?.previousVersion?.trim() || '';
+          // Bind the request to the backup whose version the user confirms, so
+          // the main process can never restore a different snapshot than the
+          // one named in the dialog.
+          const backupId = latestBackup?.id || undefined;
           const appName = effectiveRepoRules[repoKey]?.local_target?.display_name || repoFullName;
           const ok = await confirm(
             t('localUpdater.rollback-confirm-title'),
@@ -1531,7 +1535,7 @@ export const ReleaseTimeline: React.FC = () => {
             },
           );
           if (!ok) return;
-          let res = await rollbackLocalUpdate(repoFullName, { taskId });
+          let res = await rollbackLocalUpdate(repoFullName, { taskId, backupId });
           if (!res.ok && res.appRunning) {
             const shouldQuit = await confirm(
               t('localUpdater.app-running-title'),
@@ -1546,7 +1550,11 @@ export const ReleaseTimeline: React.FC = () => {
               },
             );
             if (!shouldQuit) return;
-            res = await rollbackLocalUpdate(repoFullName, { quitRunningApp: true, taskId });
+            res = await rollbackLocalUpdate(repoFullName, {
+              quitRunningApp: true,
+              taskId,
+              backupId,
+            });
           }
           if (res.ok) {
             if (res.restoredVersion) {
