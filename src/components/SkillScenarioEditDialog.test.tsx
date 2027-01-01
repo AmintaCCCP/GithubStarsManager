@@ -114,4 +114,99 @@ describe('SkillScenarioEditDialog', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('supports create mode with empty default selection, hides delete button, and submits via onCreate', () => {
+    const onCreate = vi.fn();
+    const onClose = vi.fn();
+    const skillsWithTypes: UnifiedSkillItem[] = [
+      {
+        ...SKILLS[0],
+        local: {
+          id: 'skill-1',
+          name: 'Code Review',
+          slug: 'code-review',
+          description: '',
+          rootId: 'claude',
+          rootLabel: 'Claude',
+          dirPath: '/tmp/skill-1',
+          entryFilePath: '/tmp/skill-1/SKILL.md',
+          entryFileName: 'SKILL.md',
+          contentHash: 'h1',
+          content: '# Review',
+          isManaged: false,
+          isReadOnly: false,
+          enabled: true,
+          files: ['SKILL.md'],
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      },
+      {
+        id: 'skill-remote',
+        slug: 'remote-skill',
+        name: 'Remote Skill',
+        description: 'Remote only',
+        status: 'remote_only',
+      },
+    ];
+
+    render(
+      <SkillScenarioEditDialog
+        mode="create"
+        open={true}
+        scenario={null}
+        allSkills={skillsWithTypes}
+        onClose={onClose}
+        onSave={vi.fn()}
+        onCreate={onCreate}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('scenario-edit-delete-btn')).toBeNull();
+    const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(checkboxes.every((c) => !c.checked)).toBe(true);
+
+    // Writability badges are displayed
+    expect(screen.getByText('aiSkills.skill-writable-local')).toBeTruthy();
+    expect(screen.getByText('aiSkills.skill-remote-only')).toBeTruthy();
+
+    fireEvent.change(screen.getByTestId('scenario-edit-name-input'), {
+      target: { value: 'Daily Dev' },
+    });
+    fireEvent.change(screen.getByTestId('scenario-edit-desc-input'), {
+      target: { value: 'Core daily tools' },
+    });
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(screen.getByTestId('scenario-edit-save-btn'));
+
+    expect(onCreate).toHaveBeenCalledWith({
+      name: 'Daily Dev',
+      description: 'Core daily tools',
+      skillIds: ['skill-1'],
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('prefills initialSkillIds from batch selection in create mode', () => {
+    const onCreate = vi.fn();
+
+    render(
+      <SkillScenarioEditDialog
+        mode="create"
+        open={true}
+        scenario={null}
+        initialSkillIds={['skill-2']}
+        allSkills={SKILLS}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+        onCreate={onCreate}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(checkboxes[0].checked).toBe(false);
+    expect(checkboxes[1].checked).toBe(true);
+    expect(screen.getByText('aiSkills.scenario-prefilled-batch')).toBeTruthy();
+  });
 });
