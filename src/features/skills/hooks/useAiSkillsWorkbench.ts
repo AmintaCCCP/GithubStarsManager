@@ -263,6 +263,9 @@ export function useAiSkillsWorkbench() {
   const workspaceScanSeqRef = useRef(0);
   const scanningWorkspaceRef = useRef(false);
   const backupsRequestSeqRef = useRef(0);
+  // Snapshot ids already handed to an undo (double-click on the toast action
+  // must not re-restore and report spurious TARGET_EXISTS conflicts).
+  const undoConsumedSnapshotIdsRef = useRef<Set<string>>(new Set());
   const analyzeSeqRef = useRef(new Map<string, number>());
   const manualAnalyzeAbortRef = useRef(new Map<string, AbortController>());
   const batchAbortRef = useRef<AbortController | null>(null);
@@ -1205,10 +1208,14 @@ export function useAiSkillsWorkbench() {
   const undoDeleteSnapshots = useCallback(
     async (snapshotIds: string[]) => {
       if (!isDesktop || !window.electronAPI?.skills?.rollback || snapshotIds.length === 0) return;
+      const consumed = undoConsumedSnapshotIdsRef.current;
+      const pendingIds = snapshotIds.filter((id) => !consumed.has(id));
+      if (pendingIds.length === 0) return;
+      for (const id of pendingIds) consumed.add(id);
       let restored = 0;
       let conflicts = 0;
       let failed = 0;
-      for (const snapshotId of snapshotIds) {
+      for (const snapshotId of pendingIds) {
         try {
           const res = await window.electronAPI.skills.rollback(snapshotId);
           if (res.ok) {

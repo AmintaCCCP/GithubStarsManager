@@ -1727,6 +1727,39 @@ describe('useAiSkillsWorkbench', () => {
     expect(listBackupsMock).toHaveBeenCalledTimes(1);
   });
 
+  it('ignores repeated undo requests for the same snapshot ids but accepts new ones', async () => {
+    const rollbackMock = vi.fn().mockResolvedValue({ ok: true, snapshotId: 'snap-ok' });
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        rollback: rollbackMock,
+      },
+    } as typeof window.electronAPI;
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    // Double-click on the toast action: both invocations race before the first completes.
+    await act(async () => {
+      await Promise.all([
+        result.current.undoDeleteSnapshots(['snap-1']),
+        result.current.undoDeleteSnapshots(['snap-1']),
+      ]);
+      // A later click after the first undo finished must also be a no-op.
+      await result.current.undoDeleteSnapshots(['snap-1']);
+    });
+    expect(rollbackMock).toHaveBeenCalledTimes(1);
+    expect(rollbackMock).toHaveBeenCalledWith('snap-1');
+
+    // A fresh delete yields new snapshot ids; those must still be restorable.
+    await act(async () => {
+      await result.current.undoDeleteSnapshots(['snap-1', 'snap-2']);
+    });
+    expect(rollbackMock).toHaveBeenCalledTimes(2);
+    expect(rollbackMock).toHaveBeenLastCalledWith('snap-2');
+  });
+
   it('asks confirmation before batchUpdateLocalSkills overwrites local files and aborts when cancelled', async () => {
     mocks.confirm.mockResolvedValueOnce(false);
     const installSkillMock = vi.fn();
