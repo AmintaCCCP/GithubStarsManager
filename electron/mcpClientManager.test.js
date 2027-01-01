@@ -430,3 +430,22 @@ test('detectClients and getClientOutdatedReasons return structured drift reasons
     fs.rmSync(userDataDir, { recursive: true, force: true });
   }
 });
+
+test('testBridgeConnection honors options.bridgeRuntime consistently with detect/preview/apply', async () => {
+  const missingRuntime = {
+    available: false,
+    command: '/custom/missing/node',
+    env: {},
+    source: 'missing',
+    error: 'Custom runtime missing',
+  };
+  const res = await testBridgeConnection({
+    mcpConfig: { enabled: true, host: '127.0.0.1', port: 3927, token: 'tok' },
+    bridgePath: '/tmp/bridge.cjs',
+    options: { bridgeRuntime: missingRuntime },
+  });
+  assert.equal(res.ok, false);
+  assert.equal(res.runtimeCommand, '/custom/missing/node');
+  assert.equal(res.runtimeSource, 'missing');
+  assert.equal(res.error, 'Custom runtime missing');
+});

@@ -646,11 +646,10 @@ function testBridgeConnection({
   const token = mcpConfig?.token || '';
   const mcpUrl = `http://${host}:${port}/mcp`;
   const startedAt = Date.now();
-  const runtime = resolveBridgeRuntime({
-    ...options,
-    bridgeRuntime,
-    nodeExecPath,
-  });
+  const runtimeOptions = { ...options };
+  if (bridgeRuntime !== undefined) runtimeOptions.bridgeRuntime = bridgeRuntime;
+  if (nodeExecPath !== undefined) runtimeOptions.nodeExecPath = nodeExecPath;
+  const runtime = resolveBridgeRuntime(runtimeOptions);
 
   if (!runtime.available) {
     return Promise.resolve({
