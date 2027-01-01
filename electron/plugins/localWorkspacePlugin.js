@@ -586,8 +586,9 @@ function defaultRunGitCommand(repoDir, args, options = {}) {
     typeof options.timeout === 'number' && options.timeout > 0
       ? options.timeout
       : GIT_STATUS_TIMEOUT_MS;
+  const execFileFn = typeof options.execFile === 'function' ? options.execFile : execFile;
   return new Promise((resolve) => {
-    execFile(
+    execFileFn(
       'git',
       args,
       {
@@ -597,7 +598,13 @@ function defaultRunGitCommand(repoDir, args, options = {}) {
         maxBuffer: 2 * 1024 * 1024,
         env: {
           ...process.env,
+          // 后台同步绝不能等待凭据输入：关闭终端提示，并清空 askpass 助手
+          // （git 把空的 GIT_ASKPASS 视为未设置，且仍优先于 core.askPass 配置）。
           GIT_TERMINAL_PROMPT: '0',
+          GIT_ASKPASS: '',
+          SSH_ASKPASS: '',
+          // pullRepo 通过 stderr 英文文案识别“无法快进”，固定 C 区域保证可解析。
+          LC_ALL: 'C',
         },
       },
       (error, stdout, stderr) => {
@@ -1122,6 +1129,27 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
                     item && typeof item.repoFullName === 'string' ? item.repoFullName : '';
                   const localPath =
                     item && typeof item.localPath === 'string' ? item.localPath : '';
+                  // 与 batchSyncRepos 一致：单条无效条目只影响自身，不让整批状态查询失败。
+                  if (!localPath.trim()) {
+                    return {
+                      repoFullName,
+                      localPath,
+                      gitStatus: {
+                        localPath,
+                        branch: null,
+                        upstream: null,
+                        detached: false,
+                        dirty: false,
+                        ahead: 0,
+                        behind: 0,
+                        stagedCount: 0,
+                        modifiedCount: 0,
+                        untrackedCount: 0,
+                        checkedAt: Date.now(),
+                        error: 'localPath is required',
+                      },
+                    };
+                  }
                   const gitStatus = await getRepoGitStatus(localPath);
                   return { repoFullName, localPath: gitStatus.localPath, gitStatus };
                 },
@@ -1175,6 +1203,7 @@ module.exports = {
   parseGitHeadBranch,
   parseGitStatusPorcelainV2,
   runWithConcurrency,
+  defaultRunGitCommand,
   scanWorkspaceDirectories,
   detectAvailableTools,
   createLocalWorkspacePlugin,
