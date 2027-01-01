@@ -207,11 +207,159 @@ function assignShards(entries, totalShards) {
     }
   }
 
+  balanceComponentTestCounts(buckets, bucketByFile, sorted);
+
   for (const bucket of buckets) {
     bucket.files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   }
 
   return buckets;
+}
+
+/**
+ * LPT balances estimated weight, but wall-clock time is dominated by the heavy
+ * `src/components/` suite, and weight ordering interleaves large feature tests with
+ * component tests, so the per-shard component-test COUNT can drift by several files
+ * whenever one test is added or grows. Two deterministic post-passes fix that without
+ * giving up weight balance:
+ *   1. even the component-test count out (spread <= 1) by moving whole substring
+ *      co-location groups from the most counted shard to the least counted one, never
+ *      overshooting and preferring the move that leaves the slowest shard lightest;
+ *   2. repair weight balance with count-neutral moves (groups without component tests)
+ *      out of the heaviest shard while that strictly lowers the heaviest shard.
+ * Files whose paths contain another planned path always move as one unit so Vitest's
+ * substring filters keep selecting each file from exactly one shard. No-op when the
+ * counts are already even.
+ * @param {Array<{ shard: number, totalWeight: number, files: string[] }>} buckets
+ * @param {Map<string, object>} bucketByFile
+ * @param {Array<{ file: string, weight: number }>} entries
+ */
+function balanceComponentTestCounts(buckets, bucketByFile, entries) {
+  const countComponents = (bucket) =>
+    bucket.files.reduce(
+      (count, file) => count + (file.startsWith(COMPONENT_TEST_PREFIX) ? 1 : 0),
+      0,
+    );
+  const counts = buckets.map(countComponents);
+  if (Math.max(...counts) - Math.min(...counts) <= 1) return;
+
+  // Union-find over "path contains another planned path" so a group always moves as a unit.
+  const lowered = entries.map((entry) => entry.file.toLowerCase());
+  const parent = lowered.map((_, index) => index);
+  const find = (index) => {
+    while (parent[index] !== index) {
+      parent[index] = parent[parent[index]];
+      index = parent[index];
+    }
+    return index;
+  };
+  for (let i = 0; i < lowered.length; i += 1) {
+    for (let j = 0; j < lowered.length; j += 1) {
+      if (i !== j && lowered[j].includes(lowered[i])) parent[find(i)] = find(j);
+    }
+  }
+  const weightByFile = new Map(entries.map((entry) => [entry.file, entry.weight]));
+  const groupsByRoot = new Map();
+  entries.forEach((entry, index) => {
+    const root = find(index);
+    if (!groupsByRoot.has(root)) groupsByRoot.set(root, []);
+    groupsByRoot.get(root).push(entry.file);
+  });
+  const groups = [...groupsByRoot.values()].map((files) => ({
+    files: [...files].sort(),
+    componentCount: files.filter((file) => file.startsWith(COMPONENT_TEST_PREFIX)).length,
+    weight: files.reduce((sum, file) => sum + (weightByFile.get(file) ?? 0), 0),
+  }));
+  const componentGroups = groups.filter((group) => group.componentCount > 0);
+  const neutralGroups = groups.filter((group) => group.componentCount === 0);
+
+  const compareKeys = (a, b) => {
+    for (let i = 0; i < a.length; i += 1) {
+      if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+    }
+    return 0;
+  };
+  const applyMove = (move) => {
+    for (const file of move.group.files) {
+      move.from.files.splice(move.from.files.indexOf(file), 1);
+      move.from.totalWeight -= weightByFile.get(file) ?? 0;
+      move.to.files.push(file);
+      move.to.totalWeight += weightByFile.get(file) ?? 0;
+      bucketByFile.set(file, move.to);
+    }
+  };
+
+  // Phase 1: component-test count spread -> <= 1.
+  for (let guard = 0; guard < entries.length * 2; guard += 1) {
+    const current = buckets.map(countComponents);
+    const maxCount = Math.max(...current);
+    const minCount = Math.min(...current);
+    const spread = maxCount - minCount;
+    if (spread <= 1) break;
+
+    let best = null;
+    buckets.forEach((from, fromIndex) => {
+      if (current[fromIndex] !== maxCount) return;
+      buckets.forEach((to, toIndex) => {
+        if (current[toIndex] !== minCount || fromIndex === toIndex) return;
+        for (const group of componentGroups) {
+          if (group.componentCount > spread) continue;
+          if (!group.files.every((file) => bucketByFile.get(file) === from)) continue;
+          const movedWeights = buckets.map((bucket, index) =>
+            index === fromIndex
+              ? bucket.totalWeight - group.weight
+              : index === toIndex
+                ? bucket.totalWeight + group.weight
+                : bucket.totalWeight,
+          );
+          const key = [
+            group.componentCount,
+            Math.max(...movedWeights),
+            Math.max(...movedWeights) - Math.min(...movedWeights),
+            fromIndex,
+            toIndex,
+            group.files[0],
+          ];
+          if (!best || compareKeys(key, best.key) < 0) {
+            best = { group, from, to, key };
+          }
+        }
+      });
+    });
+    if (!best) break;
+    applyMove(best);
+  }
+
+  // Phase 2: strictly lower the heaviest shard with count-neutral moves.
+  for (let guard = 0; guard < entries.length * 2; guard += 1) {
+    const weights = buckets.map((bucket) => bucket.totalWeight);
+    const maxWeight = Math.max(...weights);
+    let best = null;
+    buckets.forEach((from, fromIndex) => {
+      if (weights[fromIndex] !== maxWeight) return;
+      buckets.forEach((to, toIndex) => {
+        if (toIndex === fromIndex) return;
+        for (const group of neutralGroups) {
+          if (!group.files.every((file) => bucketByFile.get(file) === from)) continue;
+          const movedWeights = buckets.map((bucket, index) =>
+            index === fromIndex
+              ? bucket.totalWeight - group.weight
+              : index === toIndex
+                ? bucket.totalWeight + group.weight
+                : bucket.totalWeight,
+          );
+          const newMax = Math.max(...movedWeights);
+          if (newMax >= maxWeight) continue;
+          const key = [newMax, fromIndex, toIndex, group.files[0]];
+          if (!best || compareKeys(key, best.key) < 0) {
+            best = { group, from, to, key };
+          }
+        }
+      });
+    });
+    if (!best) break;
+    applyMove(best);
+  }
 }
 
 /**
