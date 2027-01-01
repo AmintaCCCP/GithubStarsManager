@@ -20,9 +20,12 @@ import type {
   ElectronLocalAppBackup,
   ElectronLocalAppHookResult,
   ElectronLocalAppInfo,
+  ElectronLocalAppRollbackResult,
 } from '../../../types/electron-desktop-extensions';
+import type { LocalAppErrorMeta } from '../application/localAppUpdaterErrors';
 
 export const LOCAL_APP_SCAN_CACHE_TTL_MS = 15 * 60 * 1000;
+const BACKUP_FETCH_BATCH_SIZE = 4;
 
 interface LocalAppScanCacheState {
   apps: ElectronLocalAppInfo[];
@@ -36,19 +39,55 @@ const localAppScanCache: LocalAppScanCacheState = {
   inFlight: null,
 };
 
+interface LocalAppBackupCacheState {
+  byRepo: Record<string, ElectronLocalAppBackup[]>;
+  loadedRepos: Set<string>;
+  allHydrated: boolean;
+  inFlightAll: Promise<Record<string, ElectronLocalAppBackup[]>> | null;
+  inFlightByRepo: Map<string, Promise<ElectronLocalAppBackup[]>>;
+}
+
+const localAppBackupCache: LocalAppBackupCacheState = {
+  byRepo: {},
+  loadedRepos: new Set(),
+  allHydrated: false,
+  inFlightAll: null,
+  inFlightByRepo: new Map(),
+};
+
+export function resetLocalAppBackupCacheForTests(): void {
+  localAppBackupCache.byRepo = {};
+  localAppBackupCache.loadedRepos.clear();
+  localAppBackupCache.allHydrated = false;
+  localAppBackupCache.inFlightAll = null;
+  localAppBackupCache.inFlightByRepo.clear();
+}
+
 export function resetLocalAppScanCacheForTests(): void {
   localAppScanCache.apps = [];
   localAppScanCache.scannedAt = 0;
   localAppScanCache.inFlight = null;
+  resetLocalAppBackupCacheForTests();
 }
 
 export interface LocalAppUpdateLog {
   status: 'success' | 'error' | 'warning';
+  kind?: 'install' | 'installer_launched' | 'file_opened' | 'hook' | 'rollback';
   message: string;
+  errorCode?: string;
+  errorMeta?: LocalAppErrorMeta;
+  rawDetail?: string;
+  restoredVersion?: string;
   stdout?: string;
   stderr?: string;
   exitCode?: number;
   backupId?: string;
+}
+
+export interface RollbackLocalAppOptions {
+  backupId?: string;
+  quitRunningApp?: boolean;
+  taskId?: string;
 }
 
 export interface ScanLocalAppsOptions {
@@ -72,7 +111,12 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
   const [runningHookTaskId, setRunningHookTaskId] = useState<string | null>(null);
   const [rollingBackRepo, setRollingBackRepo] = useState<string | null>(null);
   const [logsByTaskId, setLogsByTaskId] = useState<Record<string, LocalAppUpdateLog>>({});
-  const [backupsByRepo, setBackupsByRepo] = useState<Record<string, ElectronLocalAppBackup[]>>({});
+  const [rollbackLogsByRepo, setRollbackLogsByRepo] = useState<Record<string, LocalAppUpdateLog>>(
+    {},
+  );
+  const [backupsByRepo, setBackupsByRepo] = useState<Record<string, ElectronLocalAppBackup[]>>(
+    () => ({ ...localAppBackupCache.byRepo }),
+  );
 
   useEffect(() => {
     mountedRef.current = true;
@@ -282,18 +326,149 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
   const refreshBackups = useCallback(
     async (repoFullName: string): Promise<ElectronLocalAppBackup[]> => {
       if (!isDesktop || !window.electronAPI?.localApps) return [];
-      try {
-        const res = await window.electronAPI.localApps.listBackups(repoFullName);
-        const list = res.ok && Array.isArray(res.backups) ? res.backups : [];
-        setBackupsByRepo((prev) => ({ ...prev, [repoFullName.toLowerCase()]: list }));
+      const normalizedKey = repoFullName.trim().toLowerCase();
+      if (!normalizedKey) return [];
+
+      const existingInFlight = localAppBackupCache.inFlightByRepo.get(normalizedKey);
+      if (existingInFlight) {
+        const list = await existingInFlight;
+        if (mountedRef.current) {
+          setBackupsByRepo((prev) => ({ ...prev, [normalizedKey]: list }));
+        }
         return list;
-      } catch (error) {
-        console.error('Failed to refresh local app backups:', error);
-        return [];
       }
+
+      const localAppsApi = window.electronAPI.localApps;
+      const promise = (async (): Promise<ElectronLocalAppBackup[]> => {
+        try {
+          const res = await localAppsApi.listBackups?.(repoFullName);
+          if (res?.ok && Array.isArray(res.backups)) {
+            localAppBackupCache.byRepo[normalizedKey] = res.backups;
+            localAppBackupCache.loadedRepos.add(normalizedKey);
+            return res.backups;
+          }
+          // A failed listing must not erase a previously known-good list.
+          return localAppBackupCache.byRepo[normalizedKey] ?? [];
+        } catch (error) {
+          console.error('Failed to refresh local app backups:', error);
+          return localAppBackupCache.byRepo[normalizedKey] ?? [];
+        } finally {
+          localAppBackupCache.inFlightByRepo.delete(normalizedKey);
+        }
+      })();
+
+      localAppBackupCache.inFlightByRepo.set(normalizedKey, promise);
+      const list = await promise;
+      if (mountedRef.current) {
+        setBackupsByRepo((prev) => ({ ...prev, [normalizedKey]: list }));
+      }
+      return list;
     },
     [isDesktop],
   );
+
+  const ensureBackupsLoaded = useCallback(
+    async (repoFullNames: readonly string[]): Promise<void> => {
+      if (!isDesktop || !window.electronAPI?.localApps || repoFullNames.length === 0) return;
+      const pendingRepos: Array<{ key: string; repoFullName: string }> = [];
+      const seen = new Set<string>();
+      for (const raw of repoFullNames) {
+        const trimmed = raw.trim();
+        const key = trimmed.toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        if (localAppBackupCache.loadedRepos.has(key)) {
+          if (mountedRef.current && key in localAppBackupCache.byRepo) {
+            setBackupsByRepo((prev) =>
+              prev[key] === localAppBackupCache.byRepo[key]
+                ? prev
+                : { ...prev, [key]: localAppBackupCache.byRepo[key] },
+            );
+          }
+          continue;
+        }
+        pendingRepos.push({ key, repoFullName: trimmed });
+      }
+
+      if (pendingRepos.length === 0) return;
+      for (let i = 0; i < pendingRepos.length; i += BACKUP_FETCH_BATCH_SIZE) {
+        const batch = pendingRepos.slice(i, i + BACKUP_FETCH_BATCH_SIZE);
+        await Promise.all(batch.map((item) => refreshBackups(item.repoFullName)));
+      }
+    },
+    [isDesktop, refreshBackups],
+  );
+
+  const hydrateAllBackups = useCallback(
+    async (options?: {
+      force?: boolean;
+      fallbackRepos?: readonly string[];
+    }): Promise<Record<string, ElectronLocalAppBackup[]>> => {
+      if (!isDesktop || !window.electronAPI?.localApps) return {};
+      const listAllBackupsFn = window.electronAPI.localApps.listAllBackups;
+      if (typeof listAllBackupsFn !== 'function') {
+        if (options?.fallbackRepos && options.fallbackRepos.length > 0) {
+          await ensureBackupsLoaded(options.fallbackRepos);
+        }
+        return { ...localAppBackupCache.byRepo };
+      }
+
+      const force = Boolean(options?.force);
+      if (!force && localAppBackupCache.allHydrated) {
+        if (mountedRef.current) {
+          setBackupsByRepo({ ...localAppBackupCache.byRepo });
+        }
+        return { ...localAppBackupCache.byRepo };
+      }
+
+      if (localAppBackupCache.inFlightAll) {
+        const grouped = await localAppBackupCache.inFlightAll;
+        if (mountedRef.current) {
+          setBackupsByRepo({ ...grouped });
+        }
+        return { ...grouped };
+      }
+
+      const promise = (async (): Promise<Record<string, ElectronLocalAppBackup[]>> => {
+        try {
+          const res = await listAllBackupsFn();
+          if (res?.ok && res.backupsByRepo && typeof res.backupsByRepo === 'object') {
+            const nextByRepo: Record<string, ElectronLocalAppBackup[]> = {};
+            for (const [rawKey, list] of Object.entries(res.backupsByRepo)) {
+              const key = rawKey.trim().toLowerCase();
+              if (!key || !Array.isArray(list)) continue;
+              nextByRepo[key] = list;
+              localAppBackupCache.loadedRepos.add(key);
+            }
+            localAppBackupCache.byRepo = nextByRepo;
+            localAppBackupCache.allHydrated = true;
+            return nextByRepo;
+          }
+          return { ...localAppBackupCache.byRepo };
+        } catch (error) {
+          console.error('Failed to hydrate local app backups:', error);
+          return { ...localAppBackupCache.byRepo };
+        } finally {
+          localAppBackupCache.inFlightAll = null;
+        }
+      })();
+
+      localAppBackupCache.inFlightAll = promise;
+      const grouped = await promise;
+      if (mountedRef.current) {
+        setBackupsByRepo({ ...grouped });
+      }
+      return { ...grouped };
+    },
+    [isDesktop, ensureBackupsLoaded],
+  );
+
+  useEffect(() => {
+    if (!isDesktop || typeof window.electronAPI?.localApps?.listAllBackups !== 'function') {
+      return;
+    }
+    void hydrateAllBackups();
+  }, [isDesktop, hydrateAllBackups]);
 
   const applyUpdate = useCallback(
     async (request: {
@@ -316,25 +491,60 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       try {
         const res = await window.electronAPI.localApps.applyUpdate(request);
         if (res.ok) {
-          setLogsByTaskId((prev) => ({
-            ...prev,
-            [request.task.id]: {
-              status: 'success',
-              message: res.installedVersion || request.task.tagName || '',
-              backupId: res.backupId,
-            },
-          }));
-          if (res.backupId) {
-            void refreshBackups(request.task.repoFullName);
+          if (res.mode === 'installer_launched') {
+            setLogsByTaskId((prev) => ({
+              ...prev,
+              [request.task.id]: {
+                status: 'warning',
+                kind: 'installer_launched',
+                message: '',
+              },
+            }));
+          } else if (res.mode === 'file_opened') {
+            setLogsByTaskId((prev) => ({
+              ...prev,
+              [request.task.id]: {
+                status: 'warning',
+                kind: 'file_opened',
+                message: '',
+              },
+            }));
+          } else {
+            setLogsByTaskId((prev) => ({
+              ...prev,
+              [request.task.id]: {
+                status: 'success',
+                kind: 'install',
+                message: res.installedVersion || request.task.tagName || '',
+                backupId: res.backupId,
+              },
+            }));
+            if (res.backupId) {
+              void refreshBackups(request.task.repoFullName);
+            }
           }
         } else {
           setLogsByTaskId((prev) => ({
             ...prev,
             [request.task.id]: {
               status: res.requiresSignatureConfirmation || res.appRunning ? 'warning' : 'error',
+              kind: 'install',
               message: res.error || res.errorCode || 'Update failed',
+              errorCode: res.errorCode,
+              errorMeta: {
+                expectedBundleId: res.expectedBundleId,
+                actualBundleId: res.actualBundleId,
+                expectedTeamId: res.expectedTeamId,
+                actualTeamId: res.actualTeamId,
+              },
+              rawDetail: res.error,
             },
           }));
+          // A macOS swap failure happens after the backup was written, so the
+          // rollback-able list on disk has changed even though the update failed.
+          if (res.errorCode === 'APPLY_FAILED') {
+            void refreshBackups(request.task.repoFullName);
+          }
         }
         return res;
       } catch (error) {
@@ -344,7 +554,10 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           ...prev,
           [request.task.id]: {
             status: 'error',
+            kind: 'install',
             message,
+            errorCode: 'IPC_ERROR',
+            rawDetail: message,
           },
         }));
         return { ok: false, errorCode: 'IPC_ERROR', error: message };
@@ -380,9 +593,12 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           ...prev,
           [request.taskId]: {
             status: res.ok ? 'success' : 'error',
+            kind: 'hook',
             message: res.ok
               ? `exit ${res.exitCode}`
               : res.stderr || res.errorCode || `exit ${res.exitCode}`,
+            errorCode: res.errorCode,
+            rawDetail: res.stderr || undefined,
             stdout: res.stdout,
             stderr: res.stderr,
             exitCode: res.exitCode,
@@ -396,7 +612,10 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
           ...prev,
           [request.taskId]: {
             status: 'error',
+            kind: 'hook',
             message,
+            errorCode: 'IPC_ERROR',
+            rawDetail: message,
             stdout: '',
             stderr: message,
             exitCode: -1,
@@ -417,22 +636,85 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
   );
 
   const rollbackUpdate = useCallback(
-    async (repoFullName: string, backupId?: string) => {
+    async (
+      repoFullName: string,
+      backupIdOrOptions?: string | RollbackLocalAppOptions,
+    ): Promise<ElectronLocalAppRollbackResult> => {
+      const options: RollbackLocalAppOptions =
+        typeof backupIdOrOptions === 'string'
+          ? { backupId: backupIdOrOptions }
+          : (backupIdOrOptions ?? {});
+      const repoKey = repoFullName.trim().toLowerCase();
+      const recordRollbackLog = (entry: LocalAppUpdateLog) => {
+        if (!mountedRef.current) return;
+        if (repoKey) {
+          setRollbackLogsByRepo((prev) => ({ ...prev, [repoKey]: entry }));
+        }
+        if (options.taskId) {
+          const targetTaskId = options.taskId;
+          setLogsByTaskId((prev) => ({ ...prev, [targetTaskId]: entry }));
+        }
+      };
+
       if (!isDesktop || !window.electronAPI?.localApps) {
-        return { ok: false, error: 'Desktop app required' };
+        const res: ElectronLocalAppRollbackResult = {
+          ok: false,
+          errorCode: 'DESKTOP_ONLY',
+          error: 'Desktop app required',
+        };
+        recordRollbackLog({
+          status: 'error',
+          kind: 'rollback',
+          message: res.error || '',
+          errorCode: res.errorCode,
+          rawDetail: res.error,
+        });
+        return res;
       }
       setRollingBackRepo(repoFullName);
       try {
-        const res = await window.electronAPI.localApps.rollback({ repoFullName, backupId });
+        const res = await window.electronAPI.localApps.rollback({
+          repoFullName,
+          backupId: options.backupId,
+          ...(options.quitRunningApp ? { quitRunningApp: true } : {}),
+        });
         if (res.ok) {
-          void refreshBackups(repoFullName);
+          recordRollbackLog({
+            status: 'success',
+            kind: 'rollback',
+            message: res.restoredVersion || '',
+            restoredVersion: res.restoredVersion,
+            backupId: res.backupId,
+          });
+        } else {
+          recordRollbackLog({
+            status: res.appRunning ? 'warning' : 'error',
+            kind: 'rollback',
+            message: res.error || res.errorCode || 'Rollback failed',
+            errorCode: res.errorCode,
+            rawDetail: res.error,
+          });
         }
+        // Re-read the disk list after every attempt: a failure such as
+        // NO_BACKUP_FOUND / BACKUP_MISSING means the cached quick-rollback entry
+        // no longer exists and must disappear instead of lingering for the
+        // session behind the module-level "hydrated" latch.
+        void refreshBackups(repoFullName);
         return res;
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
         console.error('Failed to rollback local app update:', error);
+        recordRollbackLog({
+          status: 'error',
+          kind: 'rollback',
+          message,
+          errorCode: 'IPC_ERROR',
+          rawDetail: message,
+        });
         return {
           ok: false,
-          error: error instanceof Error ? error.message : String(error),
+          errorCode: 'IPC_ERROR',
+          error: message,
         };
       } finally {
         setRollingBackRepo(null);
@@ -453,6 +735,7 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       runningHookTaskId,
       rollingBackRepo,
       logsByTaskId,
+      rollbackLogsByRepo,
       backupsByRepo,
       scanApps,
       autoBindHighConfidenceApps,
@@ -462,6 +745,8 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       selectLocalPath,
       markInstalled,
       refreshBackups,
+      ensureBackupsLoaded,
+      hydrateAllBackups,
       applyUpdate,
       runHook,
       rollbackUpdate,
@@ -477,6 +762,7 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       runningHookTaskId,
       rollingBackRepo,
       logsByTaskId,
+      rollbackLogsByRepo,
       backupsByRepo,
       scanApps,
       autoBindHighConfidenceApps,
@@ -486,6 +772,8 @@ export function useLocalAppUpdater(accountKey: string | null | undefined) {
       selectLocalPath,
       markInstalled,
       refreshBackups,
+      ensureBackupsLoaded,
+      hydrateAllBackups,
       applyUpdate,
       runHook,
       rollbackUpdate,

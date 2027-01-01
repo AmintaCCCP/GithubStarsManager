@@ -18,6 +18,27 @@ import type { AIConfig } from '../../../types';
 import type { UnifiedSkillItem } from '../../../types/aiSkills';
 import type { ElectronSkillMutationTarget } from '../../../types/electron-desktop-extensions';
 
+export function isSkillWritableLocal(skill: UnifiedSkillItem | undefined): boolean {
+  if (!skill?.local) return false;
+  if (skill.localInstances && skill.localInstances.length > 0) {
+    return skill.localInstances.some((inst) => !inst.isReadOnly);
+  }
+  return !skill.local.isReadOnly;
+}
+
+export function countScenarioWritableLocalSkills(
+  scenario: Pick<SkillScenario, 'skillIds'>,
+  skillById: Map<string, UnifiedSkillItem>,
+): number {
+  let count = 0;
+  for (const skillId of scenario.skillIds) {
+    if (isSkillWritableLocal(skillById.get(skillId))) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 interface UseSkillScenariosParams {
   unifiedSkills: UnifiedSkillItem[];
   isDesktop: boolean;
@@ -173,21 +194,23 @@ export function useSkillScenarios({
   }, [activeAiConfig, language, persistScenarios, t, toast, unifiedSkills]);
 
   const createCustomScenario = useCallback(
-    (name: string, skillIds: string[] = []) => {
+    (name: string, skillIds: string[] = [], description?: string) => {
       const cleanName = name.trim();
       if (!cleanName) return;
+      const cleanDescription = description?.trim() || undefined;
       const now = new Date().toISOString();
       const uniqueSkillIds = Array.from(new Set(skillIds));
       const localMembers = uniqueSkillIds
         .map((id) => skillById.get(id))
-        .filter((skill): skill is UnifiedSkillItem => Boolean(skill?.local));
+        .filter((skill): skill is UnifiedSkillItem => isSkillWritableLocal(skill));
       const enabled =
         localMembers.length === 0
-          ? true
+          ? false
           : localMembers.some((skill) => skill.local?.enabled !== false);
       const created: SkillScenario = {
         id: `scenario-custom-${Date.now()}`,
         name: cleanName,
+        description: cleanDescription,
         skillIds: uniqueSkillIds,
         enabled,
         isCustom: true,
@@ -281,9 +304,21 @@ export function useSkillScenarios({
     [activeScenarioId, persistScenarios],
   );
 
+  const getScenarioWritableLocalCount = useCallback(
+    (scenario: Pick<SkillScenario, 'skillIds'>) =>
+      countScenarioWritableLocalSkills(scenario, skillById),
+    [skillById],
+  );
+
   const toggleScenarioEnabled = useCallback(
     async (scenario: SkillScenario, nextEnabled: boolean) => {
+      if (!isDesktop || !window.electronAPI?.skills?.setSkillEnabled) {
+        toast(t('aiSkills.scenario-toggle-desktop-only'), 'info');
+        return;
+      }
+
       const localTargets: ElectronSkillMutationTarget[] = [];
+      let totalWritableInstances = 0;
       for (const skillId of scenario.skillIds) {
         const skill = skillById.get(skillId);
         if (!skill?.local) continue;
@@ -313,6 +348,7 @@ export function useSkillScenarios({
               ];
         for (const instance of instances) {
           if (instance.isReadOnly) continue;
+          totalWritableInstances += 1;
           const currentlyEnabled = instance.enabled !== false;
           if (currentlyEnabled === nextEnabled) continue;
           localTargets.push({
@@ -327,7 +363,12 @@ export function useSkillScenarios({
         }
       }
 
-      if (isDesktop && window.electronAPI?.skills?.setSkillEnabled && localTargets.length > 0) {
+      if (totalWritableInstances === 0) {
+        toast(t('aiSkills.scenario-toggle-no-writable'), 'info');
+        return;
+      }
+
+      if (localTargets.length > 0) {
         setTogglingScenarioId(scenario.id);
         try {
           const res = await window.electronAPI.skills.setSkillEnabled(localTargets, nextEnabled);
@@ -467,6 +508,7 @@ export function useSkillScenarios({
     updateScenario,
     reloadScenarios,
     deleteScenario,
+    getScenarioWritableLocalCount,
     toggleScenarioEnabled,
     runAiIntentRerank,
     clearAiRerank,

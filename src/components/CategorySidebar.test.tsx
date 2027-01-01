@@ -385,7 +385,7 @@ describe('CategorySidebar adoption status section', () => {
     const inboxButton = screen.getByTestId('sidebar-adoption-inbox');
     const inboxDot = inboxButton.querySelector('span[aria-hidden="true"]');
     expect(inboxDot).not.toBeNull();
-    expect(inboxDot?.className).toContain('bg-slate-400');
+    expect(inboxDot?.className).toContain('bg-muted-foreground');
     expect(inboxDot?.className).not.toContain('bg-tertiary');
 
     const sidebar = screen.getByLabelText('仓库分类');
@@ -576,5 +576,120 @@ describe('CategorySidebar category glyphs and persistent menu', () => {
     const editMenuItem = await screen.findByRole('menuitem', { name: '编辑分类' });
     await user.click(editMenuItem);
     expect(modalSpy.props?.category).toEqual(expect.objectContaining({ id: 'cat-b', icon: '📦' }));
+  });
+});
+
+describe('CategorySidebar adoption mutual exclusion and active repository counts', () => {
+  it('clears adoptionStatuses when clicking a category and keeps only one sidebar item pressed', async () => {
+    const user = userEvent.setup();
+    stubViewport(1440);
+
+    storeState.customCategories = [
+      { id: 'cat-b', name: '分类B', icon: '📦', keywords: [], isCustom: true },
+    ];
+    storeState.searchFilters = {
+      ...storeState.searchFilters,
+      adoptionStatuses: ['in_use'],
+    };
+    const repositories = [
+      {
+        id: 1,
+        full_name: 'owner/repo-b',
+        custom_category: '分类B',
+        category_locked: true,
+        adoption_status: 'in_use',
+      },
+    ] as Repository[];
+
+    const onCategorySelect = vi.fn();
+    const { unmount } = renderSidebar(repositories, {
+      selectedCategory: 'all',
+      onCategorySelect,
+    });
+
+    const inUseButton = screen.getByTestId('sidebar-adoption-in_use');
+    expect(inUseButton).toHaveAttribute('aria-pressed', 'true');
+
+    const categoryButton = screen.getByRole('button', { name: /^分类B\s*1$/ });
+    expect(categoryButton).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(categoryButton);
+
+    expect(storeState.setSearchFilters).toHaveBeenCalledWith(
+      expect.objectContaining({ adoptionStatuses: [] }),
+    );
+    expect(onCategorySelect).toHaveBeenCalledWith('cat-b');
+
+    // Simulate store reflecting cleared adoptionStatuses and new selectedCategory
+    storeState.searchFilters = {
+      ...storeState.searchFilters,
+      adoptionStatuses: [],
+    };
+    unmount();
+    renderSidebar(repositories, {
+      selectedCategory: 'cat-b',
+      onCategorySelect,
+    });
+
+    const pressedButtons = screen
+      .getAllByRole('button')
+      .filter((btn) => btn.getAttribute('aria-pressed') === 'true');
+    expect(pressedButtons).toHaveLength(1);
+    expect(pressedButtons[0]).toBe(screen.getByRole('button', { name: /^分类B\s*1$/ }));
+  });
+
+  it('does not double-highlight adoption quick view when a category is selected alongside an adoption filter', () => {
+    stubViewport(1440);
+
+    storeState.customCategories = [
+      { id: 'cat-b', name: '分类B', icon: '📦', keywords: [], isCustom: true },
+    ];
+    storeState.searchFilters = {
+      ...storeState.searchFilters,
+      adoptionStatuses: ['evaluating'],
+    };
+
+    renderSidebar([], { selectedCategory: 'cat-b' });
+
+    expect(screen.getByTestId('sidebar-adoption-evaluating')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: /^分类B$/ })).toHaveAttribute('aria-pressed', 'true');
+
+    const pressedButtons = screen
+      .getAllByRole('button')
+      .filter((btn) => btn.getAttribute('aria-pressed') === 'true');
+    expect(pressedButtons).toHaveLength(1);
+  });
+
+  it('excludes tombstoned and unstarred repositories from top All Repositories badge and footer count', () => {
+    stubViewport(1440);
+
+    const repositories = [
+      { id: 1, full_name: 'owner/active-1', adoption_status: 'in_use' },
+      { id: 2, full_name: 'owner/active-2', adoption_status: 'inbox' },
+      {
+        id: 3,
+        full_name: 'owner/tombstoned-unstarred',
+        adoption_status: 'in_use',
+        star_status: 'local_archived_unstarred',
+      },
+      {
+        id: 4,
+        full_name: 'owner/tombstoned-missing',
+        adoption_status: 'inbox',
+        star_status: 'missing_remote',
+      },
+    ] as Repository[];
+
+    renderSidebar(repositories, { selectedCategory: 'all' });
+
+    const allButton = screen.getByRole('button', { name: /全部仓库/ });
+    expect(within(allButton).getByText('2')).toBeInTheDocument();
+    expect(within(allButton).queryByText('3')).not.toBeInTheDocument();
+
+    expect(screen.getByText('2 个仓库')).toBeInTheDocument();
+    expect(screen.queryByText('3 个仓库')).not.toBeInTheDocument();
   });
 });

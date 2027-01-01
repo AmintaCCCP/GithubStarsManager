@@ -169,6 +169,7 @@ const {
 } = require('./mcpClientManager');
 const {
   applyDownloadedUpdate,
+  listAllBackups: listAllLocalAppBackups,
   listBackups: listLocalAppBackups,
   probeLocalTargetVersion,
   readMacOsAppInfo,
@@ -3580,7 +3581,13 @@ handleTrustedIpc('localApps:applyUpdate', async (_e, request) => {
       openPathFn: (p) => shell.openPath(p),
     });
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    // Archive extraction / backup / swap failures surface as structured errors
+    // instead of the generic unknown-error fallback.
+    return {
+      ok: false,
+      errorCode: 'APPLY_FAILED',
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 });
 
@@ -3590,9 +3597,14 @@ handleTrustedIpc('localApps:rollback', async (_e, request) => {
       backupRoot: getLocalAppBackupRoot(),
       repoFullName: request?.repoFullName,
       backupId: request?.backupId,
+      quitRunningApp: Boolean(request?.quitRunningApp),
     });
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    return {
+      ok: false,
+      errorCode: 'ROLLBACK_FAILED',
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 });
 
@@ -3605,6 +3617,17 @@ handleTrustedIpc('localApps:listBackups', async (_e, repoFullName) => {
     return { ok: true, backups };
   } catch {
     return { ok: false, backups: [] };
+  }
+});
+
+handleTrustedIpc('localApps:listAllBackups', async () => {
+  try {
+    const backupsByRepo = await listAllLocalAppBackups({
+      backupRoot: getLocalAppBackupRoot(),
+    });
+    return { ok: true, backupsByRepo };
+  } catch {
+    return { ok: false, backupsByRepo: {} };
   }
 });
 

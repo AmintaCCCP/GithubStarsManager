@@ -326,4 +326,76 @@ describe('useSkillScenarios', () => {
     );
     expect(onLocalChanged).toHaveBeenCalledTimes(1);
   });
+
+  it('does not flip scenario enabled state when scenario has zero writable local skills', async () => {
+    const setSkillEnabled = vi.fn().mockResolvedValue({ ok: true });
+    window.electronAPI = { skills: { setSkillEnabled } } as unknown as typeof window.electronAPI;
+    const onLocalChanged = vi.fn().mockResolvedValue(undefined);
+
+    const remoteOnlySkill: UnifiedSkillItem = {
+      id: 'remote-1',
+      name: 'Remote Only',
+      slug: 'remote-only',
+      description: '',
+      status: 'remote_only',
+    };
+    const readonlyLocalSkill: UnifiedSkillItem = {
+      ...makeLocalSkill('ro-1', true),
+      local: {
+        ...makeLocalSkill('ro-1', true).local!,
+        isReadOnly: true,
+      },
+    };
+
+    const { result } = renderHook(() =>
+      useSkillScenarios({
+        unifiedSkills: [remoteOnlySkill, readonlyLocalSkill],
+        isDesktop: true,
+        activeAiConfig: null,
+        language: 'en',
+        onLocalChanged,
+      }),
+    );
+
+    act(() => {
+      result.current.createCustomScenario('Filter Only', ['remote-1', 'ro-1']);
+    });
+    const scenario = result.current.scenarios[0];
+    expect(result.current.getScenarioWritableLocalCount(scenario)).toBe(0);
+    const initialEnabled = scenario.enabled;
+
+    await act(async () => {
+      await result.current.toggleScenarioEnabled(scenario, !initialEnabled);
+    });
+
+    expect(setSkillEnabled).not.toHaveBeenCalled();
+    expect(onLocalChanged).not.toHaveBeenCalled();
+    expect(result.current.scenarios[0].enabled).toBe(initialEnabled);
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.scenario-toggle-no-writable', 'info');
+  });
+
+  it('does not flip scenario enabled state when running outside desktop', async () => {
+    const skills = [makeLocalSkill('s1', true)];
+    const { result } = renderHook(() =>
+      useSkillScenarios({
+        unifiedSkills: skills,
+        isDesktop: false,
+        activeAiConfig: null,
+        language: 'en',
+        onLocalChanged: vi.fn().mockResolvedValue(undefined),
+      }),
+    );
+
+    act(() => {
+      result.current.createCustomScenario('Web Scenario', ['s1']);
+    });
+    expect(result.current.scenarios[0].enabled).toBe(true);
+
+    await act(async () => {
+      await result.current.toggleScenarioEnabled(result.current.scenarios[0], false);
+    });
+
+    expect(result.current.scenarios[0].enabled).toBe(true);
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.scenario-toggle-desktop-only', 'info');
+  });
 });

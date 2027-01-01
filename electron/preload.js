@@ -186,6 +186,7 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       applyUpdate: (request) => ipcRenderer.invoke('localApps:applyUpdate', request),
       rollback: (request) => ipcRenderer.invoke('localApps:rollback', request),
       listBackups: (repoFullName) => ipcRenderer.invoke('localApps:listBackups', repoFullName),
+      listAllBackups: () => ipcRenderer.invoke('localApps:listAllBackups'),
       runHook: (request) => ipcRenderer.invoke('localApps:runHook', request),
     },
     skills: {

@@ -360,6 +360,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     categoryOrder,
     localWorkspaceSupported,
     localWorkspaceRepoCount,
+    localWorkspaceRepoMap,
     setLocalWorkspaceConfigModalOpen,
     setSearchFilters,
     setSelectedCategory,
@@ -386,6 +387,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
       categoryOrder: state.categoryOrder ?? EMPTY_CATEGORY_ORDER,
       localWorkspaceSupported: state.localWorkspace?.supported ?? false,
       localWorkspaceRepoCount: Object.keys(state.localWorkspace?.repoPathMap ?? {}).length,
+      localWorkspaceRepoMap: state.localWorkspace?.repoPathMap ?? null,
       setLocalWorkspaceConfigModalOpen: state.setLocalWorkspaceConfigModalOpen,
       setSearchFilters: state.setSearchFilters,
       setSelectedCategory: state.setSelectedCategory,
@@ -545,34 +547,61 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
         </TooltipContent>
       </Tooltip>
 
-      {localWorkspaceSupported && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={() => setLocalWorkspaceConfigModalOpen?.(true)}
-              className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
-              data-testid="local-workspace-trigger"
-              aria-label={t('repositories:localWorkspace.toolbar-button')}
-            >
-              <FolderGit2 className="size-3.5" aria-hidden="true" />
-              <span className="hidden xl:inline">
-                {t('repositories:localWorkspace.toolbar-button')}
-              </span>
-              {localWorkspaceRepoCount > 0 && (
-                <span className="rounded-full bg-success-tint px-1.5 text-caption font-medium text-success tabular-nums">
-                  {localWorkspaceRepoCount}
-                </span>
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {t('repositories:localWorkspace.toolbar-tooltip')}
-          </TooltipContent>
-        </Tooltip>
-      )}
+      {localWorkspaceSupported &&
+        (() => {
+          const localRepos = localWorkspaceRepoMap ? Object.values(localWorkspaceRepoMap) : [];
+          const behindCount = localRepos.filter((r) => (r.gitStatus?.behind ?? 0) > 0).length;
+          const dirtyCount = localRepos.filter((r) => Boolean(r.gitStatus?.dirty)).length;
+          const attentionCount = behindCount + dirtyCount;
+          const tooltipText =
+            attentionCount > 0
+              ? t('repositories:localWorkspace.toolbar-tooltip-status', {
+                  total: localWorkspaceRepoCount,
+                  behind: behindCount,
+                  dirty: dirtyCount,
+                })
+              : t('repositories:localWorkspace.toolbar-tooltip');
+          return (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="md"
+                  onClick={() => setLocalWorkspaceConfigModalOpen?.(true)}
+                  className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
+                  data-testid="local-workspace-trigger"
+                  aria-label={t('repositories:localWorkspace.toolbar-button')}
+                >
+                  <FolderGit2 className="size-3.5" aria-hidden="true" />
+                  <span className="hidden xl:inline">
+                    {t('repositories:localWorkspace.toolbar-button')}
+                  </span>
+                  {behindCount > 0 ? (
+                    <span
+                      data-testid="local-workspace-behind-badge"
+                      className="rounded-full bg-accent-tint px-1.5 text-caption font-medium text-accent-text tabular-nums"
+                    >
+                      ↓{behindCount}
+                    </span>
+                  ) : dirtyCount > 0 ? (
+                    <span
+                      data-testid="local-workspace-dirty-badge"
+                      className="rounded-full bg-warning-tint px-1.5 text-caption font-medium text-warning tabular-nums"
+                    >
+                      ●{dirtyCount}
+                    </span>
+                  ) : localWorkspaceRepoCount > 0 ? (
+                    <span className="rounded-full bg-success-tint px-1.5 text-caption font-medium text-success tabular-nums">
+                      {localWorkspaceRepoCount}
+                    </span>
+                  ) : null}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">{tooltipText}</TooltipContent>
+            </Tooltip>
+          );
+        })()}
 
       <Button
         type="button"
@@ -632,7 +661,7 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
                     {!analysisActions.isLoading && aiBatchDrafts.length > 0 && (
                       <span
                         data-testid="ai-batch-pending-badge"
-                        className="rounded-full bg-white/20 px-1.5 py-0.5 text-caption font-semibold leading-none tabular-nums"
+                        className="rounded-full bg-on-accent/15 px-1.5 py-0.5 text-caption font-semibold leading-none ring-1 ring-on-accent/20 tabular-nums"
                       >
                         {aiBatchDrafts.length}
                       </span>

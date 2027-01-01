@@ -28,10 +28,12 @@ const mocks = vi.hoisted(() => ({
     searchQuery: '',
     setSearchQuery: vi.fn(),
     scanningLocal: false,
+    scanningWorkspace: false,
     probingRemote: false,
     probeProgress: null,
     analyzingSkillIds: new Set<string>(),
     batchAnalyzing: false,
+    batchOperating: false,
     batchProgress: null as {
       completed: number;
       total: number;
@@ -45,6 +47,7 @@ const mocks = vi.hoisted(() => ({
     language: 'zh',
     syncingSkillId: null,
     rollingBackSlug: null,
+    rollingBackBackupId: null as string | null,
     starringRepo: null,
     selectedSkill: null,
     selectSkill: vi.fn(),
@@ -52,6 +55,18 @@ const mocks = vi.hoisted(() => ({
     localEntryContent: '',
     loadingPreview: false,
     backups: [],
+    allBackups: [] as Array<{
+      id: string;
+      targetPath: string;
+      relativePath: string;
+      sourceRepo?: string;
+      reason?: string;
+      createdAt: string;
+    }>,
+    loadingBackups: false,
+    loadAllBackups: vi.fn().mockResolvedValue(undefined),
+    restoreBackupById: vi.fn().mockResolvedValue(true),
+    undoDeleteSnapshots: vi.fn().mockResolvedValue(undefined),
     scanLocal: vi.fn().mockResolvedValue(undefined),
     scanWorkspace: vi.fn(),
     probeRemote: vi.fn(),
@@ -61,6 +76,10 @@ const mocks = vi.hoisted(() => ({
     rollbackSkill: vi.fn(),
     openSkillDir: vi.fn(),
     quickStarSourceRepo: vi.fn(),
+    batchUpdateLocalSkills: vi.fn().mockResolvedValue(undefined),
+    batchSetLocalSkillsEnabled: vi.fn().mockResolvedValue(undefined),
+    batchDeleteLocalSkills: vi.fn().mockResolvedValue(true),
+    cleanupInvalidCache: vi.fn(),
   },
 }));
 
@@ -89,6 +108,9 @@ describe('AiSkillsWorkbench (S3)', () => {
     mocks.toast.mockClear();
     mocks.wb.searchQuery = '';
     mocks.wb.tagFilter = null;
+    mocks.wb.statusFilter = 'all';
+    mocks.wb.allBackups = [];
+    mocks.wb.loadAllBackups.mockClear();
     mocks.wb.unifiedSkills = [
       {
         id: 'skill-1',
@@ -236,5 +258,172 @@ describe('AiSkillsWorkbench (S3)', () => {
     } finally {
       mocks.wb.batchProgress = null;
     }
+  });
+
+  it('opens scenario creation modal instead of inline silent binding of 6 skills', () => {
+    render(<AiSkillsWorkbench />);
+
+    fireEvent.click(screen.getByTestId('ai-skills-new-scenario-btn'));
+
+    // Modal opens in create mode with empty selection (no silent slice(0, 6))
+    const skillList = screen.getByTestId('scenario-edit-skill-list');
+    const checkboxes = skillList.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(Array.from(checkboxes).every((c) => !c.checked)).toBe(true);
+  });
+
+  it('disables scenario toggle as filter-only when scenario has zero writable local skills', () => {
+    mocks.wb.unifiedSkills = [
+      {
+        id: 'remote-only-1',
+        name: 'Remote Only Skill',
+        slug: 'remote-only-1',
+        description: 'Remote',
+        status: 'remote_only',
+      },
+    ];
+    localStorage.setItem(
+      'gsm:ai-skills-scenarios:v1',
+      JSON.stringify([
+        {
+          id: 'sc-remote',
+          name: 'Remote Scenario',
+          skillIds: ['remote-only-1'],
+          enabled: false,
+          isCustom: true,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ]),
+    );
+
+    render(<AiSkillsWorkbench />);
+
+    const toggleBtn = screen.getByTestId('scenario-toggle-sc-remote') as HTMLButtonElement;
+    expect(toggleBtn.disabled).toBe(true);
+    expect(toggleBtn.textContent).toBe('aiSkills.scenario-filter-only');
+  });
+
+  it('prunes hidden batch selections on filter change and gates batch update on update_available skills', () => {
+    mocks.wb.unifiedSkills = [
+      {
+        ...mocks.wb.unifiedSkills[0],
+        id: 'skill-synced',
+        status: 'synced',
+      },
+      {
+        ...mocks.wb.unifiedSkills[1],
+        id: 'skill-updatable',
+        status: 'update_available',
+        remote: {
+          id: 'remote:acme/skills:react-perf',
+          name: 'React Perf Optimizer',
+          slug: 'react-perf',
+          description: 'Optimizes React rendering performance',
+          repoFullName: 'acme/skills',
+          repoHtmlUrl: 'https://github.com/acme/skills',
+          defaultBranch: 'main',
+          commitSha: 'sha-new',
+          kind: 'skill_md',
+          rootPath: '.claude/skills/react-perf',
+          entryPath: '.claude/skills/react-perf/SKILL.md',
+          files: [],
+          stargazersCount: 100,
+        },
+        local: {
+          ...mocks.wb.unifiedSkills[1].local!,
+          enabled: true,
+        },
+      },
+    ];
+    mocks.wb.statusFilter = 'all';
+
+    const { rerender } = render(<AiSkillsWorkbench />);
+
+    // Select both skills
+    fireEvent.click(screen.getByTestId('skill-batch-checkbox-skill-synced'));
+    fireEvent.click(screen.getByTestId('skill-batch-checkbox-skill-updatable'));
+
+    const batchUpdateBtn = screen.getByTestId('batch-update-btn') as HTMLButtonElement;
+    expect(batchUpdateBtn.disabled).toBe(false);
+
+    // Switch filter so only synced skill is visible -> updatable selection is pruned
+    mocks.wb.statusFilter = 'synced' as unknown as 'all';
+    rerender(<AiSkillsWorkbench />);
+
+    // Now only skill-synced is selected -> batch update must be disabled
+    expect((screen.getByTestId('batch-update-btn') as HTMLButtonElement).disabled).toBe(true);
+
+    // Reset filter for other tests
+    mocks.wb.statusFilter = 'all';
+  });
+
+  it('shows contextual filtered empty state with one-click reset when search yields zero matches', () => {
+    mocks.wb.searchQuery = 'nonexistent-query-xyz';
+    render(<AiSkillsWorkbench />);
+
+    expect(screen.getByTestId('ai-skills-filtered-empty')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('reset-all-filters-btn'));
+    expect(mocks.wb.setSearchQuery).toHaveBeenCalledWith('');
+    expect(mocks.wb.setStatusFilter).toHaveBeenCalledWith('all');
+    expect(mocks.wb.setTagFilter).toHaveBeenCalledWith(null);
+  });
+
+  it('shows cold-start empty state when no skills exist and opens history backups drawer from header', () => {
+    mocks.wb.unifiedSkills = [];
+    mocks.wb.allBackups = [
+      {
+        id: 'bk-1',
+        targetPath: '/tmp/review',
+        relativePath: 'review',
+        reason: 'delete',
+        createdAt: '2026-04-10T10:00:00Z',
+      },
+    ];
+
+    render(<AiSkillsWorkbench />);
+
+    expect(screen.getByTestId('ai-skills-cold-empty')).toBeTruthy();
+    expect(screen.getByTestId('ai-skills-more-actions-btn')).toBeTruthy();
+
+    // The mount effect already loads backups for the badge; isolate the button's own refresh.
+    mocks.wb.loadAllBackups.mockClear();
+    fireEvent.click(screen.getByTestId('ai-skills-backups-btn'));
+    expect(mocks.wb.loadAllBackups).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('skill-backups-drawer')).toBeTruthy();
+  });
+
+  it('keeps the new-scenario draft when the skills list refreshes while the dialog is open', () => {
+    const { rerender } = render(<AiSkillsWorkbench />);
+
+    // Prefill from the batch selection, then type a name and change the selection.
+    fireEvent.click(screen.getByTestId('skill-batch-checkbox-skill-1'));
+    fireEvent.click(screen.getByTestId('ai-skills-new-scenario-btn'));
+    expect(screen.getByTestId('scenario-edit-skill-list')).toBeTruthy();
+
+    fireEvent.change(screen.getByTestId('scenario-edit-name-input'), {
+      target: { value: 'Security Bundle' },
+    });
+    let checkboxes = screen
+      .getByTestId('scenario-edit-skill-list')
+      .querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkboxes[0].checked).toBe(true);
+    expect(checkboxes[1].checked).toBe(false);
+    fireEvent.click(checkboxes[1]);
+
+    // Background refresh (scan / batch AI analysis) produces new item identities.
+    mocks.wb.unifiedSkills = mocks.wb.unifiedSkills.map((skill) => ({
+      ...skill,
+      local: skill.local ? { ...skill.local } : undefined,
+    }));
+    rerender(<AiSkillsWorkbench />);
+
+    expect((screen.getByTestId('scenario-edit-name-input') as HTMLInputElement).value).toBe(
+      'Security Bundle',
+    );
+    checkboxes = screen
+      .getByTestId('scenario-edit-skill-list')
+      .querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkboxes[0].checked).toBe(true);
+    expect(checkboxes[1].checked).toBe(true);
   });
 });

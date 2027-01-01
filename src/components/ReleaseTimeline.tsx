@@ -27,6 +27,7 @@ import {
   Search,
   X,
   RefreshCw,
+  RotateCcw,
   LayoutGrid,
   ChevronDown,
   CircleCheckBig,
@@ -63,6 +64,7 @@ import {
   toLocalAppTarget,
   type LocalAppMatchCandidate,
 } from '../features/releases/application/localAppMatcher';
+import { formatLocalAppUpdateError } from '../features/releases/application/localAppUpdaterErrors';
 import {
   hasCustomRepoRule,
   isReleaseNewerThanInstalled,
@@ -480,7 +482,13 @@ export const ReleaseTimeline: React.FC = () => {
   );
   const activeReleaseRepoCount = resolvedReleaseSources.repositories.length;
 
-  const { syncLocalAppsInBackground, isDesktop: isDesktopLocalUpdater, scannedApps } = localUpdater;
+  const {
+    syncLocalAppsInBackground,
+    isDesktop: isDesktopLocalUpdater,
+    scannedApps,
+    hydrateAllBackups,
+    ensureBackupsLoaded,
+  } = localUpdater;
   useEffect(() => {
     if (
       !isViewActive ||
@@ -497,6 +505,20 @@ export const ReleaseTimeline: React.FC = () => {
     resolvedReleaseSources.repositories,
     effectiveRepoRules,
     syncLocalAppsInBackground,
+  ]);
+
+  useEffect(() => {
+    if (!isViewActive || !isDesktopLocalUpdater) return;
+    const boundRepos = resolvedReleaseSources.repositories
+      .filter((repo) => Boolean(effectiveRepoRules[normalizeRepoKey(repo.full_name)]?.local_target))
+      .map((repo) => repo.full_name);
+    void hydrateAllBackups({ fallbackRepos: boundRepos });
+  }, [
+    isViewActive,
+    isDesktopLocalUpdater,
+    resolvedReleaseSources.repositories,
+    effectiveRepoRules,
+    hydrateAllBackups,
   ]);
 
   const localAppMatchResult = useMemo(
@@ -585,9 +607,15 @@ export const ReleaseTimeline: React.FC = () => {
     [assetFilters],
   );
 
+  const releasesRef = useRef(releases);
+  releasesRef.current = releases;
+  const expandedAssetsRef = useRef(expandedAssets);
+  expandedAssetsRef.current = expandedAssets;
+
   // Toggle assets expansion for a specific release
   const toggleAssets = useCallback(
     (releaseId: number) => {
+      const willExpand = !expandedAssetsRef.current.has(releaseId);
       setExpandedAssets((prev) => {
         const newSet = new Set(prev);
         if (newSet.has(releaseId)) {
@@ -599,8 +627,14 @@ export const ReleaseTimeline: React.FC = () => {
         }
         return newSet;
       });
+      if (willExpand && isDesktopLocalUpdater) {
+        const targetRelease = releasesRef.current.find((item) => item.id === releaseId);
+        if (targetRelease?.repository?.full_name) {
+          void ensureBackupsLoaded([targetRelease.repository.full_name]);
+        }
+      }
     },
-    [markReleaseAsRead],
+    [markReleaseAsRead, isDesktopLocalUpdater, ensureBackupsLoaded],
   );
 
   // Toggle release notes expansion for a specific release
@@ -1213,11 +1247,19 @@ export const ReleaseTimeline: React.FC = () => {
     }
   }, [isMobile, mobileFiltersOpen]);
 
+  const hasRiskFilter = filterSecurityFix || filterBreakingChange;
+  const hasNonRiskFilter = Boolean(
+    searchQuery.trim() || releaseSourceRepoFilter || effectiveFilterIds.length > 0,
+  );
+  const hasActiveTimelineFilter = hasNonRiskFilter || hasRiskFilter;
+
   const activeMobileFilterCount =
     (releaseShowMode !== 'all' ? 1 : 0) +
     (releaseLatestMode === 'latest' ? 1 : 0) +
     selectedFilters.length +
-    (releaseSourceRepoFilter ? 1 : 0);
+    (releaseSourceRepoFilter ? 1 : 0) +
+    (filterSecurityFix ? 1 : 0) +
+    (filterBreakingChange ? 1 : 0);
 
   // Filter handlers - 使用全局状态
   const handleFilterToggle = (filterId: string) => {
@@ -1225,8 +1267,33 @@ export const ReleaseTimeline: React.FC = () => {
     setCurrentPage(1); // Reset to first page when filtering
   };
 
+  const handleClearRiskFilters = () => {
+    setFilterSecurityFix(false);
+    setFilterBreakingChange(false);
+    setCurrentPage(1);
+  };
+
+  const handleResetAllFilters = () => {
+    clearReleaseSelectedFilters();
+    if (releaseSourceRepoFilter) {
+      setReleaseSourceRepoFilter(null);
+    }
+    if (searchQuery.trim()) {
+      setReleaseSearchQuery('');
+    }
+    setFilterSecurityFix(false);
+    setFilterBreakingChange(false);
+    setCurrentPage(1);
+  };
+
   const handleClearFilters = () => {
     clearReleaseSelectedFilters();
+    if (filterSecurityFix) {
+      setFilterSecurityFix(false);
+    }
+    if (filterBreakingChange) {
+      setFilterBreakingChange(false);
+    }
     setCurrentPage(1);
   };
 
@@ -1363,17 +1430,36 @@ export const ReleaseTimeline: React.FC = () => {
             }
             break;
           }
-          if (result.ok && (result.installedVersion || task.tagName)) {
+          const isRealReplacement =
+            result.mode === 'macos_app_replaced' || result.mode === 'portable_replaced';
+          if (result.ok && isRealReplacement && (result.installedVersion || task.tagName)) {
             handleMarkInstalled(task.repoFullName, result.installedVersion || task.tagName || '');
           } else if (!result.ok) {
             console.error('Failed to install local app asset:', result.error || result.errorCode);
             if (!result.appRunning && !result.requiresSignatureConfirmation) {
-              toast(t('errors:userFacing.unknown'), 'error');
+              const formatted = formatLocalAppUpdateError(
+                result.errorCode,
+                {
+                  expectedBundleId: result.expectedBundleId,
+                  actualBundleId: result.actualBundleId,
+                  expectedTeamId: result.expectedTeamId,
+                  actualTeamId: result.actualTeamId,
+                },
+                result.error,
+                t,
+              );
+              toast(formatted.summary, 'error');
             }
           }
         } catch (error) {
           console.error('Failed to install local app asset:', error);
-          toast(t('errors:userFacing.unknown'), 'error');
+          const formatted = formatLocalAppUpdateError(
+            'IPC_ERROR',
+            undefined,
+            error instanceof Error ? error.message : String(error),
+            t,
+          );
+          toast(formatted.summary, 'error');
         }
       })();
     },
@@ -1424,32 +1510,88 @@ export const ReleaseTimeline: React.FC = () => {
   );
 
   const handleRollbackUpdate = useCallback(
-    (repoFullName: string) => {
+    (repoFullName: string, taskId?: string) => {
       void (async () => {
         try {
+          const repoKey = normalizeRepoKey(repoFullName);
+          const latestBackup = localUpdater.backupsByRepo[repoKey]?.[0];
+          const latestBackupVersion = latestBackup?.previousVersion?.trim() || '';
+          // Bind the request to the backup whose version the user confirms, so
+          // the main process can never restore a different snapshot than the
+          // one named in the dialog.
+          const backupId = latestBackup?.id || undefined;
+          const appName = effectiveRepoRules[repoKey]?.local_target?.display_name || repoFullName;
           const ok = await confirm(
             t('localUpdater.rollback-confirm-title'),
-            t('localUpdater.rollback-confirm-message', { repo: repoFullName }),
+            latestBackupVersion
+              ? t('localUpdater.rollback-confirm-message-version', {
+                  repo: repoFullName,
+                  version: latestBackupVersion,
+                })
+              : t('localUpdater.rollback-confirm-message', { repo: repoFullName }),
             {
               confirmText: t('localUpdater.rollback'),
               type: 'danger',
             },
           );
           if (!ok) return;
-          const res = await rollbackLocalUpdate(repoFullName);
-          if (res.ok && res.restoredVersion) {
-            handleMarkInstalled(repoFullName, res.restoredVersion);
-          } else if (!res.ok) {
-            console.error('Failed to rollback local app update:', res.error);
-            toast(t('errors:userFacing.unknown'), 'error');
+          let res = await rollbackLocalUpdate(repoFullName, { taskId, backupId });
+          if (!res.ok && res.appRunning) {
+            const shouldQuit = await confirm(
+              t('localUpdater.app-running-title'),
+              latestBackupVersion
+                ? t('localUpdater.app-running-rollback-message-version', {
+                    app: appName,
+                    version: latestBackupVersion,
+                  })
+                : t('localUpdater.app-running-rollback-message', { app: appName }),
+              {
+                confirmText: t('localUpdater.quit-and-continue-rollback'),
+              },
+            );
+            if (!shouldQuit) return;
+            res = await rollbackLocalUpdate(repoFullName, {
+              quitRunningApp: true,
+              taskId,
+              backupId,
+            });
+          }
+          if (res.ok) {
+            if (res.restoredVersion) {
+              handleMarkInstalled(repoFullName, res.restoredVersion);
+            }
+            toast(
+              res.restoredVersion
+                ? t('localUpdater.rollback-success', { version: res.restoredVersion })
+                : t('localUpdater.rollback-success-generic'),
+              'success',
+            );
+          } else {
+            console.error('Failed to rollback local app update:', res.error || res.errorCode);
+            const formatted = formatLocalAppUpdateError(res.errorCode, undefined, res.error, t);
+            toast(formatted.summary, 'error');
           }
         } catch (error) {
           console.error('Failed to rollback local app update:', error);
-          toast(t('errors:userFacing.unknown'), 'error');
+          const formatted = formatLocalAppUpdateError(
+            'IPC_ERROR',
+            undefined,
+            error instanceof Error ? error.message : String(error),
+            t,
+          );
+          toast(formatted.summary, 'error');
         }
       })();
     },
-    [rollbackLocalUpdate, confirm, t, handleMarkInstalled, toast],
+    [
+      localUpdater.backupsByRepo,
+      effectiveRepoRules,
+      rollbackLocalUpdate,
+      confirm,
+      t,
+      handleMarkInstalled,
+      toast,
+    ],
   );
 
   const isReleaseUnread = useCallback(
@@ -2832,7 +2974,9 @@ export const ReleaseTimeline: React.FC = () => {
     const isUpdatable =
       Boolean(repoRule?.installed_version) &&
       isReleaseNewerThanInstalled(release.tag_name, repoRule?.installed_version);
-    const hasRollbackBackup = (localUpdater.backupsByRepo[repoKey]?.length ?? 0) > 0;
+    const repoBackups = localUpdater.backupsByRepo[repoKey] ?? [];
+    const hasRollbackBackup = repoBackups.length > 0;
+    const latestRollbackVersion = repoBackups[0]?.previousVersion?.trim() || undefined;
 
     return (
       <ReleaseCard
@@ -2861,6 +3005,7 @@ export const ReleaseTimeline: React.FC = () => {
         isUpdatable={isUpdatable}
         isDesktopApp={localUpdater.isDesktop}
         hasRollbackBackup={hasRollbackBackup}
+        latestRollbackVersion={latestRollbackVersion}
         applyingTaskId={localUpdater.applyingTaskId}
         runningHookTaskId={localUpdater.runningHookTaskId}
         isRollingBack={localUpdater.rollingBackRepo === release.repository.full_name}
@@ -2938,10 +3083,24 @@ export const ReleaseTimeline: React.FC = () => {
                         ({unreadCount} {t('releaseTimeline.unread')})
                       </span>
                     )}
-                    {(searchQuery || releaseSourceRepoFilter || selectedFilters.length > 0) && (
-                      <span className="text-label-sm text-accent-text">
-                        ({t('releaseTimeline.filtered')})
-                      </span>
+                    {hasActiveTimelineFilter && (
+                      <>
+                        <span
+                          className="text-label-sm text-accent-text"
+                          data-testid="release-results-filtered-badge"
+                        >
+                          ({t('releaseTimeline.filtered')})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleResetAllFilters}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xs px-1.5 py-0.5 text-label-sm font-medium text-accent-text transition-colors hover:bg-fill-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          data-testid="release-results-reset-filters-btn"
+                        >
+                          <RotateCcw className="size-3 shrink-0" aria-hidden="true" />
+                          <span>{t('releaseTimeline.reset-filters')}</span>
+                        </button>
+                      </>
                     )}
                     {releaseLatestMode === 'latest' && (
                       <span className="text-label-sm text-accent-text">
@@ -3149,11 +3308,13 @@ export const ReleaseTimeline: React.FC = () => {
                             ? t('releaseTimeline.no-assets-for-device', {
                                 device: currentSystemFilter.label,
                               })
-                            : effectiveFilterIds.length > 0
-                              ? t(
-                                  'releaseTimeline.no-assets-match-the-current-filters-try-differen',
-                                )
-                              : t('releaseTimeline.no-matching-releases-found')}
+                            : hasRiskFilter
+                              ? t('releaseTimeline.no-releases-match-risk-filters')
+                              : effectiveFilterIds.length > 0
+                                ? t(
+                                    'releaseTimeline.no-assets-match-the-current-filters-try-differen',
+                                  )
+                                : t('releaseTimeline.no-matching-releases-found')}
                     </p>
                   </div>
                   {releaseShowMode === 'updatable' &&
@@ -3238,42 +3399,86 @@ export const ReleaseTimeline: React.FC = () => {
                           <span>{t('localUpdater.rescan-local-apps')}</span>
                         </Button>
                       )}
-                    {deviceEmptyState && (
-                      <Button
-                        type="button"
-                        variant={
-                          releaseShowMode === 'unread' && unreadCount > 0 ? 'primary' : 'secondary'
-                        }
-                        onClick={() => handleFilterToggle(BUILTIN_CURRENT_SYSTEM_FILTER_ID)}
-                      >
-                        {t('releaseTimeline.disable-current-system-filter')}
-                      </Button>
+                    {hasRiskFilter ? (
+                      <>
+                        {hasNonRiskFilter || deviceEmptyState ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              onClick={handleResetAllFilters}
+                              data-testid="empty-clear-all-filters-btn"
+                            >
+                              {t('releaseTimeline.clear-all-filters')}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={handleClearRiskFilters}
+                              data-testid="empty-clear-risk-filters-btn"
+                            >
+                              {t('releaseTimeline.clear-risk-filters-only')}
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="primary"
+                            onClick={handleClearRiskFilters}
+                            data-testid="empty-clear-risk-filters-btn"
+                          >
+                            {t('releaseTimeline.clear-risk-filters')}
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {deviceEmptyState && (
+                          <Button
+                            type="button"
+                            variant={
+                              releaseShowMode === 'unread' && unreadCount > 0
+                                ? 'primary'
+                                : 'secondary'
+                            }
+                            onClick={() => handleFilterToggle(BUILTIN_CURRENT_SYSTEM_FILTER_ID)}
+                          >
+                            {t('releaseTimeline.disable-current-system-filter')}
+                          </Button>
+                        )}
+                        {effectiveFilterIds.length > 0 && !deviceEmptyState && (
+                          <Button
+                            type="button"
+                            variant={
+                              releaseShowMode === 'unread' && unreadCount > 0
+                                ? 'primary'
+                                : 'secondary'
+                            }
+                            onClick={
+                              Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)
+                                ? handleResetAllFilters
+                                : handleClearFilters
+                            }
+                          >
+                            {t('releaseTimeline.clear-filters')}
+                          </Button>
+                        )}
+                        {effectiveFilterIds.length === 0 &&
+                          !deviceEmptyState &&
+                          (Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)) &&
+                          (releaseShowMode !== 'unread' || unreadCount > 0) && (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={handleClearSearchOrRepoFilter}
+                            >
+                              {releaseSourceRepoFilter
+                                ? t('releaseTimeline.clear-filters')
+                                : t('releaseTimeline.clear-search')}
+                            </Button>
+                          )}
+                      </>
                     )}
-                    {effectiveFilterIds.length > 0 && !deviceEmptyState && (
-                      <Button
-                        type="button"
-                        variant={
-                          releaseShowMode === 'unread' && unreadCount > 0 ? 'primary' : 'secondary'
-                        }
-                        onClick={handleClearFilters}
-                      >
-                        {t('releaseTimeline.clear-filters')}
-                      </Button>
-                    )}
-                    {effectiveFilterIds.length === 0 &&
-                      !deviceEmptyState &&
-                      (Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)) &&
-                      (releaseShowMode !== 'unread' || unreadCount > 0) && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={handleClearSearchOrRepoFilter}
-                        >
-                          {releaseSourceRepoFilter
-                            ? t('releaseTimeline.clear-filters')
-                            : t('releaseTimeline.clear-search')}
-                        </Button>
-                      )}
                     {(releaseShowMode === 'unread' || releaseShowMode === 'updatable') && (
                       <Button
                         type="button"
