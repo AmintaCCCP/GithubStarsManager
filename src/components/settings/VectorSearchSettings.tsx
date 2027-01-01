@@ -737,7 +737,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
   const isSavedEmbeddingComplete =
     savedEmbeddingProvider === 'builtin-onnx'
-      ? !onnxAvailable || Boolean(selectedEmbeddingOnnxStatus?.downloaded)
+      ? onnxAvailable && Boolean(selectedEmbeddingOnnxStatus?.downloaded)
       : Boolean(
           activeConfig &&
           savedBaseUrl.trim() &&
@@ -1890,7 +1890,14 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             <>
               <SettingsDivider />
               <SettingsRow
-                icon={<CircleCheckBig className="text-status-green" />}
+                icon={
+                  formEmbeddingProvider !== 'builtin-onnx' ||
+                  (onnxAvailable && Boolean(selectedEmbeddingOnnxStatus?.downloaded)) ? (
+                    <CircleCheckBig className="text-status-green" />
+                  ) : (
+                    <AlertTriangle className="text-warning" />
+                  )
+                }
                 title={t('vectorSearchSettings.embedding-model')}
               >
                 <span className="font-mono text-mono-ui text-secondary">{activeModelLabel}</span>

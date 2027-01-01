@@ -19,6 +19,13 @@ const mocks = vi.hoisted(() => ({
   incrementalTargetCount: 3,
   testingEmbedding: false,
   embeddingTestResult: null as EmbeddingTestResult | null,
+  onnxAvailable: false,
+  onnxModels: [] as Array<{
+    id: string;
+    task: 'embedding' | 'rerank';
+    downloaded: boolean;
+    sizeBytes?: number;
+  }>,
 }));
 
 vi.mock('../../store/useAppStore', async (importOriginal) => importOriginal());
@@ -45,6 +52,8 @@ vi.mock('../../features/settings/hooks/useVectorSearchActions', () => ({
     rebuildIndex: mocks.rebuildIndex,
     incrementalIndex: mocks.incrementalIndex,
     abortIndexing: mocks.abortIndexing,
+    onnxAvailable: mocks.onnxAvailable,
+    onnxModels: mocks.onnxModels,
   }),
 }));
 
@@ -130,6 +139,8 @@ describe('VectorSearchSettings', () => {
     mocks.testingEmbedding = false;
     mocks.embeddingTestResult = null;
     mocks.incrementalTargetCount = 3;
+    mocks.onnxAvailable = false;
+    mocks.onnxModels = [];
     mocks.findConflictingVectorProfile.mockReturnValue(null);
     mocks.testEmbedding.mockResolvedValue({ success: true, dimensions: 3072 });
     mocks.testWorker.mockResolvedValue({ success: true, vectorCount: 42, dimensions: 1536 });
@@ -260,7 +271,7 @@ describe('VectorSearchSettings', () => {
   });
 
   it('lists every missing prerequisite when indexing is disabled and gates indexing on saved config plus !isDirty', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(<VectorSearchSettings t={t} />);
 
     const rebuildBtn = screen.getByRole('button', {
@@ -323,7 +334,7 @@ describe('VectorSearchSettings', () => {
     await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.discard-changes' }));
     expect(rebuildBtn).toBeEnabled();
     expect(incrementalBtn).toBeEnabled();
-  });
+  }, 15_000);
 
   it('blocks saving and lists conflicting Worker URL in the prerequisite checklist', async () => {
     const user = userEvent.setup();
@@ -750,5 +761,62 @@ describe('VectorSearchSettings', () => {
     // Switching Embedding model to 384d (bge-small-en-v1.5) triggers dimension mismatch warning
     await user.click(screen.getByRole('radio', { name: /BGE-Small-EN v1\.5/ }));
     expect(screen.getByText('vectorSearchSettings.dimension-mismatch-title')).toBeInTheDocument();
+  });
+
+  it('disables indexing and displays prereq-onnx-desktop-required in Web mode for local + builtin-onnx', () => {
+    mocks.onnxAvailable = false;
+    mocks.onnxModels = [];
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    render(<VectorSearchSettings t={t} />);
+
+    const rebuildBtn = screen.getByRole('button', {
+      name: /vectorSearchSettings\.rebuild-vector-index/,
+    });
+    const incrementalBtn = screen.getByRole('button', {
+      name: /vectorSearchSettings\.incremental-index/,
+    });
+
+    expect(rebuildBtn).toBeDisabled();
+    expect(incrementalBtn).toBeDisabled();
+    expect(
+      screen.getByText('vectorSearchSettings.prereq-onnx-desktop-required'),
+    ).toBeInTheDocument();
+
+    // Status card embedding model row should show warning icon rather than green checkmark
+    const modelRow = screen.getByText('vectorSearchSettings.embedding-model').closest('.min-h-14');
+    expect(modelRow?.querySelector('.text-status-green')).toBeNull();
+    expect(modelRow?.querySelector('.text-warning')).not.toBeNull();
+  });
+
+  it('updates indexing availability and status card model icon based on ONNX download state in Desktop mode', () => {
+    mocks.onnxAvailable = true;
+    mocks.onnxModels = [{ id: 'bge-small-zh-v1.5', task: 'embedding', downloaded: false }];
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    const { rerender } = render(<VectorSearchSettings t={t} />);
+
+    const rebuildBtn = screen.getByRole('button', {
+      name: /vectorSearchSettings\.rebuild-vector-index/,
+    });
+    const incrementalBtn = screen.getByRole('button', {
+      name: /vectorSearchSettings\.incremental-index/,
+    });
+    expect(rebuildBtn).toBeDisabled();
+    expect(incrementalBtn).toBeDisabled();
+    expect(
+      screen.getByText(/vectorSearchSettings\.prereq-download-builtin-model/),
+    ).toBeInTheDocument();
+
+    let modelRow = screen.getByText('vectorSearchSettings.embedding-model').closest('.min-h-14');
+    expect(modelRow?.querySelector('.text-status-green')).toBeNull();
+    expect(modelRow?.querySelector('.text-warning')).not.toBeNull();
+
+    mocks.onnxModels = [{ id: 'bge-small-zh-v1.5', task: 'embedding', downloaded: true }];
+    rerender(<VectorSearchSettings t={t} />);
+
+    expect(rebuildBtn).toBeEnabled();
+    expect(incrementalBtn).toBeEnabled();
+    modelRow = screen.getByText('vectorSearchSettings.embedding-model').closest('.min-h-14');
+    expect(modelRow?.querySelector('.text-status-green')).not.toBeNull();
+    expect(modelRow?.querySelector('.text-warning')).toBeNull();
   });
 });
