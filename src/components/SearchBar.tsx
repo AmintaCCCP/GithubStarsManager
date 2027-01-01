@@ -73,6 +73,10 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { SmartViewIcon } from './SmartViewIcon';
 import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import {
+  resolveEmbeddingProvider,
+  resolveVectorStorageBackend,
+} from '../constants/builtinOnnxModels';
 import { useDialog } from '../hooks/useDialog';
 import { isRepoCustomized } from '../utils/repoUtils';
 import {
@@ -978,10 +982,15 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   );
 
   const aiConfigStatus = useAIConfigStatus();
+  const vectorStorageBackend = resolveVectorStorageBackend(vectorSearchConfig);
+  const vectorEmbeddingProvider = resolveEmbeddingProvider(vectorSearchConfig);
   const hasValidVectorSearch = Boolean(
     vectorSearchConfig?.enabled &&
-    vectorSearchConfig?.workerUrl?.trim() &&
-    (embeddingConfigs ?? []).some((config) => config.id === vectorSearchConfig.embeddingConfigId),
+    (vectorStorageBackend === 'local' || vectorSearchConfig?.workerUrl?.trim()) &&
+    (vectorEmbeddingProvider === 'builtin-onnx' ||
+      (embeddingConfigs ?? []).some(
+        (config) => config.id === vectorSearchConfig.embeddingConfigId,
+      )),
   );
   const canUseAiSearch = aiConfigStatus.isConfigured || hasValidVectorSearch;
 

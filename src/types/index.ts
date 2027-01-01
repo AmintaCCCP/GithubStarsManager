@@ -101,6 +101,8 @@ export interface Repository {
   tags_display?: 'follow' | 'ai' | 'topics';
   last_edited?: string;
   vector_indexed_at?: string; // ISO timestamp of last successful vector indexing
+  /** 索引身份（存储后端 + embedding 模型/维度），用于配置切换后触发增量重索引。 */
+  vector_indexed_identity?: string;
   /** 上次向量索引时采用的 license（SPDX id / null）。增量谓词据此判断 license 是否变化以触发重索引。 */
   vector_indexed_license?: string | null;
   last_release_fetch_time?: string; // ISO timestamp, for incremental sync
@@ -482,9 +484,27 @@ export interface EmbeddingConfig {
 // 索引内容模式
 export type VectorIndexMode = 'description' | 'readme';
 
+// 向量存储后端类型
+export type VectorStorageBackend = 'local' | 'cloudflare';
+
+// Embedding 提供方类型
+export type EmbeddingProviderType = 'builtin-onnx' | 'external-api';
+
 // 向量搜索整体配置（持久化 + 同步，不含运行时状态）
 export interface VectorSearchConfig {
   enabled: boolean;
+  /** 向量存储后端：老配置存在非空 workerUrl 时默认 cloudflare，其余默认 local */
+  storageBackend?: VectorStorageBackend;
+  /** Embedding 提供方：内置 ONNX 按需模型 或 外部 Embedding API / Ollama */
+  embeddingProvider?: EmbeddingProviderType;
+  /** 内置 ONNX Embedding 模型预设 ID（默认 bge-small-zh-v1.5） */
+  builtinModelId?: string;
+  /** 内置模型下载镜像基地址（空字符串表示官方 Hugging Face，支持 hf-mirror.com 或自定义地址） */
+  modelDownloadMirror?: string;
+  /** 是否启用本地 ONNX Cross-Encoder 精排（默认 false） */
+  rerankEnabled?: boolean;
+  /** 内置 ONNX Rerank 模型预设 ID（默认 ms-marco-MiniLM-L-6-v2） */
+  rerankModelId?: string;
   workerUrl: string;
   authToken: string;
   embeddingConfigId: string;
@@ -508,6 +528,16 @@ export interface VectorSearchStatus {
   dimensions: number;
   lastSyncAt?: string;
   error?: string;
+  /** 当前状态对应的存储后端 */
+  backend?: VectorStorageBackend;
+  /** 本地存储引擎类型 */
+  engine?: 'sqlite' | 'indexeddb' | 'cloudflare';
+  /** 本地存储占用字节数 */
+  storageBytes?: number;
+  /** 本地 SQLite 文件路径（桌面端） */
+  dbPath?: string;
+  /** 已建索引所用的模型标识 */
+  modelId?: string;
 }
 
 export interface VectorIndexingState {
@@ -515,6 +545,10 @@ export interface VectorIndexingState {
   phase: 'readme' | 'embedding' | 'uploading' | null;
   phaseDone: number;
   phaseTotal: number;
+  /** 后台建库是否正在为前台语义搜索暂停让路 */
+  pausedForQuery?: boolean;
+  /** 当前正在建库的存储后端 */
+  activeBackend?: VectorStorageBackend;
   result: { indexed: number; skipped: number; errors: number; error?: string } | null;
 }
 

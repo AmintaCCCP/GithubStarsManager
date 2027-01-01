@@ -6,6 +6,7 @@ import type {
 } from '../../types';
 import { defaultHeaderMenuConfig, defaultSubscriptionChannels } from '../../types';
 import { resolveThemePresetId } from '../../constants/themePresets';
+import { resolveVectorIndexIdentity } from '../../constants/builtinOnnxModels';
 import { isAppLanguage } from '../../i18n/languages';
 import { normalizeReleaseSourceSettings } from '../../utils/releaseSources';
 import { compactReleasesIfNeeded } from '../../utils/releaseCompaction';
@@ -143,6 +144,34 @@ export const normalizePersistedState = (
       : (authMirror?.backendApiSecret ?? currentState.backendApiSecret ?? null));
 
   const repositories = Array.isArray(safePersisted.repositories) ? safePersisted.repositories : [];
+  const persistedEmbeddingConfigs = Array.isArray(safePersisted.embeddingConfigs)
+    ? safePersisted.embeddingConfigs
+    : [];
+  const normalizedVectorSearchConfig = normalizeVectorSearchConfig(
+    safePersisted.vectorSearchConfig,
+    persistedEmbeddingConfigs,
+  );
+  const effectiveEmbeddingConfigId =
+    normalizedVectorSearchConfig.embeddingConfigId ||
+    (typeof safePersisted.activeEmbeddingConfig === 'string'
+      ? safePersisted.activeEmbeddingConfig
+      : '');
+  const hydrationEmbeddingConfig = persistedEmbeddingConfigs.find(
+    (config) => config && typeof config === 'object' && config.id === effectiveEmbeddingConfigId,
+  );
+  const hydrationIdentity = resolveVectorIndexIdentity(
+    normalizedVectorSearchConfig,
+    hydrationEmbeddingConfig,
+  );
+  const identityBackfilledRepositories = repositories.some(
+    (repo) => repo.vector_indexed_at && !repo.vector_indexed_identity,
+  )
+    ? repositories.map((repo) =>
+        repo.vector_indexed_at && !repo.vector_indexed_identity
+          ? { ...repo, vector_indexed_identity: hydrationIdentity }
+          : repo,
+      )
+    : repositories;
   const gists = Array.isArray(safePersisted.gists) ? safePersisted.gists : [];
   const starredGists = Array.isArray(safePersisted.starredGists) ? safePersisted.starredGists : [];
   const releases = Array.isArray(safePersisted.releases)
@@ -166,11 +195,11 @@ export const normalizePersistedState = (
       previous === undefined ? publishedTime : Math.max(previous, publishedTime),
     );
   }
-  const needsReleaseBackfill = repositories.some(
+  const needsReleaseBackfill = identityBackfilledRepositories.some(
     (repo) => latestReleaseTimeByRepoId.has(String(repo.id)) && !repo.has_fetched_releases,
   );
   const migratedRepositories = needsReleaseBackfill
-    ? repositories.map((repo) => {
+    ? identityBackfilledRepositories.map((repo) => {
         if (repo.has_fetched_releases) {
           return repo;
         }
@@ -189,7 +218,7 @@ export const normalizePersistedState = (
               : new Date().toISOString()),
         };
       })
-    : repositories;
+    : identityBackfilledRepositories;
 
   // Default includePreRelease to true if not set (backward compatibility)
   const includePreRelease =
@@ -267,17 +296,12 @@ export const normalizePersistedState = (
       sortOrder: safePersisted.gistSearchFilters?.sortOrder || 'desc',
     },
     webdavConfigs: Array.isArray(safePersisted.webdavConfigs) ? safePersisted.webdavConfigs : [],
-    embeddingConfigs: Array.isArray(safePersisted.embeddingConfigs)
-      ? safePersisted.embeddingConfigs
-      : [],
+    embeddingConfigs: persistedEmbeddingConfigs,
     activeEmbeddingConfig:
       typeof safePersisted.activeEmbeddingConfig === 'string'
         ? safePersisted.activeEmbeddingConfig
         : null,
-    vectorSearchConfig: normalizeVectorSearchConfig(
-      safePersisted.vectorSearchConfig,
-      safePersisted.embeddingConfigs,
-    ),
+    vectorSearchConfig: normalizedVectorSearchConfig,
     vectorSearchStatus: normalizeVectorSearchStatus(
       safePersisted.vectorSearchStatus ?? currentState.vectorSearchStatus,
     ),

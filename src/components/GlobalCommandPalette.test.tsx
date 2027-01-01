@@ -398,13 +398,15 @@ describe('GlobalCommandPalette', () => {
       expect(sessionStorage.getItem(PENDING_SETTINGS_TAB_KEY)).toBe('vectorSearch');
       expect(navEvents).toEqual([{ tab: 'vectorSearch' }]);
 
-      // 2. Enabled but incomplete config (missing workerUrl & embedding config)
+      // 2. Enabled but incomplete config (cloudflare + external-api missing workerUrl & embedding config)
       act(() => {
         useAppStore.setState({
           currentView: 'gists',
           vectorSearchConfig: {
             ...useAppStore.getState().vectorSearchConfig,
             enabled: true,
+            storageBackend: 'cloudflare',
+            embeddingProvider: 'external-api',
             embeddingConfigId: '',
             workerUrl: '',
             authToken: '',

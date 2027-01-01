@@ -1,11 +1,7 @@
 import type { EmbeddingConfig, Repository, VectorSearchConfig } from '../types';
 import { createAbortError } from '../utils/abortUtils';
 import { AIService, isAbortError } from './aiService';
-import {
-  buildCrossEncoderDocument,
-  deriveRepoKind,
-  type CrossEncoderReranker,
-} from './crossEncoderReranker';
+import { buildCrossEncoderDocument, deriveRepoKind, type Reranker } from './crossEncoderReranker';
 import { logger } from './logger';
 import {
   ANALYSIS_TIMEOUT_MS,
@@ -21,9 +17,9 @@ import {
 } from './vectorSearchPipeline';
 import {
   buildEmbeddingText,
-  type EmbeddingClient,
+  type EmbeddingProvider,
   type VectorQueryResult,
-  type VectorSearchService,
+  type VectorStore,
 } from './vectorSearchService';
 
 const README_TIMEOUT_MS = 5000;
@@ -75,11 +71,11 @@ export interface RunSimilarRepositoryPipelineOptions {
   source: Repository;
   repositories: Repository[];
   vectorConfig: VectorSearchConfig;
-  embeddingConfig: EmbeddingConfig;
+  embeddingConfig?: EmbeddingConfig | null;
   aiService: AIService | null;
-  embeddingClient: EmbeddingClient;
-  vectorService: VectorSearchService;
-  crossEncoder: CrossEncoderReranker | null;
+  embeddingClient: EmbeddingProvider;
+  vectorService: VectorStore;
+  crossEncoder: Reranker | null;
   readmeFetcher?: (owner: string, repo: string, signal?: AbortSignal) => Promise<string>;
   signal: AbortSignal;
 }

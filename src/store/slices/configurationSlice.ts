@@ -7,6 +7,7 @@ import {
   normalizeMcpConfig,
 } from '../schema';
 import { syncActiveProfileMetadata } from '../../services/profileStorage';
+import { resolveEmbeddingProvider } from '../../constants/builtinOnnxModels';
 
 export const createConfigurationSlice: AppStoreSlice<
   Pick<
@@ -137,9 +138,14 @@ export const createConfigurationSlice: AppStoreSlice<
         state.activeEmbeddingConfig && ids.has(state.activeEmbeddingConfig)
           ? state.activeEmbeddingConfig
           : null;
+      const isBuiltinOnnx = resolveEmbeddingProvider(state.vectorSearchConfig) === 'builtin-onnx';
       const vectorSearchConfig = ids.has(state.vectorSearchConfig.embeddingConfigId)
         ? state.vectorSearchConfig
-        : { ...state.vectorSearchConfig, embeddingConfigId: '', enabled: false };
+        : {
+            ...state.vectorSearchConfig,
+            embeddingConfigId: '',
+            enabled: isBuiltinOnnx ? state.vectorSearchConfig.enabled : false,
+          };
       return { embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig };
     }),
 

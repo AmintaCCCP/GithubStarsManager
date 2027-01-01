@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "智慧搜尋未找到相近結果，已改用關鍵字比對結果。",
     "search-unexpected-error": "搜尋發生未預期的錯誤，請稍後再試。",
     "retry": "重試",
-    "update-token": "更新權杖"
+    "update-token": "更新權杖",
+    "onnx-rerank-model-missing-skipped": "本機 ONNX Rerank 模型尚未下載，本次搜尋已自動略過精排。"
   },
   "repositoryHealthPanel": {
     "activity": "活躍度",

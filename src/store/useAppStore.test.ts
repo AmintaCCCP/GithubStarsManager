@@ -8,6 +8,7 @@ import {
   defaultReleaseSourceSettings,
 } from '../types';
 import { EMBEDDING_FORMAT_VERSION, indexAllRepos } from '../services/vectorSearchService';
+import { resolveVectorIndexIdentity } from '../constants/builtinOnnxModels';
 import {
   CUSTOM_RELEASE_SOURCE_ID,
   WATCH_CUSTOM_RELEASE_SOURCE_ID,
@@ -411,6 +412,12 @@ describe('useAppStore vector search config normalization', () => {
 
     expect(normalized.vectorSearchConfig).toEqual({
       enabled: true,
+      storageBackend: 'cloudflare',
+      embeddingProvider: 'external-api',
+      builtinModelId: 'bge-small-zh-v1.5',
+      rerankEnabled: false,
+      rerankModelId: 'ms-marco-MiniLM-L-6-v2',
+      modelDownloadMirror: '',
       workerUrl: 'https://worker.example.com',
       authToken: 'worker-token',
       embeddingConfigId: embeddingConfig.id,
@@ -675,6 +682,52 @@ describe('useAppStore vector search config normalization', () => {
       lastSyncAt: '2026-08-15T00:00:00.000Z',
       error: 'stale error',
     });
+  });
+
+  it('backfills vector index identity once for legacy indexed repos without rewriting identities', () => {
+    const persistedVectorConfig = {
+      enabled: true,
+      storageBackend: 'local' as const,
+      embeddingProvider: 'builtin-onnx' as const,
+      builtinModelId: 'bge-small-en-v1.5',
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme' as const,
+      readmeMaxChars: 6000,
+    };
+    const legacyRepo = createRepository(1, {
+      vector_indexed_at: '2026-01-05T00:00:00.000Z',
+      vector_indexed_identity: undefined,
+    });
+    const normalized = normalizePersistedState(
+      {
+        repositories: [legacyRepo],
+        vectorSearchConfig: persistedVectorConfig,
+        embeddingConfigs: [],
+        activeEmbeddingConfig: null,
+      },
+      useAppStore.getState(),
+    );
+
+    expect(normalized.repositories?.[0].vector_indexed_identity).toBe(
+      resolveVectorIndexIdentity(normalized.vectorSearchConfig, null),
+    );
+
+    const identifiedRepo = createRepository(2, {
+      vector_indexed_at: '2026-01-05T00:00:00.000Z',
+      vector_indexed_identity: 'existing-identity',
+    });
+    const stableNormalized = normalizePersistedState(
+      {
+        repositories: [identifiedRepo],
+        vectorSearchConfig: persistedVectorConfig,
+        embeddingConfigs: [],
+        activeEmbeddingConfig: null,
+      },
+      useAppStore.getState(),
+    );
+    expect(stableNormalized.repositories?.[0].vector_indexed_identity).toBe('existing-identity');
   });
 });
 

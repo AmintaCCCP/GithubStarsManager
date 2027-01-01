@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "Smart search found no close matches — showing keyword matches instead.",
     "search-unexpected-error": "Search failed due to an unexpected error. Please try again.",
     "retry": "Retry",
-    "update-token": "Update token"
+    "update-token": "Update token",
+    "onnx-rerank-model-missing-skipped": "Local ONNX Rerank model is not downloaded yet; skipped reranking for this search."
   },
   "repositoryHealthPanel": {
     "activity": "Activity",
