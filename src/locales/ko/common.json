@@ -36,7 +36,8 @@
     "loading-bulk-actions": "일괄 작업 도구를 불러오는 중…",
     "loading-bulk-categorize": "일괄 분류를 불러오는 중…",
     "loading-bulk-restore": "일괄 복원을 불러오는 중…",
-    "loading-plugin-page": "플러그인 페이지를 불러오는 중…"
+    "loading-plugin-page": "플러그인 페이지를 불러오는 중…",
+    "loading-quick-snippet": "빠른 스니펫 저장을 불러오는 중…"
   },
   "aiSetupPopover": {
     "title": "AI 제공자가 설정되지 않았습니다",

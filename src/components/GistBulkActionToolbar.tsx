@@ -75,7 +75,7 @@ export const GistBulkActionToolbar: React.FC<GistBulkActionToolbarProps> = ({
   const folderOptions = useMemo(() => flattenFolderTreeOptions(folders), [folders]);
 
   const active = isVisible && isGistsViewActive;
-  useBulkToolbarOffset(active, toolbarRef, 72);
+  useBulkToolbarOffset(active, toolbarRef, 72, 16);
 
   if (!isVisible) return null;
 
@@ -95,7 +95,7 @@ export const GistBulkActionToolbar: React.FC<GistBulkActionToolbarProps> = ({
       ref={toolbarRef}
       role="region"
       aria-label={t('gistBulk.toolbar-aria-label')}
-      className="fixed bottom-4 left-1/2 z-40 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-default bg-floating px-3.5 py-2.5 shadow-elev-3"
+      className="fixed bottom-4 left-1/2 z-toolbar w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-default bg-floating px-3.5 py-2.5 shadow-elev-3"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center rounded-md bg-accent-tint px-2 py-1 text-label-sm font-semibold text-accent-text tabular-nums">

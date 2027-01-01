@@ -42,6 +42,7 @@ import {
 } from './components/settings/SettingsDirtyContext';
 import { logger } from './services/logger';
 import { UpdateNotificationBanner } from './components/UpdateNotificationBanner';
+import { UpdateDetailsModal } from './components/UpdateDetailsModal';
 import { ProfileStatusBanners } from './components/ProfileStatusBanners';
 import { ListsPushIndicator } from './components/ListsPushIndicator';
 import { BackgroundAIAnalysisIndicator } from './components/BackgroundAIAnalysisIndicator';
@@ -790,6 +791,7 @@ function App() {
         <ProfileStatusBanners />
         <UpdateNotificationBanner />
         <Header />
+        <div id="app-top-shell-clipboard-slot" data-testid="clipboard-banner-slot" />
       </div>
       <main tabIndex={-1} className="app-main focus:outline-none">
         {/* Lazy-mounted keep-alive shell: each top-level view mounts on first
@@ -824,6 +826,7 @@ function App() {
       </FloatingOverlayDock>
       <PluginPageHost />
       <DeepLinkHost hasHydrated={hasHydrated} />
+      <UpdateDetailsModal />
       <AheadForkExplorerHost />
       <GlobalCommandPalette />
     </div>

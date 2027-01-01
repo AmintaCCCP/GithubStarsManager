@@ -14,6 +14,7 @@ import {
 } from '../../../services/electronProxy';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 import {
+  GITHUB_TOKEN_INVALID_ERROR,
   GitHubTokenPermissionError,
   isGitHubArchivedRepositoryError,
 } from '../../../services/githubApi';
@@ -68,12 +69,32 @@ export interface QuickSnippetSavePayload {
   isPublic: boolean;
 }
 
-export interface QuickSnippetPrefillResult {
-  description: string;
+export interface QuickSnippetFileSummary {
   filename: string;
   content: string;
-  isPublic: boolean;
+  truncated: boolean;
 }
+
+export type QuickSnippetPrefillErrorCode =
+  'unauthenticated' | 'permission' | 'not-found' | 'rate-limit' | 'network' | 'unknown';
+
+export type QuickSnippetPrefillResult =
+  | {
+      ok: true;
+      description: string;
+      filename: string;
+      content: string;
+      isPublic: boolean;
+      files: QuickSnippetFileSummary[];
+      totalFiles: number;
+    }
+  | {
+      ok: false;
+      errorCode: QuickSnippetPrefillErrorCode;
+      errorMessage: string;
+      /** i18n key for the localized message so UI can re-translate on locale load. */
+      errorKey?: string;
+    };
 
 export type ActiveLinkBanner =
   | {
@@ -101,7 +122,7 @@ export interface UseDesktopDeepLinkResult {
   closePreview: () => void;
   snippetRequest: DeepLinkSnippetRequest | null;
   closeSnippet: () => void;
-  fetchGistForSnippet: (gistId: string) => Promise<QuickSnippetPrefillResult | null>;
+  fetchGistForSnippet: (gistId: string) => Promise<QuickSnippetPrefillResult>;
   saveQuickSnippet: (payload: QuickSnippetSavePayload) => Promise<boolean>;
   activeBanner: ActiveLinkBanner | null;
   dismissBanner: () => void;
@@ -120,6 +141,71 @@ function formatDeepLinkStarError(error: unknown, language: string): string {
     return t('useRepositoryCardActions.archived-repository-star-restricted');
   }
   return error instanceof Error ? error.message : String(error);
+}
+
+export function formatDeepLinkGistError(
+  error: unknown,
+  language: string,
+): { errorCode: QuickSnippetPrefillErrorCode; message: string; messageKey?: string } {
+  const t = makeT(language, 'gists');
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? Number((error as { status?: unknown }).status)
+      : undefined;
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const lower = rawMessage.toLowerCase();
+
+  if (
+    error instanceof GitHubTokenPermissionError ||
+    (error instanceof Error && error.name === 'GitHubTokenPermissionError') ||
+    status === 403 ||
+    lower.includes('resource not accessible by personal access token')
+  ) {
+    return {
+      errorCode: 'permission',
+      message: t('quickSnippetError.token-permission-error'),
+      messageKey: 'quickSnippetError.token-permission-error',
+    };
+  }
+  if (status === 401 || rawMessage === GITHUB_TOKEN_INVALID_ERROR || lower.includes('401')) {
+    return {
+      errorCode: 'unauthenticated',
+      message: t('quickSnippetError.unauthorized'),
+      messageKey: 'quickSnippetError.unauthorized',
+    };
+  }
+  if (status === 404 || lower.includes('404') || lower.includes('not found')) {
+    return {
+      errorCode: 'not-found',
+      message: t('quickSnippetError.not-found'),
+      messageKey: 'quickSnippetError.not-found',
+    };
+  }
+  if (status === 429 || lower.includes('rate limit')) {
+    return {
+      errorCode: 'rate-limit',
+      message: t('quickSnippetError.rate-limit'),
+      messageKey: 'quickSnippetError.rate-limit',
+    };
+  }
+  if (
+    error instanceof TypeError ||
+    lower.includes('failed to fetch') ||
+    lower.includes('network') ||
+    lower.includes('timeout') ||
+    lower.includes('econnrefused') ||
+    lower.includes('enotfound')
+  ) {
+    return {
+      errorCode: 'network',
+      message: t('quickSnippetError.network'),
+      messageKey: 'quickSnippetError.network',
+    };
+  }
+  return {
+    errorCode: 'unknown',
+    message: rawMessage || t('quickSnippetError.network'),
+  };
 }
 
 /**
@@ -438,25 +524,48 @@ export function useDesktopDeepLink({
   }, []);
 
   const fetchGistForSnippet = useCallback(
-    async (gistId: string): Promise<QuickSnippetPrefillResult | null> => {
-      const { isAuthenticated, githubToken } = useAppStore.getState();
-      if (!isAuthenticated || !githubToken) return null;
+    async (gistId: string): Promise<QuickSnippetPrefillResult> => {
+      const { isAuthenticated, githubToken, language } = useAppStore.getState();
+      const activeLanguage = language || 'en';
+      if (!isAuthenticated || !githubToken) {
+        const tGists = makeT(activeLanguage, 'gists');
+        return {
+          ok: false,
+          errorCode: 'unauthenticated',
+          errorMessage: tGists('quickSnippetError.sign-in-required'),
+          errorKey: 'quickSnippetError.sign-in-required',
+        };
+      }
       try {
         const api = createGitHubApiService(githubToken);
         const gist = await api.getGist(gistId);
-        const firstEntry = Object.values(gist.files || {})[0];
+        const files: QuickSnippetFileSummary[] = Object.values(gist.files || {}).map((file) => ({
+          filename: file.filename || 'snippet.txt',
+          content: file.content || '',
+          truncated: Boolean(file.truncated),
+        }));
+        const firstEntry = files[0];
         return {
+          ok: true,
           description: gist.description || '',
           filename: firstEntry?.filename || 'snippet.txt',
           content: firstEntry?.content || '',
           isPublic: Boolean(gist.public),
+          files,
+          totalFiles: files.length,
         };
       } catch (error) {
         logger.warn('deepLink', 'Failed to prefill Gist details for save-snippet', {
           gistId,
           error: error instanceof Error ? error.message : String(error),
         });
-        return null;
+        const formatted = formatDeepLinkGistError(error, activeLanguage);
+        return {
+          ok: false,
+          errorCode: formatted.errorCode,
+          errorMessage: formatted.message,
+          ...(formatted.messageKey ? { errorKey: formatted.messageKey } : {}),
+        };
       }
     },
     [],
@@ -500,7 +609,7 @@ export function useDesktopDeepLink({
         return true;
       } catch (error) {
         logger.errorFromError('deepLink', 'Failed to create Gist snippet via deep link', error);
-        const errorMessage = formatDeepLinkStarError(error, activeLanguage);
+        const errorMessage = formatDeepLinkGistError(error, activeLanguage).message;
         dialogRef.current?.toast(
           t('app:quickSnippetDialog.save-failed', { error: errorMessage }),
           'error',

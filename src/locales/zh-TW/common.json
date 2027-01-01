@@ -36,7 +36,8 @@
     "loading-bulk-actions": "正在載入批次操作列…",
     "loading-bulk-categorize": "正在載入批次分類…",
     "loading-bulk-restore": "正在載入批次還原…",
-    "loading-plugin-page": "正在載入外掛頁面…"
+    "loading-plugin-page": "正在載入外掛頁面…",
+    "loading-quick-snippet": "正在載入快速儲存程式碼片段…"
   },
   "aiSetupPopover": {
     "title": "尚未設定 AI 服務",

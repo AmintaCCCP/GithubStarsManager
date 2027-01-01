@@ -36,7 +36,8 @@
     "loading-bulk-actions": "Loading bulk actions…",
     "loading-bulk-categorize": "Loading bulk categorize…",
     "loading-bulk-restore": "Loading bulk restore…",
-    "loading-plugin-page": "Loading plugin page…"
+    "loading-plugin-page": "Loading plugin page…",
+    "loading-quick-snippet": "Loading quick snippet saver…"
   },
   "aiSetupPopover": {
     "title": "AI provider not configured",

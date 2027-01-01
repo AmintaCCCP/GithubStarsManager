@@ -36,7 +36,8 @@
     "loading-bulk-actions": "Загрузка панели массовых действий…",
     "loading-bulk-categorize": "Загрузка массовой категоризации…",
     "loading-bulk-restore": "Загрузка массового восстановления…",
-    "loading-plugin-page": "Загрузка страницы плагина…"
+    "loading-plugin-page": "Загрузка страницы плагина…",
+    "loading-quick-snippet": "Загрузка быстрого сохранения сниппета…"
   },
   "aiSetupPopover": {
     "title": "AI-провайдер не настроен",

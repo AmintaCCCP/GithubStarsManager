@@ -22,6 +22,7 @@ import {
   FolderOpen,
   FolderPlus,
   HardDrive,
+  Key,
   CircleHelp,
   LoaderCircle,
   Pause,
@@ -61,7 +62,9 @@ import {
   getGistCombinedTags,
   isLocalGist,
   resolveGistAiSearchResults,
+  resolveGistEmptyState,
 } from '../utils/gistUtils';
+import { navigateToSettingsTab } from '../utils/settingsNavigation';
 import {
   buildFolderTree,
   computeFolderSnippetCounts,
@@ -271,12 +274,22 @@ export const GistView: React.FC = () => {
     () => aggregateGistLanguages(currentCategoryItems),
     [currentCategoryItems],
   );
-  const hasActiveGistFilters =
+  const hasNonFolderGistFilters =
     Boolean(gistSearchFilters.query.trim()) ||
     gistSearchFilters.isAnalyzed !== undefined ||
-    selectedFolderId !== null ||
     selectedTag !== null ||
     selectedLanguage !== null;
+  const emptyStateKind = resolveGistEmptyState({
+    selectedCategory: selectedGistCategory,
+    hasGitHubToken,
+    selectedFolderId,
+    hasNonFolderFilters: hasNonFolderGistFilters,
+    categoryItemCount: currentCategoryItems.length,
+  });
+  const selectedFolderName =
+    activeFolderBreadcrumb.length > 0
+      ? activeFolderBreadcrumb[activeFolderBreadcrumb.length - 1].name
+      : '';
   const clearGistFilters = () => {
     clearSearchDebounce();
     cancelActiveAiSearch();
@@ -1661,53 +1674,138 @@ export const GistView: React.FC = () => {
           />
         ) : (
           <div className="ui-empty-state app-empty-state border-0">
-            <FileCode2 className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
-            <p className="app-empty-description">
-              {currentCategoryItems.length > 0 || hasActiveGistFilters
-                ? t('gistView.no-gists-match-the-current-filters')
-                : t('gistView.no-gists-yet-sync-to-fetch-data-or-create-a-new')}
-            </p>
-            {currentCategoryItems.length > 0 || hasActiveGistFilters ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                onClick={clearGistFilters}
-                className="mt-2 gap-1.5"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-                {t('gistView.clear-all-filters')}
-              </Button>
-            ) : (
-              <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="lg"
-                  onClick={refreshGists}
-                  disabled={isRefreshing}
-                  className="gap-1.5"
-                >
-                  <RefreshCw
-                    className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  {t('gistView.sync-gists')}
-                </Button>
+            {emptyStateKind === 'empty-folder' ? (
+              <>
+                <div className="flex size-12 items-center justify-center rounded-xl bg-sunken text-tertiary">
+                  <Folder className="size-6 stroke-[1.75]" aria-hidden="true" />
+                </div>
+                <p className="mt-1 text-title-sm font-semibold text-foreground">
+                  {t('gistView.empty-folder-title', { folder: selectedFolderName })}
+                </p>
+                <p className="app-empty-description">
+                  {selectedGistCategory === 'local' || !hasGitHubToken
+                    ? t('gistView.empty-folder-local-hint')
+                    : t('gistView.empty-folder-cloud-hint')}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={() => {
+                      setEditingGist(null);
+                      setIsEditorOpen(true);
+                    }}
+                    className="gap-1.5"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    {t('gistView.create-in-folder')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setSelectedFolderId(null)}
+                    className="gap-1.5"
+                  >
+                    {t('gistView.back-to-all-folders')}
+                  </Button>
+                </div>
+              </>
+            ) : emptyStateKind === 'filtered' ? (
+              <>
+                <FileCode2 className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                <p className="app-empty-description">
+                  {t('gistView.no-gists-match-the-current-filters')}
+                </p>
                 <Button
                   type="button"
                   variant="outline"
-                  size="lg"
-                  onClick={() => {
-                    setEditingGist(null);
-                    setIsEditorOpen(true);
-                  }}
-                  className="gap-1.5"
+                  size="md"
+                  onClick={clearGistFilters}
+                  className="mt-2 gap-1.5"
                 >
-                  <Plus className="size-3.5" aria-hidden="true" />
-                  {t('gistView.create-new-gist')}
+                  <X className="size-3.5" aria-hidden="true" />
+                  {t('gistView.clear-all-filters')}
                 </Button>
-              </div>
+              </>
+            ) : emptyStateKind === 'local-or-offline' ? (
+              <>
+                <div className="flex size-12 items-center justify-center rounded-xl bg-sunken text-tertiary">
+                  <HardDrive className="size-6 stroke-[1.75]" aria-hidden="true" />
+                </div>
+                <p className="mt-1 text-title-sm font-semibold text-foreground">
+                  {t('gistView.empty-local-title')}
+                </p>
+                <p className="app-empty-description">
+                  {selectedGistCategory === 'local'
+                    ? t('gistView.empty-local-description')
+                    : t('gistView.empty-offline-description')}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={() => {
+                      setEditingGist(null);
+                      setIsEditorOpen(true);
+                    }}
+                    className="gap-1.5"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    {t('gistView.create-local-snippet')}
+                  </Button>
+                  {!hasGitHubToken && selectedGistCategory !== 'local' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="lg"
+                      onClick={() => navigateToSettingsTab('general')}
+                      className="gap-1.5"
+                    >
+                      <Key className="size-3.5" aria-hidden="true" />
+                      {t('gistView.configure-github-token')}
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <FileCode2 className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                <p className="app-empty-description">
+                  {t('gistView.no-gists-yet-sync-to-fetch-data-or-create-a-new')}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={refreshGists}
+                    disabled={isRefreshing}
+                    className="gap-1.5"
+                  >
+                    <RefreshCw
+                      className={`size-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    {t('gistView.sync-gists')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={() => {
+                      setEditingGist(null);
+                      setIsEditorOpen(true);
+                    }}
+                    className="gap-1.5"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                    {t('gistView.create-new-gist')}
+                  </Button>
+                </div>
+              </>
             )}
           </div>
         )}
@@ -1831,7 +1929,9 @@ export const GistView: React.FC = () => {
               ? selectedFolderId
               : null
         }
-        defaultStorageScope={selectedGistCategory === 'local' ? 'local' : 'github'}
+        defaultStorageScope={
+          selectedGistCategory === 'local' || !hasGitHubToken ? 'local' : 'github'
+        }
         hasGitHubToken={hasGitHubToken}
       />
     </div>

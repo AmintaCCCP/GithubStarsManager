@@ -115,7 +115,17 @@
     "clear-all-filters": "Сбросить все фильтры",
     "ai-search-active": "Применён ИИ-поиск",
     "cancel-ai-search": "Отменить поиск",
-    "category-local": "Локальные фрагменты"
+    "category-local": "Локальные фрагменты",
+    "empty-folder-title": "В папке «{{folder}}» пока нет сниппетов",
+    "empty-folder-local-hint": "Созданный здесь сниппет сохранится локально офлайн и сразу попадет в эту папку.",
+    "empty-folder-cloud-hint": "Новые сниппеты, созданные здесь, автоматически попадут в эту папку.",
+    "create-in-folder": "Создать сниппет в папке",
+    "back-to-all-folders": "Ко всем папкам",
+    "empty-local-title": "Локальных офлайн-сниппетов пока нет",
+    "empty-local-description": "Локальные сниппеты хранятся только на этом устройстве и доступны без входа и интернета.",
+    "empty-offline-description": "Токен GitHub не настроен. Создайте локальный офлайн-сниппет или подключите GitHub в настройках.",
+    "create-local-snippet": "Создать локальный сниппет",
+    "configure-github-token": "Настроить токен GitHub"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Токен GitHub не найден. Войдите снова.",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "Перемещено фрагментов в папку: {{count}}",
     "moved-to-uncategorized-toast_one": "Перемещён {{count}} фрагмент в «Без папки»",
     "moved-to-uncategorized-toast_other": "Перемещено фрагментов в «Без папки»: {{count}}"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "Не удалось загрузить содержимое Gist",
+    "retry-fetch": "Повторить загрузку",
+    "multi-file-notice_one": "Этот Gist содержит {{count}} файл; будет сохранён только выбранный файл",
+    "multi-file-notice_other": "Этот Gist содержит {{count}} файлов; будет сохранён только выбранный файл",
+    "select-file-label": "Файл для сохранения",
+    "overwrite-confirm-message": "Вы изменили код вручную. Продолжение перезапишет текущее содержимое.",
+    "overwrite-confirm-action": "Перезаписать",
+    "overwrite-cancel-action": "Оставить правки"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "Вы не вошли или токен GitHub не настроен. Вы всё равно можете вставить код вручную ниже.",
+    "token-permission-error": "GitHub отклонил этот токен (403). Для классического токена нужен scope gist, для fine-grained — права чтения и записи Gists.",
+    "unauthorized": "Токен GitHub недействителен или истёк (401). Обновите его в общих настройках и повторите.",
+    "not-found": "Gist не найден (404). Возможно, он удалён или является приватным без прав чтения.",
+    "rate-limit": "Превышен лимит запросов GitHub API (429). Попробуйте позже.",
+    "network": "Не удалось подключиться к GitHub. Проверьте сеть или настройки прокси."
   }
 }

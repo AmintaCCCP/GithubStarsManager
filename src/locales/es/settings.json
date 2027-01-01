@@ -352,5 +352,13 @@
     "error-pull-required": "La subida está bloqueada hasta completar la primera descarga y restauración válida en este dispositivo recién vinculado.",
     "error-conflict": "El manifiesto remoto tiene actualizaciones más recientes. Descarga y restaura primero para evitar sobrescribir cambios remotos.",
     "cancel": "Cancelar"
+  },
+  "updateNotification": {
+    "view-changelog": "Ver novedades"
+  },
+  "updateChecker": {
+    "new-version-badge": "Nueva v{{version}}",
+    "view-update": "Ver actualización",
+    "recheck": "Comprobar de nuevo"
   }
 }

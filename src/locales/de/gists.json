@@ -115,7 +115,17 @@
     "clear-all-filters": "Alle Filter zurücksetzen",
     "ai-search-active": "KI-Suche angewendet",
     "cancel-ai-search": "Suche abbrechen",
-    "category-local": "Lokale Snippets"
+    "category-local": "Lokale Snippets",
+    "empty-folder-title": "Noch keine Snippets im Ordner „{{folder}}“",
+    "empty-folder-local-hint": "Hier erstellte Snippets werden als lokale Offline-Snippets direkt in diesem Ordner gespeichert.",
+    "empty-folder-cloud-hint": "Hier erstellte Snippets werden automatisch diesem Ordner zugeordnet.",
+    "create-in-folder": "Neues Snippet im Ordner",
+    "back-to-all-folders": "Alle Ordner",
+    "empty-local-title": "Noch keine lokalen Offline-Snippets",
+    "empty-local-description": "Lokale Snippets werden nur auf diesem Gerät gespeichert und funktionieren ohne Anmeldung oder Internet.",
+    "empty-offline-description": "Kein GitHub-Token konfiguriert. Erstelle ein lokales Offline-Snippet oder verbinde GitHub in den Einstellungen.",
+    "create-local-snippet": "Lokales Snippet erstellen",
+    "configure-github-token": "GitHub-Token konfigurieren"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub-Token nicht gefunden, bitte melden Sie sich erneut an.",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "{{count}} Snippets in den Ordner verschoben",
     "moved-to-uncategorized-toast_one": "{{count}} Snippet zu „Nicht zugeordnet“ verschoben",
     "moved-to-uncategorized-toast_other": "{{count}} Snippets zu „Nicht zugeordnet“ verschoben"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "Gist-Inhalt konnte nicht geladen werden",
+    "retry-fetch": "Erneut abrufen",
+    "multi-file-notice_one": "Dieser Gist enthält {{count}} Datei; nur die ausgewählte Datei wird gespeichert",
+    "multi-file-notice_other": "Dieser Gist enthält {{count}} Dateien; nur die ausgewählte Datei wird gespeichert",
+    "select-file-label": "Zu speichernde Datei",
+    "overwrite-confirm-message": "Du hast den Code bearbeitet. Beim Fortfahren werden deine Änderungen überschrieben.",
+    "overwrite-confirm-action": "Überschreiben",
+    "overwrite-cancel-action": "Änderungen behalten"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "Nicht angemeldet oder kein GitHub-Token konfiguriert. Du kannst den Code unten manuell einfügen und speichern.",
+    "token-permission-error": "GitHub hat dieses Token abgelehnt (403). Klassische Tokens benötigen den Scope gist; feingranulare Tokens benötigen Gists-Lese- und Schreibrechte.",
+    "unauthorized": "GitHub-Token ist ungültig oder abgelaufen (401). Bitte in den allgemeinen Einstellungen aktualisieren.",
+    "not-found": "Gist nicht gefunden (404). Möglicherweise wurde er gelöscht oder ist privat ohne Leserechte.",
+    "rate-limit": "GitHub-API-Ratenlimit erreicht (429). Bitte später erneut versuchen.",
+    "network": "Verbindung zu GitHub fehlgeschlagen. Bitte Netzwerk- oder Proxy-Einstellungen prüfen."
   }
 }

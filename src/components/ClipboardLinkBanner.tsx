@@ -38,9 +38,9 @@ export const ClipboardLinkBanner: React.FC<ClipboardLinkBannerProps> = ({
         role="status"
         aria-live="polite"
         data-testid="clipboard-link-banner"
-        className="fixed top-14 left-1/2 z-40 w-[min(920px,calc(100vw-3rem))] -translate-x-1/2"
+        className="border-b border-subtle bg-paper px-4 py-2"
       >
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-default bg-sunken/95 px-4 py-2.5 shadow-elev-2 backdrop-blur-sm">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <ClipboardPaste className="size-4 shrink-0 text-secondary" aria-hidden="true" />
             <p className="truncate text-label text-foreground">
@@ -50,7 +50,7 @@ export const ClipboardLinkBanner: React.FC<ClipboardLinkBannerProps> = ({
               </span>
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button
               type="button"
               variant="primary"
@@ -85,9 +85,9 @@ export const ClipboardLinkBanner: React.FC<ClipboardLinkBannerProps> = ({
       role="status"
       aria-live="polite"
       data-testid="clipboard-link-banner"
-      className="fixed top-14 left-1/2 z-40 w-[min(920px,calc(100vw-3rem))] -translate-x-1/2"
+      className="border-b border-subtle bg-paper px-4 py-2"
     >
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-default bg-sunken/95 px-4 py-2.5 shadow-elev-2 backdrop-blur-sm">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <ClipboardPaste className="size-4 shrink-0 text-secondary" aria-hidden="true" />
           <p className="truncate text-label text-foreground">
@@ -98,7 +98,7 @@ export const ClipboardLinkBanner: React.FC<ClipboardLinkBannerProps> = ({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {event.kind === 'repo' ? (
             <>
               <Button

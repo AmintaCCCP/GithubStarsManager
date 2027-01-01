@@ -115,7 +115,17 @@
     "clear-all-filters": "清除全部筛选",
     "ai-search-active": "已应用 AI 搜索",
     "cancel-ai-search": "取消搜索",
-    "category-local": "本地片段"
+    "category-local": "本地片段",
+    "empty-folder-title": "文件夹「{{folder}}」暂无代码片段",
+    "empty-folder-local-hint": "在此直接新建将自动保存为本地离线片段并归类到当前文件夹。",
+    "empty-folder-cloud-hint": "在此直接新建的代码片段将自动归类到当前文件夹。",
+    "create-in-folder": "在此文件夹新建片段",
+    "back-to-all-folders": "返回全部目录",
+    "empty-local-title": "暂无本地离线代码片段",
+    "empty-local-description": "纯本地片段仅保存在本机，无需登录或联网即可随时新建与检索。",
+    "empty-offline-description": "当前未配置 GitHub Token，可直接新建纯本地离线代码片段，或前往设置连接 GitHub。",
+    "create-local-snippet": "新建本地片段",
+    "configure-github-token": "配置 GitHub Token"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token 未找到，请重新登录。",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "已移动 {{count}} 个片段到目标文件夹",
     "moved-to-uncategorized-toast_one": "已将 {{count}} 个片段移至未分类",
     "moved-to-uncategorized-toast_other": "已将 {{count}} 个片段移至未分类"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "拉取 Gist 内容失败",
+    "retry-fetch": "重试拉取",
+    "multi-file-notice_one": "该 Gist 包含 {{count}} 个文件，当前仅保存所选文件",
+    "multi-file-notice_other": "该 Gist 包含 {{count}} 个文件，当前仅保存所选文件",
+    "select-file-label": "选择要保存的文件",
+    "overwrite-confirm-message": "你已手动编辑代码内容，继续操作将覆盖当前内容。",
+    "overwrite-confirm-action": "确认覆盖",
+    "overwrite-cancel-action": "保留当前内容"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "尚未登录或未配置 GitHub Token，无法拉取该 Gist。你仍可在下方手动粘贴代码后保存。",
+    "token-permission-error": "GitHub 拒绝了此 Token（403）。访问或创建 Gist 时，传统 Token 需勾选 gist 权限；细粒度 Token 需开启 Gists 读写权限。",
+    "unauthorized": "GitHub Token 无效或已过期（401），请前往通用设置更新 Token 后重试。",
+    "not-found": "未找到该 Gist（404），可能已被删除，或属于私密 Gist 且当前 Token 无读取权限。",
+    "rate-limit": "GitHub API 请求频率已达上限（429），请稍后再试。",
+    "network": "无法连接到 GitHub，请检查网络连接或代理设置后重试。"
   }
 }

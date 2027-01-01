@@ -115,7 +115,17 @@
     "clear-all-filters": "Effacer tous les filtres",
     "ai-search-active": "Recherche IA appliquée",
     "cancel-ai-search": "Annuler la recherche",
-    "category-local": "Extraits locaux"
+    "category-local": "Extraits locaux",
+    "empty-folder-title": "Aucun extrait dans le dossier « {{folder}} »",
+    "empty-folder-local-hint": "Un extrait créé ici sera enregistré localement hors ligne dans ce dossier.",
+    "empty-folder-cloud-hint": "Les extraits créés ici seront automatiquement placés dans ce dossier.",
+    "create-in-folder": "Nouvel extrait dans ce dossier",
+    "back-to-all-folders": "Tous les dossiers",
+    "empty-local-title": "Aucun extrait local hors ligne",
+    "empty-local-description": "Les extraits locaux restent sur cet appareil et fonctionnent sans connexion ni compte GitHub.",
+    "empty-offline-description": "Aucun jeton GitHub configuré. Créez un extrait local hors ligne ou connectez GitHub dans les paramètres.",
+    "create-local-snippet": "Nouvel extrait local",
+    "configure-github-token": "Configurer le jeton GitHub"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Jeton GitHub introuvable, veuillez vous reconnecter.",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "{{count}} extraits déplacés dans le dossier",
     "moved-to-uncategorized-toast_one": "{{count}} extrait déplacé vers Non classés",
     "moved-to-uncategorized-toast_other": "{{count}} extraits déplacés vers Non classés"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "Échec du chargement du Gist",
+    "retry-fetch": "Réessayer",
+    "multi-file-notice_one": "Ce Gist contient {{count}} fichier ; seul le fichier sélectionné sera enregistré",
+    "multi-file-notice_other": "Ce Gist contient {{count}} fichiers ; seul le fichier sélectionné sera enregistré",
+    "select-file-label": "Fichier à enregistrer",
+    "overwrite-confirm-message": "Vous avez modifié le code. Continuer remplacera vos modifications actuelles.",
+    "overwrite-confirm-action": "Remplacer",
+    "overwrite-cancel-action": "Conserver"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "Non connecté ou jeton GitHub manquant pour récupérer ce Gist. Vous pouvez coller le code manuellement ci-dessous.",
+    "token-permission-error": "GitHub a refusé ce jeton (403). Un jeton classique nécessite la portée gist ; un jeton fin nécessite les droits lecture/écriture sur Gists.",
+    "unauthorized": "Jeton GitHub invalide ou expiré (401). Mettez-le à jour dans les paramètres généraux.",
+    "not-found": "Gist introuvable (404). Il a peut-être été supprimé ou est privé sans accès en lecture.",
+    "rate-limit": "Limite de requêtes de l’API GitHub atteinte (429). Veuillez réessayer plus tard.",
+    "network": "Impossible de joindre GitHub. Vérifiez votre connexion réseau ou proxy."
   }
 }

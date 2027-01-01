@@ -115,7 +115,17 @@
     "clear-all-filters": "すべてのフィルターをクリア",
     "ai-search-active": "AI検索を適用済み",
     "cancel-ai-search": "検索をキャンセル",
-    "category-local": "ローカルスニペット"
+    "category-local": "ローカルスニペット",
+    "empty-folder-title": "フォルダ「{{folder}}」にスニペットがありません",
+    "empty-folder-local-hint": "ここで作成すると、ローカルオフラインスニペットとしてこのフォルダに自動分類されます。",
+    "empty-folder-cloud-hint": "ここで作成したスニペットはこのフォルダに自動的に分類されます。",
+    "create-in-folder": "このフォルダに新規作成",
+    "back-to-all-folders": "すべてのフォルダへ戻る",
+    "empty-local-title": "ローカルオフラインスニペットがありません",
+    "empty-local-description": "ローカルスニペットはこの端末のみに保存され、ログインやネットワークなしでいつでも作成・検索できます。",
+    "empty-offline-description": "GitHub トークンが未設定です。ローカルオフラインスニペットを作成するか、設定で GitHub に接続してください。",
+    "create-local-snippet": "ローカルスニペットを作成",
+    "configure-github-token": "GitHub トークンを設定"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub トークンが見つかりません。再度ログインしてください。",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "{{count}} 件のスニペットをフォルダへ移動しました",
     "moved-to-uncategorized-toast_one": "{{count}} 件のスニペットを未分類へ移動しました",
     "moved-to-uncategorized-toast_other": "{{count}} 件のスニペットを未分類へ移動しました"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "Gist の取得に失敗しました",
+    "retry-fetch": "再取得",
+    "multi-file-notice_one": "この Gist には {{count}} 件のファイルがあります。選択したファイルのみ保存されます",
+    "multi-file-notice_other": "この Gist には {{count}} 件のファイルがあります。選択したファイルのみ保存されます",
+    "select-file-label": "保存するファイル",
+    "overwrite-confirm-message": "コード内容が手動で編集されています。続行すると現在の内容が上書きされます。",
+    "overwrite-confirm-action": "上書きする",
+    "overwrite-cancel-action": "編集を保持"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "未ログインまたは GitHub トークン未設定のため取得できません。下にコードを貼り付けて保存できます。",
+    "token-permission-error": "GitHub によりトークンが拒否されました（403）。Classic トークンには gist 権限、Fine-grained トークンには Gists の読み書き権限が必要です。",
+    "unauthorized": "GitHub トークンが無効または期限切れです（401）。一般設定で更新してから再試行してください。",
+    "not-found": "Gist が見つかりません（404）。削除されたか、非公開でアクセス権限がない可能性があります。",
+    "rate-limit": "GitHub API のレート制限に達しました（429）。しばらくしてから再試行してください。",
+    "network": "GitHub に接続できません。ネットワークまたはプロキシ設定を確認してください。"
   }
 }

@@ -33,11 +33,17 @@ describe('ProfileStatusBanners', () => {
     mocks.backendProfilesUnsupported = false;
   });
 
-  it('uses the semantic z-lightbox token on the fullscreen account-switching overlay', () => {
-    render(<ProfileStatusBanners />);
+  it('uses the semantic z-lightbox token and portals the fullscreen account-switching overlay to document.body', () => {
+    const { container } = render(
+      <div data-testid="top-shell-parent" className="sticky top-0 z-header isolate">
+        <ProfileStatusBanners />
+      </div>,
+    );
 
     const overlay = screen.getByRole('status');
     expect(overlay.className).toContain('z-lightbox');
     expect(overlay.className).not.toContain('z-50');
+    expect(overlay.parentElement).toBe(document.body);
+    expect(container.contains(overlay)).toBe(false);
   });
 });

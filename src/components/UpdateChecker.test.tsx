@@ -1,25 +1,60 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UpdateNotification } from '../types';
 
 /**
- * 更新弹窗交互（feat/update-check-controls）：
- * "不再提示"只记录版本号并清掉横幅通知，不得误触下载/关闭之外的副作用。
+ * 更新弹窗交互：
+ * 手动检查仅展示共享弹窗不叠加横幅；
+ * 通用设置页直接订阅全局可用版本状态；
+ * "不再提示"持久化忽略版本号并同步关闭弹窗与横幅。
  */
 const mocks = vi.hoisted(() => {
-  const state: Record<string, unknown> = {};
-  const useAppStore = (selector?: (s: Record<string, unknown>) => unknown) =>
-    selector ? selector(state) : state;
+  const listeners = new Set<() => void>();
+  const state: {
+    language: string;
+    updateNotification: UpdateNotification | null;
+    updatePromptDismissedVersion: string | null;
+    setUpdateNotification: ReturnType<typeof vi.fn>;
+    dismissUpdateNotification: ReturnType<typeof vi.fn>;
+    setUpdatePromptDismissedVersion: ReturnType<typeof vi.fn>;
+  } = {
+    language: 'zh',
+    updateNotification: null,
+    updatePromptDismissedVersion: null,
+    setUpdateNotification: vi.fn(),
+    dismissUpdateNotification: vi.fn(),
+    setUpdatePromptDismissedVersion: vi.fn(),
+  };
+
+  const notify = () => {
+    listeners.forEach((listener) => listener());
+  };
+
   return {
     state,
-    useAppStore,
+    listeners,
+    notify,
     checkForUpdates: vi.fn(),
     openDownloadUrl: vi.fn(),
     toast: vi.fn(),
   };
 });
 
-vi.mock('../store/useAppStore', () => ({ useAppStore: mocks.useAppStore }));
+vi.mock('../store/useAppStore', async () => {
+  const React = await import('react');
+  const useAppStore = (selector?: (s: typeof mocks.state) => unknown) => {
+    React.useSyncExternalStore(
+      (listener) => {
+        mocks.listeners.add(listener);
+        return () => mocks.listeners.delete(listener);
+      },
+      () => mocks.state,
+    );
+    return selector ? selector(mocks.state) : mocks.state;
+  };
+  return { useAppStore };
+});
 vi.mock('../features/settings/hooks/useUpdateActions', async () => {
   const actual = await vi.importActual<
     typeof import('../features/settings/hooks/useUpdateActions')
@@ -37,8 +72,10 @@ vi.mock('../hooks/useDialog', () => ({ useDialog: () => ({ toast: mocks.toast })
 import { makeT } from '../i18n/useT';
 import { UpdateCheckError } from '../features/settings/hooks/useUpdateActions';
 import { UpdateChecker } from './UpdateChecker';
+import { UpdateDetailsModal } from './UpdateDetailsModal';
 
 const t = makeT('zh', 'app');
+const tSettings = makeT('zh', 'settings');
 
 const latestVersion = {
   number: '1.2.0',
@@ -47,9 +84,17 @@ const latestVersion = {
   downloadUrl: 'https://example.com/download',
 };
 
+const renderCheckerWithModal = () =>
+  render(
+    <>
+      <UpdateChecker />
+      <UpdateDetailsModal />
+    </>,
+  );
+
 const openUpdateDialog = async () => {
   const user = userEvent.setup();
-  render(<UpdateChecker />);
+  renderCheckerWithModal();
   await user.click(screen.getByRole('button', { name: t('updateChecker.check-for-updates') }));
   await screen.findByRole('dialog');
   return user;
@@ -57,10 +102,25 @@ const openUpdateDialog = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(mocks.state, {
-    language: 'zh',
-    setUpdateNotification: vi.fn(),
-    setUpdatePromptDismissedVersion: vi.fn(),
+  mocks.state.language = 'zh';
+  mocks.state.updateNotification = null;
+  mocks.state.updatePromptDismissedVersion = null;
+  mocks.state.setUpdateNotification = vi.fn((next: UpdateNotification | null) => {
+    mocks.state.updateNotification = next;
+    mocks.notify();
+  });
+  mocks.state.dismissUpdateNotification = vi.fn(() => {
+    if (mocks.state.updateNotification) {
+      mocks.state.updateNotification = { ...mocks.state.updateNotification, dismissed: true };
+      mocks.notify();
+    }
+  });
+  mocks.state.setUpdatePromptDismissedVersion = vi.fn((version: string | null) => {
+    mocks.state.updatePromptDismissedVersion = version;
+    if (version && mocks.state.updateNotification?.version === version) {
+      mocks.state.updateNotification = { ...mocks.state.updateNotification, dismissed: true };
+    }
+    mocks.notify();
   });
   mocks.checkForUpdates.mockResolvedValue({
     hasUpdate: true,
@@ -70,14 +130,42 @@ beforeEach(() => {
 });
 
 describe('UpdateChecker', () => {
-  it('shows the update dialog with the latest version after a manual check', async () => {
+  it('shows the shared update dialog with banner hidden after a manual check', async () => {
     await openUpdateDialog();
 
     expect(within(screen.getByRole('dialog')).getByText('v1.2.0')).toBeTruthy();
+    expect(mocks.state.setUpdateNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        version: '1.2.0',
+        dismissed: true,
+      }),
+    );
     expect(mocks.toast).not.toHaveBeenCalled();
   });
 
-  it('records the dismissed version, clears the banner notification and closes the dialog', async () => {
+  it('shows synced available update controls when banner was temporarily dismissed and opens shared modal directly', async () => {
+    mocks.state.updateNotification = {
+      version: '1.2.0',
+      releaseDate: '2026-01-01',
+      changelog: ['修复若干问题'],
+      downloadUrl: 'https://example.com/download',
+      dismissed: true,
+    };
+
+    const user = userEvent.setup();
+    renderCheckerWithModal();
+
+    expect(
+      screen.getByText(tSettings('updateChecker.new-version-badge', { version: '1.2.0' })),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: tSettings('updateChecker.view-update') }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('v1.2.0')).toBeTruthy();
+    expect(mocks.checkForUpdates).not.toHaveBeenCalled();
+  });
+
+  it('records the dismissed version, hides the banner, and closes the dialog on "Don\'t remind"', async () => {
     const user = await openUpdateDialog();
 
     await user.click(
@@ -87,11 +175,25 @@ describe('UpdateChecker', () => {
     );
 
     expect(mocks.state.setUpdatePromptDismissedVersion).toHaveBeenCalledWith('1.2.0');
-    expect(mocks.state.setUpdateNotification).toHaveBeenCalledWith(null);
+    expect(mocks.state.dismissUpdateNotification).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('closes without recording anything when choosing "Later"', async () => {
+  it('opens download URL, hides banner, and closes dialog on "Download now"', async () => {
+    const user = await openUpdateDialog();
+
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: t('updateChecker.download-now'),
+      }),
+    );
+
+    expect(mocks.openDownloadUrl).toHaveBeenCalledWith('https://example.com/download');
+    expect(mocks.state.dismissUpdateNotification).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes without recording ignored version when choosing "Later"', async () => {
     const user = await openUpdateDialog();
 
     await user.click(
@@ -99,15 +201,14 @@ describe('UpdateChecker', () => {
     );
 
     expect(mocks.state.setUpdatePromptDismissedVersion).not.toHaveBeenCalled();
-    // 检查到更新时组件会同步横幅通知（既有行为）；"稍后提醒"不得清除它
-    expect(mocks.state.setUpdateNotification).not.toHaveBeenCalledWith(null);
+    expect(mocks.state.updateNotification?.version).toBe('1.2.0');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('toasts "already latest" when no update is available', async () => {
     mocks.checkForUpdates.mockResolvedValue({ hasUpdate: false, currentVersion: '1.2.0' });
     const user = userEvent.setup();
-    render(<UpdateChecker />);
+    renderCheckerWithModal();
     await user.click(screen.getByRole('button', { name: t('updateChecker.check-for-updates') }));
 
     expect(mocks.toast).toHaveBeenCalledWith(
@@ -126,7 +227,7 @@ describe('UpdateChecker', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       mocks.checkForUpdates.mockRejectedValueOnce(new UpdateCheckError(code, 'internal details'));
       const user = userEvent.setup();
-      render(<UpdateChecker />);
+      renderCheckerWithModal();
 
       await user.click(screen.getByRole('button', { name: t('updateChecker.check-for-updates') }));
 
@@ -144,7 +245,7 @@ describe('UpdateChecker', () => {
       .mockRejectedValueOnce(new UpdateCheckError('PARSE_ERROR', 'invalid xml'))
       .mockResolvedValueOnce({ hasUpdate: false, currentVersion: '1.2.0' });
     const user = userEvent.setup();
-    render(<UpdateChecker />);
+    renderCheckerWithModal();
 
     await user.click(screen.getByRole('button', { name: t('updateChecker.check-for-updates') }));
     const alert = await screen.findByRole('alert');

@@ -36,7 +36,8 @@
     "loading-bulk-actions": "جارٍ تحميل الإجراءات المجمعة…",
     "loading-bulk-categorize": "جارٍ تحميل التصنيف المجمع…",
     "loading-bulk-restore": "جارٍ تحميل الاستعادة المجمعة…",
-    "loading-plugin-page": "جارٍ تحميل صفحة الإضافة…"
+    "loading-plugin-page": "جارٍ تحميل صفحة الإضافة…",
+    "loading-quick-snippet": "جارٍ تحميل الحفظ السريع للمقتطف…"
   },
   "aiSetupPopover": {
     "title": "لم يتم إعداد مزوّد الذكاء الاصطناعي",
