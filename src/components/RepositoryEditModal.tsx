@@ -689,7 +689,7 @@ export const RepositoryEditModal: React.FC<RepositoryEditModalProps> = ({
                   onClick={() => setFormData((prev) => ({ ...prev, adoptionStatus: statusOption }))}
                   className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-caption font-medium transition-colors ${
                     isSelected
-                      ? meta.pillClassName
+                      ? meta.pillClass
                       : 'border-subtle bg-paper text-secondary hover:bg-fill-hover hover:text-foreground'
                   }`}
                 >

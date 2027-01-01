@@ -363,12 +363,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     [allCategories],
   );
 
-  const hasFacetFilters = Boolean(
+  const hasNonAdoptionFacetFilters = Boolean(
     (searchFilters?.languages?.length ?? 0) > 0 ||
     (searchFilters?.tags?.length ?? 0) > 0 ||
     (searchFilters?.platforms?.length ?? 0) > 0 ||
     (searchFilters?.licenses?.length ?? 0) > 0 ||
-    (searchFilters?.adoptionStatuses?.length ?? 0) > 0 ||
     searchFilters?.minStars !== undefined ||
     searchFilters?.maxStars !== undefined ||
     searchFilters?.isEdited !== undefined ||
@@ -378,28 +377,50 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     searchFilters?.healthHasLicense !== undefined,
   );
 
+  const hasFacetFilters =
+    hasNonAdoptionFacetFilters || (searchFilters?.adoptionStatuses?.length ?? 0) > 0;
+
   const adoptionQuickCounts = useMemo(() => {
     let inUse = 0;
     let evaluating = 0;
     let inbox = 0;
-    for (const repo of repositories) {
-      if (!isActiveStarredRepository(repo)) continue;
+    for (const repo of activeRepositories) {
       const status = repo.adoption_status ?? 'inbox';
       if (status === 'in_use') inUse++;
       else if (status === 'evaluating') evaluating++;
       else if (status === 'inbox') inbox++;
     }
     return { in_use: inUse, evaluating, inbox };
-  }, [repositories]);
+  }, [activeRepositories]);
 
   const activeAdoptionQuickView: AdoptionStatus | null = useMemo(() => {
     if (isAiSkillsActive || activeSmartViewId) return null;
+    if (selectedCategory !== 'all') return null;
+    if (
+      searchFilters?.query ||
+      searchFilters?.isSubscribed ||
+      searchFilters?.isAnalyzed !== undefined ||
+      searchFilters?.analysisFailed !== undefined ||
+      hasNonAdoptionFacetFilters
+    ) {
+      return null;
+    }
     const statuses = searchFilters?.adoptionStatuses ?? [];
     if (statuses.length !== 1) return null;
     const only = statuses[0];
     if (only !== 'in_use' && only !== 'evaluating' && only !== 'inbox') return null;
     return only;
-  }, [isAiSkillsActive, activeSmartViewId, searchFilters?.adoptionStatuses]);
+  }, [
+    isAiSkillsActive,
+    activeSmartViewId,
+    selectedCategory,
+    searchFilters?.query,
+    searchFilters?.isSubscribed,
+    searchFilters?.isAnalyzed,
+    searchFilters?.analysisFailed,
+    searchFilters?.adoptionStatuses,
+    hasNonAdoptionFacetFilters,
+  ]);
 
   const activeQuickAccess = isAiSkillsActive
     ? null
@@ -557,6 +578,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
       isSubscribed: undefined,
       isAnalyzed: undefined,
       analysisFailed: undefined,
+      adoptionStatuses: [],
     });
     onAiSkillsModeChange?.(false);
     onCategorySelect(categoryId);
@@ -676,8 +698,10 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                         <Layers3 className="size-4" />
                         <span>{t('categorySidebar.all-repositories')}</span>
                       </span>
-                      {repositories.length > 0 && (
-                        <span className="app-side-count tabular-nums">{repositories.length}</span>
+                      {activeRepositories.length > 0 && (
+                        <span className="app-side-count tabular-nums">
+                          {activeRepositories.length}
+                        </span>
                       )}
                     </Button>
                     <Button
@@ -772,7 +796,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                     {navigableCategories.map((category) => {
                       const count = getCategoryCount(category);
                       const isSelected =
-                        !isAiSkillsActive && !activeSmartViewId && selectedCategory === category.id;
+                        !isAiSkillsActive &&
+                        !activeSmartViewId &&
+                        !activeAdoptionQuickView &&
+                        !activeQuickAccess &&
+                        selectedCategory === category.id;
 
                       return (
                         <Button
@@ -814,7 +842,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                 </div>
               )}
               <div className="app-side-foot-meta">
-                <span>{t('categorySidebar.repository-count', { count: repositories.length })}</span>
+                <span>
+                  {t('categorySidebar.repository-count', { count: activeRepositories.length })}
+                </span>
                 {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && (
                   <CircleCheck className="size-3.5" aria-hidden="true" />
                 )}
@@ -898,8 +928,8 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                         : t('categorySidebar.all-repositories')}
                     </span>
                   </span>
-                  {repositories.length > 0 && (
-                    <span className="app-side-count tabular-nums">{repositories.length}</span>
+                  {activeRepositories.length > 0 && (
+                    <span className="app-side-count tabular-nums">{activeRepositories.length}</span>
                   )}
                 </Button>
                 <Button
@@ -1179,7 +1209,11 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                   {navigableCategories.map((category) => {
                     const count = getCategoryCount(category);
                     const isSelected =
-                      !isAiSkillsActive && !activeSmartViewId && selectedCategory === category.id;
+                      !isAiSkillsActive &&
+                      !activeSmartViewId &&
+                      !activeAdoptionQuickView &&
+                      !activeQuickAccess &&
+                      selectedCategory === category.id;
                     const isDragTarget = dragOverCategoryId === category.id;
 
                     return (
@@ -1298,7 +1332,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
               </div>
             )}
             <div className="app-side-foot-meta">
-              <span>{t('categorySidebar.repository-count', { count: repositories.length })}</span>
+              <span>
+                {t('categorySidebar.repository-count', { count: activeRepositories.length })}
+              </span>
               {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && (
                 <CircleCheck className="size-3.5" aria-hidden="true" />
               )}

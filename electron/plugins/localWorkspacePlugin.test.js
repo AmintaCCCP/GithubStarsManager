@@ -13,6 +13,8 @@ const {
   parseGitRemoteFullName,
   parseGitConfigOrigin,
   parseGitHeadBranch,
+  parseGitStatusPorcelainV2,
+  runWithConcurrency,
   scanWorkspaceDirectories,
   detectAvailableTools,
   createLocalWorkspacePlugin,
@@ -252,6 +254,176 @@ test('openInEditor returns failure when spawn emits ENOENT error', async () => {
     assert.equal(spawnCmd, 'code');
     assert.equal(res.success, false);
     assert.match(res.error.message, /ENOENT/i);
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('parseGitStatusPorcelainV2 parses branch, upstream, ahead/behind, and dirty counts', () => {
+  const sample = [
+    '# branch.oid 1234567890abcdef',
+    '# branch.head main',
+    '# branch.upstream origin/main',
+    '# branch.ab +2 -5',
+    '1 M. N... 100644 100644 100644 abc def src/a.ts',
+    '1 .M N... 100644 100644 100644 abc def src/b.ts',
+    '1 MM N... 100644 100644 100644 abc def src/c.ts',
+    '? untracked.txt',
+  ].join('\n');
+
+  const parsed = parseGitStatusPorcelainV2(sample);
+  assert.equal(parsed.branch, 'main');
+  assert.equal(parsed.upstream, 'origin/main');
+  assert.equal(parsed.detached, false);
+  assert.equal(parsed.ahead, 2);
+  assert.equal(parsed.behind, 5);
+  assert.equal(parsed.stagedCount, 2);
+  assert.equal(parsed.modifiedCount, 2);
+  assert.equal(parsed.untrackedCount, 1);
+  assert.equal(parsed.dirty, true);
+
+  const detached = parseGitStatusPorcelainV2('# branch.head (detached)\n');
+  assert.equal(detached.detached, true);
+  assert.equal(detached.branch, 'HEAD');
+  assert.equal(detached.dirty, false);
+});
+
+test('runWithConcurrency caps concurrent workers cleanly', async () => {
+  let active = 0;
+  let maxActive = 0;
+  const items = [1, 2, 3, 4, 5, 6, 7, 8];
+  const results = await runWithConcurrency(items, 3, async (item) => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise((r) => setTimeout(r, 10));
+    active -= 1;
+    return item * 2;
+  });
+
+  assert.deepEqual(results, [2, 4, 6, 8, 10, 12, 14, 16]);
+  assert.ok(maxActive <= 3, `expected maxActive <= 3, got ${maxActive}`);
+});
+
+test('pullRepo skips dirty, diverged, detached, and no_upstream repos and fast-forwards clean behind repos', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'gsm-lws-git-'));
+  const dirtyDir = path.join(tmpRoot, 'dirty');
+  const divergedDir = path.join(tmpRoot, 'diverged');
+  const detachedDir = path.join(tmpRoot, 'detached');
+  const noUpstreamDir = path.join(tmpRoot, 'no-upstream');
+  const behindDir = path.join(tmpRoot, 'behind');
+  await Promise.all([
+    fsp.mkdir(dirtyDir),
+    fsp.mkdir(divergedDir),
+    fsp.mkdir(detachedDir),
+    fsp.mkdir(noUpstreamDir),
+    fsp.mkdir(behindDir),
+  ]);
+
+  let behindPulled = false;
+  const gitCalls = [];
+
+  const plugin = createLocalWorkspacePlugin({
+    storage: { get: async () => null, set: async () => {} },
+    deps: {
+      existsSync: (p) => fs.existsSync(p),
+      runGitCommand: async (cwd, args) => {
+        gitCalls.push({ cwd, args });
+        if (args[0] === 'status') {
+          if (cwd === dirtyDir) {
+            return {
+              ok: true,
+              stdout:
+                '# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -2\n1 .M N... 1 1 1 a b x.ts\n',
+              stderr: '',
+              code: 0,
+              timedOut: false,
+            };
+          }
+          if (cwd === divergedDir) {
+            return {
+              ok: true,
+              stdout: '# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -3\n',
+              stderr: '',
+              code: 0,
+              timedOut: false,
+            };
+          }
+          if (cwd === detachedDir) {
+            return {
+              ok: true,
+              stdout: '# branch.head (detached)\n',
+              stderr: '',
+              code: 0,
+              timedOut: false,
+            };
+          }
+          if (cwd === noUpstreamDir) {
+            return {
+              ok: true,
+              stdout: '# branch.head feat/local\n',
+              stderr: '',
+              code: 0,
+              timedOut: false,
+            };
+          }
+          if (cwd === behindDir) {
+            return {
+              ok: true,
+              stdout: behindPulled
+                ? '# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -0\n'
+                : '# branch.head main\n# branch.upstream origin/main\n# branch.ab +0 -4\n',
+              stderr: '',
+              code: 0,
+              timedOut: false,
+            };
+          }
+        }
+        if (args[0] === 'fetch') {
+          return { ok: true, stdout: '', stderr: '', code: 0, timedOut: false };
+        }
+        if (args[0] === 'pull' && args[1] === '--ff-only') {
+          behindPulled = true;
+          return { ok: true, stdout: 'Fast-forward', stderr: '', code: 0, timedOut: false };
+        }
+        return { ok: false, stdout: '', stderr: 'unexpected git call', code: 1, timedOut: false };
+      },
+    },
+  });
+
+  try {
+    const batchRes = await plugin.runAction({
+      actionId: 'batchSyncRepos',
+      payload: {
+        mode: 'pull',
+        concurrency: 2,
+        repos: [
+          { repoFullName: 'acme/dirty', localPath: dirtyDir },
+          { repoFullName: 'acme/diverged', localPath: divergedDir },
+          { repoFullName: 'acme/detached', localPath: detachedDir },
+          { repoFullName: 'acme/no-upstream', localPath: noUpstreamDir },
+          { repoFullName: 'acme/behind', localPath: behindDir },
+        ],
+      },
+    });
+
+    assert.equal(batchRes.success, true);
+    const { results, summary } = batchRes.result.data;
+    assert.equal(summary.total, 5);
+    assert.equal(summary.updated, 1);
+    assert.equal(summary.skipped, 4);
+    assert.equal(summary.failed, 0);
+
+    const byName = new Map(results.map((r) => [r.repoFullName, r]));
+    assert.equal(byName.get('acme/dirty')?.reason, 'dirty_worktree');
+    assert.equal(byName.get('acme/diverged')?.reason, 'diverged');
+    assert.equal(byName.get('acme/detached')?.reason, 'detached_head');
+    assert.equal(byName.get('acme/no-upstream')?.reason, 'no_upstream');
+    assert.equal(byName.get('acme/behind')?.status, 'updated');
+    assert.equal(byName.get('acme/behind')?.gitStatus?.behind, 0);
+
+    const pullCalls = gitCalls.filter((c) => c.args[0] === 'pull');
+    assert.equal(pullCalls.length, 1);
+    assert.deepEqual(pullCalls[0].args, ['pull', '--ff-only']);
   } finally {
     await fsp.rm(tmpRoot, { recursive: true, force: true });
   }

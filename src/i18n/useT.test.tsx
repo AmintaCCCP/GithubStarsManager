@@ -1,12 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { useMemo } from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   __resetLocaleLoaderForTests,
   ensureLanguageTierLoaded,
   hasLanguageTierLoaded,
+  i18n,
   type I18nNamespace,
 } from './index';
-import { useT } from './useT';
+import { useT, type TranslateFn } from './useT';
 import { desktopBridge } from '../services/electronProxy';
 import type { AppLanguage } from './languages';
 
@@ -121,5 +123,63 @@ describe('useT on-demand deferred locale loading', () => {
 
     await Promise.resolve();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refreshes useMemo(() => t(...), [t]) when the matching namespace resource bundle loads asynchronously', async () => {
+    i18n.addResourceBundle('en', 'repositories', {
+      'repositoryCard.no-description': 'No description available',
+    });
+
+    const MemoizedProbe: React.FC = () => {
+      const t = useT('repositories');
+      const memoizedLabel = useMemo(() => t('repositoryCard.no-description'), [t]);
+      return <div data-testid="memo-probe">{memoizedLabel}</div>;
+    };
+
+    render(<MemoizedProbe />);
+    expect(screen.getByTestId('memo-probe')).toHaveTextContent('No description available');
+
+    act(() => {
+      i18n.addResourceBundle('zh', 'repositories', {
+        'repositoryCard.no-description': '暂无描述',
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('memo-probe')).toHaveTextContent('暂无描述');
+    });
+  });
+
+  it('keeps t function reference stable when an unrelated namespace or language resource loads', () => {
+    const capturedRefs: TranslateFn[] = [];
+
+    const RefTracker: React.FC = () => {
+      const t = useT('repositories');
+      capturedRefs.push(t);
+      return <div data-testid="ref-tracker">{t('repositoryCard.no-description')}</div>;
+    };
+
+    render(<RefTracker />);
+    expect(capturedRefs).toHaveLength(1);
+    const initialRef = capturedRefs[0];
+
+    act(() => {
+      i18n.addResourceBundle('zh', 'gists', { title: '代码片段' });
+      i18n.addResourceBundle('ja', 'repositories', {
+        'repositoryCard.no-description': '説明なし',
+      });
+    });
+
+    expect(capturedRefs).toHaveLength(1);
+    expect(capturedRefs[0]).toBe(initialRef);
+
+    act(() => {
+      i18n.addResourceBundle('zh', 'repositories', {
+        'repositoryCard.no-description': '暂无描述',
+      });
+    });
+
+    expect(capturedRefs.length).toBeGreaterThan(1);
+    expect(capturedRefs[capturedRefs.length - 1]).not.toBe(initialRef);
   });
 });
