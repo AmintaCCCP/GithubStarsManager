@@ -474,5 +474,38 @@ describe('localAppMatcher', () => {
         suiteApps,
       ),
     ).toBeNull();
+
+    // Unique non-shared install_path also rejects conflicting display_name and accepts overlapping display_name
+    const singleDirApps: ElectronLocalAppInfo[] = [
+      {
+        type: 'windows_registry',
+        display_name: 'Gamma Studio',
+        registry_key: `HKLM\\${winUninstallPath}\\{GAMMA-ONLY}`,
+        install_path: 'D:\\PortableApps\\ToolBox',
+        version: '9.5.0',
+      },
+    ];
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'OldUnrelatedTool',
+          registry_key: `HKLM\\${winUninstallPath}\\{OLD-TOOL}`,
+          install_path: 'D:\\PortableApps\\ToolBox',
+        },
+        singleDirApps,
+      ),
+    ).toBeNull();
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'Gamma',
+          registry_key: `HKLM\\${winUninstallPath}\\{GAMMA-OLD}`,
+          install_path: 'D:\\PortableApps\\ToolBox',
+        },
+        singleDirApps,
+      )?.display_name,
+    ).toBe('Gamma Studio');
   });
 });

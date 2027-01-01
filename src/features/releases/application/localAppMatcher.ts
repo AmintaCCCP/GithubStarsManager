@@ -295,13 +295,23 @@ export function findMatchingScannedAppForTarget(
     }
 
     // Tier 2: install_path fallback only when Tier 1 misses, excluding shared/system root dirs,
-    // and requiring either a unique path match or display_name token overlap.
+    // and requiring non-conflicting display_name (token overlap when both sides have tokens).
     if (targetPathKey && !isSharedWindowsInstallDir(targetPathKey)) {
       const pathMatches = winApps.filter(
         (app) => normalizePathKey(app.install_path) === targetPathKey,
       );
       if (pathMatches.length === 1) {
-        return pathMatches[0];
+        const candidate = pathMatches[0];
+        const targetTokens = extractDisplayNameTokens(target.display_name);
+        const candidateTokens = extractDisplayNameTokens(candidate.display_name);
+        if (
+          targetTokens.size === 0 ||
+          candidateTokens.size === 0 ||
+          hasDisplayNameTokenOverlap(target.display_name, candidate.display_name)
+        ) {
+          return candidate;
+        }
+        return null;
       }
       if (pathMatches.length > 1) {
         const nameOverlapped = pathMatches.filter((app) =>
