@@ -338,8 +338,16 @@ export function useLocalAppUpdater(
                 if (wasEditedSinceStart(item.repoKey)) return null;
                 try {
                   const res = await probeFn(item.target);
+                  const probedBundleId =
+                    typeof res?.bundleId === 'string' ? res.bundleId.trim().toLowerCase() : '';
+                  const targetBundleId = item.target.bundle_id?.trim().toLowerCase() || '';
+                  const bundleIdConflict = Boolean(
+                    probedBundleId && targetBundleId && probedBundleId !== targetBundleId,
+                  );
                   const nextVersion =
-                    res?.ok && typeof res.version === 'string' ? res.version.trim() : '';
+                    !bundleIdConflict && res?.ok && typeof res.version === 'string'
+                      ? res.version.trim()
+                      : '';
                   if (nextVersion && nextVersion !== item.currentVersion) {
                     return {
                       repoFullName: item.repoFullName,
@@ -408,6 +416,8 @@ export function useLocalAppUpdater(
     if (!key) return;
     userModifiedRepoKeysRef.current.add(key);
     repoEditVersionsRef.current.set(key, (repoEditVersionsRef.current.get(key) ?? 0) + 1);
+    // 规则/安装版本刚被改写（如应用内更新或回滚），旧扫描缓存可能回退版本，必须重新扫描
+    localAppScanCache.scannedAt = 0;
     setAutoBoundRules((prev) => {
       if (!(key in prev)) return prev;
       const next = { ...prev };

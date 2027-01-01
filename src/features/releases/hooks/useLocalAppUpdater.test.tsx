@@ -917,4 +917,152 @@ describe('useLocalAppUpdater', () => {
     // Waiter must not trigger probeVersion because the in-flight scan failed (didScan: false)
     expect(probeMock).toHaveBeenCalledTimes(1);
   });
+
+  it('re-scans after a rule save instead of refreshing from a stale cached scan that would regress installed_version', async () => {
+    const scanMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Caprine',
+            bundle_id: 'com.sindresorhus.caprine',
+            install_path: '/Applications/Caprine.app',
+            version: '2.58.0',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ ok: false, apps: [] });
+    const probeMock = vi.fn(async () => ({
+      ok: true,
+      version: '2.60.0',
+      bundleId: 'com.sindresorhus.caprine',
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: probeMock,
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    const boundTarget = {
+      type: 'macos_app' as const,
+      display_name: 'Caprine',
+      bundle_id: 'com.sindresorhus.caprine',
+      install_path: '/Applications/Caprine.app',
+    };
+    saveRepoReleaseRule('acct-stale-cache', 'sindresorhus/caprine', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '2.58.0',
+      local_target: boundTarget,
+    });
+
+    const repos = [{ full_name: 'sindresorhus/caprine', name: 'caprine' }];
+    const { result } = renderHook(() => useLocalAppUpdater('acct-stale-cache'));
+
+    // First scan populates the module-level cache with 2.58.0
+    await act(async () => {
+      await result.current.syncLocalAppsInBackground(
+        repos,
+        loadReleaseMonitorSnapshot('acct-stale-cache').repoRules,
+      );
+    });
+    expect(scanMock).toHaveBeenCalledTimes(1);
+
+    // Simulate in-app update: mark installed version 2.60.0 (same flow as handleMarkInstalled)
+    act(() => {
+      result.current.clearAutoBoundRule('sindresorhus/caprine');
+      saveRepoReleaseRule('acct-stale-cache', 'sindresorhus/caprine', {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '2.60.0',
+        local_target: boundTarget,
+      });
+    });
+
+    // Forced rescan whose scan fails must not reuse cached 2.58.0 and downgrade the version
+    await act(async () => {
+      await result.current.syncLocalAppsInBackground(
+        repos,
+        loadReleaseMonitorSnapshot('acct-stale-cache').repoRules,
+        { force: true },
+      );
+    });
+    expect(scanMock).toHaveBeenCalledTimes(2);
+    expect(probeMock).toHaveBeenCalledTimes(1);
+    expect(
+      loadReleaseMonitorSnapshot('acct-stale-cache').repoRules['sindresorhus/caprine']
+        ?.installed_version,
+    ).toBe('2.60.0');
+  });
+
+  it('ignores probed versions when the probed bundleId conflicts with the bound macOS target', async () => {
+    const scanMock = vi.fn(async () => ({ ok: true, apps: [] as ElectronLocalAppInfo[] }));
+    const probeMock = vi.fn(async () => ({
+      ok: true,
+      version: '9.9.9',
+      bundleId: 'com.other.beta',
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: probeMock,
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    saveRepoReleaseRule('acct-probe-mismatch', 'sindresorhus/caprine', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '2.58.0',
+      local_target: {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+      },
+    });
+
+    const repos = [{ full_name: 'sindresorhus/caprine', name: 'caprine' }];
+    const { result } = renderHook(() => useLocalAppUpdater('acct-probe-mismatch'));
+    await act(async () => {
+      await result.current.syncLocalAppsInBackground(
+        repos,
+        loadReleaseMonitorSnapshot('acct-probe-mismatch').repoRules,
+        { force: true },
+      );
+    });
+
+    expect(probeMock).toHaveBeenCalledTimes(1);
+    expect(
+      loadReleaseMonitorSnapshot('acct-probe-mismatch').repoRules['sindresorhus/caprine']
+        ?.installed_version,
+    ).toBe('2.58.0');
+  });
 });

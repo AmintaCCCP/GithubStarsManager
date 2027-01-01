@@ -256,7 +256,11 @@ export function findMatchingScannedAppForTarget(
   if (target.type === 'macos_app') {
     const macApps = apps.filter((app) => app.type === 'macos_app');
     if (targetPathKey) {
-      const exactPath = macApps.find((app) => normalizePathKey(app.install_path) === targetPathKey);
+      const exactPath = macApps.find((app) => {
+        if (normalizePathKey(app.install_path) !== targetPathKey) return false;
+        const appBundleId = normalizeLowerTrim(app.bundle_id);
+        return !targetBundleId || !appBundleId || appBundleId === targetBundleId;
+      });
       if (exactPath) return exactPath;
     }
     if (targetBundleId) {

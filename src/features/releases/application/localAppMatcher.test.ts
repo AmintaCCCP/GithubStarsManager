@@ -508,4 +508,34 @@ describe('localAppMatcher', () => {
       )?.display_name,
     ).toBe('Gamma Studio');
   });
+
+  it('rejects macOS exact-path matches with a conflicting bundle_id and falls back to bundle_id match', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Different App',
+        bundle_id: 'com.other.beta',
+        install_path: '/Applications/Alpha.app',
+        version: '9.0.0',
+      },
+      {
+        type: 'macos_app',
+        display_name: 'Alpha',
+        bundle_id: 'com.owner.alpha',
+        install_path: '/Users/dev/Applications/Alpha.app',
+        version: '2.0.0',
+      },
+    ];
+    const matched = findMatchingScannedAppForTarget(
+      {
+        type: 'macos_app',
+        display_name: 'Alpha',
+        bundle_id: 'com.owner.alpha',
+        install_path: '/Applications/Alpha.app',
+      },
+      apps,
+    );
+    expect(matched?.version).toBe('2.0.0');
+    expect(matched?.install_path).toBe('/Users/dev/Applications/Alpha.app');
+  });
 });
