@@ -338,6 +338,7 @@ export interface ElectronSkillsBridge {
     targetPath?: string;
     snapshotId?: string;
     type?: string;
+    errorCode?: string;
     error?: string;
   }>;
   listBackups: () => Promise<{ ok: boolean; backups: ElectronSkillBackupEntry[] }>;

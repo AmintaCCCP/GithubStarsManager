@@ -10,6 +10,9 @@ import type { ProbeSessionCheckpoint } from '../../../services/skillsService';
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   confirm: vi.fn().mockResolvedValue(true),
+  // Identity translator that still records interpolation params so tests can
+  // assert on counts passed to toasts (e.g. restored/conflicts/failed).
+  t: vi.fn((key: string) => key),
   loadCachedRemoteSkills: vi.fn(() => []),
   loadSkillAiAnalyses: vi.fn(() => ({})),
   loadProbeSessionCheckpoint: vi.fn((): ProbeSessionCheckpoint | null => null),
@@ -43,7 +46,7 @@ vi.mock('../../../hooks/useDialog', () => ({
 }));
 
 vi.mock('../../../i18n/useT', () => ({
-  useT: () => (key: string) => key,
+  useT: () => mocks.t,
 }));
 
 vi.mock('../../../services/skillsService', () => ({
@@ -154,6 +157,7 @@ describe('useAiSkillsWorkbench', () => {
 
   beforeEach(() => {
     mocks.toast.mockClear();
+    mocks.t.mockClear();
     mocks.confirm.mockReset().mockResolvedValue(true);
     mocks.loadRemoteSkillFiles.mockReset();
     mocks.probeStarredRepositoriesForSkills.mockReset();
@@ -1540,6 +1544,321 @@ describe('useAiSkillsWorkbench', () => {
         agentId: 'codex',
         enabled: true,
         disabledId: undefined,
+      }),
+    );
+  });
+
+  it('shows error toast when openSkillDir returns ok: false or throws', async () => {
+    const openDirMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: 'ENOENT: missing dir' })
+      .mockRejectedValueOnce(new Error('IPC error'));
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        openDir: openDirMock,
+      },
+    } as typeof window.electronAPI;
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    await act(async () => {
+      await result.current.openSkillDir('/tmp/missing');
+    });
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.open-dir-failed-reason', 'error');
+
+    mocks.toast.mockClear();
+    await act(async () => {
+      await result.current.openSkillDir('/tmp/throw');
+    });
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.open-dir-failed', 'error');
+  });
+
+  it('tracks scanningWorkspace loading state, prevents concurrent scans, and reports scan errors', async () => {
+    const selectDeferred = createDeferred<{ ok: boolean; filePath?: string }>();
+    const selectPathMock = vi.fn().mockImplementation(() => selectDeferred.promise);
+    const scanLocalCustom = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, roots: [], skills: [] })
+      .mockResolvedValueOnce({ ok: false, error: 'Permission denied' });
+
+    window.electronAPI = {
+      ...window.electronAPI,
+      localApps: {
+        selectPath: selectPathMock,
+      },
+      skills: {
+        ...window.electronAPI!.skills!,
+        scanLocal: scanLocalCustom,
+      },
+    } as unknown as typeof window.electronAPI;
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(scanLocalCustom).toHaveBeenCalledTimes(1));
+
+    let p1!: Promise<void>;
+    let p2!: Promise<void>;
+    act(() => {
+      p1 = result.current.scanWorkspace();
+      p2 = result.current.scanWorkspace();
+    });
+    expect(result.current.scanningWorkspace).toBe(true);
+    // Second concurrent call is ignored
+    expect(selectPathMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      selectDeferred.resolve({ ok: true, filePath: '/tmp/my-project' });
+      await Promise.all([p1, p2]);
+    });
+
+    expect(result.current.scanningWorkspace).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledWith('Permission denied', 'error');
+  });
+
+  it('loads matching backups in loadSkillPreview even when skill is remote_only (deleted locally)', async () => {
+    listBackupsMock.mockResolvedValueOnce({
+      ok: true,
+      backups: [
+        {
+          id: 'bk-deleted-review',
+          targetPath: '/Users/tester/.claude/skills/review',
+          relativePath: 'review',
+          sourceRepo: 'acme/skills',
+          reason: 'delete',
+          createdAt: '2026-04-10T10:00:00.000Z',
+        },
+      ],
+    });
+    mocks.loadRemoteSkillFiles.mockResolvedValueOnce([
+      {
+        path: '.claude/skills/review/SKILL.md',
+        relativePath: 'SKILL.md',
+        content: '# Review',
+      },
+    ]);
+
+    const remoteOnlySkill = createUnifiedRemoteSkill(createRemoteSkill({ slug: 'review' }));
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    act(() => result.current.selectSkill(remoteOnlySkill));
+
+    await waitFor(() => expect(result.current.backups).toHaveLength(1));
+    expect(result.current.backups[0].id).toBe('bk-deleted-review');
+  });
+
+  it('shows conflict error toast when restoreBackupById fails with TARGET_EXISTS', async () => {
+    // Realistic payload from skillsManager.rollbackSkill: the conflict is signalled via
+    // `errorCode`, while `error` is a human-readable sentence that never mentions the code.
+    const rollbackMock = vi.fn().mockResolvedValueOnce({
+      ok: false,
+      errorCode: 'TARGET_EXISTS',
+      targetPath: '/Users/tester/.claude/skills/conflict',
+      error: 'Refusing to overwrite an existing skill directory during delete rollback',
+    });
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        rollback: rollbackMock,
+      },
+    } as typeof window.electronAPI;
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    let restored = true;
+    await act(async () => {
+      restored = await result.current.restoreBackupById('bk-conflict');
+    });
+
+    expect(restored).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.backup-restore-conflict', 'error');
+    expect(mocks.toast).not.toHaveBeenCalledWith(
+      expect.stringContaining('Refusing to overwrite'),
+      'error',
+    );
+  });
+
+  it('reports undo-delete conflicts separately from failures using the real rollback payload', async () => {
+    const rollbackMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, snapshotId: 'snap-ok' })
+      .mockResolvedValueOnce({
+        ok: false,
+        errorCode: 'TARGET_EXISTS',
+        error: 'Refusing to overwrite an existing skill directory during delete rollback',
+      })
+      .mockRejectedValueOnce(new Error('EACCES'));
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        rollback: rollbackMock,
+      },
+    } as typeof window.electronAPI;
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+    scanLocalMock.mockClear();
+    listBackupsMock.mockClear();
+
+    await act(async () => {
+      await result.current.undoDeleteSnapshots(['snap-ok', 'snap-conflict', 'snap-fail']);
+    });
+
+    expect(rollbackMock).toHaveBeenCalledTimes(3);
+    // A conflict must be surfaced as a conflict, not folded into "failed".
+    expect(mocks.t).toHaveBeenCalledWith('aiSkills.undo-delete-partial', {
+      restored: 1,
+      conflicts: 1,
+      failed: 1,
+    });
+    expect(mocks.toast).toHaveBeenCalledWith('aiSkills.undo-delete-partial', 'warning');
+    expect(mocks.toast).not.toHaveBeenCalledWith(
+      'aiSkills.undo-delete-success',
+      'success',
+      expect.anything(),
+    );
+    // Partial restore still refreshes local skills and the backup list once.
+    expect(scanLocalMock).toHaveBeenCalledTimes(1);
+    expect(listBackupsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores repeated undo requests for the same snapshot ids but accepts new ones', async () => {
+    const rollbackMock = vi.fn().mockResolvedValue({ ok: true, snapshotId: 'snap-ok' });
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        rollback: rollbackMock,
+      },
+    } as typeof window.electronAPI;
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    // Double-click on the toast action: both invocations race before the first completes.
+    await act(async () => {
+      await Promise.all([
+        result.current.undoDeleteSnapshots(['snap-1']),
+        result.current.undoDeleteSnapshots(['snap-1']),
+      ]);
+      // A later click after the first undo finished must also be a no-op.
+      await result.current.undoDeleteSnapshots(['snap-1']);
+    });
+    expect(rollbackMock).toHaveBeenCalledTimes(1);
+    expect(rollbackMock).toHaveBeenCalledWith('snap-1');
+
+    // A fresh delete yields new snapshot ids; those must still be restorable.
+    await act(async () => {
+      await result.current.undoDeleteSnapshots(['snap-1', 'snap-2']);
+    });
+    expect(rollbackMock).toHaveBeenCalledTimes(2);
+    expect(rollbackMock).toHaveBeenLastCalledWith('snap-2');
+  });
+
+  it('asks confirmation before batchUpdateLocalSkills overwrites local files and aborts when cancelled', async () => {
+    mocks.confirm.mockResolvedValueOnce(false);
+    const installSkillMock = vi.fn();
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        installSkill: installSkillMock,
+      },
+    } as typeof window.electronAPI;
+
+    const remote = createRemoteSkill({ slug: 'review' });
+    const updatableSkill = createUnifiedRemoteSkill(remote, {
+      status: 'update_available',
+      local: {
+        id: 'local:review',
+        name: 'Review',
+        slug: 'review',
+        description: '',
+        rootId: 'claude',
+        rootLabel: 'Claude',
+        dirPath: '/tmp/review',
+        entryFilePath: '/tmp/review/SKILL.md',
+        entryFileName: 'SKILL.md',
+        contentHash: 'old-hash',
+        content: '# Old',
+        isManaged: true,
+        isReadOnly: false,
+        enabled: true,
+        files: ['SKILL.md'],
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    });
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    await act(async () => {
+      await result.current.batchUpdateLocalSkills([updatableSkill]);
+    });
+
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    expect(installSkillMock).not.toHaveBeenCalled();
+  });
+
+  it('attaches undo toast action after batchDeleteLocalSkills succeeds with snapshotIds', async () => {
+    mocks.confirm.mockResolvedValueOnce(true);
+    const deleteSkillMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      deletedCount: 1,
+      snapshotIds: ['snap-batch-1'],
+    });
+    window.electronAPI = {
+      ...window.electronAPI,
+      skills: {
+        ...window.electronAPI!.skills!,
+        deleteSkill: deleteSkillMock,
+      },
+    } as typeof window.electronAPI;
+
+    const localSkill: UnifiedSkillItem = {
+      id: 'local:del-1',
+      slug: 'del-1',
+      name: 'Del 1',
+      description: '',
+      status: 'local_only',
+      local: {
+        id: 'local:del-1',
+        slug: 'del-1',
+        name: 'Del 1',
+        description: '',
+        rootId: 'claude',
+        rootLabel: 'Claude',
+        dirPath: '/tmp/del-1',
+        entryFilePath: '/tmp/del-1/SKILL.md',
+        entryFileName: 'SKILL.md',
+        contentHash: 'h1',
+        content: '# Del',
+        isManaged: false,
+        isReadOnly: false,
+        enabled: true,
+        files: ['SKILL.md'],
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    };
+
+    const { result } = renderHook(() => useAiSkillsWorkbench());
+    await waitFor(() => expect(result.current.roots).toHaveLength(4));
+
+    await act(async () => {
+      await result.current.batchDeleteLocalSkills([localSkill]);
+    });
+
+    expect(mocks.toast).toHaveBeenCalledWith(
+      'aiSkills.batch-delete-success',
+      'success',
+      expect.objectContaining({
+        duration: 8000,
+        action: expect.objectContaining({ label: 'aiSkills.undo-delete' }),
       }),
     );
   });
