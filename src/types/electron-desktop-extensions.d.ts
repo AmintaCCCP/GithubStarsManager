@@ -229,14 +229,26 @@ export interface ElectronLocalAppsBridge {
   }) => Promise<ElectronLocalAppHookResult>;
 }
 
+export type ElectronMcpOutdatedReason =
+  'token' | 'url' | 'bridge_path' | 'redact_sensitive' | 'runtime_command';
+
+export interface ElectronMcpBridgeRuntimeInfo {
+  available: boolean;
+  command: string;
+  source: 'path' | 'common_path' | 'override' | 'missing';
+  error?: string | null;
+}
+
 export interface ElectronMcpClientInfo {
   id: string;
   name: string;
   installed: boolean;
   configPath: string;
   configDir: string;
+  configDirExists?: boolean;
   recommendedTransport: 'stdio' | 'http';
   status: 'not_installed' | 'not_configured' | 'configured' | 'token_outdated';
+  outdatedReasons?: ElectronMcpOutdatedReason[];
   configError?: string | null;
 }
 
@@ -260,6 +272,8 @@ export interface ElectronMcpBridgeTestResult {
   latencyMs: number;
   toolCount: number;
   serverName?: string;
+  runtimeCommand?: string;
+  runtimeSource?: 'path' | 'common_path' | 'override' | 'missing';
   error?: string;
 }
 

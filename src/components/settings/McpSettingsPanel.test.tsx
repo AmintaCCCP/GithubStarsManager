@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { McpSettingsPanel } from './McpSettingsPanel';
 import { resolveMcpBaseUrl, type McpActions } from '../../features/settings/hooks/useMcpActions';
@@ -237,8 +237,284 @@ describe('McpSettingsPanel', () => {
       render(<McpSettingsPanel t={mockT} />);
       expect(screen.getByText(/GSM_MCP_TOKEN.*••••••••/)).toBeInTheDocument();
       expect(screen.queryByText(/gsm_mcp_test_token/)).not.toBeInTheDocument();
+      const dialog = screen.getByTestId('mcp-diff-preview-modal');
+      expect(dialog.className).toContain('max-w-3xl');
+      expect(screen.getByTestId('modal-footer')).toBeInTheDocument();
     } finally {
       mocks.actions.previewData = null;
     }
+  });
+
+  it('renders loading skeleton, error state with retry, and empty state in client wizard grid', () => {
+    const detectClients = vi.fn().mockResolvedValue([]);
+    mocks.actions.detectClients = detectClients;
+    mocks.actions.clients = [];
+    mocks.actions.clientsLoading = true;
+    mocks.actions.clientsError = null;
+
+    const { rerender } = render(<McpSettingsPanel t={mockT} />);
+    expect(screen.getByTestId('mcp-clients-skeleton')).toBeInTheDocument();
+
+    mocks.actions.clientsLoading = false;
+    mocks.actions.clientsError = 'IPC failed';
+    rerender(<McpSettingsPanel t={mockT} />);
+    expect(screen.getByTestId('mcp-clients-error')).toHaveTextContent('IPC failed');
+
+    mocks.actions.clientsError = null;
+    rerender(<McpSettingsPanel t={mockT} />);
+    expect(screen.getByTestId('mcp-clients-empty')).toBeInTheDocument();
+
+    // Cleanup
+    mocks.actions.clients = [];
+    mocks.actions.clientsLoading = false;
+    mocks.actions.clientsError = null;
+  });
+
+  it('converges button hierarchy, renders outdated reasons, and sets aria-label on icon-only folder buttons', () => {
+    mocks.actions.runtimeState = {
+      status: 'running',
+      url: 'http://127.0.0.1:3927/mcp',
+      error: null,
+    };
+    mocks.actions.bridgeRuntime = {
+      available: true,
+      command: '/opt/homebrew/bin/node',
+      source: 'common_path',
+      error: null,
+    };
+    mocks.actions.clients = [
+      {
+        id: 'claude-desktop',
+        name: 'Claude Desktop',
+        installed: true,
+        configPath: '/tmp/claude.json',
+        configDir: '/tmp',
+        configDirExists: true,
+        recommendedTransport: 'stdio',
+        status: 'token_outdated',
+        outdatedReasons: ['url', 'redact_sensitive'],
+      },
+      {
+        id: 'windsurf',
+        name: 'Windsurf',
+        installed: false,
+        configPath: '/tmp/windsurf/mcp_config.json',
+        configDir: '/tmp/windsurf',
+        configDirExists: false,
+        recommendedTransport: 'stdio',
+        status: 'not_installed',
+        outdatedReasons: [],
+      },
+    ];
+
+    try {
+      render(<McpSettingsPanel t={mockT} />);
+
+      const syncAllBtn = screen.getByTestId('mcp-sync-all-outdated-btn');
+      expect(syncAllBtn).toHaveAttribute('data-ui-variant', 'primary');
+
+      const updateBtn = screen.getByRole('button', {
+        name: /settings:mcpSettingsPanel\.update-client-config/,
+      });
+      expect(updateBtn).toHaveAttribute('data-ui-variant', 'outline');
+
+      const setupBtn = screen.getByRole('button', {
+        name: /settings:mcpSettingsPanel\.one-click-setup/,
+      });
+      expect(setupBtn).toHaveAttribute('data-ui-variant', 'ghost');
+
+      const folderButtons = screen.getAllByRole('button', {
+        name: /settings:mcpSettingsPanel\.open-config-dir-for-client/,
+      });
+      expect(folderButtons).toHaveLength(2);
+      expect(folderButtons[0]).toHaveAttribute('data-ui-size', 'icon-sm');
+    } finally {
+      mocks.actions.clients = [];
+      mocks.actions.bridgeRuntime = null;
+    }
+  });
+
+  it('uses draft state for Host input and commits normalized value on blur or Enter', () => {
+    mocks.setMcpConfig.mockClear();
+    const scheduleDetectClients = vi.fn();
+    mocks.actions.scheduleDetectClients = scheduleDetectClients;
+
+    render(<McpSettingsPanel t={mockT} />);
+    const hostInput = screen.getByLabelText('mcpSettingsPanel.host') as HTMLInputElement;
+
+    fireEvent.change(hostInput, { target: { value: '0.0.0.0' } });
+    expect(mocks.setMcpConfig).not.toHaveBeenCalled();
+
+    fireEvent.blur(hostInput);
+    expect(hostInput.value).toBe('127.0.0.1');
+    expect(mocks.setMcpConfig).not.toHaveBeenCalled();
+
+    mocks.mcpConfig = { ...mocks.mcpConfig, host: 'localhost' };
+    fireEvent.change(hostInput, { target: { value: 'localhost' } });
+    fireEvent.keyDown(hostInput, { key: 'Enter' });
+    expect(hostInput.value).toBe('127.0.0.1');
+    expect(mocks.setMcpConfig).toHaveBeenCalledWith({ host: '127.0.0.1' });
+    expect(scheduleDetectClients).toHaveBeenCalledTimes(1);
+  });
+
+  it('defers Port commits to blur/Enter and schedules client redetect after commit', () => {
+    mocks.setMcpConfig.mockClear();
+    const scheduleDetectClients = vi.fn();
+    mocks.actions.scheduleDetectClients = scheduleDetectClients;
+
+    render(<McpSettingsPanel t={mockT} />);
+    const portInput = screen.getByLabelText('mcpSettingsPanel.port') as HTMLInputElement;
+
+    fireEvent.change(portInput, { target: { value: '4000' } });
+    expect(portInput.value).toBe('4000');
+    expect(mocks.setMcpConfig).not.toHaveBeenCalled();
+    expect(scheduleDetectClients).not.toHaveBeenCalled();
+
+    fireEvent.blur(portInput);
+    expect(mocks.setMcpConfig).toHaveBeenCalledWith({ port: 4000 });
+    expect(scheduleDetectClients).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables the config folder button and shows the missing-folder hint when configDirExists is false', () => {
+    mocks.actions.clients = [
+      {
+        id: 'cursor',
+        name: 'Cursor',
+        installed: true,
+        configPath: '/tmp/missing/mcp.json',
+        configDir: '/tmp/missing',
+        configDirExists: false,
+        recommendedTransport: 'stdio',
+        status: 'not_configured',
+        outdatedReasons: [],
+      },
+    ];
+    try {
+      const { rerender } = render(<McpSettingsPanel t={mockT} />);
+      const folderButton = screen.getByRole('button', {
+        name: 'settings:mcpSettingsPanel.open-config-dir-for-client',
+      });
+      expect(folderButton).toBeDisabled();
+      expect(
+        screen.getByText('settings:mcpSettingsPanel.config-dir-not-created'),
+      ).toBeInTheDocument();
+
+      mocks.actions.clients = [
+        { ...mocks.actions.clients[0], configDirExists: true, status: 'configured' },
+      ];
+      rerender(<McpSettingsPanel t={mockT} />);
+      expect(
+        screen.getByRole('button', {
+          name: 'settings:mcpSettingsPanel.open-config-dir-for-client',
+        }),
+      ).not.toBeDisabled();
+      expect(
+        screen.queryByText('settings:mcpSettingsPanel.config-dir-not-created'),
+      ).not.toBeInTheDocument();
+    } finally {
+      mocks.actions.clients = [];
+    }
+  });
+
+  it('keeps the latest copied check-mark and cleans up its timer on unmount', async () => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    mocks.actions.runtimeState = {
+      status: 'running',
+      url: 'http://127.0.0.1:3927/mcp',
+      error: null,
+    };
+
+    try {
+      const { unmount } = render(<McpSettingsPanel t={mockT} />);
+      const copyHttpBtn = screen.getByRole('button', {
+        name: 'mcpSettingsPanel.copy-streamable-http-url',
+      });
+      const copySseBtn = screen.getByRole('button', {
+        name: 'mcpSettingsPanel.copy-sse-url',
+      });
+
+      await act(async () => {
+        fireEvent.click(copyHttpBtn);
+        await Promise.resolve();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      await act(async () => {
+        fireEvent.click(copySseBtn);
+        await Promise.resolve();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(copySseBtn.querySelector('.text-status-green')).not.toBeNull();
+
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(copySseBtn.querySelector('.text-status-green')).toBeNull();
+
+      await act(async () => {
+        fireEvent.click(copyHttpBtn);
+        await Promise.resolve();
+      });
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('renders nearby readiness banner with one-click enable button in wizard section when stopped', () => {
+    mocks.mcpConfig = { ...mocks.mcpConfig, enabled: false };
+    mocks.actions.runtimeState = { status: 'stopped', url: null, error: null };
+    mocks.actions.toggle = vi.fn().mockResolvedValue(undefined);
+
+    render(<McpSettingsPanel t={mockT} />);
+    expect(screen.getByTestId('mcp-wizard-readiness-notice')).toBeInTheDocument();
+
+    const enableBtn = screen.getByRole('button', {
+      name: /settings:mcpSettingsPanel\.enable-mcp-service-action/,
+    });
+    fireEvent.click(enableBtn);
+    expect(mocks.actions.toggle).toHaveBeenCalledWith(true);
+  });
+
+  it('shows success check icon after copying Streamable HTTP and SSE URLs', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    mocks.actions.runtimeState = {
+      status: 'running',
+      url: 'http://127.0.0.1:3927/mcp',
+      error: null,
+    };
+
+    render(<McpSettingsPanel t={mockT} />);
+
+    const copyHttpBtn = screen.getByRole('button', {
+      name: 'mcpSettingsPanel.copy-streamable-http-url',
+    });
+    await act(async () => {
+      fireEvent.click(copyHttpBtn);
+      await Promise.resolve();
+    });
+    expect(copyHttpBtn.querySelector('.text-status-green')).not.toBeNull();
+
+    const copySseBtn = screen.getByRole('button', {
+      name: 'mcpSettingsPanel.copy-sse-url',
+    });
+    await act(async () => {
+      fireEvent.click(copySseBtn);
+      await Promise.resolve();
+    });
+    expect(copySseBtn.querySelector('.text-status-green')).not.toBeNull();
   });
 });

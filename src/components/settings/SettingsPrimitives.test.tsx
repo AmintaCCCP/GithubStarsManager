@@ -23,6 +23,25 @@ describe('SettingsPrimitives', () => {
 
       expect(screen.getByRole('heading', { level: 3, name: 'Nested' })).toBeInTheDocument();
     });
+
+    it('keeps title and description in a flex-1 min-w-0 container alongside shrink-0 actions', () => {
+      render(
+        <SettingsSection
+          title="AI Client Setup"
+          description="A very long desktop description that should wrap cleanly inside the left column without pushing actions onto a new line."
+          actions={<button type="button">Refresh</button>}
+        >
+          <div>Content</div>
+        </SettingsSection>,
+      );
+
+      const heading = screen.getByRole('heading', { level: 2, name: 'AI Client Setup' });
+      const titleWrapper = heading.parentElement;
+      expect(titleWrapper).toHaveClass('min-w-0', 'flex-1');
+
+      const actionWrapper = screen.getByRole('button', { name: 'Refresh' }).parentElement;
+      expect(actionWrapper).toHaveClass('shrink-0');
+    });
   });
 
   describe('SettingsSubheading', () => {
@@ -100,5 +119,39 @@ describe('SettingsPrimitives', () => {
       const notice = screen.getByRole('alert');
       expect(notice).toHaveAttribute('aria-live', 'assertive');
     });
+
+    it.each([
+      ['warning', 'text-warning'],
+      ['destructive', 'text-destructive'],
+      ['success', 'text-status-green'],
+      ['neutral', 'text-tertiary'],
+    ] as const)(
+      'scopes %s icon color to the leading icon wrapper without tinting action button SVGs',
+      (tone, expectedIconClass) => {
+        const { container } = render(
+          <SettingsNotice
+            tone={tone}
+            icon={<svg data-testid="notice-leading-icon" />}
+            action={
+              <button type="button">
+                <svg data-testid="notice-action-icon" />
+                <span>Sync</span>
+              </button>
+            }
+          >
+            Notice message
+          </SettingsNotice>,
+        );
+
+        const noticeRoot = container.firstElementChild as HTMLElement;
+        expect(noticeRoot.className).not.toMatch(/\[&_svg\]:text-/);
+
+        const leadingIconWrapper = screen.getByTestId('notice-leading-icon').parentElement;
+        expect(leadingIconWrapper).toHaveClass(expectedIconClass);
+
+        const actionIcon = screen.getByTestId('notice-action-icon');
+        expect(actionIcon.closest(`.${expectedIconClass}`)).toBeNull();
+      },
+    );
   });
 });

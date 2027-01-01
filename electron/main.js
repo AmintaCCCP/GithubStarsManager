@@ -165,6 +165,7 @@ const {
   detectClients: detectMcpClients,
   ensureBridgeScriptSynced,
   previewClientConfig: previewMcpClientConfig,
+  resolveBridgeRuntime: resolveMcpBridgeRuntime,
   testBridgeConnection: testMcpBridgeConnection,
 } = require('./mcpClientManager');
 const {
@@ -3473,8 +3474,19 @@ handleTrustedIpc('mcp:stop', async () => mcpServer.stop());
 handleTrustedIpc('mcp:detectClients', async () => {
   try {
     const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
-    const clients = detectMcpClients({ mcpConfig, bridgePath });
-    return { ok: true, clients, bridgePath };
+    const bridgeRuntime = resolveMcpBridgeRuntime();
+    const clients = detectMcpClients({ mcpConfig, bridgePath, options: { bridgeRuntime } });
+    return {
+      ok: true,
+      clients,
+      bridgePath,
+      bridgeRuntime: {
+        available: bridgeRuntime.available,
+        command: bridgeRuntime.command,
+        source: bridgeRuntime.source,
+        error: bridgeRuntime.error || null,
+      },
+    };
   } catch (err) {
     return { ok: false, clients: [], error: err instanceof Error ? err.message : String(err) };
   }
@@ -3483,7 +3495,13 @@ handleTrustedIpc('mcp:detectClients', async () => {
 handleTrustedIpc('mcp:previewClientConfig', async (_e, clientId) => {
   try {
     const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
-    return previewMcpClientConfig({ clientId: String(clientId || ''), mcpConfig, bridgePath });
+    const bridgeRuntime = resolveMcpBridgeRuntime();
+    return previewMcpClientConfig({
+      clientId: String(clientId || ''),
+      mcpConfig,
+      bridgePath,
+      options: { bridgeRuntime },
+    });
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -3492,7 +3510,13 @@ handleTrustedIpc('mcp:previewClientConfig', async (_e, clientId) => {
 handleTrustedIpc('mcp:applyClientConfig', async (_e, clientId) => {
   try {
     const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
-    return applyMcpClientConfig({ clientId: String(clientId || ''), mcpConfig, bridgePath });
+    const bridgeRuntime = resolveMcpBridgeRuntime();
+    return applyMcpClientConfig({
+      clientId: String(clientId || ''),
+      mcpConfig,
+      bridgePath,
+      options: { bridgeRuntime },
+    });
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -3501,7 +3525,8 @@ handleTrustedIpc('mcp:applyClientConfig', async (_e, clientId) => {
 handleTrustedIpc('mcp:testBridgeConnection', async () => {
   try {
     const bridgePath = ensureBridgeScriptSynced(app.getPath('userData'));
-    return await testMcpBridgeConnection({ mcpConfig, bridgePath });
+    const bridgeRuntime = resolveMcpBridgeRuntime();
+    return await testMcpBridgeConnection({ mcpConfig, bridgePath, bridgeRuntime });
   } catch (err) {
     return {
       ok: false,
@@ -3517,7 +3542,15 @@ handleTrustedIpc('mcp:openClientConfigDir', async (_e, dirPath) => {
     if (!isPathWithinHome(dirPath)) {
       return { ok: false, error: 'Directory path must be within the home directory' };
     }
-    const errMsg = await shell.openPath(path.resolve(dirPath));
+    const resolvedDir = path.resolve(dirPath);
+    if (!fs.existsSync(resolvedDir)) {
+      return {
+        ok: false,
+        errorCode: 'DIR_NOT_FOUND',
+        error: 'Configuration directory does not exist yet',
+      };
+    }
+    const errMsg = await shell.openPath(resolvedDir);
     return errMsg ? { ok: false, error: errMsg } : { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };

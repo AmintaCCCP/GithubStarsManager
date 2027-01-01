@@ -11,6 +11,154 @@ const { redactInline, redactMcpPayload } = require('./mcpLocalServer');
 const SERVER_KEY = 'github-stars-manager';
 const BRIDGE_FILENAME = 'mcp-stdio-bridge.cjs';
 
+function isExecutableFile(candidatePath, platform) {
+  if (!candidatePath || typeof candidatePath !== 'string') return false;
+  try {
+    const stat = fs.statSync(candidatePath);
+    if (!stat.isFile()) return false;
+    if (platform !== 'win32') {
+      fs.accessSync(candidatePath, fs.constants.X_OK);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getCommonNodePaths(platform, home, env) {
+  if (platform === 'win32') {
+    const programFiles = env.ProgramFiles || 'C:\\Program Files';
+    const programFilesX86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+    const localAppData = env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+    const appData = env.APPDATA || path.join(home, 'AppData', 'Roaming');
+    return [
+      path.join(programFiles, 'nodejs', 'node.exe'),
+      path.join(programFilesX86, 'nodejs', 'node.exe'),
+      path.join(localAppData, 'Programs', 'nodejs', 'node.exe'),
+      path.join(appData, 'nvm', 'current', 'node.exe'),
+      path.join(home, '.volta', 'bin', 'node.exe'),
+      path.join(home, 'scoop', 'shims', 'node.exe'),
+    ];
+  }
+
+  const paths =
+    platform === 'darwin'
+      ? [
+          '/opt/homebrew/bin/node',
+          '/usr/local/bin/node',
+          '/opt/local/bin/node',
+          path.join(home, '.volta', 'bin', 'node'),
+          path.join(home, '.asdf', 'shims', 'node'),
+          path.join(home, '.mise', 'shims', 'node'),
+          path.join(home, '.fnm', 'current', 'bin', 'node'),
+        ]
+      : [
+          '/usr/local/bin/node',
+          '/usr/bin/node',
+          '/snap/bin/node',
+          path.join(home, '.volta', 'bin', 'node'),
+          path.join(home, '.asdf', 'shims', 'node'),
+          path.join(home, '.mise', 'shims', 'node'),
+          path.join(home, '.fnm', 'current', 'bin', 'node'),
+        ];
+
+  // Check nvm installed versions (newest first)
+  const nvmDir = env.NVM_DIR || path.join(home, '.nvm');
+  const nvmVersionsDir = path.join(nvmDir, 'versions', 'node');
+  try {
+    if (fs.existsSync(nvmVersionsDir)) {
+      const entries = fs
+        .readdirSync(nvmVersionsDir)
+        .filter((name) => name.startsWith('v'))
+        .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+      for (const ver of entries) {
+        paths.push(path.join(nvmVersionsDir, ver, 'bin', 'node'));
+      }
+    }
+  } catch {
+    // Ignore unreadable nvm directory
+  }
+
+  return paths;
+}
+
+/**
+ * Resolve a single consistent Node.js runtime command & env for both external AI client
+ * config generation and the built-in Stdio bridge connectivity self-test.
+ */
+function resolveBridgeRuntime(options = {}) {
+  if (
+    options.bridgeRuntime &&
+    typeof options.bridgeRuntime === 'object' &&
+    typeof options.bridgeRuntime.command === 'string'
+  ) {
+    return options.bridgeRuntime;
+  }
+
+  const explicit = options.nodeCommand || options.nodeExecPath;
+  if (typeof explicit === 'string' && explicit.trim()) {
+    return {
+      available: true,
+      command: explicit.trim(),
+      env: {},
+      source: 'override',
+      error: null,
+    };
+  }
+
+  const platform = options.platform || process.platform;
+  const home = typeof options.homedir === 'function' ? options.homedir() : os.homedir();
+  const env = options.env || process.env;
+  const checkExecutable =
+    typeof options.isExecutable === 'function'
+      ? options.isExecutable
+      : (candidate) => isExecutableFile(candidate, platform);
+
+  const binName = platform === 'win32' ? 'node.exe' : 'node';
+  const pathEnv = platform === 'win32' ? env.PATH || env.Path || '' : env.PATH || '';
+  const pathSep = platform === 'win32' ? ';' : ':';
+  const pathDirs = pathEnv
+    .split(pathSep)
+    .map((dir) => dir.trim())
+    .filter(Boolean);
+
+  for (const dir of pathDirs) {
+    const candidate = path.join(dir, binName);
+    if (checkExecutable(candidate)) {
+      return {
+        available: true,
+        command: candidate,
+        env: {},
+        source: 'path',
+        error: null,
+      };
+    }
+  }
+
+  const commonPaths = Array.isArray(options.commonPaths)
+    ? options.commonPaths
+    : getCommonNodePaths(platform, home, env);
+  for (const candidate of commonPaths) {
+    if (checkExecutable(candidate)) {
+      return {
+        available: true,
+        command: candidate,
+        env: {},
+        source: 'common_path',
+        error: null,
+      };
+    }
+  }
+
+  return {
+    available: false,
+    command: 'node',
+    env: {},
+    source: 'missing',
+    error: 'Node.js runtime not found in PATH or standard desktop installation paths',
+  };
+}
+
 /**
  * Atomically sync electron/mcpStdioBridge.cjs into userData so external AI clients
  * can invoke a stable real filesystem path even when packaged inside app.asar / AppImage.
@@ -132,7 +280,7 @@ function getClientDefinitions(options = {}) {
   ];
 }
 
-function buildClientServerEntry(clientDef, mcpConfig, bridgePath, nodeCommand = 'node') {
+function buildClientServerEntry(clientDef, mcpConfig, bridgePath, nodeCommandOrRuntime = 'node') {
   const host = mcpConfig?.host || '127.0.0.1';
   const port = mcpConfig?.port || 3927;
   const token = mcpConfig?.token || '';
@@ -148,10 +296,16 @@ function buildClientServerEntry(clientDef, mcpConfig, bridgePath, nodeCommand = 
     };
   }
 
+  const runtime =
+    nodeCommandOrRuntime && typeof nodeCommandOrRuntime === 'object'
+      ? nodeCommandOrRuntime
+      : { command: nodeCommandOrRuntime || 'node', env: {} };
+
   return {
-    command: nodeCommand,
+    command: runtime.command || 'node',
     args: [bridgePath, '--url', mcpUrl],
     env: {
+      ...(runtime.env || {}),
       GSM_MCP_TOKEN: token,
       GSM_MCP_REDACT: mcpConfig?.redactSensitive === false ? '0' : '1',
     },
@@ -213,28 +367,47 @@ function extractConfiguredRedact(entry) {
   return value;
 }
 
-function isClientEntryOutdated(def, entry, mcpConfig, bridgePath, options = {}) {
-  const expected = buildClientServerEntry(
-    def,
-    mcpConfig,
-    bridgePath,
-    options.nodeCommand || 'node',
-  );
+function extractConfiguredCommand(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  return typeof entry.command === 'string' && entry.command.trim() ? entry.command.trim() : null;
+}
+
+function getClientOutdatedReasons(def, entry, mcpConfig, bridgePath, options = {}) {
+  const runtime = resolveBridgeRuntime(options);
+  const expected = buildClientServerEntry(def, mcpConfig, bridgePath, runtime);
+  const reasons = [];
+
   const expectedToken = String(mcpConfig?.token || '');
-  if (String(extractConfiguredToken(entry) || '') !== expectedToken) return true;
+  if (String(extractConfiguredToken(entry) || '') !== expectedToken) {
+    reasons.push('token');
+  }
 
   const expectedUrl =
     def.recommendedTransport === 'http'
       ? expected.url
       : expected.args[expected.args.indexOf('--url') + 1];
-  if (extractConfiguredUrl(entry) !== expectedUrl) return true;
+  if (extractConfiguredUrl(entry) !== expectedUrl) {
+    reasons.push('url');
+  }
 
   if (def.recommendedTransport !== 'http') {
-    if (bridgePath && extractConfiguredBridgePath(entry) !== bridgePath) return true;
+    if (bridgePath && extractConfiguredBridgePath(entry) !== bridgePath) {
+      reasons.push('bridge_path');
+    }
     const expectedRedact = mcpConfig?.redactSensitive === false ? '0' : '1';
-    if (extractConfiguredRedact(entry) !== expectedRedact) return true;
+    if (extractConfiguredRedact(entry) !== expectedRedact) {
+      reasons.push('redact_sensitive');
+    }
+    if (extractConfiguredCommand(entry) !== expected.command) {
+      reasons.push('runtime_command');
+    }
   }
-  return false;
+
+  return reasons;
+}
+
+function isClientEntryOutdated(def, entry, mcpConfig, bridgePath, options = {}) {
+  return getClientOutdatedReasons(def, entry, mcpConfig, bridgePath, options).length > 0;
 }
 
 function readExistingClientJson(configPath) {
@@ -292,6 +465,8 @@ function computeSimpleDiffLines(beforeText, afterText) {
 
 function detectClients({ mcpConfig, bridgePath, options = {} }) {
   const defs = getClientDefinitions(options);
+  const runtime = resolveBridgeRuntime(options);
+  const resolvedOptions = { ...options, bridgeRuntime: runtime };
 
   return defs.map((def) => {
     const installed = def.detectPaths.some((candidate) => {
@@ -302,9 +477,18 @@ function detectClients({ mcpConfig, bridgePath, options = {} }) {
       }
     });
 
+    const configDir = path.dirname(def.configPath);
+    let configDirExists = false;
+    try {
+      configDirExists = fs.existsSync(configDir);
+    } catch {
+      // Keep false when directory cannot be probed
+    }
+
     const parsed = readExistingClientJson(def.configPath);
     let status = installed ? 'not_configured' : 'not_installed';
     let configError = null;
+    let outdatedReasons = [];
 
     if (!parsed.valid) {
       configError = parsed.error || parsed.errorCode;
@@ -316,9 +500,14 @@ function detectClients({ mcpConfig, bridgePath, options = {} }) {
           ? container[SERVER_KEY]
           : null;
       if (existingEntry) {
-        status = isClientEntryOutdated(def, existingEntry, mcpConfig, bridgePath, options)
-          ? 'token_outdated'
-          : 'configured';
+        outdatedReasons = getClientOutdatedReasons(
+          def,
+          existingEntry,
+          mcpConfig,
+          bridgePath,
+          resolvedOptions,
+        );
+        status = outdatedReasons.length > 0 ? 'token_outdated' : 'configured';
       }
     }
 
@@ -327,9 +516,11 @@ function detectClients({ mcpConfig, bridgePath, options = {} }) {
       name: def.name,
       installed,
       configPath: def.configPath,
-      configDir: path.dirname(def.configPath),
+      configDir,
+      configDirExists,
       recommendedTransport: def.recommendedTransport,
       status,
+      outdatedReasons,
       configError,
     };
   });
@@ -373,7 +564,8 @@ function buildClientConfigState({ clientId, mcpConfig, bridgePath, options = {} 
     };
   }
 
-  const entry = buildClientServerEntry(def, mcpConfig, bridgePath, options.nodeCommand || 'node');
+  const runtime = resolveBridgeRuntime(options);
+  const entry = buildClientServerEntry(def, mcpConfig, bridgePath, runtime);
   const merged = {
     ...parsed.data,
     [def.rootKey]: {
@@ -437,25 +629,55 @@ function applyClientConfig({ clientId, mcpConfig, bridgePath, options = {} }) {
 }
 
 /**
- * End-to-end Stdio bridge self-test: spawns the synced bridge script, sends
- * JSON-RPC `initialize` followed by `tools/list`, and returns latency & tool count.
+ * End-to-end Stdio bridge self-test: spawns the synced bridge script using the exact same
+ * runtime command & environment written to external AI client configs, sends JSON-RPC
+ * `initialize` followed by `tools/list`, and returns latency, tool count & runtime info.
  */
-function testBridgeConnection({ mcpConfig, bridgePath, timeoutMs = 8000, nodeExecPath }) {
+function testBridgeConnection({
+  mcpConfig,
+  bridgePath,
+  timeoutMs = 8000,
+  nodeExecPath,
+  bridgeRuntime,
+  options = {},
+}) {
   const host = mcpConfig?.host || '127.0.0.1';
   const port = mcpConfig?.port || 3927;
   const token = mcpConfig?.token || '';
   const mcpUrl = `http://${host}:${port}/mcp`;
   const startedAt = Date.now();
+  const runtimeOptions = { ...options };
+  if (bridgeRuntime !== undefined) runtimeOptions.bridgeRuntime = bridgeRuntime;
+  if (nodeExecPath !== undefined) runtimeOptions.nodeExecPath = nodeExecPath;
+  const runtime = resolveBridgeRuntime(runtimeOptions);
+
+  if (!runtime.available) {
+    return Promise.resolve({
+      ok: false,
+      latencyMs: Date.now() - startedAt,
+      toolCount: 0,
+      runtimeCommand: runtime.command,
+      runtimeSource: runtime.source,
+      error: runtime.error || 'Node.js runtime not found in PATH or standard installation paths',
+    });
+  }
 
   return new Promise((resolve) => {
-    const execPath = nodeExecPath || process.execPath;
-    const child = spawn(execPath, [bridgePath, '--url', mcpUrl], {
-      env: {
-        ...process.env,
-        ELECTRON_RUN_AS_NODE: '1',
-        GSM_MCP_TOKEN: token,
-        GSM_MCP_REDACT: mcpConfig?.redactSensitive === false ? '0' : '1',
-      },
+    const childEnv = {
+      ...process.env,
+      ...(runtime.env || {}),
+      GSM_MCP_TOKEN: token,
+      GSM_MCP_REDACT: mcpConfig?.redactSensitive === false ? '0' : '1',
+    };
+    if (
+      !runtime.env ||
+      !Object.prototype.hasOwnProperty.call(runtime.env, 'ELECTRON_RUN_AS_NODE')
+    ) {
+      delete childEnv.ELECTRON_RUN_AS_NODE;
+    }
+
+    const child = spawn(runtime.command, [bridgePath, '--url', mcpUrl], {
+      env: childEnv,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 
@@ -473,7 +695,11 @@ function testBridgeConnection({ mcpConfig, bridgePath, timeoutMs = 8000, nodeExe
       } catch {
         // Ignore kill error
       }
-      resolve(result);
+      resolve({
+        runtimeCommand: runtime.command,
+        runtimeSource: runtime.source,
+        ...result,
+      });
     };
 
     const timer = setTimeout(() => {
@@ -578,6 +804,9 @@ module.exports = {
   detectClients,
   ensureBridgeScriptSynced,
   getClientDefinitions,
+  getClientOutdatedReasons,
+  isClientEntryOutdated,
   previewClientConfig,
+  resolveBridgeRuntime,
   testBridgeConnection,
 };

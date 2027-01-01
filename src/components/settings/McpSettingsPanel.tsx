@@ -6,7 +6,7 @@ import { Switch } from '../ui/switch';
 import { Badge } from '../ui/badge';
 import { NumberInput } from '../ui/NumberInput';
 import { Modal } from '../Modal';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Cable,
@@ -24,7 +24,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { isElectron } from '../../services/electronProxy';
 import { useDialog } from '../../hooks/useDialog';
 import { resolveMcpBaseUrl, useMcpActions } from '../../features/settings/hooks/useMcpActions';
-import { MCP_DEFAULT_PORT } from '../../utils/mcpHost';
+import { MCP_DEFAULT_HOST, MCP_DEFAULT_PORT, normalizeMcpHost } from '../../utils/mcpHost';
+import type { ElectronMcpOutdatedReason } from '../../types/electron-desktop-extensions';
 import {
   SettingsCard,
   SettingsDisclosure,
@@ -59,11 +60,16 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     runtimeState,
     clients = [],
     clientsLoading = false,
+    clientsError = null,
+    bridgeRuntime = null,
+    previewingClientId = null,
     applyingClientId = null,
+    applyingClientIds,
     testingBridge = false,
     bridgeTestResult = null,
     previewData = null,
     tokenJustReset = false,
+    lastSyncFailedClients = [],
     clearPreview,
     refresh: refreshFromBackend,
     toggle: handleToggle,
@@ -71,6 +77,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     resetToken: handleResetToken,
     setRedactSensitive: handleRedactSensitive,
     detectClients: handleDetectClients,
+    scheduleDetectClients: handleScheduleDetectClients,
     previewClient: handlePreviewClient,
     applyClient: handleApplyClient,
     syncOutdatedClients: handleSyncOutdatedClients,
@@ -79,14 +86,84 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
   } = useMcpActions();
   const [showToken, setShowToken] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hostInput, setHostInput] = useState(mcpConfig.host || MCP_DEFAULT_HOST);
   const [portInput, setPortInput] = useState(String(mcpConfig.port || MCP_DEFAULT_PORT));
+
+  useEffect(
+    () => () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const isElectronApp = isElectron();
   const isLocalElectronMode = isElectronApp && !backendMode;
 
   useEffect(() => {
+    setHostInput(mcpConfig.host || MCP_DEFAULT_HOST);
+  }, [mcpConfig.host]);
+
+  useEffect(() => {
     setPortInput(String(mcpConfig.port || MCP_DEFAULT_PORT));
   }, [mcpConfig.port]);
+
+  const commitHostInput = useCallback(() => {
+    const normalized = normalizeMcpHost(hostInput);
+    setHostInput(normalized);
+    if (normalized !== mcpConfig.host) {
+      setMcpConfig({ host: normalized });
+      handleScheduleDetectClients?.();
+    }
+  }, [handleScheduleDetectClients, hostInput, mcpConfig.host, setMcpConfig]);
+
+  const isAnyApplying = (applyingClientIds?.size ?? 0) > 0 || applyingClientId !== null;
+  const isClientApplying = useCallback(
+    (clientId: string) =>
+      Boolean(applyingClientIds?.has(clientId) || applyingClientId === clientId),
+    [applyingClientId, applyingClientIds],
+  );
+
+  const formatOutdatedReasons = useCallback(
+    (reasons?: ElectronMcpOutdatedReason[]): string => {
+      if (!reasons || reasons.length === 0) return '';
+      const unique = Array.from(new Set(reasons));
+      return unique
+        .map((reason) => {
+          switch (reason) {
+            case 'token':
+              return t('settings:mcpSettingsPanel.outdated-reason-token');
+            case 'url':
+              return t('settings:mcpSettingsPanel.outdated-reason-url');
+            case 'bridge_path':
+              return t('settings:mcpSettingsPanel.outdated-reason-bridge_path');
+            case 'redact_sensitive':
+              return t('settings:mcpSettingsPanel.outdated-reason-redact_sensitive');
+            case 'runtime_command':
+              return t('settings:mcpSettingsPanel.outdated-reason-runtime_command');
+          }
+        })
+        .join(', ');
+    },
+    [t],
+  );
+
+  const outdatedClients = useMemo(
+    () => clients.filter((c) => c.status === 'token_outdated'),
+    [clients],
+  );
+  const outdatedSummaryReasons = useMemo(() => {
+    const allReasons: ElectronMcpOutdatedReason[] = [];
+    for (const client of outdatedClients) {
+      if (client.outdatedReasons) {
+        allReasons.push(...client.outdatedReasons);
+      }
+    }
+    return formatOutdatedReasons(allReasons);
+  }, [formatOutdatedReasons, outdatedClients]);
 
   const locationOrigin = typeof window !== 'undefined' ? window.location.origin : '';
 
@@ -179,7 +256,13 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
       toast(t('mcpSettingsPanel.copied'), 'success');
-      setTimeout(() => setCopiedKey(null), 1500);
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = setTimeout(() => {
+        copiedTimerRef.current = null;
+        setCopiedKey(null);
+      }, 1500);
     } catch {
       toast(t('mcpSettingsPanel.copy-failed'), 'error');
     }
@@ -301,8 +384,15 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                 {t('mcpSettingsPanel.host')}
                 <Input
                   type="text"
-                  value={mcpConfig.host}
-                  onChange={(e) => setMcpConfig({ host: e.target.value })}
+                  value={hostInput}
+                  onChange={(e) => setHostInput(e.target.value)}
+                  onBlur={commitHostInput}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitHostInput();
+                    }
+                  }}
                   className="mt-1.5"
                 />
               </label>
@@ -314,20 +404,22 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                   draftValue={portInput}
                   onDraftChange={(value) => {
                     setPortInput(value);
-                    const parsed = Number(value);
-                    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
-                      setMcpConfig({ port: parsed });
-                    }
                   }}
                   onDraftCommit={(parsed) => {
                     const port = parsed ?? MCP_DEFAULT_PORT;
                     setPortInput(String(port));
-                    setMcpConfig({ port });
+                    if (port !== mcpConfig.port) {
+                      setMcpConfig({ port });
+                      handleScheduleDetectClients?.();
+                    }
                   }}
                   className="mt-1.5 w-full"
                 />
               </label>
             </div>
+            <p className="mt-2.5 text-caption text-tertiary">
+              {t('settings:mcpSettingsPanel.local-listen-auto-redetect-hint')}
+            </p>
           </SettingsCard>
         </SettingsSection>
       )}
@@ -366,126 +458,309 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
             </div>
           }
         >
+          {!canCopyConfig && readinessHint && (
+            <SettingsNotice
+              tone="warning"
+              live={false}
+              icon={<CircleAlert />}
+              data-testid="mcp-wizard-readiness-notice"
+              action={
+                !mcpConfig.enabled && !isLocalStartError ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    disabled={saving || loading}
+                    onClick={() => void handleToggle(true)}
+                  >
+                    {t('settings:mcpSettingsPanel.enable-mcp-service-action')}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {readinessHint}
+            </SettingsNotice>
+          )}
+
+          {canCopyConfig && bridgeRuntime && !bridgeRuntime.available && (
+            <SettingsNotice
+              tone="destructive"
+              live={false}
+              icon={<CircleAlert />}
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={clientsLoading}
+                  onClick={() => void handleDetectClients?.()}
+                >
+                  <RefreshCw className="size-3.5" />
+                  <span>{t('settings:mcpSettingsPanel.redetect-clients')}</span>
+                </Button>
+              }
+            >
+              {t('settings:mcpSettingsPanel.bridge-runtime-missing')}
+            </SettingsNotice>
+          )}
+
+          {canCopyConfig && bridgeRuntime?.available && !bridgeTestResult && (
+            <SettingsNotice tone="neutral" live={false} icon={<Activity />}>
+              {t('settings:mcpSettingsPanel.bridge-runtime-ready', {
+                command: bridgeRuntime.command,
+              })}
+            </SettingsNotice>
+          )}
+
           {bridgeTestResult && (
             <SettingsNotice
               tone={bridgeTestResult.ok ? 'success' : 'destructive'}
               icon={bridgeTestResult.ok ? <CircleCheckBig /> : <CircleAlert />}
             >
               {bridgeTestResult.ok
-                ? t('settings:mcpSettingsPanel.bridge-test-success', {
-                    toolCount: bridgeTestResult.toolCount ?? 0,
-                    latencyMs: bridgeTestResult.latencyMs ?? 0,
-                  })
+                ? bridgeTestResult.runtimeCommand || bridgeRuntime?.command
+                  ? t('settings:mcpSettingsPanel.bridge-test-success-with-runtime', {
+                      command: bridgeTestResult.runtimeCommand || bridgeRuntime?.command || '',
+                      toolCount: bridgeTestResult.toolCount ?? 0,
+                      latencyMs: bridgeTestResult.latencyMs ?? 0,
+                    })
+                  : t('settings:mcpSettingsPanel.bridge-test-success', {
+                      toolCount: bridgeTestResult.toolCount ?? 0,
+                      latencyMs: bridgeTestResult.latencyMs ?? 0,
+                    })
                 : bridgeTestResult.error || t('settings:mcpSettingsPanel.bridge-test-failed')}
             </SettingsNotice>
           )}
 
-          {clients.some((c) => c.status === 'token_outdated') && (
-            <SettingsNotice tone="warning" icon={<CircleAlert />}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  {tokenJustReset
-                    ? t('settings:mcpSettingsPanel.token-reset-sync-prompt')
-                    : t('settings:mcpSettingsPanel.outdated-clients-detected', {
-                        count: clients.filter((c) => c.status === 'token_outdated').length,
-                      })}
-                </span>
+          {outdatedClients.length > 0 && (
+            <SettingsNotice
+              tone="warning"
+              icon={<CircleAlert />}
+              action={
                 <Button
                   type="button"
                   variant="primary"
                   size="sm"
-                  disabled={!canCopyConfig || applyingClientId !== null}
+                  disabled={!canCopyConfig || isAnyApplying}
                   onClick={() => void handleSyncOutdatedClients?.()}
+                  data-testid="mcp-sync-all-outdated-btn"
                 >
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className={`size-3.5 ${isAnyApplying ? 'animate-spin' : ''}`} />
                   <span>{t('settings:mcpSettingsPanel.sync-all-outdated')}</span>
                 </Button>
+              }
+            >
+              <div className="space-y-1">
+                <p>
+                  {tokenJustReset
+                    ? t('settings:mcpSettingsPanel.token-reset-sync-prompt')
+                    : outdatedSummaryReasons
+                      ? t('settings:mcpSettingsPanel.outdated-clients-detected-with-reasons', {
+                          count: outdatedClients.length,
+                          reasons: outdatedSummaryReasons,
+                        })
+                      : t('settings:mcpSettingsPanel.outdated-clients-detected', {
+                          count: outdatedClients.length,
+                        })}
+                </p>
+                {lastSyncFailedClients.length > 0 && (
+                  <p className="text-caption text-destructive">
+                    {t('settings:mcpSettingsPanel.batch-sync-failed-banner', {
+                      names: lastSyncFailedClients.join(', '),
+                    })}
+                  </p>
+                )}
               </div>
             </SettingsNotice>
           )}
 
-          <div
-            className="grid grid-cols-1 gap-2.5 md:grid-cols-2"
-            data-testid="mcp-client-wizard-grid"
-          >
-            {clients.map((client) => {
-              const statusBadge =
-                client.status === 'configured' ? (
-                  <Badge variant="success" className="text-caption">
-                    {t('settings:mcpSettingsPanel.client-status-configured')}
-                  </Badge>
-                ) : client.status === 'token_outdated' ? (
-                  <Badge variant="secondary" className="bg-warning-tint text-caption text-warning">
-                    {t('settings:mcpSettingsPanel.client-status-outdated')}
-                  </Badge>
-                ) : client.status === 'not_configured' ? (
-                  <Badge variant="secondary" className="text-caption">
-                    {t('settings:mcpSettingsPanel.client-status-not-configured')}
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="text-caption text-tertiary">
-                    {t('settings:mcpSettingsPanel.client-status-not-installed')}
-                  </Badge>
-                );
-
-              return (
-                <SettingsCard
-                  key={client.id}
-                  className="flex flex-col justify-between gap-2.5 px-3.5 py-3"
+          {clientsError && (
+            <SettingsNotice
+              tone="destructive"
+              icon={<CircleAlert />}
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={clientsLoading}
+                  onClick={() => void handleDetectClients?.()}
                 >
-                  <div className="space-y-1">
+                  <RefreshCw className={`size-3.5 ${clientsLoading ? 'animate-spin' : ''}`} />
+                  <span>{t('settings:mcpSettingsPanel.redetect-clients')}</span>
+                </Button>
+              }
+            >
+              <span data-testid="mcp-clients-error">{clientsError}</span>
+            </SettingsNotice>
+          )}
+
+          {clientsLoading && clients.length === 0 ? (
+            <div
+              className="grid grid-cols-1 gap-2.5 md:grid-cols-2"
+              data-testid="mcp-clients-skeleton"
+              aria-busy="true"
+            >
+              {[0, 1, 2, 3].map((idx) => (
+                <SettingsCard key={idx} className="flex flex-col justify-between gap-3 px-3.5 py-3">
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-label font-semibold text-foreground">
-                        {client.name}
-                      </span>
-                      {statusBadge}
+                      <div className="h-4 w-28 animate-pulse rounded bg-fill-hover" />
+                      <div className="h-5 w-16 animate-pulse rounded-full bg-fill-hover" />
                     </div>
-                    <p
-                      className="truncate font-mono text-caption text-tertiary"
-                      title={client.configPath}
-                    >
-                      {client.configPath}
-                    </p>
-                    {client.configError && (
-                      <p className="text-caption text-destructive">
-                        {t('settings:mcpSettingsPanel.client-json-invalid')}
-                      </p>
-                    )}
+                    <div className="h-3.5 w-full animate-pulse rounded bg-fill-hover" />
                   </div>
-                  <div className="flex items-center justify-end gap-1.5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void handleOpenClientConfigDir?.(client.configDir)}
-                      title={t('settings:mcpSettingsPanel.open-config-dir')}
-                    >
-                      <FolderOpen className="size-3.5" />
-                      {client.configError && (
-                        <span>{t('settings:mcpSettingsPanel.open-config-dir')}</span>
-                      )}
-                    </Button>
-                    {!client.configError && (
-                      <Button
-                        type="button"
-                        variant={client.status === 'configured' ? 'outline' : 'primary'}
-                        size="sm"
-                        disabled={!canCopyConfig || applyingClientId === client.id}
-                        onClick={() => void handlePreviewClient?.(client.id)}
-                      >
-                        <Wand2 className="size-3.5" />
-                        <span>
-                          {client.status === 'configured' || client.status === 'token_outdated'
-                            ? t('settings:mcpSettingsPanel.update-client-config')
-                            : t('settings:mcpSettingsPanel.one-click-setup')}
-                        </span>
-                      </Button>
-                    )}
+                  <div className="flex justify-end gap-1.5">
+                    <div className="h-7 w-7 animate-pulse rounded bg-fill-hover" />
+                    <div className="h-7 w-20 animate-pulse rounded bg-fill-hover" />
                   </div>
                 </SettingsCard>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          ) : !clientsError && clients.length === 0 ? (
+            <SettingsCard
+              className="flex items-center justify-between gap-4 px-4 py-4"
+              data-testid="mcp-clients-empty"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-label font-medium text-foreground">
+                  {t('settings:mcpSettingsPanel.clients-empty-title')}
+                </p>
+                <p className="text-label-sm text-secondary">
+                  {t('settings:mcpSettingsPanel.clients-empty-desc')}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={clientsLoading}
+                onClick={() => void handleDetectClients?.()}
+              >
+                <RefreshCw className="size-3.5" />
+                <span>{t('settings:mcpSettingsPanel.redetect-clients')}</span>
+              </Button>
+            </SettingsCard>
+          ) : clients.length > 0 ? (
+            <div
+              className="grid grid-cols-1 gap-2.5 md:grid-cols-2"
+              data-testid="mcp-client-wizard-grid"
+            >
+              {clients.map((client) => {
+                const statusBadge =
+                  client.status === 'configured' ? (
+                    <Badge variant="success" className="text-caption">
+                      {t('settings:mcpSettingsPanel.client-status-configured')}
+                    </Badge>
+                  ) : client.status === 'token_outdated' ? (
+                    <Badge
+                      variant="secondary"
+                      className="bg-warning-tint text-caption text-warning"
+                    >
+                      {t('settings:mcpSettingsPanel.client-status-outdated')}
+                    </Badge>
+                  ) : client.status === 'not_configured' ? (
+                    <Badge variant="secondary" className="text-caption">
+                      {t('settings:mcpSettingsPanel.client-status-not-configured')}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-caption text-tertiary">
+                      {t('settings:mcpSettingsPanel.client-status-not-installed')}
+                    </Badge>
+                  );
+
+                const clientReasonsText =
+                  client.status === 'token_outdated'
+                    ? formatOutdatedReasons(client.outdatedReasons)
+                    : '';
+                const clientBusy = isClientApplying(client.id) || previewingClientId === client.id;
+                const actionVariant = client.status === 'not_installed' ? 'ghost' : 'outline';
+
+                return (
+                  <SettingsCard
+                    key={client.id}
+                    className="flex flex-col justify-between gap-2.5 px-3.5 py-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label font-semibold text-foreground">
+                          {client.name}
+                        </span>
+                        {statusBadge}
+                      </div>
+                      <p
+                        className="truncate font-mono text-caption text-tertiary"
+                        title={client.configPath}
+                      >
+                        {client.configPath}
+                      </p>
+                      {clientReasonsText && (
+                        <p className="text-caption text-warning">
+                          {t('settings:mcpSettingsPanel.outdated-reasons-label', {
+                            reasons: clientReasonsText,
+                          })}
+                        </p>
+                      )}
+                      {client.configError && (
+                        <p className="text-caption text-destructive">
+                          {t('settings:mcpSettingsPanel.client-json-invalid')}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size={client.configError ? 'sm' : 'icon-sm'}
+                          disabled={client.configDirExists === false}
+                          onClick={() => void handleOpenClientConfigDir?.(client.configDir)}
+                          title={
+                            client.configDirExists === false
+                              ? t('settings:mcpSettingsPanel.config-dir-not-created')
+                              : t('settings:mcpSettingsPanel.open-config-dir')
+                          }
+                          aria-label={t('settings:mcpSettingsPanel.open-config-dir-for-client', {
+                            client: client.name,
+                          })}
+                        >
+                          <FolderOpen className="size-3.5" />
+                          {client.configError && (
+                            <span>{t('settings:mcpSettingsPanel.open-config-dir')}</span>
+                          )}
+                        </Button>
+                        {client.configDirExists === false && (
+                          <span className="truncate text-caption text-tertiary">
+                            {t('settings:mcpSettingsPanel.config-dir-not-created')}
+                          </span>
+                        )}
+                      </div>
+                      {!client.configError && (
+                        <Button
+                          type="button"
+                          variant={actionVariant}
+                          size="sm"
+                          disabled={!canCopyConfig || clientBusy}
+                          onClick={() => void handlePreviewClient?.(client.id)}
+                        >
+                          {clientBusy ? (
+                            <LoaderCircle className="size-3.5 animate-spin" />
+                          ) : (
+                            <Wand2 className="size-3.5" />
+                          )}
+                          <span>
+                            {client.status === 'configured' || client.status === 'token_outdated'
+                              ? t('settings:mcpSettingsPanel.update-client-config')
+                              : t('settings:mcpSettingsPanel.one-click-setup')}
+                          </span>
+                        </Button>
+                      )}
+                    </div>
+                  </SettingsCard>
+                );
+              })}
+            </div>
+          ) : null}
         </SettingsSection>
       )}
 
@@ -561,7 +836,11 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
               }}
               aria-label={t('mcpSettingsPanel.copy-streamable-http-url')}
             >
-              <Copy className="size-3.5 text-secondary" />
+              {copiedKey === 'http' ? (
+                <CircleCheckBig className="size-3.5 text-status-green" />
+              ) : (
+                <Copy className="size-3.5 text-secondary" />
+              )}
             </Button>
           </div>
           <SettingsDivider />
@@ -582,7 +861,11 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
               }}
               aria-label={t('mcpSettingsPanel.copy-sse-url')}
             >
-              <Copy className="size-3.5 text-secondary" />
+              {copiedKey === 'sse' ? (
+                <CircleCheckBig className="size-3.5 text-status-green" />
+              ) : (
+                <Copy className="size-3.5 text-secondary" />
+              )}
             </Button>
           </div>
           <SettingsDivider />
@@ -657,6 +940,32 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
         title={t('settings:mcpSettingsPanel.diff-preview-title', {
           client: previewData?.clientName ?? '',
         })}
+        maxWidth="max-w-3xl"
+        scrollable
+        dialogTestId="mcp-diff-preview-modal"
+        footer={
+          previewData ? (
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => clearPreview?.()}>
+                {t('common:githubStatus.cancel')}
+              </Button>
+              {previewData.ok && previewData.clientId && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={isClientApplying(previewData.clientId)}
+                  onClick={() => void handleApplyClient?.(previewData.clientId!)}
+                >
+                  {isClientApplying(previewData.clientId) && (
+                    <LoaderCircle className="size-3.5 animate-spin" />
+                  )}
+                  <span>{t('settings:mcpSettingsPanel.confirm-write-config')}</span>
+                </Button>
+              )}
+            </div>
+          ) : undefined
+        }
       >
         {previewData && (
           <div className="space-y-3">
@@ -685,7 +994,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                 )}
               </div>
             ) : (
-              <pre className="max-h-80 overflow-auto rounded-md border border-subtle bg-sunken p-3 font-mono text-caption leading-5">
+              <pre className="overflow-x-auto rounded-md border border-subtle bg-sunken p-3 font-mono text-caption leading-5">
                 {(previewData.diffLines ?? []).map((line, index) => (
                   <div
                     key={index}
@@ -703,26 +1012,6 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                 ))}
               </pre>
             )}
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => clearPreview?.()}>
-                {t('common:githubStatus.cancel')}
-              </Button>
-              {previewData.ok && previewData.clientId && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  disabled={applyingClientId === previewData.clientId}
-                  onClick={() => void handleApplyClient?.(previewData.clientId!)}
-                >
-                  {applyingClientId === previewData.clientId && (
-                    <LoaderCircle className="size-3.5 animate-spin" />
-                  )}
-                  <span>{t('settings:mcpSettingsPanel.confirm-write-config')}</span>
-                </Button>
-              )}
-            </div>
           </div>
         )}
       </Modal>

@@ -237,4 +237,163 @@ describe('useMcpActions', () => {
 
     expect(mocks.toast).not.toHaveBeenCalledWith('useMcpActions.operation-failed', 'error');
   });
+
+  it('sets clientsError when detectClients returns ok: false or rejects, and clears it on retry', async () => {
+    mocks.detectClients.mockResolvedValueOnce({
+      ok: false,
+      clients: [],
+      error: 'permission denied',
+    });
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(result.current.clientsError).toBe('permission denied'));
+
+    mocks.detectClients.mockResolvedValueOnce({
+      ok: true,
+      clients: [createClient('cursor')],
+      bridgeRuntime: {
+        available: true,
+        command: '/opt/homebrew/bin/node',
+        source: 'common_path',
+        error: null,
+      },
+    });
+    await act(async () => {
+      await result.current.detectClients!();
+    });
+    expect(result.current.clientsError).toBeNull();
+    expect(result.current.clients).toHaveLength(1);
+    expect(result.current.bridgeRuntime?.command).toBe('/opt/homebrew/bin/node');
+  });
+
+  it('tracks previewingClientId while previewClientConfig is in flight', async () => {
+    const pending = createDeferred<{ ok: boolean; clientId: string }>();
+    mocks.previewClientConfig.mockImplementationOnce(() => pending.promise);
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    let previewRun!: Promise<unknown>;
+    act(() => {
+      previewRun = result.current.previewClient!('claude-desktop');
+    });
+    expect(result.current.previewingClientId).toBe('claude-desktop');
+
+    await act(async () => {
+      pending.resolve({ ok: true, clientId: 'claude-desktop' });
+      await previewRun;
+    });
+    expect(result.current.previewingClientId).toBeNull();
+  });
+
+  it('triggers debounced detectClients after setRedactSensitive syncs', async () => {
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.setRedactSensitive!(false);
+    });
+
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(2));
+  });
+
+  it('batch-syncs outdated clients with a single detectClients refresh and single summary toast, preserving tokenJustReset on partial failure', async () => {
+    const outdatedClients: ElectronMcpClientInfo[] = [
+      { ...createClient('claude-desktop'), name: 'Claude Desktop', status: 'token_outdated' },
+      { ...createClient('cursor'), name: 'Cursor', status: 'token_outdated' },
+      { ...createClient('windsurf'), name: 'Windsurf', status: 'token_outdated' },
+    ];
+    mocks.detectClients.mockResolvedValue({ ok: true, clients: outdatedClients });
+
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(result.current.clients).toHaveLength(3));
+
+    // Trigger resetToken so tokenJustReset becomes true
+    await act(async () => {
+      await result.current.resetToken();
+    });
+    expect(result.current.tokenJustReset).toBe(true);
+    mocks.toast.mockClear();
+    mocks.detectClients.mockClear();
+
+    // Partial failure: 2 succeed, 1 fails
+    mocks.applyClientConfig
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false, error: 'EACCES' })
+      .mockResolvedValueOnce({ ok: true });
+
+    await act(async () => {
+      await result.current.syncOutdatedClients!();
+    });
+
+    expect(mocks.detectClients).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledWith('mcpSettingsPanel.batch-sync-partial', 'error');
+    expect(result.current.tokenJustReset).toBe(true);
+    expect(result.current.lastSyncFailedClients).toEqual(['Cursor']);
+
+    // All succeed on retry -> clears tokenJustReset & lastSyncFailedClients
+    mocks.toast.mockClear();
+    mocks.detectClients.mockClear();
+    mocks.applyClientConfig.mockResolvedValue({ ok: true });
+
+    await act(async () => {
+      await result.current.syncOutdatedClients!();
+    });
+
+    expect(mocks.detectClients).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledTimes(1);
+    expect(mocks.toast).toHaveBeenCalledWith('mcpSettingsPanel.batch-sync-success', 'success');
+    expect(result.current.tokenJustReset).toBe(false);
+    expect(result.current.lastSyncFailedClients).toEqual([]);
+  });
+
+  it('shows readable error toast when openClientConfigDir returns ok: false', async () => {
+    mocks.openClientConfigDir.mockResolvedValueOnce({
+      ok: false,
+      errorCode: 'DIR_NOT_FOUND',
+      error: 'Configuration directory does not exist yet',
+    });
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.openClientConfigDir!('/tmp/missing-dir');
+    });
+
+    expect(mocks.toast).toHaveBeenCalledWith('mcpSettingsPanel.open-config-dir-not-found', 'error');
+  });
+
+  it('ignores overlapping syncOutdatedClients calls and stops the loop after unmount', async () => {
+    const first = createDeferred<{ ok: boolean }>();
+    const second = createDeferred<{ ok: boolean }>();
+    const outdatedClients = [
+      {
+        ...createClient('claude-desktop'),
+        name: 'Claude Desktop',
+        status: 'token_outdated' as const,
+      },
+      { ...createClient('cursor'), name: 'Cursor', status: 'token_outdated' as const },
+    ];
+    mocks.detectClients.mockResolvedValue({ ok: true, clients: outdatedClients });
+    mocks.applyClientConfig
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+
+    const { result, unmount } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(result.current.clients).toHaveLength(2));
+
+    let firstRun!: Promise<void>;
+    let secondRun!: Promise<void>;
+    act(() => {
+      firstRun = result.current.syncOutdatedClients!();
+      secondRun = result.current.syncOutdatedClients!();
+    });
+
+    expect(mocks.applyClientConfig).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => {
+      first.resolve({ ok: true });
+      await Promise.all([firstRun, secondRun]);
+    });
+    expect(mocks.applyClientConfig).toHaveBeenCalledTimes(1);
+  });
 });

@@ -39,8 +39,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   return (
     <section className={cn('flex flex-col gap-2', className)}>
       {(title || actions || description) && (
-        <div className="flex flex-wrap items-end justify-between gap-2 px-0.5">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-0.5">
+          <div className="min-w-0 flex-1">
             {title && (
               <HeadingTag id={titleId} className="text-label-sm font-medium text-tertiary">
                 {title}
@@ -81,11 +81,19 @@ export const SettingsSubheading: React.FC<SettingsSubheadingProps> = ({
 interface SettingsCardProps {
   children: React.ReactNode;
   className?: string;
+  'data-testid'?: string;
 }
 
 /** Grouped card container (`rounded-lg bg-raised shadow-elev-1 overflow-hidden`). */
-export const SettingsCard: React.FC<SettingsCardProps> = ({ children, className }) => (
-  <div className={cn('overflow-hidden rounded-lg bg-raised shadow-elev-1', className)}>
+export const SettingsCard: React.FC<SettingsCardProps> = ({
+  children,
+  className,
+  'data-testid': testId,
+}) => (
+  <div
+    data-testid={testId}
+    className={cn('overflow-hidden rounded-lg bg-raised shadow-elev-1', className)}
+  >
     {children}
   </div>
 );
@@ -188,6 +196,7 @@ interface SettingsNoticeProps {
   children: React.ReactNode;
   className?: string;
   role?: string;
+  'data-testid'?: string;
   /**
    * Controls whether non-neutral notices expose default ARIA live-region semantics
    * (`destructive` -> `role="alert"` / `aria-live="assertive"`;
@@ -197,13 +206,20 @@ interface SettingsNoticeProps {
   live?: boolean;
 }
 
-const NOTICE_TONE_CLASSES: Record<SettingsNoticeTone, string> = {
-  neutral: 'bg-sunken text-secondary shadow-elev-0 [&_svg]:text-tertiary',
+const NOTICE_SURFACE_CLASSES: Record<SettingsNoticeTone, string> = {
+  neutral: 'bg-sunken text-secondary shadow-elev-0',
   // Body copy stays on `foreground`: status hues on their own tint land at
-  // 2.4–4.3:1, so only the icon keeps the hue.
-  warning: 'bg-warning-tint text-foreground [&_svg]:text-warning',
-  destructive: 'bg-destructive-tint text-foreground [&_svg]:text-destructive',
-  success: 'bg-success-tint text-foreground [&_svg]:text-status-green',
+  // 2.4–4.3:1, so only the leading icon keeps the hue.
+  warning: 'bg-warning-tint text-foreground',
+  destructive: 'bg-destructive-tint text-foreground',
+  success: 'bg-success-tint text-foreground',
+};
+
+const NOTICE_ICON_CLASSES: Record<SettingsNoticeTone, string> = {
+  neutral: 'text-tertiary',
+  warning: 'text-warning',
+  destructive: 'text-destructive',
+  success: 'text-status-green',
 };
 
 /** Subtle desktop-toned inline notice banner without heavy borders. */
@@ -214,6 +230,7 @@ export const SettingsNotice: React.FC<SettingsNoticeProps> = ({
   children,
   className,
   role,
+  'data-testid': testId,
   live,
 }) => {
   const isLive = live ?? tone !== 'neutral';
@@ -235,6 +252,7 @@ export const SettingsNotice: React.FC<SettingsNoticeProps> = ({
 
   return (
     <div
+      data-testid={testId}
       role={resolvedRole}
       aria-live={ariaLive}
       className={cn(
@@ -242,21 +260,29 @@ export const SettingsNotice: React.FC<SettingsNoticeProps> = ({
         action
           ? 'flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
           : 'items-start gap-2.5',
-        NOTICE_TONE_CLASSES[tone],
+        NOTICE_SURFACE_CLASSES[tone],
         className,
       )}
     >
       {action ? (
         <>
           <div className="flex min-w-0 flex-1 items-start gap-2.5">
-            {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
+            {icon && (
+              <span className={cn('mt-0.5 shrink-0 [&_svg]:size-4', NOTICE_ICON_CLASSES[tone])}>
+                {icon}
+              </span>
+            )}
             <div className="min-w-0 flex-1">{children}</div>
           </div>
           <div className="shrink-0 pl-6.5 sm:pl-0">{action}</div>
         </>
       ) : (
         <>
-          {icon && <span className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</span>}
+          {icon && (
+            <span className={cn('mt-0.5 shrink-0 [&_svg]:size-4', NOTICE_ICON_CLASSES[tone])}>
+              {icon}
+            </span>
+          )}
           <div className="min-w-0 flex-1">{children}</div>
         </>
       )}

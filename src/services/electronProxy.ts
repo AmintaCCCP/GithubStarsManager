@@ -162,6 +162,7 @@ export interface McpElectronAPI {
     ok: boolean;
     clients: import('../types/electron-desktop-extensions').ElectronMcpClientInfo[];
     bridgePath?: string;
+    bridgeRuntime?: import('../types/electron-desktop-extensions').ElectronMcpBridgeRuntimeInfo;
     error?: string;
   }>;
   previewClientConfig?: (
@@ -178,7 +179,9 @@ export interface McpElectronAPI {
   testBridgeConnection?: () => Promise<
     import('../types/electron-desktop-extensions').ElectronMcpBridgeTestResult
   >;
-  openClientConfigDir?: (dirPath: string) => Promise<{ ok: boolean; error?: string }>;
+  openClientConfigDir?: (
+    dirPath: string,
+  ) => Promise<{ ok: boolean; errorCode?: string; error?: string }>;
 }
 
 export const DEFAULT_GLOBAL_QUICK_SEARCH_SHORTCUT = 'CommandOrControl+Shift+K';
