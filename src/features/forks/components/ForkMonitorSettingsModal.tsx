@@ -3,6 +3,7 @@ import {
   BellOff,
   CircleAlert,
   Clock,
+  CloudCog,
   Info,
   LoaderCircle,
   Play,
@@ -26,6 +27,7 @@ import { getDateFnsLocale, parseValidDate } from '../../../i18n/format';
 import { useT } from '../../../i18n/useT';
 import { Modal } from '../../../components/Modal';
 import { Button } from '../../../components/ui/button';
+import { ForkCloudSyncModal } from './ForkCloudSyncModal';
 import { Switch } from '../../../components/ui/switch';
 import { Input } from '../../../components/ui/input';
 import {
@@ -97,6 +99,7 @@ export const ForkMonitorSettingsModal: React.FC<ForkMonitorSettingsModalProps> =
   const [draft, setDraft] = useState<ForkMonitorConfig>(config);
   const [isSaving, setIsSaving] = useState(false);
   const [inlineError, setInlineError] = useState<ModalInlineError | null>(null);
+  const [isCloudSyncOpen, setIsCloudSyncOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -194,6 +197,32 @@ export const ForkMonitorSettingsModal: React.FC<ForkMonitorSettingsModalProps> =
           <div className="flex items-start gap-2 rounded-lg border border-subtle bg-sunken px-3 py-2.5 text-label-sm text-secondary">
             <ShieldCheck className="size-4 mt-0.5 shrink-0 text-status-green" aria-hidden="true" />
             <span>{t('forkMonitor.readonly-notice')}</span>
+          </div>
+
+          <div
+            data-testid="fork-monitor-cloud-sync-callout"
+            className="flex items-center justify-between gap-3 rounded-lg border border-subtle bg-raised px-3 py-2.5"
+          >
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex items-center gap-1.5 text-label-sm font-medium text-foreground">
+                <CloudCog className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
+                <span>{t('forkCloudSync.monitor-compare-title')}</span>
+              </div>
+              <p className="text-caption text-secondary">
+                {t('forkCloudSync.monitor-compare-desc')}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="fork-monitor-open-cloud-sync-btn"
+              onClick={() => setIsCloudSyncOpen(true)}
+              className="h-7 shrink-0 gap-1.5 px-2.5 text-caption"
+            >
+              <CloudCog className="size-3.5" aria-hidden="true" />
+              <span>{t('forkCloudSync.monitor-open-cloud-sync')}</span>
+            </Button>
           </div>
 
           {/* Background scheduler status strip */}
@@ -540,6 +569,13 @@ export const ForkMonitorSettingsModal: React.FC<ForkMonitorSettingsModalProps> =
               </Button>
             </div>
           </div>
+          {isCloudSyncOpen && (
+            <ForkCloudSyncModal
+              isOpen={isCloudSyncOpen}
+              onClose={() => setIsCloudSyncOpen(false)}
+              initialMode="batch"
+            />
+          )}
         </div>
       )}
     </Modal>

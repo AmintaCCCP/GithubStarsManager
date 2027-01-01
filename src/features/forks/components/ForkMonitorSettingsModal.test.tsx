@@ -316,4 +316,25 @@ describe('ForkMonitorSettingsModal', () => {
       expect(onClose).toHaveBeenCalledOnce();
     });
   });
+
+  it('distinguishes local read-only monitoring from cloud Actions sync and opens installer modal', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForkMonitorSettingsModal
+        isOpen
+        onClose={vi.fn()}
+        config={baseConfig}
+        lastSummary={null}
+        schedulerMode="electron"
+        isMonitoringNow={false}
+        language="zh"
+        onSave={vi.fn()}
+        onRunNow={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('fork-monitor-cloud-sync-callout')).toBeInTheDocument();
+    await user.click(screen.getByTestId('fork-monitor-open-cloud-sync-btn'));
+    expect(screen.getByTestId('fork-cloud-sync-modal')).toBeInTheDocument();
+  });
 });

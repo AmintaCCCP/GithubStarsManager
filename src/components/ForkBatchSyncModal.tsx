@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   ShieldCheck,
   CircleX,
+  CloudCog,
 } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './ui/button';
@@ -19,6 +20,7 @@ import {
   type SafeBatchSyncCandidate,
 } from '../features/forks/application/forkSyncClassification';
 import type { BatchSyncRunState } from '../features/forks/hooks/useForkTimelineActions';
+import { ForkCloudSyncModal } from '../features/forks/components/ForkCloudSyncModal';
 import type { ForkBatchSyncItemStatus, ForkBatchSyncTarget } from '../types';
 
 interface ForkBatchSyncModalProps {
@@ -42,6 +44,7 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
 }) => {
   const t = useT('releases');
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [isCloudSyncOpen, setIsCloudSyncOpen] = useState(false);
 
   const isPreviewPhase = !batchSyncState.isRunning && batchSyncState.items.length === 0;
   const isSummaryPhase = !batchSyncState.isRunning && batchSyncState.items.length > 0;
@@ -179,6 +182,12 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
     return counts;
   }, [batchSyncState.items]);
 
+  const candidateForks = useMemo(() => candidates.map((candidate) => candidate.fork), [candidates]);
+  const selectedForkIds = useMemo(
+    () => Array.from(new Set(selectedTargets.map((target) => target.forkId))),
+    [selectedTargets],
+  );
+
   const footer = isPreviewPhase ? (
     <div className="flex items-center justify-between gap-2">
       <span className="text-label-sm text-secondary tabular-nums">
@@ -233,10 +242,23 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
     >
       {isPreviewPhase ? (
         <div className="space-y-4">
-          <div className="ui-inset-surface p-3 text-label-sm text-secondary space-y-1">
-            <div className="flex items-center gap-1.5 font-medium text-foreground">
-              <ShieldCheck className="size-4 text-accent-text shrink-0" aria-hidden="true" />
-              <span>{t('forkBatchSync.safety-notice')}</span>
+          <div className="ui-inset-surface p-3 text-label-sm text-secondary space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
+                <ShieldCheck className="size-4 text-accent-text shrink-0" aria-hidden="true" />
+                <span>{t('forkBatchSync.safety-notice')}</span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="batch-sync-cloud-sync-btn"
+                onClick={() => setIsCloudSyncOpen(true)}
+                className="h-7 shrink-0 gap-1.5 px-2.5 text-caption"
+              >
+                <CloudCog className="size-3.5" aria-hidden="true" />
+                <span>{t('services:forkCloudSync.batch-modal-entry')}</span>
+              </Button>
             </div>
             {excludedCount > 0 && (
               <p className="text-tertiary">
@@ -421,6 +443,15 @@ export const ForkBatchSyncModal: React.FC<ForkBatchSyncModalProps> = ({
             ))}
           </div>
         </div>
+      )}
+      {isCloudSyncOpen && (
+        <ForkCloudSyncModal
+          isOpen={isCloudSyncOpen}
+          onClose={() => setIsCloudSyncOpen(false)}
+          initialMode="batch"
+          availableForks={candidateForks}
+          preselectedForkIds={selectedForkIds.length > 0 ? selectedForkIds : undefined}
+        />
       )}
     </Modal>
   );
