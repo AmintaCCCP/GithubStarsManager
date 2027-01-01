@@ -154,6 +154,17 @@ const EMPTY_RELEASE_REPOSITORIES: ReleaseTimelineRepository[] = [];
 
 const derivedReleaseDataCache = new WeakMap<Release, DerivedReleaseData>();
 
+function isNewerLatestRelease(candidate: Release, existing: Release): boolean {
+  const versionCmp = compareReleaseVersions(candidate.tag_name, existing.tag_name);
+  if (versionCmp !== null && versionCmp !== 0) {
+    return versionCmp > 0;
+  }
+  return (
+    getDerivedReleaseData(candidate).publishedTimestamp >
+    getDerivedReleaseData(existing).publishedTimestamp
+  );
+}
+
 function getDerivedReleaseData(release: Release): DerivedReleaseData {
   const cached = derivedReleaseDataCache.get(release);
   if (cached) return cached;
@@ -1022,7 +1033,8 @@ export const ReleaseTimeline: React.FC = () => {
     filterBreakingChange,
   ]);
 
-  // 仅最新模式过滤：每个仓库只保留最新的 release
+  // 仅最新模式过滤：每个仓库只保留最新的 release（与 updatableRepoKeys 共用比较规则：
+  // 优先按版本号比较，无法比较或相等时回退发布时间）
   const latestModeReleases = useMemo(() => {
     if (releaseLatestMode !== 'latest') return preUnreadFilteredReleases;
 
@@ -1030,7 +1042,7 @@ export const ReleaseTimeline: React.FC = () => {
     for (const item of preUnreadFilteredReleases) {
       const repoId = item.release.repository.id;
       const existing = repoMap.get(repoId);
-      if (!existing || item.release.published_at > existing.release.published_at) {
+      if (!existing || isNewerLatestRelease(item.release, existing.release)) {
         repoMap.set(repoId, item);
       }
     }
@@ -1049,21 +1061,7 @@ export const ReleaseTimeline: React.FC = () => {
     for (const release of subscribedReleases) {
       const repoKey = getDerivedReleaseData(release).lowerRepoKey;
       const existing = latestByRepo.get(repoKey);
-      if (!existing) {
-        latestByRepo.set(repoKey, release);
-        continue;
-      }
-      const versionCmp = compareReleaseVersions(release.tag_name, existing.tag_name);
-      if (versionCmp !== null && versionCmp !== 0) {
-        if (versionCmp > 0) {
-          latestByRepo.set(repoKey, release);
-        }
-        continue;
-      }
-      if (
-        getDerivedReleaseData(release).publishedTimestamp >
-        getDerivedReleaseData(existing).publishedTimestamp
-      ) {
+      if (!existing || isNewerLatestRelease(release, existing)) {
         latestByRepo.set(repoKey, release);
       }
     }

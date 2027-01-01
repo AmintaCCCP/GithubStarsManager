@@ -226,8 +226,12 @@ const NON_PRERELEASE_SUFFIX_TOKENS = new Set([
   'release',
   'final',
   'ga',
+  'x86',
   'x64',
   'x86_64',
+  'i386',
+  'i686',
+  'ia32',
   'amd64',
   'arm64',
   'aarch64',
@@ -243,16 +247,25 @@ const NON_PRERELEASE_SUFFIX_TOKENS = new Set([
   'linux',
 ]);
 
+function isNonPrereleaseSuffixToken(token: string): boolean {
+  if (NON_PRERELEASE_SUFFIX_TOKENS.has(token)) return true;
+  if (token.includes('_')) {
+    const subTokens = token.split('_').filter(Boolean);
+    return subTokens.length > 0 && subTokens.every((sub) => NON_PRERELEASE_SUFFIX_TOKENS.has(sub));
+  }
+  return false;
+}
+
 function normalizeComparablePrerelease(rawPrerelease: string | undefined): Array<number | string> {
   if (!rawPrerelease) return [];
   const rawParts = rawPrerelease.split('.').filter(Boolean);
   if (rawParts.length === 0) return [];
   const normalizedTokens = rawParts.flatMap((part) =>
-    part.toLowerCase().split(/[-_]+/).filter(Boolean),
+    part.toLowerCase().split('-').filter(Boolean),
   );
   if (
     normalizedTokens.length > 0 &&
-    normalizedTokens.every((token) => NON_PRERELEASE_SUFFIX_TOKENS.has(token))
+    normalizedTokens.every((token) => isNonPrereleaseSuffixToken(token))
   ) {
     return [];
   }
@@ -263,7 +276,7 @@ function normalizeComparablePrerelease(rawPrerelease: string | undefined): Array
 
 /**
  * Extract a comparable semver-like version tuple from tags or local version strings
- * such as "v14.1.1", "V2.0.0", "release-2.4.0-beta.1", "1.2.3+build.5", "1.2.3-arm64",
+ * such as "v14.1.1", "V2.0.0", "release-2.4.0-beta.1", "1.2.3+build.5", "1.2.3-x86_64",
  * "ripgrep 14.0.3", or CalVer dates like "20240203-110809-5046fc22".
  */
 export function parseComparableVersion(
@@ -273,7 +286,7 @@ export function parseComparableVersion(
   const trimmed = input.trim();
   if (!trimmed) return null;
   const match = trimmed.match(
-    /(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?/,
+    /(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z._-]+))?(?:\+[0-9A-Za-z._-]+)?/,
   );
   if (match) {
     const core = match[1].split('.').map((segment) => Number.parseInt(segment, 10));
@@ -283,13 +296,16 @@ export function parseComparableVersion(
   }
 
   // Fallback for 8-digit CalVer date versions such as WezTerm "20240203" / "20240203-110809-5046fc22"
+  // Parsed as [year, month, day] so "20240203" compares equal to "2024.02.03".
   const calverMatch = trimmed.match(
-    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?:$|[^0-9])/,
+    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:$|[^0-9])/,
   );
   if (!calverMatch) return null;
-  const calverNum = Number.parseInt(calverMatch[1], 10);
-  if (!Number.isFinite(calverNum)) return null;
-  return { raw: trimmed, core: [calverNum], prerelease: [] };
+  const year = Number.parseInt(calverMatch[1], 10);
+  const month = Number.parseInt(calverMatch[2], 10);
+  const day = Number.parseInt(calverMatch[3], 10);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  return { raw: trimmed, core: [year, month, day], prerelease: [] };
 }
 
 /**

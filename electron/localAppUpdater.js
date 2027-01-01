@@ -101,27 +101,83 @@ function sanitizeRepoDirName(repoFullName) {
   return `${safe}-${digest}`;
 }
 
+const NON_PRERELEASE_SUFFIX_TOKENS = new Set([
+  'stable',
+  'release',
+  'final',
+  'ga',
+  'x86',
+  'x64',
+  'x86_64',
+  'i386',
+  'i686',
+  'ia32',
+  'amd64',
+  'arm64',
+  'aarch64',
+  'universal',
+  'mac',
+  'macos',
+  'osx',
+  'darwin',
+  'win',
+  'win32',
+  'win64',
+  'windows',
+  'linux',
+]);
+
+function isNonPrereleaseSuffixToken(token) {
+  if (NON_PRERELEASE_SUFFIX_TOKENS.has(token)) return true;
+  if (token.includes('_')) {
+    const subTokens = token.split('_').filter(Boolean);
+    return subTokens.length > 0 && subTokens.every((sub) => NON_PRERELEASE_SUFFIX_TOKENS.has(sub));
+  }
+  return false;
+}
+
+function isPrereleaseSuffix(rawSuffix) {
+  if (!rawSuffix) return false;
+  const parts = rawSuffix.split('.').filter(Boolean);
+  if (parts.length === 0) return false;
+  const tokens = parts.flatMap((part) => part.toLowerCase().split('-').filter(Boolean));
+  if (tokens.length > 0 && tokens.every((token) => isNonPrereleaseSuffixToken(token))) {
+    return false;
+  }
+  return true;
+}
+
 function extractVersionFromOutput(text) {
   if (typeof text !== 'string') return null;
-  const match = text.match(/(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.-]+)?)/);
-  return match ? match[1] : null;
+  const match = text.match(/(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z._-]+)?)/);
+  if (match) return match[1];
+  const calver = text.match(
+    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:-[0-9A-Za-z._-]+)?)(?:$|[^0-9A-Za-z])/,
+  );
+  return calver ? calver[1] : null;
 }
 
 function parseComparableVersionForScan(version) {
   if (typeof version !== 'string') return null;
   const trimmed = version.trim();
   if (!trimmed) return null;
-  const semver = trimmed.match(/(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3})/);
+  const semver = trimmed.match(/(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z._-]+))?/);
   if (semver) {
     const core = semver[1].split('.').map((part) => Number.parseInt(part, 10));
-    if (core.every((n) => Number.isFinite(n))) return core;
+    if (core.every((n) => Number.isFinite(n))) {
+      return { core, isPrerelease: isPrereleaseSuffix(semver[2]) };
+    }
   }
   const calver = trimmed.match(
-    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?:$|[^0-9])/,
+    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:$|[^0-9])/,
   );
   if (calver) {
-    const num = Number.parseInt(calver[1], 10);
-    if (Number.isFinite(num)) return [num];
+    const year = Number.parseInt(calver[1], 10);
+    const month = Number.parseInt(calver[2], 10);
+    const day = Number.parseInt(calver[3], 10);
+    if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)) {
+      return { core: [year, month, day], isPrerelease: false };
+    }
   }
   return null;
 }
@@ -132,11 +188,14 @@ function compareScannedVersions(a, b) {
   if (!parsedA && !parsedB) return 0;
   if (parsedA && !parsedB) return 1;
   if (!parsedA && parsedB) return -1;
-  const maxLen = Math.max(parsedA.length, parsedB.length);
+  const maxLen = Math.max(parsedA.core.length, parsedB.core.length);
   for (let i = 0; i < maxLen; i += 1) {
-    const left = parsedA[i] ?? 0;
-    const right = parsedB[i] ?? 0;
+    const left = parsedA.core[i] ?? 0;
+    const right = parsedB.core[i] ?? 0;
     if (left !== right) return left > right ? 1 : -1;
+  }
+  if (parsedA.isPrerelease !== parsedB.isPrerelease) {
+    return parsedA.isPrerelease ? -1 : 1;
   }
   return 0;
 }

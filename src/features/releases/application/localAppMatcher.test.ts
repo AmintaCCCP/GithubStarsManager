@@ -276,6 +276,9 @@ describe('localAppMatcher', () => {
   });
 
   it('resolves bound target version refreshes across macOS moves, Windows GUID changes, and executables', () => {
+    const winUninstallPath = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+    const hkcuNewEntry = `HKCU\\${winUninstallPath}\\{NEW-GUID}`;
+    const hklmOldEntry = `HKLM\\${winUninstallPath}\\{OLD-GUID}`;
     const apps: ElectronLocalAppInfo[] = [
       {
         type: 'macos_app',
@@ -287,7 +290,7 @@ describe('localAppMatcher', () => {
       {
         type: 'windows_registry',
         display_name: 'WezTerm',
-        registry_key: 'HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{NEW-GUID}',
+        registry_key: hkcuNewEntry,
         install_path: 'C:\\Program Files\\WezTerm',
         version: '20250101',
       },
@@ -322,7 +325,7 @@ describe('localAppMatcher', () => {
         local_target: {
           type: 'windows_registry',
           display_name: 'WezTerm',
-          registry_key: 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{OLD-GUID}',
+          registry_key: hklmOldEntry,
           install_path: 'C:\\Program Files\\WezTerm',
         },
       },
@@ -364,6 +367,112 @@ describe('localAppMatcher', () => {
 
     expect(
       findMatchingScannedAppForTarget({ type: 'manual', display_name: 'Manual' }, apps),
+    ).toBeNull();
+  });
+
+  it('does not hijack Windows registry targets via shared install_path with higher-version unrelated apps', () => {
+    const winUninstallPath = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'windows_registry',
+        display_name: 'MyBoundApp',
+        registry_key: `HKLM\\${winUninstallPath}\\{APP-A-V2}`,
+        install_path: 'C:\\Program Files',
+        version: '1.2.0',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'UnrelatedMegaSuite',
+        registry_key: `HKLM\\${winUninstallPath}\\{OTHER-APP}`,
+        install_path: 'C:\\Program Files',
+        version: '9.9.9',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'AnotherToolsApp',
+        registry_key: `HKCU\\${winUninstallPath}\\{TOOLS-APP}`,
+        install_path: 'C:\\Users\\dev\\AppData\\Local\\Programs',
+        version: '8.0.0',
+      },
+    ];
+
+    // Tier 1 matches MyBoundApp by display_name even though UnrelatedMegaSuite has a higher version in C:\Program Files
+    const matchedOwn = findMatchingScannedAppForTarget(
+      {
+        type: 'windows_registry',
+        display_name: 'MyBoundApp',
+        registry_key: `HKLM\\${winUninstallPath}\\{APP-A-V1}`,
+        install_path: 'C:\\Program Files',
+      },
+      apps,
+    );
+    expect(matchedOwn?.display_name).toBe('MyBoundApp');
+    expect(matchedOwn?.version).toBe('1.2.0');
+
+    // When Tier 1 misses, shared root directories (C:\Program Files, AppData\Local\Programs) must never match an unrelated app
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'RemovedApp',
+          registry_key: `HKLM\\${winUninstallPath}\\{REMOVED-GUID}`,
+          install_path: 'C:\\Program Files',
+        },
+        apps,
+      ),
+    ).toBeNull();
+
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'MissingUserApp',
+          registry_key: `HKCU\\${winUninstallPath}\\{MISSING-GUID}`,
+          install_path: 'C:\\Users\\dev\\AppData\\Local\\Programs',
+        },
+        apps,
+      ),
+    ).toBeNull();
+
+    // Non-shared directory with multiple apps requires display_name token overlap and rejects unrelated higher-version apps
+    const suiteApps: ElectronLocalAppInfo[] = [
+      {
+        type: 'windows_registry',
+        display_name: 'Gamma Studio',
+        registry_key: `HKLM\\${winUninstallPath}\\{GAMMA}`,
+        install_path: 'C:\\CustomVendor\\SuiteBin',
+        version: '9.5.0',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'WezTerm Nightly',
+        registry_key: `HKLM\\${winUninstallPath}\\{WEZ-PRO}`,
+        install_path: 'C:\\CustomVendor\\SuiteBin',
+        version: '2.4.0',
+      },
+    ];
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'WezTerm',
+          registry_key: `HKLM\\${winUninstallPath}\\{WEZ-OLD}`,
+          install_path: 'C:\\CustomVendor\\SuiteBin',
+        },
+        suiteApps,
+      )?.display_name,
+    ).toBe('WezTerm Nightly');
+
+    expect(
+      findMatchingScannedAppForTarget(
+        {
+          type: 'windows_registry',
+          display_name: 'CompletelyDifferent',
+          registry_key: `HKLM\\${winUninstallPath}\\{DIFF-OLD}`,
+          install_path: 'C:\\CustomVendor\\SuiteBin',
+        },
+        suiteApps,
+      ),
     ).toBeNull();
   });
 });

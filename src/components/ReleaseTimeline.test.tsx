@@ -3019,6 +3019,60 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
     }
   });
 
+  it('keeps Updatable Only badge count and Latest Only list consistent when a maintenance patch is published later than a newer major release', async () => {
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    saveRepoReleaseRule('default', 'owner/alpha', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '1.9.5',
+    });
+
+    const latestMajorEarlier: Release = {
+      ...createRelease(),
+      id: 211,
+      tag_name: 'v2.0.0',
+      name: 'Release v2.0.0',
+      published_at: '2026-08-01T00:00:00.000Z',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+    };
+    const maintenancePatchLater: Release = {
+      ...createRelease(),
+      id: 212,
+      tag_name: 'v1.9.5',
+      name: 'Maintenance v1.9.5',
+      published_at: '2026-08-25T00:00:00.000Z',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+    };
+
+    try {
+      (storeState as { releases: Release[] }).releases = [
+        maintenancePatchLater,
+        latestMajorEarlier,
+      ];
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      (storeState as { releaseLatestMode: 'all' | 'latest' }).releaseLatestMode = 'latest';
+
+      render(<ReleaseTimeline />);
+
+      // Badge count is 1 and Latest Only keeps v2.0.0 (not v1.9.5), so the list renders v2.0.0 instead of empty
+      expect(screen.getByTestId('release-filter-updatable')).toHaveTextContent('1');
+      await waitFor(() => {
+        expect(screen.getByText('Release v2.0.0')).toBeInTheDocument();
+        expect(screen.getByText(/1\.9\.5.*v2\.0\.0/)).toBeInTheDocument();
+      });
+      expect(screen.queryByText('Maintenance v1.9.5')).not.toBeInTheDocument();
+    } finally {
+      (storeState as { releaseLatestMode: 'all' | 'latest' }).releaseLatestMode = 'all';
+      localStorage.clear();
+    }
+  });
+
   it('shows low-confidence local app candidates in Updatable Only empty state without silent auto-binding', async () => {
     const originalElectronAPI = window.electronAPI;
     localStorage.clear();

@@ -1278,11 +1278,16 @@ test('listAllBackups skips metadata keyed by built-in property names without bre
   }
 });
 
-test('extractVersionFromOutput accepts uppercase V prefix', () => {
+test('extractVersionFromOutput accepts uppercase V prefix and 8-digit CalVer dates', () => {
   assert.equal(extractVersionFromOutput('DemoCLI V2.3.4'), '2.3.4');
+  assert.equal(extractVersionFromOutput('wezterm 20240203'), '20240203');
+  assert.equal(
+    extractVersionFromOutput('wezterm 20240203-110809-5046fc22'),
+    '20240203-110809-5046fc22',
+  );
 });
 
-test('scanInstalledApps deduplicates Windows registry entries by display name keeping the highest version', async () => {
+test('scanInstalledApps deduplicates Windows registry entries by display name keeping the highest non-prerelease version', async () => {
   const execMock = async (_cmd, args) => {
     const rootKey = args[1];
     if (rootKey.startsWith('HKLM\\SOFTWARE\\Microsoft')) {
@@ -1292,6 +1297,11 @@ test('scanInstalledApps deduplicates Windows registry entries by display name ke
           '    DisplayName    REG_SZ    WezTerm',
           '    DisplayVersion    REG_SZ    1.0.0',
           '    InstallLocation    REG_SZ    C:\\Program Files\\WezTerm',
+          '',
+          'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{BETA-GUID}',
+          '    DisplayName    REG_SZ    DemoApp',
+          '    DisplayVersion    REG_SZ    2.1.0-beta.1',
+          '    InstallLocation    REG_SZ    C:\\Program Files\\DemoApp',
           '',
         ].join('\r\n'),
         stderr: '',
@@ -1305,6 +1315,11 @@ test('scanInstalledApps deduplicates Windows registry entries by display name ke
           '    DisplayVersion    REG_SZ    2.1.0',
           '    InstallLocation    REG_SZ    C:\\Users\\dev\\AppData\\Local\\Programs\\WezTerm',
           '',
+          'HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{STABLE-GUID}',
+          '    DisplayName    REG_SZ    DemoApp',
+          '    DisplayVersion    REG_SZ    2.1.0',
+          '    InstallLocation    REG_SZ    C:\\Users\\dev\\AppData\\Local\\Programs\\DemoApp',
+          '',
         ].join('\r\n'),
         stderr: '',
       };
@@ -1313,8 +1328,12 @@ test('scanInstalledApps deduplicates Windows registry entries by display name ke
   };
 
   const apps = await scanInstalledApps({ platform: 'win32', execFileAsync: execMock });
-  assert.equal(apps.length, 1);
-  assert.equal(apps[0].display_name, 'WezTerm');
-  assert.equal(apps[0].version, '2.1.0');
-  assert.match(apps[0].registry_key, /\{NEW-GUID\}/);
+  assert.equal(apps.length, 2);
+  const demo = apps.find((a) => a.display_name === 'DemoApp');
+  assert.equal(demo.version, '2.1.0');
+  assert.match(demo.registry_key, /\{STABLE-GUID\}/);
+
+  const wez = apps.find((a) => a.display_name === 'WezTerm');
+  assert.equal(wez.version, '2.1.0');
+  assert.match(wez.registry_key, /\{NEW-GUID\}/);
 });

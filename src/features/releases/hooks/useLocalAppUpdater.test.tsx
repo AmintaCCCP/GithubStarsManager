@@ -624,4 +624,297 @@ describe('useLocalAppUpdater', () => {
     expect(persisted['owner/manual']?.installed_version).toBe('1.0.0');
     expect(onRepoRulesUpdated).toHaveBeenCalled();
   });
+
+  it('does not overwrite concurrent manual rule edits or resurrect deleted rules during async scan/probe', async () => {
+    const scanDeferred: {
+      resolve?: (value: { ok: boolean; apps: ElectronLocalAppInfo[] }) => void;
+    } = {};
+    const probeDeferred: {
+      resolve?: (value: { ok: boolean; version?: string }) => void;
+    } = {};
+
+    const scanMock = vi.fn(
+      () =>
+        new Promise<{ ok: boolean; apps: ElectronLocalAppInfo[] }>((resolve) => {
+          scanDeferred.resolve = resolve;
+        }),
+    );
+    const probeMock = vi.fn(
+      () =>
+        new Promise<{ ok: boolean; version?: string }>((resolve) => {
+          probeDeferred.resolve = resolve;
+        }),
+    );
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: probeMock,
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    // Seed two bound rules before starting background sync
+    saveRepoReleaseRule('acct-race', 'sindresorhus/caprine', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '2.58.0',
+      local_target: {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+      },
+    });
+    saveRepoReleaseRule('acct-race', 'BurntSushi/ripgrep', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '14.0.0',
+      local_target: {
+        type: 'executable',
+        display_name: 'rg',
+        install_path: '/usr/local/bin/rg',
+      },
+    });
+
+    const onRepoRulesUpdated = vi.fn();
+    const { result } = renderHook(() => useLocalAppUpdater('acct-race', { onRepoRulesUpdated }));
+    const repos = [
+      { full_name: 'sindresorhus/caprine', name: 'caprine' },
+      { full_name: 'BurntSushi/ripgrep', name: 'ripgrep' },
+    ];
+    const staleInitialRules = loadReleaseMonitorSnapshot('acct-race').repoRules;
+
+    let syncPromise!: ReturnType<typeof result.current.syncLocalAppsInBackground>;
+    act(() => {
+      syncPromise = result.current.syncLocalAppsInBackground(repos, staleInitialRules, {
+        force: true,
+      });
+    });
+
+    // While scan is in-flight, user resets Caprine rule (deletes it) and triggers clearAutoBoundRule
+    act(() => {
+      saveRepoReleaseRule('acct-race', 'sindresorhus/caprine', {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '',
+        local_target: null,
+      });
+      result.current.clearAutoBoundRule('sindresorhus/caprine');
+    });
+
+    // Resolve scan with newer Caprine 2.60.0 -> probeVersion now starts for ripgrep
+    await act(async () => {
+      scanDeferred.resolve?.({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app',
+            display_name: 'Caprine',
+            bundle_id: 'com.sindresorhus.caprine',
+            install_path: '/Applications/Caprine.app',
+            version: '2.60.0',
+          },
+        ],
+      });
+      await Promise.resolve();
+    });
+
+    // While probeVersion is in-flight, user manually edits ripgrep to 99.0.0
+    act(() => {
+      saveRepoReleaseRule('acct-race', 'BurntSushi/ripgrep', {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '99.0.0',
+        local_target: {
+          type: 'executable',
+          display_name: 'rg',
+          install_path: '/custom/rg',
+        },
+      });
+      result.current.clearAutoBoundRule('BurntSushi/ripgrep');
+    });
+
+    await act(async () => {
+      probeDeferred.resolve?.({ ok: true, version: '14.1.1' });
+      const syncRes = await syncPromise;
+      expect(syncRes?.refreshedRepoKeys).toEqual([]);
+      expect(syncRes?.appliedRepoKeys).toEqual([]);
+    });
+
+    const persisted = loadReleaseMonitorSnapshot('acct-race').repoRules;
+    // Deleted Caprine rule must stay deleted (not resurrected or re-auto-bound)
+    expect(persisted['sindresorhus/caprine']).toBeUndefined();
+    // Manually edited ripgrep rule must retain user's 99.0.0 and /custom/rg
+    expect(persisted['burntsushi/ripgrep']?.installed_version).toBe('99.0.0');
+    expect(persisted['burntsushi/ripgrep']?.local_target?.install_path).toBe('/custom/rg');
+  });
+
+  it('refreshes bound targets for a newly switched account on scan cache hit without rescanning', async () => {
+    const scanMock = vi.fn(async () => ({
+      ok: true,
+      apps: [
+        {
+          type: 'macos_app' as const,
+          display_name: 'Caprine',
+          bundle_id: 'com.sindresorhus.caprine',
+          install_path: '/Applications/Caprine.app',
+          version: '2.60.0',
+        },
+      ],
+    }));
+    installDesktopLocalAppsMock(scanMock);
+
+    saveRepoReleaseRule('acct-first', 'sindresorhus/caprine', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '2.58.0',
+      local_target: {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+      },
+    });
+    saveRepoReleaseRule('acct-second', 'sindresorhus/caprine', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '2.55.0',
+      local_target: {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+      },
+    });
+
+    const repos = [{ full_name: 'sindresorhus/caprine', name: 'caprine' }];
+    const { result, rerender } = renderHook(
+      ({ account }: { account: string }) => useLocalAppUpdater(account),
+      { initialProps: { account: 'acct-first' } },
+    );
+
+    await act(async () => {
+      const res = await result.current.syncLocalAppsInBackground(
+        repos,
+        loadReleaseMonitorSnapshot('acct-first').repoRules,
+      );
+      expect(res?.refreshedRepoKeys).toEqual(['sindresorhus/caprine']);
+    });
+    expect(scanMock).toHaveBeenCalledTimes(1);
+    expect(
+      loadReleaseMonitorSnapshot('acct-first').repoRules['sindresorhus/caprine']?.installed_version,
+    ).toBe('2.60.0');
+
+    // Switch account within 15-min TTL: reuses cached scan apps and refreshes acct-second once
+    rerender({ account: 'acct-second' });
+    await act(async () => {
+      const res = await result.current.syncLocalAppsInBackground(
+        repos,
+        loadReleaseMonitorSnapshot('acct-second').repoRules,
+      );
+      expect(res?.refreshedRepoKeys).toEqual(['sindresorhus/caprine']);
+    });
+    expect(scanMock).toHaveBeenCalledTimes(1);
+    expect(
+      loadReleaseMonitorSnapshot('acct-second').repoRules['sindresorhus/caprine']
+        ?.installed_version,
+    ).toBe('2.60.0');
+  });
+
+  it('propagates didScan: false to concurrent waiters when an in-flight scan fails', async () => {
+    const scanDeferred: {
+      resolve?: (value: { ok: boolean; apps: ElectronLocalAppInfo[] }) => void;
+    } = {};
+    const scanMock = vi
+      .fn<() => Promise<{ ok: boolean; apps: ElectronLocalAppInfo[] }>>()
+      .mockResolvedValueOnce({ ok: true, apps: mockApps })
+      .mockImplementationOnce(
+        () =>
+          new Promise<{ ok: boolean; apps: ElectronLocalAppInfo[] }>((resolve) => {
+            scanDeferred.resolve = resolve;
+          }),
+      );
+    const probeMock = vi.fn(async () => ({ ok: true, version: '14.2.0' }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: probeMock,
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    saveRepoReleaseRule('acct-inflight-fail', 'BurntSushi/ripgrep', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '14.0.0',
+      local_target: {
+        type: 'executable',
+        display_name: 'rg',
+        install_path: '/usr/local/bin/rg',
+      },
+    });
+
+    const repos = [{ full_name: 'BurntSushi/ripgrep', name: 'ripgrep' }];
+    const { result } = renderHook(() => useLocalAppUpdater('acct-inflight-fail'));
+
+    // First scan succeeds and populates cache + records refreshed scan timestamp
+    await act(async () => {
+      await result.current.syncLocalAppsInBackground(
+        repos,
+        loadReleaseMonitorSnapshot('acct-inflight-fail').repoRules,
+      );
+    });
+    expect(probeMock).toHaveBeenCalledTimes(1);
+
+    // Start a forced scan that fails, while a concurrent non-forced sync waits on inFlight
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(LOCAL_APP_SCAN_CACHE_TTL_MS + 1000);
+
+    let forcedPromise!: Promise<ElectronLocalAppInfo[]>;
+    let waiterPromise!: ReturnType<typeof result.current.syncLocalAppsInBackground>;
+    act(() => {
+      forcedPromise = result.current.scanApps({ force: true });
+      waiterPromise = result.current.syncLocalAppsInBackground(
+        repos,
+        loadReleaseMonitorSnapshot('acct-inflight-fail').repoRules,
+      );
+    });
+
+    await act(async () => {
+      scanDeferred.resolve?.({ ok: false, apps: [] });
+      await forcedPromise;
+      const waiterRes = await waiterPromise;
+      expect(waiterRes?.refreshedRepoKeys).toEqual([]);
+    });
+
+    // Waiter must not trigger probeVersion because the in-flight scan failed (didScan: false)
+    expect(probeMock).toHaveBeenCalledTimes(1);
+  });
 });

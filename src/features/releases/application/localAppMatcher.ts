@@ -202,6 +202,42 @@ function pickHighestVersionApp(
   })[0];
 }
 
+const SHARED_WINDOWS_INSTALL_ROOT_RE =
+  /^[a-z]:\/(?:program files|program files \(x86\)|windows(?:\/(?:system32|syswow64))?|programdata|tools|apps|applications|bin|usr|opt|temp|tmp)$/;
+
+const SHARED_WINDOWS_USER_DIR_RE =
+  /^[a-z]:\/users\/[^/]+(?:\/(?:appdata(?:\/(?:local|local\/programs|roaming|locallow))?|desktop|downloads|documents|programs|tools|bin))?$/;
+
+function isSharedWindowsInstallDir(normalizedPath: string): boolean {
+  if (!normalizedPath || normalizedPath === '/' || /^[a-z]:$/.test(normalizedPath)) {
+    return true;
+  }
+  return (
+    SHARED_WINDOWS_INSTALL_ROOT_RE.test(normalizedPath) ||
+    SHARED_WINDOWS_USER_DIR_RE.test(normalizedPath)
+  );
+}
+
+function extractDisplayNameTokens(raw: string | undefined): Set<string> {
+  if (!raw) return new Set();
+  const tokens = raw
+    .trim()
+    .toLowerCase()
+    .split(/[^a-z0-9]+/g)
+    .filter((token) => token.length >= 2 && !GENERIC_APP_NAMES.has(token));
+  return new Set(tokens);
+}
+
+function hasDisplayNameTokenOverlap(a: string | undefined, b: string | undefined): boolean {
+  const tokensA = extractDisplayNameTokens(a);
+  if (tokensA.size === 0) return false;
+  const tokensB = extractDisplayNameTokens(b);
+  for (const token of tokensA) {
+    if (tokensB.has(token)) return true;
+  }
+  return false;
+}
+
 /**
  * Matches an existing concrete `LocalAppTarget` against freshly scanned desktop apps
  * so already-bound repos can detect externally installed version updates.
@@ -235,11 +271,12 @@ export function findMatchingScannedAppForTarget(
 
   if (target.type === 'windows_registry') {
     const winApps = apps.filter((app) => app.type === 'windows_registry');
-    const matched = winApps.filter((app) => {
+
+    // Tier 1: high-confidence identity match via registry_key or exact display_name
+    // (scanWindowsRegistryApps deduplicates by display_name keeping highest version,
+    // so upgrades that rotate uninstall GUIDs still match here).
+    const identityMatches = winApps.filter((app) => {
       if (targetRegistryKey && normalizeLowerTrim(app.registry_key) === targetRegistryKey) {
-        return true;
-      }
-      if (targetPathKey && normalizePathKey(app.install_path) === targetPathKey) {
         return true;
       }
       if (targetDisplayName && normalizeLowerTrim(app.display_name) === targetDisplayName) {
@@ -247,17 +284,35 @@ export function findMatchingScannedAppForTarget(
       }
       return false;
     });
-    if (matched.length === 0) return null;
-    if (matched.length === 1) return matched[0];
-    return pickHighestVersionApp(matched, (a, b) => {
-      const aReg = targetRegistryKey && normalizeLowerTrim(a.registry_key) === targetRegistryKey;
-      const bReg = targetRegistryKey && normalizeLowerTrim(b.registry_key) === targetRegistryKey;
-      if (aReg !== bReg) return bReg ? 1 : -1;
-      const aPath = targetPathKey && normalizePathKey(a.install_path) === targetPathKey;
-      const bPath = targetPathKey && normalizePathKey(b.install_path) === targetPathKey;
-      if (aPath !== bPath) return bPath ? 1 : -1;
-      return 0;
-    });
+    if (identityMatches.length === 1) return identityMatches[0];
+    if (identityMatches.length > 1) {
+      return pickHighestVersionApp(identityMatches, (a, b) => {
+        const aReg = targetRegistryKey && normalizeLowerTrim(a.registry_key) === targetRegistryKey;
+        const bReg = targetRegistryKey && normalizeLowerTrim(b.registry_key) === targetRegistryKey;
+        if (aReg !== bReg) return bReg ? 1 : -1;
+        return 0;
+      });
+    }
+
+    // Tier 2: install_path fallback only when Tier 1 misses, excluding shared/system root dirs,
+    // and requiring either a unique path match or display_name token overlap.
+    if (targetPathKey && !isSharedWindowsInstallDir(targetPathKey)) {
+      const pathMatches = winApps.filter(
+        (app) => normalizePathKey(app.install_path) === targetPathKey,
+      );
+      if (pathMatches.length === 1) {
+        return pathMatches[0];
+      }
+      if (pathMatches.length > 1) {
+        const nameOverlapped = pathMatches.filter((app) =>
+          hasDisplayNameTokenOverlap(target.display_name, app.display_name),
+        );
+        if (nameOverlapped.length === 1) return nameOverlapped[0];
+        if (nameOverlapped.length > 1) return pickHighestVersionApp(nameOverlapped);
+      }
+    }
+
+    return null;
   }
 
   if (target.type === 'executable' && targetPathKey) {
