@@ -108,6 +108,9 @@ describe('AiSkillsWorkbench (S3)', () => {
     mocks.toast.mockClear();
     mocks.wb.searchQuery = '';
     mocks.wb.tagFilter = null;
+    mocks.wb.statusFilter = 'all';
+    mocks.wb.allBackups = [];
+    mocks.wb.loadAllBackups.mockClear();
     mocks.wb.unifiedSkills = [
       {
         id: 'skill-1',
@@ -382,8 +385,45 @@ describe('AiSkillsWorkbench (S3)', () => {
     expect(screen.getByTestId('ai-skills-cold-empty')).toBeTruthy();
     expect(screen.getByTestId('ai-skills-more-actions-btn')).toBeTruthy();
 
+    // The mount effect already loads backups for the badge; isolate the button's own refresh.
+    mocks.wb.loadAllBackups.mockClear();
     fireEvent.click(screen.getByTestId('ai-skills-backups-btn'));
-    expect(mocks.wb.loadAllBackups).toHaveBeenCalled();
+    expect(mocks.wb.loadAllBackups).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('skill-backups-drawer')).toBeTruthy();
+  });
+
+  it('keeps the new-scenario draft when the skills list refreshes while the dialog is open', () => {
+    const { rerender } = render(<AiSkillsWorkbench />);
+
+    // Prefill from the batch selection, then type a name and change the selection.
+    fireEvent.click(screen.getByTestId('skill-batch-checkbox-skill-1'));
+    fireEvent.click(screen.getByTestId('ai-skills-new-scenario-btn'));
+    expect(screen.getByTestId('scenario-edit-skill-list')).toBeTruthy();
+
+    fireEvent.change(screen.getByTestId('scenario-edit-name-input'), {
+      target: { value: 'Security Bundle' },
+    });
+    let checkboxes = screen
+      .getByTestId('scenario-edit-skill-list')
+      .querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkboxes[0].checked).toBe(true);
+    expect(checkboxes[1].checked).toBe(false);
+    fireEvent.click(checkboxes[1]);
+
+    // Background refresh (scan / batch AI analysis) produces new item identities.
+    mocks.wb.unifiedSkills = mocks.wb.unifiedSkills.map((skill) => ({
+      ...skill,
+      local: skill.local ? { ...skill.local } : undefined,
+    }));
+    rerender(<AiSkillsWorkbench />);
+
+    expect((screen.getByTestId('scenario-edit-name-input') as HTMLInputElement).value).toBe(
+      'Security Bundle',
+    );
+    checkboxes = screen
+      .getByTestId('scenario-edit-skill-list')
+      .querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(checkboxes[0].checked).toBe(true);
+    expect(checkboxes[1].checked).toBe(true);
   });
 });

@@ -209,4 +209,58 @@ describe('SkillScenarioEditDialog', () => {
     expect(checkboxes[1].checked).toBe(true);
     expect(screen.getByText('aiSkills.scenario-prefilled-batch')).toBeTruthy();
   });
+
+  it('keeps the in-progress create draft when the parent passes a new initialSkillIds array identity', () => {
+    const onCreate = vi.fn();
+    const props = {
+      mode: 'create' as const,
+      open: true,
+      scenario: null,
+      allSkills: SKILLS,
+      onClose: vi.fn(),
+      onSave: vi.fn(),
+      onCreate,
+      onDelete: vi.fn(),
+    };
+    const { rerender } = render(
+      <SkillScenarioEditDialog {...props} initialSkillIds={['skill-2']} />,
+    );
+
+    fireEvent.change(screen.getByTestId('scenario-edit-name-input'), {
+      target: { value: 'Daily Dev' },
+    });
+    fireEvent.change(screen.getByTestId('scenario-edit-desc-input'), {
+      target: { value: 'typed by the user' },
+    });
+    const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    fireEvent.click(checkboxes[0]); // skill-1 on
+    fireEvent.click(checkboxes[1]); // skill-2 off
+
+    // Simulate a background list refresh in the parent: same contents, new identities.
+    rerender(
+      <SkillScenarioEditDialog
+        {...props}
+        allSkills={SKILLS.map((s) => ({ ...s }))}
+        initialSkillIds={['skill-2']}
+      />,
+    );
+
+    expect((screen.getByTestId('scenario-edit-name-input') as HTMLInputElement).value).toBe(
+      'Daily Dev',
+    );
+    expect((screen.getByTestId('scenario-edit-desc-input') as HTMLInputElement).value).toBe(
+      'typed by the user',
+    );
+    const after = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(after[0].checked).toBe(true);
+    expect(after[1].checked).toBe(false);
+
+    // The submitted payload reflects the user's edits, not the re-seeded prefill.
+    fireEvent.click(screen.getByTestId('scenario-edit-save-btn'));
+    expect(onCreate).toHaveBeenCalledWith({
+      name: 'Daily Dev',
+      description: 'typed by the user',
+      skillIds: ['skill-1'],
+    });
+  });
 });

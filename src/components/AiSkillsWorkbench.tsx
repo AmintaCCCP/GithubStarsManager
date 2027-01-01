@@ -311,6 +311,9 @@ export const AiSkillsWorkbench: React.FC = () => {
 
   // Scenario creation & edit dialog
   const [creatingScenarioOpen, setCreatingScenarioOpen] = useState(false);
+  // Prefill is snapshotted when the dialog opens so that later list refreshes
+  // (background scans, batch AI analysis) cannot re-seed the in-progress draft.
+  const [createScenarioPrefillIds, setCreateScenarioPrefillIds] = useState<string[]>([]);
   const [editingScenario, setEditingScenario] = useState<SkillScenario | null>(null);
   const [backupsDrawerOpen, setBackupsDrawerOpen] = useState(false);
 
@@ -505,10 +508,10 @@ export const AiSkillsWorkbench: React.FC = () => {
       ? 'shrink-0 bg-warning-tint text-caption text-warning'
       : 'shrink-0 text-caption';
 
-  const prefillScenarioSkillIds = useMemo(
-    () => selectedBatchSkills.map((s) => s.id),
-    [selectedBatchSkills],
-  );
+  const handleOpenCreateScenario = () => {
+    setCreateScenarioPrefillIds(selectedBatchSkills.map((s) => s.id));
+    setCreatingScenarioOpen(true);
+  };
 
   const probePercent =
     wb.probeProgress && wb.probeProgress.total > 0
@@ -716,7 +719,7 @@ export const AiSkillsWorkbench: React.FC = () => {
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => setCreatingScenarioOpen(true)}
+              onClick={handleOpenCreateScenario}
               data-testid="ai-skills-new-scenario-btn"
             >
               <Plus className="size-3.5" />
@@ -1363,7 +1366,7 @@ export const AiSkillsWorkbench: React.FC = () => {
         mode={creatingScenarioOpen ? 'create' : 'edit'}
         open={creatingScenarioOpen || Boolean(editingScenario)}
         scenario={creatingScenarioOpen ? null : editingScenario}
-        initialSkillIds={creatingScenarioOpen ? prefillScenarioSkillIds : undefined}
+        initialSkillIds={creatingScenarioOpen ? createScenarioPrefillIds : undefined}
         allSkills={wb.unifiedSkills}
         onClose={() => {
           setCreatingScenarioOpen(false);

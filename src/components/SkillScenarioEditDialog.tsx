@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Search, Trash2, X } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './ui/button';
@@ -59,12 +59,18 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
   const [skillQuery, setSkillQuery] = useState('');
   const [memberFilter, setMemberFilter] = useState<'all' | 'selected'>('all');
 
+  // `initialSkillIds` seeds the draft once per open. It is read through a ref so a
+  // new array identity from the parent (e.g. after a background list refresh) does
+  // not re-run the initializer and wipe the name/description the user is typing.
+  const initialSkillIdsRef = useRef(initialSkillIds);
+  initialSkillIdsRef.current = initialSkillIds;
+
   useEffect(() => {
     if (!isDialogOpen) return;
     if (isCreateMode) {
       setName('');
       setDescription('');
-      setSelectedIds(new Set(initialSkillIds ?? []));
+      setSelectedIds(new Set(initialSkillIdsRef.current ?? []));
       setSkillQuery('');
       setMemberFilter('all');
       return;
@@ -75,7 +81,7 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
     setSelectedIds(new Set(scenario.skillIds));
     setSkillQuery('');
     setMemberFilter('all');
-  }, [initialSkillIds, isCreateMode, isDialogOpen, scenario]);
+  }, [isCreateMode, isDialogOpen, scenario]);
 
   const skillById = useMemo(() => {
     const map = new Map<string, UnifiedSkillItem>();
