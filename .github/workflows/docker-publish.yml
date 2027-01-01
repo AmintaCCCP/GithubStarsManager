@@ -7,14 +7,18 @@ on:
     paths:
       - 'server/**'
       - 'scripts/check-docker-latest-eligibility.cjs'
+      - '.github/actions/docker-attest-and-promote/**'
       - '.github/workflows/docker-publish.yml'
   pull_request:
     branches: [main]
     paths:
       - 'server/**'
       - 'scripts/check-docker-latest-eligibility.cjs'
+      - '.github/actions/docker-attest-and-promote/**'
       - '.github/workflows/docker-publish.yml'
   workflow_dispatch:
+
+permissions: {}
 
 # Keep only the newest attempt for each PR. Non-PR runs get unique groups, and
 # the publish job below serializes registry writes without dropping revisions.
@@ -153,44 +157,14 @@ jobs:
           cache-from: type=gha,scope=github-stars-manager-backend-${{ github.ref_type }},timeout=5m
           cache-to: type=gha,scope=github-stars-manager-backend-${{ github.ref_type }},mode=max,timeout=5m,ignore-error=true
 
-      - name: Normalize image names for attestation
-        id: subject
-        shell: bash
-        run: |
-          echo "name=${REGISTRY}/${IMAGE_NAME,,}" >> "$GITHUB_OUTPUT"
-          echo "legacy_name=${REGISTRY}/${LEGACY_IMAGE_NAME,,}" >> "$GITHUB_OUTPUT"
-
-      - name: Generate build provenance attestation
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - name: Attest build provenance and promote latest
+        uses: ./.github/actions/docker-attest-and-promote
         with:
-          subject-name: ${{ steps.subject.outputs.name }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
-
-      - name: Generate build provenance attestation (legacy alias)
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-name: ${{ steps.subject.outputs.legacy_name }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
-
-      - name: Move latest to this build when it is current main
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CANDIDATE_SHA: ${{ github.sha }}
-          DIGEST: ${{ steps.build.outputs.digest }}
-        run: |
-          set -euo pipefail
-          decision="$(node scripts/check-docker-latest-eligibility.cjs --workflow .github/workflows/docker-publish.yml)"
-          if [ "$decision" != "promote" ]; then
-            exit 0
-          fi
-          test -n "$DIGEST"
-          image="${REGISTRY}/${IMAGE_NAME,,}"
-          legacy="${REGISTRY}/${LEGACY_IMAGE_NAME,,}"
-          docker buildx imagetools create \
-            --tag "${image}:latest" \
-            --tag "${legacy}:latest" \
-            "${image}@${DIGEST}"
+          registry: ${{ env.REGISTRY }}
+          image-name: ${{ env.IMAGE_NAME }}
+          legacy-image-name: ${{ env.LEGACY_IMAGE_NAME }}
+          digest: ${{ steps.build.outputs.digest }}
+          workflow: .github/workflows/docker-publish.yml
+          github-token: ${{ github.token }}
+          git-ref: ${{ github.ref }}
+          candidate-sha: ${{ github.sha }}

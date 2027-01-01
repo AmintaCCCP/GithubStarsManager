@@ -519,13 +519,6 @@
     return fmt(str.relYears, { n: Math.round((days / 365.25) * 10) / 10 });
   }
 
-  /** 时长文案（不带“前”）：仓库年龄等。 */
-  function durationDays(days) {
-    if (days < 45) return fmt(str.durDays, { n: days });
-    if (days < 365) return fmt(str.durMonths, { n: Math.round(days / 30) });
-    return fmt(str.durYears, { n: Math.round((days / 365.25) * 10) / 10 });
-  }
-
   /** ISO 时间字符串 → YYYY-MM-DD；不可解析时显示占位符。 */
   function shortDate(iso) {
     const time = Date.parse(iso);
@@ -578,7 +571,6 @@
   const charts = new Map();
   // 每个画布当前挂起的 resize RAF id：同一画布连续重绘时用于取消旧回调。
   const chartRafs = new Map();
-  let chartSeq = 0;
 
   /** 从当前 CSS 变量读取 Chart.js 主题色（跟随深浅主题）。 */
   function chartTheme() {
@@ -2004,7 +1996,6 @@ ${release.body}`);
       .join('');
 
     // ── 一句话摘要：维护状态 + 最近提交 / 最新发布 / 仓库历史 ──
-    const r = { ...state.repository, ...(state.data.get('repo') || {}) };
     const archived = facts.archived.value === true;
     const disabled = facts.disabled.value === true;
     const daysSincePush = facts.pushedAt.value

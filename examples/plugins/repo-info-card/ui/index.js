@@ -702,6 +702,18 @@ const BLOCKED_TAGS = [
   'template',
 ];
 
+function stripControlChars(text) {
+  let result = '';
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code <= 0x08 || code === 0x0b || code === 0x0c || (code >= 0x0e && code <= 0x1f)) {
+      continue;
+    }
+    result += text[i];
+  }
+  return result;
+}
+
 function sanitizeFragment(raw, canvas) {
   let html = String(raw)
     .trim()
@@ -709,7 +721,7 @@ function sanitizeFragment(raw, canvas) {
     .replace(/```\s*$/, '');
   const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   if (bodyMatch) html = bodyMatch[1];
-  html = html.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  html = stripControlChars(html);
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll(BLOCKED_TAGS.join(',')).forEach((el) => el.remove());
   doc.querySelectorAll('*').forEach((el) => {
@@ -1438,7 +1450,9 @@ function applyCodeEdits() {
     next = sanitizeFragment(codeEditor.value, state.fragmentCanvas);
   } catch (error) {
     // 手工编辑缺根元素时，不要复用「AI 输出缺少…」的文案。
-    if (error instanceof Error && error.message === str.noCard) throw new Error(str.codeInvalid);
+    if (error instanceof Error && error.message === str.noCard) {
+      throw new Error(str.codeInvalid, { cause: error });
+    }
     throw error;
   }
   if (next === state.fragment) return false;
