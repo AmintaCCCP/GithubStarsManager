@@ -1,5 +1,6 @@
 import type { ElectronLocalAppInfo } from '../../../types/electron-desktop-extensions';
 import type { LocalAppTarget, RepoReleaseRule } from '../../../types/releaseMonitor';
+import { compareReleaseVersions } from './releaseRuleEngine';
 
 export interface LocalAppMatchRepoInput {
   full_name: string;
@@ -172,6 +173,192 @@ export function toLocalAppTarget(app: ElectronLocalAppInfo): LocalAppTarget {
 export function hasManualLocalBinding(rule: RepoReleaseRule | undefined): boolean {
   if (!rule) return false;
   return Boolean(rule.installed_version?.trim() || rule.local_target);
+}
+
+function normalizePathKey(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw.trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
+function normalizeLowerTrim(raw: string | undefined): string {
+  return raw ? raw.trim().toLowerCase() : '';
+}
+
+function pickHighestVersionApp(
+  candidates: readonly ElectronLocalAppInfo[],
+  tieBreaker?: (a: ElectronLocalAppInfo, b: ElectronLocalAppInfo) => number,
+): ElectronLocalAppInfo {
+  return [...candidates].sort((a, b) => {
+    const cmp = compareReleaseVersions(b.version, a.version);
+    if (cmp !== null && cmp !== 0) return cmp;
+    const aHasVer = Boolean(a.version?.trim());
+    const bHasVer = Boolean(b.version?.trim());
+    if (aHasVer !== bHasVer) return bHasVer ? 1 : -1;
+    if (tieBreaker) {
+      const tie = tieBreaker(a, b);
+      if (tie !== 0) return tie;
+    }
+    return 0;
+  })[0];
+}
+
+/**
+ * Matches an existing concrete `LocalAppTarget` against freshly scanned desktop apps
+ * so already-bound repos can detect externally installed version updates.
+ */
+export function findMatchingScannedAppForTarget(
+  target: LocalAppTarget,
+  apps: readonly ElectronLocalAppInfo[],
+): ElectronLocalAppInfo | null {
+  if (!target || target.type === 'manual' || apps.length === 0) return null;
+
+  const targetPathKey = normalizePathKey(target.install_path);
+  const targetBundleId = normalizeLowerTrim(target.bundle_id);
+  const targetRegistryKey = normalizeLowerTrim(target.registry_key);
+  const targetDisplayName = normalizeLowerTrim(target.display_name);
+
+  if (target.type === 'macos_app') {
+    const macApps = apps.filter((app) => app.type === 'macos_app');
+    if (targetPathKey) {
+      const exactPath = macApps.find((app) => normalizePathKey(app.install_path) === targetPathKey);
+      if (exactPath) return exactPath;
+    }
+    if (targetBundleId) {
+      const sameBundle = macApps.filter(
+        (app) => normalizeLowerTrim(app.bundle_id) === targetBundleId,
+      );
+      if (sameBundle.length === 1) return sameBundle[0];
+      if (sameBundle.length > 1) return pickHighestVersionApp(sameBundle);
+    }
+    return null;
+  }
+
+  if (target.type === 'windows_registry') {
+    const winApps = apps.filter((app) => app.type === 'windows_registry');
+    const matched = winApps.filter((app) => {
+      if (targetRegistryKey && normalizeLowerTrim(app.registry_key) === targetRegistryKey) {
+        return true;
+      }
+      if (targetPathKey && normalizePathKey(app.install_path) === targetPathKey) {
+        return true;
+      }
+      if (targetDisplayName && normalizeLowerTrim(app.display_name) === targetDisplayName) {
+        return true;
+      }
+      return false;
+    });
+    if (matched.length === 0) return null;
+    if (matched.length === 1) return matched[0];
+    return pickHighestVersionApp(matched, (a, b) => {
+      const aReg = targetRegistryKey && normalizeLowerTrim(a.registry_key) === targetRegistryKey;
+      const bReg = targetRegistryKey && normalizeLowerTrim(b.registry_key) === targetRegistryKey;
+      if (aReg !== bReg) return bReg ? 1 : -1;
+      const aPath = targetPathKey && normalizePathKey(a.install_path) === targetPathKey;
+      const bPath = targetPathKey && normalizePathKey(b.install_path) === targetPathKey;
+      if (aPath !== bPath) return bPath ? 1 : -1;
+      return 0;
+    });
+  }
+
+  if (target.type === 'executable' && targetPathKey) {
+    return (
+      apps.find(
+        (app) => app.type === 'executable' && normalizePathKey(app.install_path) === targetPathKey,
+      ) ?? null
+    );
+  }
+
+  return null;
+}
+
+export interface BoundTargetUpdateEntry {
+  repoFullName: string;
+  repoKey: string;
+  installedVersion: string;
+  localTarget: LocalAppTarget;
+}
+
+export interface BoundTargetProbeEntry {
+  repoFullName: string;
+  repoKey: string;
+  target: LocalAppTarget;
+  currentVersion: string;
+}
+
+export interface BoundTargetRefreshPlan {
+  scannedUpdates: BoundTargetUpdateEntry[];
+  targetsToProbe: BoundTargetProbeEntry[];
+}
+
+function hasTargetMetadataChanged(prev: LocalAppTarget, next: LocalAppTarget): boolean {
+  return (
+    prev.type !== next.type ||
+    normalizeLowerTrim(prev.display_name) !== normalizeLowerTrim(next.display_name) ||
+    normalizeLowerTrim(prev.bundle_id) !== normalizeLowerTrim(next.bundle_id) ||
+    normalizeLowerTrim(prev.registry_key) !== normalizeLowerTrim(next.registry_key) ||
+    normalizePathKey(prev.install_path) !== normalizePathKey(next.install_path) ||
+    normalizeLowerTrim(prev.team_id) !== normalizeLowerTrim(next.team_id)
+  );
+}
+
+/**
+ * Resolves version and metadata refreshes for subscribed repositories that are
+ * already bound to a concrete local target (`macos_app`, `windows_registry`, or `executable`).
+ * Manual-only rules (no `local_target` or `type === 'manual'`) are strictly untouched.
+ */
+export function resolveBoundTargetUpdates(
+  apps: readonly ElectronLocalAppInfo[],
+  repositories: readonly LocalAppMatchRepoInput[],
+  existingRules: Record<string, RepoReleaseRule> = {},
+): BoundTargetRefreshPlan {
+  const uniqueRepos = new Map<string, LocalAppMatchRepoInput>();
+  for (const repo of repositories) {
+    const key = normalizeRepoKey(repo.full_name);
+    if (key && !uniqueRepos.has(key)) {
+      uniqueRepos.set(key, repo);
+    }
+  }
+
+  const scannedUpdates: BoundTargetUpdateEntry[] = [];
+  const targetsToProbe: BoundTargetProbeEntry[] = [];
+
+  for (const [repoKey, repo] of uniqueRepos) {
+    const rule = existingRules[repoKey];
+    const target = rule?.local_target;
+    if (!target || target.type === 'manual') continue;
+
+    const repoFullName = repo.full_name.trim();
+    const currentVersion = rule.installed_version?.trim() || '';
+    const matchedApp = findMatchingScannedAppForTarget(target, apps);
+
+    if (matchedApp) {
+      const nextVersion = matchedApp.version?.trim() || '';
+      if (!nextVersion) continue;
+      const mergedTarget: LocalAppTarget = {
+        ...toLocalAppTarget(matchedApp),
+        ...(target.team_id && !matchedApp.team_id ? { team_id: target.team_id } : {}),
+        ...(target.version_args?.length ? { version_args: target.version_args } : {}),
+      };
+      if (nextVersion !== currentVersion || hasTargetMetadataChanged(target, mergedTarget)) {
+        scannedUpdates.push({
+          repoFullName,
+          repoKey,
+          installedVersion: nextVersion,
+          localTarget: mergedTarget,
+        });
+      }
+      continue;
+    }
+
+    targetsToProbe.push({
+      repoFullName,
+      repoKey,
+      target,
+      currentVersion,
+    });
+  }
+
+  return { scannedUpdates, targetsToProbe };
 }
 
 function evaluatePair(

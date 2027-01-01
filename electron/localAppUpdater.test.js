@@ -1277,3 +1277,44 @@ test('listAllBackups skips metadata keyed by built-in property names without bre
     fs.rmSync(backupRoot, { recursive: true, force: true });
   }
 });
+
+test('extractVersionFromOutput accepts uppercase V prefix', () => {
+  assert.equal(extractVersionFromOutput('DemoCLI V2.3.4'), '2.3.4');
+});
+
+test('scanInstalledApps deduplicates Windows registry entries by display name keeping the highest version', async () => {
+  const execMock = async (_cmd, args) => {
+    const rootKey = args[1];
+    if (rootKey.startsWith('HKLM\\SOFTWARE\\Microsoft')) {
+      return {
+        stdout: [
+          'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{OLD-GUID}',
+          '    DisplayName    REG_SZ    WezTerm',
+          '    DisplayVersion    REG_SZ    1.0.0',
+          '    InstallLocation    REG_SZ    C:\\Program Files\\WezTerm',
+          '',
+        ].join('\r\n'),
+        stderr: '',
+      };
+    }
+    if (rootKey.startsWith('HKCU\\SOFTWARE\\Microsoft')) {
+      return {
+        stdout: [
+          'HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{NEW-GUID}',
+          '    DisplayName    REG_SZ    WezTerm',
+          '    DisplayVersion    REG_SZ    2.1.0',
+          '    InstallLocation    REG_SZ    C:\\Users\\dev\\AppData\\Local\\Programs\\WezTerm',
+          '',
+        ].join('\r\n'),
+        stderr: '',
+      };
+    }
+    return { stdout: '', stderr: '' };
+  };
+
+  const apps = await scanInstalledApps({ platform: 'win32', execFileAsync: execMock });
+  assert.equal(apps.length, 1);
+  assert.equal(apps[0].display_name, 'WezTerm');
+  assert.equal(apps[0].version, '2.1.0');
+  assert.match(apps[0].registry_key, /\{NEW-GUID\}/);
+});

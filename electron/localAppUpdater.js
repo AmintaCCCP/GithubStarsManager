@@ -103,8 +103,42 @@ function sanitizeRepoDirName(repoFullName) {
 
 function extractVersionFromOutput(text) {
   if (typeof text !== 'string') return null;
-  const match = text.match(/(?:^|[^0-9A-Za-z])v?(\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.-]+)?)/);
+  const match = text.match(/(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3}(?:-[0-9A-Za-z.-]+)?)/);
   return match ? match[1] : null;
+}
+
+function parseComparableVersionForScan(version) {
+  if (typeof version !== 'string') return null;
+  const trimmed = version.trim();
+  if (!trimmed) return null;
+  const semver = trimmed.match(/(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3})/);
+  if (semver) {
+    const core = semver[1].split('.').map((part) => Number.parseInt(part, 10));
+    if (core.every((n) => Number.isFinite(n))) return core;
+  }
+  const calver = trimmed.match(
+    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?:$|[^0-9])/,
+  );
+  if (calver) {
+    const num = Number.parseInt(calver[1], 10);
+    if (Number.isFinite(num)) return [num];
+  }
+  return null;
+}
+
+function compareScannedVersions(a, b) {
+  const parsedA = parseComparableVersionForScan(a);
+  const parsedB = parseComparableVersionForScan(b);
+  if (!parsedA && !parsedB) return 0;
+  if (parsedA && !parsedB) return 1;
+  if (!parsedA && parsedB) return -1;
+  const maxLen = Math.max(parsedA.length, parsedB.length);
+  for (let i = 0; i < maxLen; i += 1) {
+    const left = parsedA[i] ?? 0;
+    const right = parsedB[i] ?? 0;
+    if (left !== right) return left > right ? 1 : -1;
+  }
+  return 0;
 }
 
 /**
@@ -224,8 +258,7 @@ async function scanWindowsRegistryApps(options = {}) {
     'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
   ];
 
-  const results = [];
-  const seen = new Set();
+  const byDisplayName = new Map();
 
   for (const rootKey of regKeys) {
     let stdout;
@@ -259,20 +292,33 @@ async function scanWindowsRegistryApps(options = {}) {
       }
 
       if (!displayName) continue;
-      const dedupeKey = `${displayName.toLowerCase()}::${displayVersion}`;
-      if (seen.has(dedupeKey)) continue;
-      seen.add(dedupeKey);
-
-      results.push({
+      const candidate = {
         type: 'windows_registry',
         display_name: displayName,
         version: displayVersion || undefined,
         registry_key: keyLine,
         install_path: installLocation || undefined,
-      });
+      };
+
+      const dedupeKey = displayName.toLowerCase();
+      const existing = byDisplayName.get(dedupeKey);
+      if (!existing) {
+        byDisplayName.set(dedupeKey, candidate);
+        continue;
+      }
+
+      const cmp = compareScannedVersions(candidate.version, existing.version);
+      if (
+        cmp > 0 ||
+        (cmp === 0 && !existing.version && candidate.version) ||
+        (cmp === 0 && !existing.install_path && candidate.install_path)
+      ) {
+        byDisplayName.set(dedupeKey, candidate);
+      }
     }
   }
 
+  const results = Array.from(byDisplayName.values());
   results.sort((a, b) => a.display_name.localeCompare(b.display_name));
   return results;
 }

@@ -221,9 +221,50 @@ export interface ParsedComparableVersion {
   prerelease: Array<number | string>;
 }
 
+const NON_PRERELEASE_SUFFIX_TOKENS = new Set([
+  'stable',
+  'release',
+  'final',
+  'ga',
+  'x64',
+  'x86_64',
+  'amd64',
+  'arm64',
+  'aarch64',
+  'universal',
+  'mac',
+  'macos',
+  'osx',
+  'darwin',
+  'win',
+  'win32',
+  'win64',
+  'windows',
+  'linux',
+]);
+
+function normalizeComparablePrerelease(rawPrerelease: string | undefined): Array<number | string> {
+  if (!rawPrerelease) return [];
+  const rawParts = rawPrerelease.split('.').filter(Boolean);
+  if (rawParts.length === 0) return [];
+  const normalizedTokens = rawParts.flatMap((part) =>
+    part.toLowerCase().split(/[-_]+/).filter(Boolean),
+  );
+  if (
+    normalizedTokens.length > 0 &&
+    normalizedTokens.every((token) => NON_PRERELEASE_SUFFIX_TOKENS.has(token))
+  ) {
+    return [];
+  }
+  return rawParts.map((part) =>
+    /^\d+$/.test(part) ? Number.parseInt(part, 10) : part.toLowerCase(),
+  );
+}
+
 /**
  * Extract a comparable semver-like version tuple from tags or local version strings
- * such as "v14.1.1", "release-2.4.0-beta.1", "1.2.3+build.5", or "ripgrep 14.0.3".
+ * such as "v14.1.1", "V2.0.0", "release-2.4.0-beta.1", "1.2.3+build.5", "1.2.3-arm64",
+ * "ripgrep 14.0.3", or CalVer dates like "20240203-110809-5046fc22".
  */
 export function parseComparableVersion(
   input: string | null | undefined,
@@ -232,17 +273,23 @@ export function parseComparableVersion(
   const trimmed = input.trim();
   if (!trimmed) return null;
   const match = trimmed.match(
-    /(?:^|[^0-9A-Za-z])v?(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?/,
+    /(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?/,
   );
-  if (!match) return null;
-  const core = match[1].split('.').map((segment) => Number.parseInt(segment, 10));
-  if (core.some((part) => !Number.isFinite(part))) return null;
-  const prerelease = match[2]
-    ? match[2]
-        .split('.')
-        .map((part) => (/^\d+$/.test(part) ? Number.parseInt(part, 10) : part.toLowerCase()))
-    : [];
-  return { raw: trimmed, core, prerelease };
+  if (match) {
+    const core = match[1].split('.').map((segment) => Number.parseInt(segment, 10));
+    if (core.some((part) => !Number.isFinite(part))) return null;
+    const prerelease = normalizeComparablePrerelease(match[2]);
+    return { raw: trimmed, core, prerelease };
+  }
+
+  // Fallback for 8-digit CalVer date versions such as WezTerm "20240203" / "20240203-110809-5046fc22"
+  const calverMatch = trimmed.match(
+    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?:$|[^0-9])/,
+  );
+  if (!calverMatch) return null;
+  const calverNum = Number.parseInt(calverMatch[1], 10);
+  if (!Number.isFinite(calverNum)) return null;
+  return { raw: trimmed, core: [calverNum], prerelease: [] };
 }
 
 /**

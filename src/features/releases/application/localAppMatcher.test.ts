@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ElectronLocalAppInfo } from '../../../types/electron-desktop-extensions';
 import type { RepoReleaseRule } from '../../../types/releaseMonitor';
-import { matchLocalAppsToRepos } from './localAppMatcher';
+import {
+  findMatchingScannedAppForTarget,
+  matchLocalAppsToRepos,
+  resolveBoundTargetUpdates,
+} from './localAppMatcher';
 
 describe('localAppMatcher', () => {
   it('auto-binds high-confidence unique matches by bundle_id or exact non-generic name and path', () => {
@@ -269,5 +273,96 @@ describe('localAppMatcher', () => {
 
     expect(result.autoBindable).toEqual([]);
     expect(result.candidatesByRepo['meta/react']?.[0]?.confidence).toBe('low');
+  });
+
+  it('resolves bound target version refreshes across macOS moves, Windows GUID changes, and executables', () => {
+    const apps: ElectronLocalAppInfo[] = [
+      {
+        type: 'macos_app',
+        display_name: 'Caprine',
+        bundle_id: 'com.sindresorhus.caprine',
+        install_path: '/Applications/Caprine.app',
+        version: '2.60.0',
+      },
+      {
+        type: 'windows_registry',
+        display_name: 'WezTerm',
+        registry_key: 'HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{NEW-GUID}',
+        install_path: 'C:\\Program Files\\WezTerm',
+        version: '20250101',
+      },
+    ];
+
+    const repos = [
+      { full_name: 'sindresorhus/caprine', name: 'caprine' },
+      { full_name: 'wez/wezterm', name: 'wezterm' },
+      { full_name: 'BurntSushi/ripgrep', name: 'ripgrep' },
+      { full_name: 'owner/manual-only', name: 'manual-only' },
+    ];
+
+    const existingRules: Record<string, RepoReleaseRule> = {
+      'sindresorhus/caprine': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '2.58.0',
+        local_target: {
+          type: 'macos_app',
+          display_name: 'Caprine',
+          bundle_id: 'com.sindresorhus.caprine',
+          install_path: '/Users/dev/Applications/Caprine.app',
+          team_id: 'TEAM123',
+        },
+      },
+      'wez/wezterm': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '20240203',
+        local_target: {
+          type: 'windows_registry',
+          display_name: 'WezTerm',
+          registry_key: 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{OLD-GUID}',
+          install_path: 'C:\\Program Files\\WezTerm',
+        },
+      },
+      'burntsushi/ripgrep': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '14.0.0',
+        local_target: {
+          type: 'executable',
+          display_name: 'rg',
+          install_path: '/usr/local/bin/rg',
+          version_args: ['--version'],
+        },
+      },
+      'owner/manual-only': {
+        prerelease_mode: 'inherit',
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: '1.0.0',
+        local_target: { type: 'manual', display_name: 'Manual' },
+      },
+    };
+
+    const plan = resolveBoundTargetUpdates(apps, repos, existingRules);
+    expect(plan.scannedUpdates).toHaveLength(2);
+    const caprineUpdate = plan.scannedUpdates.find((u) => u.repoKey === 'sindresorhus/caprine');
+    expect(caprineUpdate?.installedVersion).toBe('2.60.0');
+    expect(caprineUpdate?.localTarget.install_path).toBe('/Applications/Caprine.app');
+    expect(caprineUpdate?.localTarget.team_id).toBe('TEAM123');
+
+    const wezUpdate = plan.scannedUpdates.find((u) => u.repoKey === 'wez/wezterm');
+    expect(wezUpdate?.installedVersion).toBe('20250101');
+    expect(wezUpdate?.localTarget.registry_key).toContain('{NEW-GUID}');
+
+    expect(plan.targetsToProbe).toHaveLength(1);
+    expect(plan.targetsToProbe[0].repoKey).toBe('burntsushi/ripgrep');
+
+    expect(
+      findMatchingScannedAppForTarget({ type: 'manual', display_name: 'Manual' }, apps),
+    ).toBeNull();
   });
 });

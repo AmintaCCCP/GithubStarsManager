@@ -2775,6 +2775,103 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
     }
   });
 
+  it('refreshes already-bound app versions and removes upgraded apps from Updatable Only when clicking Rescan Local Apps', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const scanMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '0.8.0',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '0.9.0',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '1.0.0',
+          },
+        ],
+      });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      // Initial scan binds 0.8.0 -> shown in Updatable Only
+      await waitFor(() => {
+        expect(screen.getByText(/0\.8\.0.*v1\.0\.0/)).toBeInTheDocument();
+      });
+
+      // Click Rescan after upgrading to 0.9.0 -> badge immediately refreshes to 0.9.0 -> v1.0.0
+      await user.click(screen.getByTestId('rescan-local-apps-btn'));
+      await waitFor(() => {
+        expect(screen.getByText(/0\.9\.0.*v1\.0\.0/)).toBeInTheDocument();
+      });
+      expect(scanMock).toHaveBeenCalledTimes(2);
+
+      // Click Rescan after upgrading to latest 1.0.0 -> disappears from Updatable Only
+      await user.click(screen.getByTestId('rescan-local-apps-btn'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('release-installed-vs-latest-badge')).not.toBeInTheDocument();
+      });
+      expect(scanMock).toHaveBeenCalledTimes(3);
+      expect(screen.getByTestId('release-filter-updatable')).toHaveTextContent('0');
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
   it('shows low-confidence local app candidates in Updatable Only empty state without silent auto-binding', async () => {
     const originalElectronAPI = window.electronAPI;
     localStorage.clear();

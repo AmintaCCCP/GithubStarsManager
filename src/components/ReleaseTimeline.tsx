@@ -66,6 +66,7 @@ import {
 } from '../features/releases/application/localAppMatcher';
 import { formatLocalAppUpdateError } from '../features/releases/application/localAppUpdaterErrors';
 import {
+  compareReleaseVersions,
   hasCustomRepoRule,
   isReleaseNewerThanInstalled,
   shouldIncludeRelease,
@@ -387,6 +388,7 @@ export const ReleaseTimeline: React.FC = () => {
     failedDeliveries,
     saveMonitorConfig,
     saveRepoRule,
+    syncRepoRules,
     testWebhookChannel,
     resendFailedWebhook,
     dismissFailedWebhook,
@@ -405,7 +407,11 @@ export const ReleaseTimeline: React.FC = () => {
   const setCurrentView = useAppStore((state) => state.setCurrentView);
   const currentUser = useAppStore((state) => state.user);
   const { confirm, toast } = useDialog();
-  const localUpdater = useLocalAppUpdater(currentUser ? String(currentUser.id) : null);
+  const localUpdater = useLocalAppUpdater(currentUser ? String(currentUser.id) : null, {
+    onRepoRulesUpdated: (nextRules) => {
+      syncRepoRules?.(nextRules);
+    },
+  });
   const effectiveRepoRules = useMemo(
     () => ({ ...repoRules, ...localUpdater.autoBoundRules }),
     [repoRules, localUpdater.autoBoundRules],
@@ -497,13 +503,15 @@ export const ReleaseTimeline: React.FC = () => {
     ) {
       return;
     }
-    void syncLocalAppsInBackground(resolvedReleaseSources.repositories, effectiveRepoRules);
+    void syncLocalAppsInBackground(
+      resolvedReleaseSources.repositories,
+      effectiveRepoRulesRef.current,
+    );
   }, [
     isViewActive,
     isDesktopLocalUpdater,
     releaseShowMode,
     resolvedReleaseSources.repositories,
-    effectiveRepoRules,
     syncLocalAppsInBackground,
   ]);
 
@@ -1041,10 +1049,20 @@ export const ReleaseTimeline: React.FC = () => {
     for (const release of subscribedReleases) {
       const repoKey = getDerivedReleaseData(release).lowerRepoKey;
       const existing = latestByRepo.get(repoKey);
+      if (!existing) {
+        latestByRepo.set(repoKey, release);
+        continue;
+      }
+      const versionCmp = compareReleaseVersions(release.tag_name, existing.tag_name);
+      if (versionCmp !== null && versionCmp !== 0) {
+        if (versionCmp > 0) {
+          latestByRepo.set(repoKey, release);
+        }
+        continue;
+      }
       if (
-        !existing ||
         getDerivedReleaseData(release).publishedTimestamp >
-          getDerivedReleaseData(existing).publishedTimestamp
+        getDerivedReleaseData(existing).publishedTimestamp
       ) {
         latestByRepo.set(repoKey, release);
       }

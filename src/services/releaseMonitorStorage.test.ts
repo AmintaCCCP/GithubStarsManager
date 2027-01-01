@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   applyAutoBoundLocalApps,
   loadReleaseMonitorSnapshot,
+  refreshBoundLocalAppVersions,
   saveRepoReleaseRule,
   updateRepoInstalledVersion,
 } from './releaseMonitorStorage';
@@ -183,5 +184,92 @@ describe('releaseMonitorStorage local updater fields', () => {
     expect(snapshot.repoRules['owner/manual']?.local_target).toBeUndefined();
     expect(snapshot.repoRules['owner/auto']?.installed_version).toBe('v1.5.0');
     expect(snapshot.repoRules['owner/auto']?.local_target?.bundle_id).toBe('com.owner.auto');
+  });
+
+  it('refreshes bound concrete targets while preserving manual-only rules and version_args', () => {
+    saveRepoReleaseRule('acct-1', 'owner/bound-mac', {
+      prerelease_mode: 'exclude',
+      version_include_regex: '^v',
+      version_exclude_regex: '',
+      installed_version: '1.0.0',
+      local_target: {
+        type: 'macos_app',
+        display_name: 'BoundMac',
+        bundle_id: 'com.owner.boundmac',
+        install_path: '/Users/dev/Applications/BoundMac.app',
+        team_id: 'TEAM999',
+      },
+    });
+    saveRepoReleaseRule('acct-1', 'owner/bound-cli', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '14.0.0',
+      local_target: {
+        type: 'executable',
+        display_name: 'cli',
+        install_path: '/usr/local/bin/cli',
+        version_args: ['--version'],
+      },
+    });
+    saveRepoReleaseRule('acct-1', 'owner/manual-version', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '1.0.0',
+    });
+    saveRepoReleaseRule('acct-1', 'owner/manual-target', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: '1.0.0',
+      local_target: { type: 'manual', display_name: 'Manual' },
+    });
+
+    const { snapshot, updatedRepoKeys } = refreshBoundLocalAppVersions('acct-1', [
+      {
+        repoFullName: 'owner/bound-mac',
+        installedVersion: '2.0.0',
+        localTarget: {
+          type: 'macos_app',
+          display_name: 'BoundMac',
+          bundle_id: 'com.owner.boundmac',
+          install_path: '/Applications/BoundMac.app',
+        },
+      },
+      {
+        repoFullName: 'owner/bound-cli',
+        installedVersion: '14.1.1',
+      },
+      {
+        repoFullName: 'owner/manual-version',
+        installedVersion: '9.9.9',
+      },
+      {
+        repoFullName: 'owner/manual-target',
+        installedVersion: '9.9.9',
+      },
+      {
+        repoFullName: 'owner/unbound',
+        installedVersion: '3.0.0',
+      },
+    ]);
+
+    expect(updatedRepoKeys.sort()).toEqual(['owner/bound-cli', 'owner/bound-mac']);
+    expect(snapshot.repoRules['owner/bound-mac']?.installed_version).toBe('2.0.0');
+    expect(snapshot.repoRules['owner/bound-mac']?.prerelease_mode).toBe('exclude');
+    expect(snapshot.repoRules['owner/bound-mac']?.local_target?.install_path).toBe(
+      '/Applications/BoundMac.app',
+    );
+    expect(snapshot.repoRules['owner/bound-mac']?.local_target?.team_id).toBe('TEAM999');
+
+    expect(snapshot.repoRules['owner/bound-cli']?.installed_version).toBe('14.1.1');
+    expect(snapshot.repoRules['owner/bound-cli']?.local_target?.version_args).toEqual([
+      '--version',
+    ]);
+
+    expect(snapshot.repoRules['owner/manual-version']?.installed_version).toBe('1.0.0');
+    expect(snapshot.repoRules['owner/manual-target']?.installed_version).toBe('1.0.0');
+    expect(snapshot.repoRules['owner/unbound']).toBeUndefined();
   });
 });
