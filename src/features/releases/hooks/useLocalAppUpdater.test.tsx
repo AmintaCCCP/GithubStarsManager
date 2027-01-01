@@ -597,6 +597,17 @@ describe('useLocalAppUpdater', () => {
       loadReleaseMonitorSnapshot('acct-rescan').repoRules['sindresorhus/caprine']
         ?.installed_version,
     ).toBe('2.58.0');
+    expect(scanMock).toHaveBeenCalledTimes(1);
+    expect(probeMock).toHaveBeenCalledTimes(1);
+
+    // Non-forced sync within 15-min TTL uses cached scan and skips redundant scan/probe
+    await act(async () => {
+      const currentRules = loadReleaseMonitorSnapshot('acct-rescan').repoRules;
+      const cachedRes = await result.current.syncLocalAppsInBackground(repos, currentRules);
+      expect(cachedRes?.refreshedRepoKeys).toEqual([]);
+    });
+    expect(scanMock).toHaveBeenCalledTimes(1);
+    expect(probeMock).toHaveBeenCalledTimes(1);
 
     // Forced rescan picks up upgraded caprine (2.60.0) and upgraded rg (14.1.1) via probeVersion
     await act(async () => {
