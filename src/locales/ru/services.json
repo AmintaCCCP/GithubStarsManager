@@ -192,7 +192,7 @@
     "copy-yaml": "Копировать YAML",
     "copied-yaml": "Скопировано",
     "diff-added-only": "+{{added}} строк",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}} строк",
     "diff-no-changes": "Совпадает с удалённым файлом",
     "remote-loading": "Загрузка удалённого рабочего процесса…",
     "remote-installed-hint": "Удалённый рабочий процесс уже установлен; отправка обновит его.",

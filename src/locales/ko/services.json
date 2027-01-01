@@ -192,7 +192,7 @@
     "copy-yaml": "YAML 복사",
     "copied-yaml": "복사됨",
     "diff-added-only": "+{{added}}줄 추가",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}}줄",
     "diff-no-changes": "원격과 동일 (변경 없음)",
     "remote-loading": "원격 관리 워크플로 불러오는 중…",
     "remote-installed-hint": "원격에 이미 관리 워크플로가 설치되어 있습니다. 제출 시 기존 설정이 업데이트됩니다.",

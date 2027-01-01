@@ -192,7 +192,7 @@
     "copy-yaml": "复制 YAML",
     "copied-yaml": "已复制",
     "diff-added-only": "+{{added}} 行新增",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}} 行",
     "diff-no-changes": "与远端一致，无变更",
     "remote-loading": "正在读取远端托管工作流…",
     "remote-installed-hint": "检测到远端已安装托管工作流，提交后将更新现有配置。",

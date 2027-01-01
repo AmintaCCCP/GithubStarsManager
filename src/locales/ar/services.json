@@ -192,7 +192,7 @@
     "copy-yaml": "نسخ YAML",
     "copied-yaml": "تم النسخ",
     "diff-added-only": "+{{added}} سطر مضاف",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}} سطر",
     "diff-no-changes": "مطابق للنسخة البعيدة",
     "remote-loading": "جارٍ قراءة سير العمل البعيد…",
     "remote-installed-hint": "تم العثور على سير عمل مُدار مسبقًا؛ سيؤدي الإرسال إلى تحديثه.",

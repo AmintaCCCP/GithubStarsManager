@@ -192,7 +192,7 @@
     "copy-yaml": "YAML kopieren",
     "copied-yaml": "Kopiert",
     "diff-added-only": "+{{added}} Zeilen",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}} Zeilen",
     "diff-no-changes": "Identisch mit Remote-Stand",
     "remote-loading": "Remote-Workflow wird geladen…",
     "remote-installed-hint": "Verwalteter Workflow existiert bereits remote; Absenden aktualisiert ihn.",

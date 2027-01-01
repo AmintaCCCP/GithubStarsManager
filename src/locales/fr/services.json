@@ -192,7 +192,7 @@
     "copy-yaml": "Copier YAML",
     "copied-yaml": "Copié",
     "diff-added-only": "+{{added}} ajoutées",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}} lignes",
     "diff-no-changes": "Identique au fichier distant",
     "remote-loading": "Chargement du workflow distant…",
     "remote-installed-hint": "Un workflow géré existe déjà ; l’envoi mettra à jour sa configuration.",

@@ -192,7 +192,7 @@
     "copy-yaml": "Copiar YAML",
     "copied-yaml": "Copiado",
     "diff-added-only": "+{{added}} líneas",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}} líneas",
     "diff-no-changes": "Sin cambios respecto al remoto",
     "remote-loading": "Cargando flujo remoto…",
     "remote-installed-hint": "Ya existe un flujo administrado en el remoto; al enviar se actualizará.",

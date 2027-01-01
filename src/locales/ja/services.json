@@ -192,7 +192,7 @@
     "copy-yaml": "YAML をコピー",
     "copied-yaml": "コピー済み",
     "diff-added-only": "+{{added}} 行追加",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}} 行",
     "diff-no-changes": "リモートと一致（変更なし）",
     "remote-loading": "リモートの管理ワークフローを読み込み中…",
     "remote-installed-hint": "リモートに既存のワークフローが検出されました。送信すると設定が更新されます。",

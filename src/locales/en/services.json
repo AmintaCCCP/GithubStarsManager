@@ -192,7 +192,7 @@
     "copy-yaml": "Copy YAML",
     "copied-yaml": "Copied",
     "diff-added-only": "+{{added}} added",
-    "diff-summary": "+{{added}} / -{{removed}}",
+    "diff-summary": "+{{added}} / -{{removed}} lines",
     "diff-no-changes": "Up to date with remote",
     "remote-loading": "Loading remote managed workflow…",
     "remote-installed-hint": "Managed workflow already exists remotely; submitting will update it.",
