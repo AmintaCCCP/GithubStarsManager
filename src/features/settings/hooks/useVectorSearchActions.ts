@@ -5,16 +5,21 @@ import type {
   ElectronOnnxModelStatus,
 } from '../../../types/electron-desktop-extensions';
 import {
+  EMBEDDING_FORMAT_VERSION,
   EmbeddingClient,
   LocalVectorStore,
   VectorSearchService,
+  reconcileRemoteVectorIndexState,
   type VectorStoreStatus,
 } from '../../../services/vectorSearchService';
 import { useT } from '../../../i18n/useT';
 import { vectorIndexingJobController } from '../../../hooks/vectorIndexingJobController';
 import { useAppStore } from '../../../store/useAppStore';
 import {
+  DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
   resolveEmbeddingModelId,
+  resolveEmbeddingProvider,
+  resolveVectorIndexIdentity,
   resolveVectorStorageBackend,
 } from '../../../constants/builtinOnnxModels';
 import {
@@ -61,11 +66,29 @@ export interface WorkerTestResult {
   error?: string;
 }
 
+export interface RemoteIndexSyncResult {
+  status:
+    | 'recovered'
+    | 'already-synced'
+    | 'remote-empty'
+    | 'dimension-mismatch'
+    | 'worker-outdated'
+    | 'unsupported'
+    | 'error';
+  recoveredCount: number;
+  remoteVectorCount: number;
+  remoteDimensions: number;
+  expectedDimensions: number;
+  error?: string;
+}
+
 export interface VectorSearchActions {
   testingEmbedding: boolean;
   embeddingTestResult: EmbeddingTestResult | null;
   testingWorker: boolean;
   workerTestResult: WorkerTestResult | null;
+  syncingRemoteState: boolean;
+  remoteSyncResult: RemoteIndexSyncResult | null;
   incrementalTargetCount: number;
   unindexedRepoCount: number;
   localVectorStatus: VectorStoreStatus | null;
@@ -80,6 +103,8 @@ export interface VectorSearchActions {
   resetEmbeddingTest: () => void;
   testWorker: (draft: VectorWorkerDraft) => Promise<WorkerTestResult>;
   resetWorkerTest: () => void;
+  syncRemoteIndexState: (draft: VectorIndexDraft) => Promise<RemoteIndexSyncResult>;
+  resetRemoteSyncResult: () => void;
   rebuildIndex: (draft: VectorIndexDraft) => Promise<void>;
   incrementalIndex: (draft: VectorIndexDraft) => Promise<void>;
   abortIndexing: () => void;
@@ -106,6 +131,8 @@ export const useVectorSearchActions = (): VectorSearchActions => {
   const [embeddingTestResult, setEmbeddingTestResult] = useState<EmbeddingTestResult | null>(null);
   const [testingWorker, setTestingWorker] = useState(false);
   const [workerTestResult, setWorkerTestResult] = useState<WorkerTestResult | null>(null);
+  const [syncingRemoteState, setSyncingRemoteState] = useState(false);
+  const [remoteSyncResult, setRemoteSyncResult] = useState<RemoteIndexSyncResult | null>(null);
   const [localVectorStatus, setLocalVectorStatus] = useState<VectorStoreStatus | null>(null);
   const [loadingLocalStatus, setLoadingLocalStatus] = useState(false);
   const [clearingLocalIndex, setClearingLocalIndex] = useState(false);
@@ -318,6 +345,154 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     setWorkerTestResult(null);
   }, []);
 
+  const resetRemoteSyncResult = useCallback(() => {
+    setRemoteSyncResult(null);
+  }, []);
+
+  const syncRemoteIndexState = useCallback(
+    async (draft: VectorIndexDraft): Promise<RemoteIndexSyncResult> => {
+      if (useAppStore.getState().vectorIndexingState?.isIndexing) {
+        const busyResult: RemoteIndexSyncResult = {
+          status: 'error',
+          recoveredCount: 0,
+          remoteVectorCount: 0,
+          remoteDimensions: 0,
+          expectedDimensions: draft.dimensions,
+          error: 'Cannot sync remote index state while indexing',
+        };
+        if (isMountedRef.current) setRemoteSyncResult(busyResult);
+        return busyResult;
+      }
+
+      setSyncingRemoteState(true);
+      setRemoteSyncResult(null);
+      try {
+        const state = useAppStore.getState();
+        const storageBackend =
+          draft.storageBackend ?? resolveVectorStorageBackend(state.vectorSearchConfig);
+        if (storageBackend !== 'cloudflare') {
+          const unsupported: RemoteIndexSyncResult = {
+            status: 'unsupported',
+            recoveredCount: 0,
+            remoteVectorCount: 0,
+            remoteDimensions: 0,
+            expectedDimensions: draft.dimensions,
+          };
+          if (isMountedRef.current) setRemoteSyncResult(unsupported);
+          return unsupported;
+        }
+
+        const embeddingProvider =
+          draft.embeddingProvider ?? resolveEmbeddingProvider(state.vectorSearchConfig);
+        const effectiveEmbeddingConfigId =
+          state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || '';
+        const activeConfig = state.embeddingConfigs.find(
+          (config) => config.id === effectiveEmbeddingConfigId,
+        );
+        const effectiveVectorConfig = {
+          ...state.vectorSearchConfig,
+          storageBackend,
+          embeddingProvider,
+          builtinModelId:
+            draft.builtinModelId ||
+            state.vectorSearchConfig.builtinModelId ||
+            DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
+          workerUrl: draft.workerUrl,
+          authToken: draft.authToken,
+        };
+        const effectiveEmbeddingConfig = activeConfig
+          ? {
+              ...activeConfig,
+              apiType: draft.apiType,
+              baseUrl: draft.baseUrl,
+              apiKey: draft.apiKey,
+              model: draft.model,
+              dimensions: draft.dimensions,
+              isActive: activeConfig.isActive,
+            }
+          : null;
+
+        const currentIdentity = resolveVectorIndexIdentity(
+          effectiveVectorConfig,
+          effectiveEmbeddingConfig,
+        );
+        const embeddingModelId = resolveEmbeddingModelId(
+          effectiveVectorConfig,
+          effectiveEmbeddingConfig,
+        );
+        const service = new VectorSearchService({
+          workerUrl: draft.workerUrl,
+          authToken: draft.authToken,
+        });
+
+        const reconciled = await reconcileRemoteVectorIndexState(state.repositories, service, {
+          currentIdentity,
+          expectedDimensions: draft.dimensions,
+        });
+
+        const latestStore = useAppStore.getState();
+        if (reconciled.status === 'recovered' && reconciled.patches.length > 0) {
+          latestStore.updateRepositoriesMetadata(reconciled.patches);
+          latestStore.setVectorSearchStatus({
+            connected: true,
+            vectorCount: reconciled.remoteVectorCount,
+            dimensions: reconciled.remoteDimensions || draft.dimensions,
+            lastSyncAt: new Date().toISOString(),
+            backend: 'cloudflare',
+            engine: 'cloudflare',
+            modelId: embeddingModelId,
+          });
+          if (
+            (latestStore.vectorSearchConfig.embeddingFormatVersion ?? 1) < EMBEDDING_FORMAT_VERSION
+          ) {
+            latestStore.setVectorSearchConfig({
+              embeddingFormatVersion: EMBEDDING_FORMAT_VERSION,
+            });
+          }
+        } else if (
+          reconciled.status === 'already-synced' ||
+          reconciled.status === 'worker-outdated' ||
+          reconciled.status === 'remote-empty'
+        ) {
+          latestStore.setVectorSearchStatus({
+            connected: true,
+            vectorCount: reconciled.remoteVectorCount,
+            dimensions: reconciled.remoteDimensions || draft.dimensions,
+            backend: 'cloudflare',
+            engine: 'cloudflare',
+            modelId: embeddingModelId,
+          });
+        }
+
+        const syncResult: RemoteIndexSyncResult = {
+          status: reconciled.status,
+          recoveredCount: reconciled.recoveredCount,
+          remoteVectorCount: reconciled.remoteVectorCount,
+          remoteDimensions: reconciled.remoteDimensions,
+          expectedDimensions: draft.dimensions,
+        };
+        if (isMountedRef.current) setRemoteSyncResult(syncResult);
+        return syncResult;
+      } catch (reason) {
+        const errorResult: RemoteIndexSyncResult = {
+          status: 'error',
+          recoveredCount: 0,
+          remoteVectorCount: 0,
+          remoteDimensions: 0,
+          expectedDimensions: draft.dimensions,
+          error: reason instanceof Error ? reason.message : String(reason),
+        };
+        if (isMountedRef.current) setRemoteSyncResult(errorResult);
+        return errorResult;
+      } finally {
+        if (isMountedRef.current) {
+          setSyncingRemoteState(false);
+        }
+      }
+    },
+    [],
+  );
+
   const testEmbedding = useCallback(async (draft: EmbeddingDraft): Promise<EmbeddingTestResult> => {
     const requestId = ++embeddingTestRequestRef.current;
     setTestingEmbedding(true);
@@ -401,6 +576,8 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     embeddingTestResult,
     testingWorker,
     workerTestResult,
+    syncingRemoteState,
+    remoteSyncResult,
     incrementalTargetCount,
     unindexedRepoCount,
     localVectorStatus,
@@ -415,6 +592,8 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     resetEmbeddingTest,
     testWorker,
     resetWorkerTest,
+    syncRemoteIndexState,
+    resetRemoteSyncResult,
     rebuildIndex,
     incrementalIndex,
     abortIndexing,

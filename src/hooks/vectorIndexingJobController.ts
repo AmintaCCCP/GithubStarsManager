@@ -22,6 +22,7 @@ import {
   createEmbeddingClient,
   createVectorStore,
   indexAllRepos,
+  reconcileRemoteVectorIndexState,
   selectIndexableRepos,
 } from '../services/vectorSearchService';
 import { createGitHubApiService } from '../services/githubApiFactory';
@@ -387,7 +388,106 @@ async function startIndex(params: {
           githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
       : undefined;
 
-    const repositories = currentState.repositories;
+    let repositories = currentState.repositories;
+
+    // 增量索引前对 Cloudflare 远端向量库做自动对账：
+    // 若本地状态因历史 bug 被清空/污染而远端已有向量，先通过 /get-by-ids 恢复本地索引状态，
+    // 避免对已建好向量的仓库重复调用外部 Embedding API。
+    if (
+      incremental &&
+      storageBackend === 'cloudflare' &&
+      currentIdentity &&
+      typeof vectorService.getByIds === 'function'
+    ) {
+      const seenAnalyzed = new Set<number>();
+      let localIndexedCount = 0;
+      let missingLocalStateCount = 0;
+      for (const repository of repositories) {
+        if (!repository.analyzed_at || repository.analysis_failed) continue;
+        if (seenAnalyzed.has(repository.id)) continue;
+        seenAnalyzed.add(repository.id);
+        if (isRepoIndexedForIdentity(repository, currentIdentity)) {
+          localIndexedCount += 1;
+        } else {
+          missingLocalStateCount += 1;
+        }
+      }
+
+      if (missingLocalStateCount > 0) {
+        const remoteStatus = await vectorService.getStatus().catch(() => null);
+        if (!isCurrentRun(runToken)) return;
+        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+        if (remoteStatus && remoteStatus.vectorCount > localIndexedCount) {
+          const reconciled = await reconcileRemoteVectorIndexState(repositories, vectorService, {
+            currentIdentity,
+            expectedDimensions: draft.dimensions,
+            remoteStatus,
+            signal: controller.signal,
+          }).catch((error) => {
+            if (
+              controller.signal.aborted ||
+              (error instanceof Error &&
+                (error.name === 'AbortError' || error.message === 'Aborted'))
+            ) {
+              throw error;
+            }
+            return null;
+          });
+
+          if (!isCurrentRun(runToken)) return;
+          if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+          if (reconciled?.status === 'recovered' && reconciled.patches.length > 0) {
+            const syncStore = useAppStore.getState();
+            syncStore.updateRepositoriesMetadata(reconciled.patches);
+            syncStore.setVectorSearchStatus({
+              connected: true,
+              vectorCount: reconciled.remoteVectorCount,
+              dimensions: reconciled.remoteDimensions || draft.dimensions,
+              lastSyncAt: new Date().toISOString(),
+              backend: 'cloudflare',
+              engine: 'cloudflare',
+              modelId: embeddingModelId,
+            });
+            repositories = useAppStore.getState().repositories;
+          } else if (
+            reconciled?.status === 'worker-outdated' &&
+            localIndexedCount === 0 &&
+            reconciled.remoteVectorCount > 0
+          ) {
+            // 远端已有向量但本地状态全空，且旧版 Worker 尚未部署 /get-by-ids：
+            // 主动拦截，防止用户误触发全量付费 Embedding API 调用。
+            const blockedStore = useAppStore.getState();
+            blockedStore.setVectorSearchStatus({
+              connected: true,
+              vectorCount: reconciled.remoteVectorCount,
+              dimensions: reconciled.remoteDimensions || draft.dimensions,
+              backend: 'cloudflare',
+              engine: 'cloudflare',
+              modelId: embeddingModelId,
+            });
+            blockedStore.setVectorIndexingState({
+              isIndexing: false,
+              phase: null,
+              phaseDone: 0,
+              phaseTotal: 0,
+              pausedForQuery: false,
+              result: {
+                indexed: 0,
+                skipped: repositories.length,
+                errors: 1,
+                error: t('vectorSearchSettings.remote-sync-worker-outdated', {
+                  count: reconciled.remoteVectorCount,
+                }),
+              },
+            });
+            return;
+          }
+        }
+      }
+    }
+
     const excludedVectorIds = repositories
       .filter(
         (repository) =>

@@ -378,4 +378,213 @@ describe('vector index state isolation across config switches and failed rebuild
     rerender();
     expect(result.current.incrementalTargetCount).toBe(1);
   });
+
+  it('recovers wiped local state from Cloudflare /get-by-ids before incremental index and avoids re-calling Embedding API', async () => {
+    // Simulate a user whose local state was already wiped by the old bug:
+    // all repos have no vector_indexed_at / vector_index_states, vectorSearchStatus is 0,
+    // while Cloudflare Vectorize ALREADY has repos 1 & 2 indexed (and repo 3 is newly added).
+    const embedSpy = vi.fn();
+    const upsertSpy = vi.fn();
+    const getByIdsSpy = vi.fn();
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/status')) {
+        return new Response(JSON.stringify({ success: true, vectorCount: 2, dimensions: 1536 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/get-by-ids')) {
+        const body = JSON.parse(String(init?.body || '{}')) as { ids?: string[] };
+        getByIdsSpy(body.ids);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            records: [
+              { id: '1', metadata: { full_name: 'owner/repo-1', license: 'MIT' } },
+              { id: '2', metadata: { full_name: 'owner/repo-2', license: 'MIT' } },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/v1/embeddings')) {
+        const body = JSON.parse(String(init?.body || '{}')) as { input?: string[] };
+        const texts = body.input ?? [];
+        embedSpy(texts);
+        return new Response(
+          JSON.stringify({
+            data: texts.map((_, index) => ({ index, embedding: [0.1, 0.2, 0.3] })),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/upsert')) {
+        const body = JSON.parse(String(init?.body || '{}')) as { vectors?: Array<{ id: string }> };
+        upsertSpy(body.vectors?.map((v) => v.id) ?? []);
+        return new Response(
+          JSON.stringify({ success: true, upserted: body.vectors?.length ?? 0 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    const { result, rerender } = renderHook(() => useVectorIndexCounts());
+    // Before recovery, local dirty state thinks all 3 repos need indexing
+    expect(result.current.incrementalTargetCount).toBe(3);
+
+    await vectorIndexingJobController.startIndex({
+      draft: {
+        storageBackend: 'cloudflare',
+        embeddingProvider: 'external-api',
+        apiType: cloudflareEmbedding.apiType,
+        baseUrl: cloudflareEmbedding.baseUrl,
+        apiKey: cloudflareEmbedding.apiKey,
+        model: cloudflareEmbedding.model,
+        dimensions: cloudflareEmbedding.dimensions,
+        workerUrl: cloudflareConfig.workerUrl,
+        authToken: cloudflareConfig.authToken,
+        indexMode: 'description',
+        readmeMaxChars: 6000,
+      },
+      incremental: true,
+      t,
+    });
+
+    rerender();
+    expect(getByIdsSpy).toHaveBeenCalledWith(['1', '2', '3']);
+    // Embedding API was ONLY called for repo 3 (NOT repos 1 & 2 that already existed in Cloudflare!)
+    expect(embedSpy).toHaveBeenCalledTimes(1);
+    expect(embedSpy.mock.calls[0][0]).toHaveLength(1);
+    expect(embedSpy.mock.calls[0][0][0]).toContain('owner/repo-3');
+    expect(upsertSpy).toHaveBeenCalledWith(['3']);
+
+    // All 3 repos are now marked indexed locally -> incrementalTargetCount is 0
+    expect(result.current.incrementalTargetCount).toBe(0);
+    expect(useAppStore.getState().vectorSearchStatus).toMatchObject({
+      connected: true,
+      vectorCount: 3,
+      dimensions: 1536,
+      backend: 'cloudflare',
+    });
+  });
+
+  it('recovers all wiped repos with ZERO Embedding API calls when all repos already exist in Cloudflare', async () => {
+    const embedSpy = vi.fn();
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/status')) {
+        return new Response(JSON.stringify({ success: true, vectorCount: 3, dimensions: 1536 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/get-by-ids')) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            records: [
+              { id: '1', metadata: { full_name: 'owner/repo-1', license: 'MIT' } },
+              { id: '2', metadata: { full_name: 'owner/repo-2', license: 'MIT' } },
+              { id: '3', metadata: { full_name: 'owner/repo-3', license: 'MIT' } },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/v1/embeddings')) {
+        embedSpy();
+        throw new Error('Embedding API must NOT be called when all repos already exist remotely');
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    const { result, rerender } = renderHook(() => useVectorIndexCounts());
+    expect(result.current.incrementalTargetCount).toBe(3);
+
+    await vectorIndexingJobController.startIndex({
+      draft: {
+        storageBackend: 'cloudflare',
+        embeddingProvider: 'external-api',
+        apiType: cloudflareEmbedding.apiType,
+        baseUrl: cloudflareEmbedding.baseUrl,
+        apiKey: cloudflareEmbedding.apiKey,
+        model: cloudflareEmbedding.model,
+        dimensions: cloudflareEmbedding.dimensions,
+        workerUrl: cloudflareConfig.workerUrl,
+        authToken: cloudflareConfig.authToken,
+        indexMode: 'description',
+        readmeMaxChars: 6000,
+      },
+      incremental: true,
+      t,
+    });
+
+    rerender();
+    expect(embedSpy).not.toHaveBeenCalled();
+    expect(result.current.incrementalTargetCount).toBe(0);
+    expect(useAppStore.getState().vectorSearchStatus?.vectorCount).toBe(3);
+  });
+
+  it('blocks accidental paid re-embedding when local state is wiped, remote has vectors, and old Worker returns 404 on /get-by-ids', async () => {
+    const embedSpy = vi.fn();
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/status')) {
+        return new Response(
+          JSON.stringify({ success: true, vectorCount: 3000, dimensions: 1536 }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/get-by-ids')) {
+        return new Response(JSON.stringify({ error: 'Not Found' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/v1/embeddings')) {
+        embedSpy();
+        throw new Error(
+          'Must NOT call paid Embedding API when Worker is outdated and local is empty',
+        );
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    await vectorIndexingJobController.startIndex({
+      draft: {
+        storageBackend: 'cloudflare',
+        embeddingProvider: 'external-api',
+        apiType: cloudflareEmbedding.apiType,
+        baseUrl: cloudflareEmbedding.baseUrl,
+        apiKey: cloudflareEmbedding.apiKey,
+        model: cloudflareEmbedding.model,
+        dimensions: cloudflareEmbedding.dimensions,
+        workerUrl: cloudflareConfig.workerUrl,
+        authToken: cloudflareConfig.authToken,
+        indexMode: 'description',
+        readmeMaxChars: 6000,
+      },
+      incremental: true,
+      t,
+    });
+
+    expect(embedSpy).not.toHaveBeenCalled();
+    const state = useAppStore.getState();
+    expect(state.vectorIndexingState.result).toMatchObject({
+      indexed: 0,
+      errors: 1,
+      error: 'vectorSearchSettings.remote-sync-worker-outdated',
+    });
+    expect(state.vectorSearchStatus).toMatchObject({
+      connected: true,
+      vectorCount: 3000,
+      dimensions: 1536,
+      backend: 'cloudflare',
+    });
+  });
 });

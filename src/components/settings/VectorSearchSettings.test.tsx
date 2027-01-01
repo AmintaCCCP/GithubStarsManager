@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VectorSearchSettings } from './VectorSearchSettings';
 import { useAppStore } from '../../store/useAppStore';
-import type { EmbeddingTestResult } from '../../features/settings/hooks/useVectorSearchActions';
+import type {
+  EmbeddingTestResult,
+  RemoteIndexSyncResult,
+} from '../../features/settings/hooks/useVectorSearchActions';
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -12,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   resetEmbeddingTest: vi.fn(),
   testWorker: vi.fn(),
   resetWorkerTest: vi.fn(),
+  syncRemoteIndexState: vi.fn(),
+  resetRemoteSyncResult: vi.fn(),
+  syncingRemoteState: false,
+  remoteSyncResult: null as RemoteIndexSyncResult | null,
   rebuildIndex: vi.fn(),
   incrementalIndex: vi.fn(),
   abortIndexing: vi.fn(),
@@ -43,12 +50,16 @@ vi.mock('../../features/settings/hooks/useVectorSearchActions', () => ({
     embeddingTestResult: mocks.embeddingTestResult,
     testingWorker: false,
     workerTestResult: null,
+    syncingRemoteState: mocks.syncingRemoteState,
+    remoteSyncResult: mocks.remoteSyncResult,
     incrementalTargetCount: mocks.incrementalTargetCount,
     unindexedRepoCount: mocks.incrementalTargetCount,
     testEmbedding: mocks.testEmbedding,
     resetEmbeddingTest: mocks.resetEmbeddingTest,
     testWorker: mocks.testWorker,
     resetWorkerTest: mocks.resetWorkerTest,
+    syncRemoteIndexState: mocks.syncRemoteIndexState,
+    resetRemoteSyncResult: mocks.resetRemoteSyncResult,
     rebuildIndex: mocks.rebuildIndex,
     incrementalIndex: mocks.incrementalIndex,
     abortIndexing: mocks.abortIndexing,
@@ -939,5 +950,41 @@ describe('VectorSearchSettings', () => {
       engine: 'cloudflare',
       lastSyncAt: '2026-08-20T12:00:00.000Z',
     });
+  });
+
+  it('renders Sync Remote State button only for Cloudflare backend and invokes syncRemoteIndexState', async () => {
+    const user = userEvent.setup();
+    resetStore(true, { storageBackend: 'cloudflare', embeddingProvider: 'external-api' });
+    mocks.syncRemoteIndexState.mockResolvedValue({
+      status: 'recovered',
+      recoveredCount: 1200,
+      remoteVectorCount: 1200,
+      remoteDimensions: 1536,
+      expectedDimensions: 1536,
+    });
+    mocks.remoteSyncResult = {
+      status: 'recovered',
+      recoveredCount: 1200,
+      remoteVectorCount: 1200,
+      remoteDimensions: 1536,
+      expectedDimensions: 1536,
+    };
+
+    try {
+      render(<VectorSearchSettings t={t} />);
+
+      const syncButton = screen.getByRole('button', {
+        name: /vectorSearchSettings\.sync-remote-index-state/,
+      });
+      expect(syncButton).toBeEnabled();
+      await user.click(syncButton);
+      expect(mocks.syncRemoteIndexState).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByText('vectorSearchSettings.remote-sync-recovered(count=1200,total=1200)'),
+      ).toBeInTheDocument();
+    } finally {
+      mocks.remoteSyncResult = null;
+      mocks.syncingRemoteState = false;
+    }
   });
 });

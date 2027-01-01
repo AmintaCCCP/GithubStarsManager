@@ -12,6 +12,8 @@ import {
   EmbeddingClient,
   EMBEDDING_FORMAT_VERSION,
   MAX_EMBEDDING_TEXT_CHARS,
+  WorkerApiError,
+  reconcileRemoteVectorIndexState,
 } from './vectorSearchService';
 
 // Minimal mock: only the `.embed` method is used by embedWithFallback.
@@ -978,5 +980,124 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
     expect(serial.result.indexed).toBe(1024);
     expect(concurrent.result.indexed).toBe(1024);
     expect(concurrent.elapsedMs).toBeLessThan(serial.elapsedMs * 0.65);
+  });
+});
+
+describe('reconcileRemoteVectorIndexState', () => {
+  const cfIdentity = 'cloudflare|openai|1536';
+
+  it('recovers missing local index state from remote Vectorize without touching already-tracked edited repos', async () => {
+    const repos: Repository[] = [
+      // Repo 1: wiped local state, exists remotely (legacy v2/v3 metadata without indexed_at)
+      makeRepository(1, {
+        vector_indexed_at: undefined,
+        vector_index_states: undefined,
+        license: 'MIT',
+      }),
+      // Repo 2: already has local state AND was edited after indexing — must NOT be overwritten
+      makeRepository(2, {
+        vector_indexed_at: '2026-01-05T00:00:00.000Z',
+        vector_indexed_identity: cfIdentity,
+        vector_index_states: {
+          [cfIdentity]: {
+            indexedAt: '2026-01-05T00:00:00.000Z',
+            license: 'MIT',
+            formatVersion: EMBEDDING_FORMAT_VERSION,
+          },
+        },
+        last_edited: '2026-02-01T00:00:00.000Z',
+      }),
+      // Repo 3: wiped local state, does NOT exist remotely
+      makeRepository(3, {
+        vector_indexed_at: undefined,
+        vector_index_states: undefined,
+      }),
+    ];
+
+    const getByIds = vi.fn(async (ids: string[]) => {
+      // Only missing-state repos (1, 3) should be queried; repo 2 already has local state
+      expect(ids).toEqual(['1', '3']);
+      return [
+        {
+          id: '1',
+          metadata: {
+            full_name: 'owner/repo-1',
+            description: 'Repository 1',
+            language: 'TypeScript',
+            stars: 10,
+            tags: [],
+            license: 'MIT',
+          },
+        },
+      ];
+    });
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 2, dimensions: 1536 }),
+        getByIds,
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+        now: '2026-08-27T00:00:00.000Z',
+      },
+    );
+
+    expect(result.status).toBe('recovered');
+    expect(result.recoveredCount).toBe(1);
+    expect(result.patches).toHaveLength(1);
+    expect(result.patches[0].id).toBe(1);
+    expect(result.patches[0].patch.vector_index_states?.[cfIdentity]).toEqual({
+      indexedAt: '2026-08-27T00:00:00.000Z',
+      license: 'MIT',
+      formatVersion: EMBEDDING_FORMAT_VERSION,
+    });
+  });
+
+  it('returns worker-outdated when /get-by-ids responds with 404', async () => {
+    const repos = [
+      makeRepository(1, { vector_indexed_at: undefined, vector_index_states: undefined }),
+    ];
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 3000, dimensions: 1536 }),
+        getByIds: vi.fn().mockRejectedValue(new WorkerApiError('Worker error 404: Not Found', 404)),
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+      },
+    );
+
+    expect(result.status).toBe('worker-outdated');
+    expect(result.remoteVectorCount).toBe(3000);
+    expect(result.patches).toEqual([]);
+  });
+
+  it('returns dimension-mismatch and refuses to recover when remote dimensions differ', async () => {
+    const repos = [
+      makeRepository(1, { vector_indexed_at: undefined, vector_index_states: undefined }),
+    ];
+    const getByIds = vi.fn();
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 500, dimensions: 1024 }),
+        getByIds,
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+      },
+    );
+
+    expect(result.status).toBe('dimension-mismatch');
+    expect(result.remoteDimensions).toBe(1024);
+    expect(getByIds).not.toHaveBeenCalled();
   });
 });

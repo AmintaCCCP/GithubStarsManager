@@ -1686,7 +1686,14 @@
     "dimension-mismatch-title": "Embedding 차원이 변경됨 — 인덱스 재구축 필요",
     "dimension-mismatch-desc": "현재 인덱스는 {{indexedDimensions}}차원이지만 선택한 모델은 {{modelDimensions}}차원입니다. 인덱스를 다시 구축하세요.",
     "prereq-onnx-desktop-required": "내장 ONNX는 데스크톱 앱이 필요합니다(또는 외부 API로 전환)",
-    "prereq-download-builtin-model": "인덱싱 전에 선택한 모델({{model}})을 다운로드하세요"
+    "prereq-download-builtin-model": "인덱싱 전에 선택한 모델({{model}})을 다운로드하세요",
+    "sync-remote-index-state": "원격 상태 동기화",
+    "remote-sync-recovered": "Cloudflare에서 인덱싱된 저장소 {{count}}개의 상태를 복구했습니다(원격 벡터 총 {{total}}개). Embedding API를 다시 호출하지 않았습니다.",
+    "remote-sync-already-synced": "로컬 인덱스 상태가 이미 Cloudflare와 동기화되어 있습니다(원격 벡터 총 {{total}}개).",
+    "remote-sync-remote-empty": "Cloudflare Vectorize에 아직 인덱싱된 벡터가 없습니다.",
+    "remote-sync-worker-outdated": "Cloudflare에 이미 {{count}}개의 벡터가 있지만 배포된 Worker가 아직 /get-by-ids를 지원하지 않습니다. cloudflare-worker를 다시 배포(기존 벡터 유지)한 뒤 다시 동기화하여 Embedding API 중복 호출을 방지하세요.",
+    "remote-sync-dimension-mismatch": "원격 Cloudflare 인덱스 차원({{remoteDimensions}})이 설정된 모델 차원({{modelDimensions}})과 일치하지 않아 상태 복구를 건너뛰었습니다.",
+    "remote-sync-failed": "원격 인덱스 상태 동기화에 실패했습니다: {{error}}"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV 구성",

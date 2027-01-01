@@ -9,6 +9,9 @@
  * 方式二：Cloudflare Dashboard → Workers & Pages → 创建 → 粘贴本文件内容
  */
 
+const GET_BY_IDS_VECTORIZE_BATCH_SIZE = 20;
+const GET_BY_IDS_MAX_REQUEST_IDS = 200;
+
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -138,6 +141,56 @@ export default {
           totalDeleted += staleIds.length;
         }
         return jsonResponse({ success: true, deleted: totalDeleted });
+      }
+
+      // POST /get-by-ids — 按 ID 批量查询已存在的向量元数据（不返回 values，用于增量状态恢复与对账）
+      if (request.method === 'POST' && url.pathname === '/get-by-ids') {
+        const { ids } = await request.json();
+        if (!Array.isArray(ids)) {
+          return jsonResponse({ success: false, error: 'ids array required' }, 400);
+        }
+        const uniqueIds = Array.from(
+          new Set(
+            ids
+              .filter((id) => typeof id === 'string')
+              .map((id) => id.trim())
+              .filter(Boolean),
+          ),
+        );
+        if (uniqueIds.length === 0) {
+          return jsonResponse({ success: true, records: [] });
+        }
+        if (uniqueIds.length > GET_BY_IDS_MAX_REQUEST_IDS) {
+          return jsonResponse(
+            {
+              success: false,
+              error: `Maximum ${GET_BY_IDS_MAX_REQUEST_IDS} ids per request`,
+            },
+            400,
+          );
+        }
+        if (typeof env.VECTORIZE.getByIds !== 'function') {
+          return jsonResponse(
+            { success: false, error: 'Vectorize getByIds is not supported' },
+            501,
+          );
+        }
+        const records = [];
+        for (let i = 0; i < uniqueIds.length; i += GET_BY_IDS_VECTORIZE_BATCH_SIZE) {
+          const chunk = uniqueIds.slice(i, i + GET_BY_IDS_VECTORIZE_BATCH_SIZE);
+          const found = await env.VECTORIZE.getByIds(chunk);
+          if (Array.isArray(found)) {
+            for (const item of found) {
+              if (item && typeof item.id === 'string') {
+                records.push({
+                  id: item.id,
+                  metadata: item.metadata ?? null,
+                });
+              }
+            }
+          }
+        }
+        return jsonResponse({ success: true, records });
       }
 
       // GET /status — 返回索引信息

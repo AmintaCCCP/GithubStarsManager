@@ -1686,7 +1686,14 @@
     "dimension-mismatch-title": "Embedding-Dimensionen geändert — Neuaufbau erforderlich",
     "dimension-mismatch-desc": "Der aktuelle Index nutzt {{indexedDimensions}}d, das gewählte Modell liefert {{modelDimensions}}d. Bitte Index neu aufbauen.",
     "prereq-onnx-desktop-required": "Integriertes ONNX erfordert die Desktop-App (oder externe API)",
-    "prereq-download-builtin-model": "Laden Sie zuerst das gewählte Modell ({{model}}) herunter"
+    "prereq-download-builtin-model": "Laden Sie zuerst das gewählte Modell ({{model}}) herunter",
+    "sync-remote-index-state": "Remote-Status synchronisieren",
+    "remote-sync-recovered": "{{count}} indexierte Repositories aus Cloudflare wiederhergestellt ({{total}} Remote-Vektoren). Keine Embedding-API-Aufrufe erforderlich.",
+    "remote-sync-already-synced": "Der lokale Indexstatus ist bereits mit Cloudflare synchronisiert ({{total}} Remote-Vektoren).",
+    "remote-sync-remote-empty": "In Cloudflare Vectorize wurden noch keine indexierten Vektoren gefunden.",
+    "remote-sync-worker-outdated": "Cloudflare enthält bereits {{count}} Vektoren, aber Ihr bereitgestellter Worker unterstützt /get-by-ids noch nicht. Stellen Sie cloudflare-worker erneut bereit (vorhandene Vektoren bleiben erhalten) und synchronisieren Sie erneut, um erneute Embedding-API-Aufrufe zu vermeiden.",
+    "remote-sync-dimension-mismatch": "Die Dimensionen des Remote-Cloudflare-Index ({{remoteDimensions}}) stimmen nicht mit den konfigurierten Modelldimensionen ({{modelDimensions}}) überein. Wiederherstellung übersprungen.",
+    "remote-sync-failed": "Synchronisierung des Remote-Indexstatus fehlgeschlagen: {{error}}"
   },
   "webDAVPanel": {
     "webdav-configuration": "WebDAV-Konfiguration",

@@ -128,11 +128,15 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     embeddingTestResult,
     testingWorker,
     workerTestResult,
+    syncingRemoteState = false,
+    remoteSyncResult = null,
     incrementalTargetCount,
     testEmbedding,
     resetEmbeddingTest,
     testWorker,
     resetWorkerTest,
+    syncRemoteIndexState,
+    resetRemoteSyncResult,
     rebuildIndex,
     incrementalIndex,
     abortIndexing,
@@ -255,7 +259,8 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     workerProbeEpochRef.current += 1;
     setLastSuccessfulWorkerTest(null);
     resetWorkerTest();
-  }, [resetWorkerTest]);
+    resetRemoteSyncResult?.();
+  }, [resetWorkerTest, resetRemoteSyncResult]);
 
   const clearSaveTimer = React.useCallback(() => {
     if (saveTimerRef.current !== null) {
@@ -773,6 +778,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
   const handleRebuildIndex = () => rebuildIndex(draft());
   const handleIncrementalIndex = () => incrementalIndex(draft());
+  const handleSyncRemoteIndexState = () => syncRemoteIndexState?.(draft());
   const handleAbortIndexing = () => abortIndexing();
 
   const isSavedEmbeddingComplete =
@@ -1138,6 +1144,22 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 </Badge>
               )}
             </Button>
+            {formStorageBackend === 'cloudflare' && (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={() => void handleSyncRemoteIndexState()}
+                disabled={isIndexing || syncingRemoteState || !canIndex}
+              >
+                {syncingRemoteState ? (
+                  <LoaderCircle className="size-4 animate-spin" />
+                ) : (
+                  <Cloud className="size-4" />
+                )}
+                <span>{t('vectorSearchSettings.sync-remote-index-state')}</span>
+              </Button>
+            )}
             {isIndexing && (
               <Button type="button" variant="danger-solid" size="md" onClick={handleAbortIndexing}>
                 <Square className="size-4" />
@@ -1240,6 +1262,45 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
 
         <LiveStatusRegion message={indexingProgressAnnouncement} />
+
+        {remoteSyncResult && formStorageBackend === 'cloudflare' && (
+          <Alert
+            variant={
+              remoteSyncResult.status === 'error'
+                ? 'destructive'
+                : remoteSyncResult.status === 'worker-outdated' ||
+                    remoteSyncResult.status === 'dimension-mismatch'
+                  ? 'warning'
+                  : 'default'
+            }
+          >
+            <AlertDescription>
+              {remoteSyncResult.status === 'recovered'
+                ? t('vectorSearchSettings.remote-sync-recovered', {
+                    count: remoteSyncResult.recoveredCount,
+                    total: remoteSyncResult.remoteVectorCount,
+                  })
+                : remoteSyncResult.status === 'already-synced'
+                  ? t('vectorSearchSettings.remote-sync-already-synced', {
+                      total: remoteSyncResult.remoteVectorCount,
+                    })
+                  : remoteSyncResult.status === 'remote-empty'
+                    ? t('vectorSearchSettings.remote-sync-remote-empty')
+                    : remoteSyncResult.status === 'worker-outdated'
+                      ? t('vectorSearchSettings.remote-sync-worker-outdated', {
+                          count: remoteSyncResult.remoteVectorCount,
+                        })
+                      : remoteSyncResult.status === 'dimension-mismatch'
+                        ? t('vectorSearchSettings.remote-sync-dimension-mismatch', {
+                            remoteDimensions: remoteSyncResult.remoteDimensions,
+                            modelDimensions: remoteSyncResult.expectedDimensions,
+                          })
+                        : t('vectorSearchSettings.remote-sync-failed', {
+                            error: remoteSyncResult.error || '',
+                          })}
+            </AlertDescription>
+          </Alert>
+        )}
 
         {indexResult && (
           <Alert

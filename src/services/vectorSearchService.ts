@@ -7,7 +7,10 @@
 
 import type { EmbeddingConfig, VectorSearchConfig, Repository } from '../types';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
-import { resolveRepoVectorIndexState } from '../utils/vectorIndexState';
+import {
+  buildUpsertVectorIndexPatch,
+  resolveRepoVectorIndexState,
+} from '../utils/vectorIndexState';
 import { getExcludePersonalNotesFromRemoteAI } from './aiPrivacySettings';
 import {
   DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
@@ -480,7 +483,32 @@ export interface VectorizeVector {
     // 可选：此 PR 之前（embedding v2）索引的向量不含 license 键，重索引前以 undefined 出现。
     // indexAllRepos 写入时会填入字符串；消费方请按可选处理。
     license?: string;
+    // 可选：用于远端状态恢复与跨设备对账（旧向量不含这些键，按可选处理）。
+    indexed_at?: string;
+    format_version?: number;
   };
+}
+
+export interface VectorRecordSummary {
+  id: string;
+  metadata?: VectorizeVector['metadata'] | null;
+}
+
+export class WorkerApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'WorkerApiError';
+  }
+}
+
+export function isWorkerEndpointUnsupportedError(error: unknown): boolean {
+  return (
+    error instanceof WorkerApiError &&
+    (error.status === 404 || error.status === 405 || error.status === 501)
+  );
 }
 
 export interface VectorQueryResult {
@@ -517,6 +545,7 @@ export interface VectorStore {
   delete(ids: string[], signal?: AbortSignal): Promise<{ deleted: number }>;
   cleanup(keepIds: string[], signal?: AbortSignal): Promise<{ deleted: number }>;
   getStatus(): Promise<VectorizeStatus>;
+  getByIds?(ids: string[], signal?: AbortSignal): Promise<VectorRecordSummary[]>;
   clear?(signal?: AbortSignal): Promise<{ deleted: number }>;
 }
 
@@ -547,7 +576,7 @@ export class VectorSearchService implements VectorStore {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      throw new Error(`Worker error ${response.status}: ${errText}`);
+      throw new WorkerApiError(`Worker error ${response.status}: ${errText}`, response.status);
     }
 
     const data = await response.json();
@@ -617,6 +646,22 @@ export class VectorSearchService implements VectorStore {
       },
       signal,
     );
+  }
+
+  /**
+   * 按 ID 批量查询远端已存在的向量元数据（不返回向量值），用于脏数据恢复与对账
+   */
+  async getByIds(ids: string[], signal?: AbortSignal): Promise<VectorRecordSummary[]> {
+    if (!ids.length) return [];
+    const result = await this.request<{ records?: VectorRecordSummary[] }>(
+      '/get-by-ids',
+      {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      },
+      signal,
+    );
+    return Array.isArray(result.records) ? result.records : [];
   }
 
   /**
@@ -853,6 +898,210 @@ export function selectIndexableRepos(
     seenRepoIds.add(r.id);
     return true;
   });
+}
+
+export const REMOTE_RECONCILE_BATCH_SIZE = 100;
+
+export interface RemoteVectorReconciliationResult {
+  status:
+    | 'recovered'
+    | 'already-synced'
+    | 'remote-empty'
+    | 'dimension-mismatch'
+    | 'worker-outdated'
+    | 'unsupported';
+  recoveredCount: number;
+  checkedCount: number;
+  localIndexedCount: number;
+  remoteVectorCount: number;
+  remoteDimensions: number;
+  patches: Array<{ id: number; patch: Partial<Repository> }>;
+}
+
+/**
+ * 从远端向量库（Cloudflare Worker /get-by-ids）对账并恢复缺失的本地仓库索引状态。
+ *
+ * 仅补回在当前 `currentIdentity` 下缺少本地记录、但远端已存在的仓库；
+ * 已经拥有本地记录（例如编辑后待增量更新）的仓库保持不动，避免吞掉真实变更。
+ * 若远端 Worker 尚未部署 `/get-by-ids`（404/405/501），返回 `worker-outdated`
+ * 由调用方决定是否拦截付费重索引并提示用户升级 Worker。
+ */
+export async function reconcileRemoteVectorIndexState(
+  repos: Repository[],
+  vectorService: Pick<VectorStore, 'getStatus' | 'getByIds'>,
+  options: {
+    currentIdentity: string;
+    expectedDimensions?: number;
+    remoteStatus?: VectorizeStatus;
+    batchSize?: number;
+    signal?: AbortSignal;
+    now?: string;
+  },
+): Promise<RemoteVectorReconciliationResult> {
+  const {
+    currentIdentity,
+    expectedDimensions = 0,
+    batchSize = REMOTE_RECONCILE_BATCH_SIZE,
+    signal,
+  } = options;
+
+  const uniqueAnalyzedRepos: Repository[] = [];
+  const seenIds = new Set<number>();
+  for (const repo of repos) {
+    if (!repo.analyzed_at || repo.analysis_failed) continue;
+    if (seenIds.has(repo.id)) continue;
+    seenIds.add(repo.id);
+    uniqueAnalyzedRepos.push(repo);
+  }
+
+  let localIndexedCount = 0;
+  const missingStateRepos: Repository[] = [];
+  for (const repo of uniqueAnalyzedRepos) {
+    if (resolveRepoVectorIndexState(repo, currentIdentity) !== null) {
+      localIndexedCount += 1;
+    } else {
+      missingStateRepos.push(repo);
+    }
+  }
+
+  if (signal?.aborted) throw new Error('Aborted');
+  const remoteStatus = options.remoteStatus ?? (await vectorService.getStatus());
+  const remoteVectorCount = remoteStatus.vectorCount ?? 0;
+  const remoteDimensions = remoteStatus.dimensions ?? 0;
+
+  if (remoteVectorCount <= 0) {
+    return {
+      status: 'remote-empty',
+      recoveredCount: 0,
+      checkedCount: 0,
+      localIndexedCount,
+      remoteVectorCount: 0,
+      remoteDimensions,
+      patches: [],
+    };
+  }
+
+  if (expectedDimensions > 0 && remoteDimensions > 0 && remoteDimensions !== expectedDimensions) {
+    return {
+      status: 'dimension-mismatch',
+      recoveredCount: 0,
+      checkedCount: 0,
+      localIndexedCount,
+      remoteVectorCount,
+      remoteDimensions,
+      patches: [],
+    };
+  }
+
+  if (missingStateRepos.length === 0) {
+    return {
+      status: 'already-synced',
+      recoveredCount: 0,
+      checkedCount: 0,
+      localIndexedCount,
+      remoteVectorCount,
+      remoteDimensions,
+      patches: [],
+    };
+  }
+
+  if (typeof vectorService.getByIds !== 'function') {
+    return {
+      status: 'unsupported',
+      recoveredCount: 0,
+      checkedCount: 0,
+      localIndexedCount,
+      remoteVectorCount,
+      remoteDimensions,
+      patches: [],
+    };
+  }
+
+  const chunkSize = Math.max(1, Math.min(200, Math.floor(batchSize)));
+  const foundById = new Map<string, VectorRecordSummary>();
+  let checkedCount = 0;
+
+  for (let i = 0; i < missingStateRepos.length; i += chunkSize) {
+    if (signal?.aborted) throw new Error('Aborted');
+    const chunk = missingStateRepos.slice(i, i + chunkSize);
+    const ids = chunk.map((repo) => String(repo.id));
+    try {
+      const records = await vectorService.getByIds(ids, signal);
+      checkedCount += chunk.length;
+      for (const record of records) {
+        if (record && typeof record.id === 'string' && record.id) {
+          foundById.set(record.id, record);
+        }
+      }
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.message === 'Aborted')) {
+        throw new Error('Aborted');
+      }
+      if (isWorkerEndpointUnsupportedError(error)) {
+        return {
+          status: 'worker-outdated',
+          recoveredCount: 0,
+          checkedCount,
+          localIndexedCount,
+          remoteVectorCount,
+          remoteDimensions,
+          patches: [],
+        };
+      }
+      throw error;
+    }
+  }
+
+  const now = options.now ?? new Date().toISOString();
+  const patches: Array<{ id: number; patch: Partial<Repository> }> = [];
+  for (const repo of missingStateRepos) {
+    const remoteRecord = foundById.get(String(repo.id));
+    if (!remoteRecord) continue;
+
+    const remoteIndexedAt =
+      typeof remoteRecord.metadata?.indexed_at === 'string' &&
+      remoteRecord.metadata.indexed_at.trim()
+        ? remoteRecord.metadata.indexed_at.trim()
+        : null;
+    const contentTime =
+      [repo.last_edited, repo.analyzed_at]
+        .filter((timestamp): timestamp is string => Boolean(timestamp))
+        .sort()
+        .pop() || '';
+    const indexedAt = remoteIndexedAt ?? (contentTime && contentTime > now ? contentTime : now);
+
+    const license =
+      typeof remoteRecord.metadata?.license === 'string'
+        ? normalizeLicense(remoteRecord.metadata.license)
+        : normalizeLicense(repo.license ?? null);
+
+    const remoteFormatVersion = remoteRecord.metadata?.format_version;
+    const formatVersion =
+      typeof remoteFormatVersion === 'number' &&
+      Number.isInteger(remoteFormatVersion) &&
+      remoteFormatVersion >= 1
+        ? remoteFormatVersion
+        : EMBEDDING_FORMAT_VERSION;
+
+    patches.push({
+      id: repo.id,
+      patch: buildUpsertVectorIndexPatch(repo, currentIdentity, {
+        indexedAt,
+        license,
+        formatVersion,
+      }),
+    });
+  }
+
+  return {
+    status: patches.length > 0 ? 'recovered' : 'already-synced',
+    recoveredCount: patches.length,
+    checkedCount,
+    localIndexedCount,
+    remoteVectorCount,
+    remoteDimensions,
+    patches,
+  };
 }
 
 /**
@@ -1301,6 +1550,8 @@ export async function indexAllRepos(
               // 历史/导入数据 license 可能是 GitHub 对象或数字；统一经 normalizeLicense
               // 降为 SPDX id / 哨兵，避免把 "[object Object]" 写入向量元数据。
               license: normalizeLicense(batch[j].license),
+              indexed_at: new Date().toISOString(),
+              format_version: EMBEDDING_FORMAT_VERSION,
             },
           });
         } else {
