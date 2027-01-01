@@ -74,23 +74,27 @@ export const Toast: React.FC<ToastProps> = ({
       onOpenChange={handleOpenChange}
       data-toast-type={type}
       style={order !== undefined ? { order } : undefined}
-      className="pointer-events-auto flex min-h-[44px] w-[min(420px,calc(100vw_-_2rem))] items-center gap-2.5 rounded-lg bg-floating px-3.5 py-2.5 text-foreground shadow-elev-2 outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in"
+      className="pointer-events-auto flex min-h-[44px] w-[min(420px,calc(100vw_-_2rem))] max-w-full items-start gap-2.5 overflow-hidden rounded-lg bg-floating px-3.5 py-2.5 text-foreground shadow-elev-2 outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in"
     >
-      <Icon className={cn('size-4 shrink-0', iconClassName)} aria-hidden="true" />
-      <ToastPrimitive.Description className="flex-1 whitespace-pre-line text-label text-foreground">
-        {message}
-      </ToastPrimitive.Description>
-      {action && (
-        <ToastPrimitive.Action altText={action.altText ?? action.label} asChild>
-          <button
-            type="button"
-            onClick={action.onClick}
-            className="motion-press inline-flex h-control-sm shrink-0 items-center justify-center rounded-sm border border-default bg-raised px-2.5 text-label-sm font-medium text-foreground whitespace-nowrap hover:bg-fill-hover active:bg-fill-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {action.label}
-          </button>
-        </ToastPrimitive.Action>
-      )}
+      <span className="flex h-control-sm shrink-0 items-center">
+        <Icon className={cn('size-4 shrink-0', iconClassName)} aria-hidden="true" />
+      </span>
+      <div className="flex min-h-control-sm min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-2">
+        <ToastPrimitive.Description className="min-w-0 flex-1 basis-[220px] whitespace-pre-line break-words [overflow-wrap:anywhere] text-label text-foreground">
+          {message}
+        </ToastPrimitive.Description>
+        {action && (
+          <ToastPrimitive.Action altText={action.altText ?? action.label} asChild>
+            <button
+              type="button"
+              onClick={action.onClick}
+              className="motion-press inline-flex min-h-control-sm max-w-full shrink-0 items-center justify-center rounded-sm border border-default bg-raised px-2.5 py-0.5 text-center text-label-sm font-medium text-foreground whitespace-normal break-words hover:bg-fill-hover active:bg-fill-pressed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {action.label}
+            </button>
+          </ToastPrimitive.Action>
+        )}
+      </div>
       <ToastPrimitive.Close asChild>
         <button
           type="button"
