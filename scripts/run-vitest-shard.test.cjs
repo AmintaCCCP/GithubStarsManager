@@ -91,14 +91,29 @@ test('5-shard plan is complete, mutually exclusive, deterministic, balanced, and
     'Union of all 5 shards must exactly equal all discovered Vitest test files',
   );
 
-  // Verify heavy src/components/ tests are evenly distributed across all 5 shards (within ±2 of mean)
+  // Verify LPT scheduling balances totalWeight across all 5 shards (within ±15% of mean)
+  const totalWeight = planA.reduce((sum, bucket) => sum + bucket.totalWeight, 0);
+  const avgWeight = totalWeight / planA.length;
+  assert.ok(avgWeight > 0, 'Expected positive average shard weight');
+  for (const bucket of planA) {
+    const weightDeviation = Math.abs(bucket.totalWeight - avgWeight) / avgWeight;
+    assert.ok(
+      weightDeviation <= 0.15,
+      `Shard ${bucket.shard}/5 weight ${bucket.totalWeight} deviates ${(weightDeviation * 100).toFixed(1)}% from mean ${avgWeight.toFixed(1)} (expected <= 15%)`,
+    );
+  }
+
+  // Verify heavy src/components/ tests are spread across all 5 shards rather than concentrated in one
   const totalComponentTests = allFiles.filter((f) => f.startsWith('src/components/')).length;
-  const expectedPerShard = totalComponentTests / 5;
+  assert.ok(totalComponentTests > 0, 'Expected discovered src/components/ test files');
+  const expectedPerShard = totalComponentTests / planA.length;
+  const minComponentsPerShard = Math.floor(expectedPerShard * 0.5);
+  const maxComponentsPerShard = Math.ceil(expectedPerShard * 1.5);
   for (const bucket of planA) {
     const count = bucket.files.filter((f) => f.startsWith('src/components/')).length;
     assert.ok(
-      Math.abs(count - expectedPerShard) <= 2,
-      `Shard ${bucket.shard}/5 has ${count} src/components/ tests; expected ${expectedPerShard.toFixed(1)} ± 2`,
+      count >= minComponentsPerShard && count <= maxComponentsPerShard,
+      `Shard ${bucket.shard}/5 has ${count} src/components/ tests; expected between ${minComponentsPerShard} and ${maxComponentsPerShard} (mean ${expectedPerShard.toFixed(1)})`,
     );
   }
 
