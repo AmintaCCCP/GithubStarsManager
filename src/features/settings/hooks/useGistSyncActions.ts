@@ -230,7 +230,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       toast(t('gistSync.toast-create-success'), 'success');
       return true;
     } catch (err) {
-      const syncErr = classifyGistApiError(err);
+      const syncErr = classifyGistApiError(err, { operation: 'create' });
       const message = formatGistSyncError(syncErr, t, resolveError);
       setLastError(message);
       toast(message, 'error');
@@ -256,7 +256,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         toast(t('gistSync.toast-bind-success'), 'success');
         return true;
       } catch (err) {
-        const syncErr = classifyGistApiError(err);
+        const syncErr = classifyGistApiError(err, { operation: 'read' });
         const message = formatGistSyncError(syncErr, t, resolveError);
         setLastError(message);
         toast(message, 'error');
@@ -323,7 +323,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       }
       return true;
     } catch (err) {
-      const syncErr = classifyGistApiError(err);
+      const syncErr = classifyGistApiError(err, { operation: 'update' });
       const message = formatGistSyncError(syncErr, t, resolveError);
       setLastError(message);
       toast(message, 'error');
@@ -354,7 +354,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       setPendingInspection(inspection);
       return inspection;
     } catch (err) {
-      const syncErr = classifyGistApiError(err);
+      const syncErr = classifyGistApiError(err, { operation: 'read' });
       const message = formatGistSyncError(syncErr, t, resolveError);
       setLastError(message);
       toast(message, 'error');

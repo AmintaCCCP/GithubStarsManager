@@ -187,4 +187,29 @@ describe('useGistSyncActions', () => {
     expect(result.current.lastError).toContain('gist');
     expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('gist'), 'error');
   });
+
+  it('surfaces missing gist permission error instead of not_found when createAndBind hits HTTP 404', async () => {
+    mocks.bootstrapGistSync.mockRejectedValue(new Error('GitHub API error: 404 Not Found'));
+
+    const { result } = renderHook(() => useGistSyncActions());
+    await act(async () => {
+      await result.current.createAndBind();
+    });
+
+    expect(result.current.lastError).toContain('gist');
+    expect(result.current.lastError).not.toContain('未找到对应的 Secret Gist');
+  });
+
+  it('surfaces not_found message when bindManifest encounters a genuine missing Gist', async () => {
+    mocks.bindExistingManifestGist.mockRejectedValue(
+      new GistSyncError('not_found', 'GitHub API error: 404 Not Found'),
+    );
+
+    const { result } = renderHook(() => useGistSyncActions());
+    await act(async () => {
+      await result.current.bindManifest('8f3a9c2e11114b1d');
+    });
+
+    expect(result.current.lastError).toContain('未找到对应的 Secret Gist');
+  });
 });

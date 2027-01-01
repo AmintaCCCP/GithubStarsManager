@@ -22,6 +22,7 @@ import {
   Cloud,
   Copy,
   Download,
+  ExternalLink,
   KeyRound,
   Link2,
   MinusCircle,
@@ -32,6 +33,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
+import { CLASSIC_TOKEN_URL } from '../GitHubTokenPermissions';
 import { IncludeKeysToggle } from './IncludeKeysToggle';
 import { BackupSnapshotPickerModal } from './BackupSnapshotPickerModal';
 import { useBackupActions } from '../../features/settings/hooks/useBackupActions';
@@ -242,6 +244,28 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
             <p className="mt-0.5 text-secondary">{t('settings:gistSync.auth-required-desc')}</p>
           </SettingsNotice>
         )}
+
+        <SettingsNotice
+          tone="neutral"
+          icon={<KeyRound />}
+          live={false}
+          action={
+            <a
+              href={CLASSIC_TOKEN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 whitespace-nowrap text-label-sm font-medium text-accent-text hover:underline"
+            >
+              <span>{t('settings:gistSync.token-permission-link')}</span>
+              <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+          }
+        >
+          <p className="font-medium text-foreground">
+            {t('settings:gistSync.token-permission-title')}
+          </p>
+          <p className="mt-0.5 text-secondary">{t('settings:gistSync.token-permission-desc')}</p>
+        </SettingsNotice>
 
         {gistSync.isAuthenticated && gistSync.isOwnerMismatch && (
           <SettingsNotice tone="warning" icon={<CircleAlert />} role="alert">
