@@ -1,4 +1,3 @@
-import { getIntlLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Input } from './ui/input';
@@ -349,7 +348,6 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
   const [cleanupInitialIds, setCleanupInitialIds] = useState<number[] | undefined>(undefined);
   const {
     language,
-    lastSync,
     isSyncingStars,
     starSyncProgress,
     repositories,
@@ -374,7 +372,6 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
   } = useAppStore(
     useShallow((state) => ({
       language: state.language,
-      lastSync: state.lastSync,
       isSyncingStars: state.isSyncingStars,
       starSyncProgress: state.starSyncProgress ?? null,
       repositories:
@@ -505,18 +502,6 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     );
     if (!confirmed) return;
     await syncStars('stars-and-lists');
-  };
-
-  const formatLastSync = (timestamp: string | null) => {
-    if (!timestamp) return t('searchBar.never');
-    const date = new Date(timestamp);
-    if (Number.isNaN(date.getTime())) return t('searchBar.never');
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    if (diffHours < 1) return t('searchBar.just-now');
-    if (diffHours < 24) return t('searchBar.diffhours-h-ago', { diffHours: diffHours });
-    return date.toLocaleDateString(getIntlLocale(language));
   };
 
   const localRepos = localWorkspaceRepoMap ? Object.values(localWorkspaceRepoMap) : [];
@@ -771,40 +756,21 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
           </AISetupPopover>
         ))}
 
-      <div className="flex items-center gap-1">
-        <SyncSplitButton
-          isSyncingStars={isSyncingStars}
-          starSyncProgress={starSyncProgress}
-          onSync={() => {
-            void syncStars();
-          }}
-          onSyncStarsOnly={() => {
-            void syncStars('stars-only');
-          }}
-          onSyncStarsAndLists={() => {
-            void handleStarAndListSync();
-          }}
-          onCancelSync={cancelActiveStarSync}
-          heightClassName="h-control"
-        />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('searchBar.last-synced')}
-              className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
-            >
-              <Clock className="size-3.5" aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" align="end" className="whitespace-nowrap">
-            <p className="font-medium text-foreground">{t('searchBar.last-synced')}</p>
-            <p className="mt-0.5 text-secondary tabular-nums">{formatLastSync(lastSync)}</p>
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      <SyncSplitButton
+        isSyncingStars={isSyncingStars}
+        starSyncProgress={starSyncProgress}
+        onSync={() => {
+          void syncStars();
+        }}
+        onSyncStarsOnly={() => {
+          void syncStars('stars-only');
+        }}
+        onSyncStarsAndLists={() => {
+          void handleStarAndListSync();
+        }}
+        onCancelSync={cancelActiveStarSync}
+        heightClassName="h-control"
+      />
 
       {batchStarOpen && (
         <ErrorBoundary>

@@ -3157,5 +3157,19 @@ describe('SearchBar', () => {
       expect(analyticsItem).toBeInTheDocument();
       expect(screen.getByTestId('star-analytics-hygiene-badge')).toHaveTextContent('1');
     });
+
+    it('no longer renders the last-synced clock button next to Sync in the top toolbar', () => {
+      currentState = createStoreState({
+        lastSync: '2026-10-28T00:00:00.000Z',
+      } as Partial<ReturnType<typeof baseStoreState>>);
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(<RepositoriesHeaderActions />);
+
+      expect(screen.getByRole('button', { name: '同步' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '最近更新时间' })).not.toBeInTheDocument();
+      expect(screen.queryByText('最近更新时间')).not.toBeInTheDocument();
+    });
   });
 });
