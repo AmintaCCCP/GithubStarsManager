@@ -255,41 +255,71 @@ describe('electron/onnxWorker', () => {
 
   it('electron-builder.yml excludes sharp/@img and unpacks platform-scoped onnxruntime-node and onnxruntime-web assets', () => {
     const builderPath = path.resolve(__dirname, '..', 'electron-builder.yml');
-    const content = fs.readFileSync(builderPath, 'utf8');
+    const lines = fs.readFileSync(builderPath, 'utf8').split(/\r?\n/);
 
-    assert.match(content, /'!(\*\*\/)?node_modules\/sharp\/\*\*'/);
-    assert.match(content, /'!(\*\*\/)?node_modules\/@img\/\*\*'/);
-    assert.match(
-      content,
-      /asarUnpack:\s*\n(?:\s*-\s*'[^']+'\s*\n)*\s*-\s*'(\*\*\/)?node_modules\/onnxruntime-node\/bin\/\*\*'/,
-    );
-    assert.match(
-      content,
-      /asarUnpack:\s*\n(?:\s*-\s*'[^']+'\s*\n)*\s*-\s*'(\*\*\/)?node_modules\/onnxruntime-web\/dist\/\*\*'/,
-    );
-    assert.match(
-      content,
-      /mac:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/linux\/\*\*'/,
-    );
-    assert.match(
-      content,
-      /mac:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/win32\/\*\*'/,
-    );
-    assert.match(
-      content,
-      /win:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/darwin\/\*\*'/,
-    );
-    assert.match(
-      content,
-      /win:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/linux\/\*\*'/,
-    );
-    assert.match(
-      content,
-      /linux:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/darwin\/\*\*'/,
-    );
-    assert.match(
-      content,
-      /linux:\s*\n\s*files:[\s\S]*?'!\*\*\/node_modules\/onnxruntime-node\/bin\/\*\/win32\/\*\*'/,
-    );
+    const stripQuotes = (value) => {
+      if (
+        (value.startsWith("'") && value.endsWith("'")) ||
+        (value.startsWith('"') && value.endsWith('"'))
+      ) {
+        return value.slice(1, -1);
+      }
+      return value;
+    };
+
+    const extractYamlListItems = (sourceLines, headerLine, itemIndent) => {
+      const headerIndex = sourceLines.findIndex((line) => line.trimEnd() === headerLine);
+      if (headerIndex === -1) return [];
+      const items = [];
+      for (let i = headerIndex + 1; i < sourceLines.length; i += 1) {
+        const line = sourceLines[i];
+        if (line.trim() === '' || line.trimStart().startsWith('#')) {
+          continue;
+        }
+        if (!line.startsWith(itemIndent)) {
+          break;
+        }
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('- ')) {
+          break;
+        }
+        items.push(stripQuotes(trimmed.slice(2).trim()));
+      }
+      return items;
+    };
+
+    const extractPlatformFiles = (platformKey) => {
+      const platformIndex = lines.findIndex((line) => line.trimEnd() === `${platformKey}:`);
+      if (platformIndex === -1) return [];
+      const sectionLines = [];
+      for (let i = platformIndex + 1; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (line.trim() !== '' && !line.startsWith(' ') && !line.startsWith('#')) {
+          break;
+        }
+        sectionLines.push(line);
+      }
+      return extractYamlListItems(sectionLines, '  files:', '    ');
+    };
+
+    const topLevelFiles = extractYamlListItems(lines, 'files:', '  ');
+    assert.ok(topLevelFiles.includes('!**/node_modules/sharp/**'));
+    assert.ok(topLevelFiles.includes('!**/node_modules/@img/**'));
+
+    const asarUnpack = extractYamlListItems(lines, 'asarUnpack:', '  ');
+    assert.ok(asarUnpack.includes('**/node_modules/onnxruntime-node/bin/**'));
+    assert.ok(asarUnpack.includes('**/node_modules/onnxruntime-web/dist/**'));
+
+    const macFiles = extractPlatformFiles('mac');
+    assert.ok(macFiles.includes('!**/node_modules/onnxruntime-node/bin/*/linux/**'));
+    assert.ok(macFiles.includes('!**/node_modules/onnxruntime-node/bin/*/win32/**'));
+
+    const winFiles = extractPlatformFiles('win');
+    assert.ok(winFiles.includes('!**/node_modules/onnxruntime-node/bin/*/darwin/**'));
+    assert.ok(winFiles.includes('!**/node_modules/onnxruntime-node/bin/*/linux/**'));
+
+    const linuxFiles = extractPlatformFiles('linux');
+    assert.ok(linuxFiles.includes('!**/node_modules/onnxruntime-node/bin/*/darwin/**'));
+    assert.ok(linuxFiles.includes('!**/node_modules/onnxruntime-node/bin/*/win32/**'));
   });
 });
