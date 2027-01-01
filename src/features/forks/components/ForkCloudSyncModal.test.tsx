@@ -263,4 +263,148 @@ describe('ForkCloudSyncModal', () => {
     });
     expect(onWorkflowChanged).toHaveBeenCalledTimes(2);
   });
+
+  it('does not let a late remote backfill overwrite edits made while loading', async () => {
+    let resolveRemote: (value: unknown) => void = () => undefined;
+    const remotePromise = new Promise((resolve) => {
+      resolveRemote = resolve;
+    });
+    mockApi.getWorkflowFileContent.mockReturnValue(remotePromise);
+    const existingYaml = generateCloudSyncWorkflowYaml({
+      upstreamRepository: 'vitejs/vite',
+      targetBranch: 'main',
+      cron: '0 */6 * * *',
+      conflictStrategy: 'create_pr',
+    });
+
+    render(<ForkCloudSyncModal isOpen onClose={vi.fn()} initialMode="single" fork={makeFork()} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-scope-granted')).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(mockApi.getWorkflowFileContent).toHaveBeenCalled();
+    });
+
+    fireEvent.click(screen.getByDisplayValue('skip_on_conflict'));
+    resolveRemote({
+      exists: true,
+      path: '.github/workflows/gsm-sync-upstream.yml',
+      sha: 'late-sha',
+      content: existingYaml,
+      htmlUrl: null,
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-uninstall-btn')).toBeInTheDocument();
+    });
+    const diffText = screen.getByTestId('cloud-sync-diff-viewer').textContent;
+    expect(diffText).toContain('+          CONFLICT_STRATEGY: skip_on_conflict');
+    expect(diffText).not.toContain('+          CONFLICT_STRATEGY: create_pr');
+    expect(diffText).toContain("+    - cron: '0 0 * * *'");
+    expect(diffText).not.toContain("+    - cron: '0 */6 * * *'");
+  });
+
+  it('requires a fresh uninstall confirmation after a successful update changes the remote sha', async () => {
+    const existingYaml = generateCloudSyncWorkflowYaml({
+      upstreamRepository: 'vitejs/vite',
+      targetBranch: 'main',
+      cron: '0 0 * * *',
+      conflictStrategy: 'create_pr',
+    });
+    mockApi.getWorkflowFileContent.mockResolvedValue({
+      exists: true,
+      path: '.github/workflows/gsm-sync-upstream.yml',
+      sha: 'existing-sha-1',
+      content: existingYaml,
+      htmlUrl: null,
+    });
+
+    render(<ForkCloudSyncModal isOpen onClose={vi.fn()} initialMode="single" fork={makeFork()} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-uninstall-btn')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('cloud-sync-uninstall-btn'));
+    expect(mockApi.deleteWorkflowFile).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('cloud-sync-submit-btn'));
+    await waitFor(() => {
+      expect(mockApi.upsertWorkflowFile).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-success')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('cloud-sync-uninstall-btn'));
+    expect(mockApi.deleteWorkflowFile).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('cloud-sync-uninstall-btn'));
+    await waitFor(() => {
+      expect(mockApi.deleteWorkflowFile).toHaveBeenCalledWith(
+        'AmintaCCCP',
+        'vite',
+        '.github/workflows/gsm-sync-upstream.yml',
+        expect.objectContaining({ sha: 'newsha123', branch: 'main' }),
+      );
+    });
+  });
+
+  it('surfaces remote workflow load errors, blocks submit, and retries on reload', async () => {
+    mockApi.getWorkflowFileContent.mockRejectedValueOnce(new Error('network down'));
+
+    render(<ForkCloudSyncModal isOpen onClose={vi.fn()} initialMode="single" fork={makeFork()} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-remote-error')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('cloud-sync-remote-error').textContent).toContain('network down');
+    expect(screen.getByTestId('cloud-sync-submit-btn')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('cloud-sync-remote-reload-btn'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('cloud-sync-remote-error')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-submit-btn')).not.toBeDisabled();
+    });
+  });
+
+  it('isolates batch failures and retries only failed forks', async () => {
+    mockApi.upsertWorkflowFile.mockRejectedValueOnce(new Error('boom'));
+    const onWorkflowChanged = vi.fn();
+
+    render(
+      <ForkCloudSyncModal
+        isOpen
+        onClose={vi.fn()}
+        initialMode="batch"
+        onWorkflowChanged={onWorkflowChanged}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-scope-granted')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('cloud-sync-batch-submit-btn'));
+    await waitFor(() => {
+      expect(mockApi.upsertWorkflowFile).toHaveBeenCalledTimes(2);
+    });
+    expect(onWorkflowChanged).toHaveBeenCalledWith({ forkId: 2, action: 'installed' });
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-batch-retry-btn')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('cloud-sync-batch-retry-btn'));
+    await waitFor(() => {
+      expect(mockApi.upsertWorkflowFile).toHaveBeenCalledTimes(3);
+    });
+    const retryCall = mockApi.upsertWorkflowFile.mock.calls[2] as unknown[];
+    expect(retryCall[0]).toBe('AmintaCCCP');
+    expect(retryCall[1]).toBe('vite');
+    await waitFor(() => {
+      expect(onWorkflowChanged).toHaveBeenCalledWith({ forkId: 1, action: 'installed' });
+    });
+  });
 });

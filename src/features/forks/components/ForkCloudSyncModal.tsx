@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CircleAlert,
@@ -124,7 +124,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
   const [previewTab, setPreviewTab] = useState<PreviewTab>('diff');
   const [selectedBatchIds, setSelectedBatchIds] = useState<Set<number>>(new Set());
   const [copiedYaml, setCopiedYaml] = useState(false);
-  const [confirmingUninstall, setConfirmingUninstall] = useState(false);
+  const [confirmingUninstall, setConfirmingUninstall] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const eligibleForksRef = React.useRef(forkPartition.eligible);
@@ -134,17 +134,22 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
   const forkRef = React.useRef(fork);
   forkRef.current = fork;
   const forkId = fork?.id ?? null;
+  const backfillSeqRef = useRef(0);
+  const formTouchedRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) {
       resetState();
-      setConfirmingUninstall(false);
+      setConfirmingUninstall(null);
       setSuccessMessage(null);
       setCopiedYaml(false);
       return;
     }
 
     let cancelled = false;
+    backfillSeqRef.current += 1;
+    const backfillSeq = backfillSeqRef.current;
+    formTouchedRef.current = false;
 
     const activeFork = forkRef.current;
     const nextMode: ForkCloudSyncModalMode =
@@ -155,7 +160,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
     setCustomCron('0 0 * * *');
     setConflictStrategy('create_pr');
     setPreviewTab('diff');
-    setConfirmingUninstall(false);
+    setConfirmingUninstall(null);
     setSuccessMessage(null);
 
     const eligibleIds = new Set(eligibleForksRef.current.map((item) => item.id));
@@ -171,7 +176,9 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
     if (activeFork) {
       void loadBranches(activeFork);
       void loadRemoteWorkflow(activeFork, activeFork.default_branch || 'main').then((snapshot) => {
-        if (cancelled) return;
+        if (cancelled || backfillSeqRef.current !== backfillSeq || formTouchedRef.current) {
+          return;
+        }
         if (snapshot.exists && snapshot.content) {
           const parsed = parseCloudSyncWorkflowYaml(snapshot.content);
           if (parsed.cron) {
@@ -289,7 +296,10 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
   };
 
   const handleBranchChange = (nextBranch: string) => {
+    formTouchedRef.current = true;
+    backfillSeqRef.current += 1;
     setTargetBranch(nextBranch);
+    setConfirmingUninstall(null);
     setSuccessMessage(null);
     clearSubmitError();
     if (fork) {
@@ -300,7 +310,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
   const handleSingleSubmit = async () => {
     if (!fork || !cronValidation.valid) return;
     setSuccessMessage(null);
-    setConfirmingUninstall(false);
+    setConfirmingUninstall(null);
     const result = await installOrUpdateSingle(
       fork,
       {
@@ -323,18 +333,18 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
   };
 
   const handleSingleUninstall = async () => {
-    if (!fork || !remoteFile.exists || !remoteFile.sha) return;
-    if (!confirmingUninstall) {
-      setConfirmingUninstall(true);
+    if (!fork || remoteFile.isLoading || !remoteFile.exists || !remoteFile.sha) return;
+    const branch = targetBranch || fork.default_branch || 'main';
+    // Confirmation is bound to the exact branch+sha shown when it was armed, so a
+    // branch switch or a concurrent remote change always requires a fresh confirm.
+    const confirmKey = `${branch}:${remoteFile.sha}`;
+    if (confirmingUninstall !== confirmKey) {
+      setConfirmingUninstall(confirmKey);
       return;
     }
     setSuccessMessage(null);
-    const result = await uninstallSingle(
-      fork,
-      targetBranch || fork.default_branch || 'main',
-      remoteFile.sha,
-    );
-    setConfirmingUninstall(false);
+    const result = await uninstallSingle(fork, branch, remoteFile.sha);
+    setConfirmingUninstall(null);
     if (result.ok) {
       setSuccessMessage(t('forkCloudSync.uninstall-success'));
       onWorkflowChanged?.({ forkId: fork.id, action: 'uninstalled' });
@@ -414,9 +424,16 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
     cronValidation.valid &&
     !isBusy &&
     !remoteFile.isLoading &&
+    !remoteFile.error &&
     !isScopeMissing &&
     Boolean(fork && getForkUpstreamFullName(fork)) &&
     !fork?.archived;
+  const uninstallConfirmKey =
+    mode === 'single' && remoteFile.sha
+      ? `${targetBranch || fork?.default_branch || 'main'}:${remoteFile.sha}`
+      : null;
+  const isUninstallArmed =
+    uninstallConfirmKey !== null && confirmingUninstall === uninstallConfirmKey;
   const canSubmitBatch =
     mode === 'batch' &&
     selectedBatchForks.length > 0 &&
@@ -436,7 +453,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
           <Button
             type="button"
             variant="outline"
-            disabled={isBusy}
+            disabled={isBusy || remoteFile.isLoading}
             onClick={() => void handleSingleUninstall()}
             className="gap-1.5 border-destructive/50 text-destructive hover:bg-destructive-tint hover:text-destructive"
             data-testid="cloud-sync-uninstall-btn"
@@ -449,7 +466,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
             <span>
               {isUninstalling
                 ? t('forkCloudSync.uninstalling')
-                : confirmingUninstall
+                : isUninstallArmed
                   ? t('forkCloudSync.uninstall-confirm')
                   : t('forkCloudSync.uninstall')}
             </span>
@@ -597,6 +614,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                   disabled={isBusy}
                   onClick={() => {
                     setMode('single');
+                    setConfirmingUninstall(null);
                     setSuccessMessage(null);
                     clearSubmitError();
                   }}
@@ -613,6 +631,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                   disabled={isBusy}
                   onClick={() => {
                     setMode('batch');
+                    setConfirmingUninstall(null);
                     setSuccessMessage(null);
                     clearSubmitError();
                   }}
@@ -640,6 +659,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
               value={cronPreset}
               disabled={isBusy}
               onValueChange={(value) => {
+                formTouchedRef.current = true;
                 const nextPreset = value as CloudSyncCronPreset;
                 setCronPreset(nextPreset);
                 if (nextPreset !== 'custom') {
@@ -665,7 +685,10 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                 <Input
                   value={customCron}
                   disabled={isBusy}
-                  onChange={(e) => setCustomCron(e.target.value)}
+                  onChange={(e) => {
+                    formTouchedRef.current = true;
+                    setCustomCron(e.target.value);
+                  }}
                   placeholder={t('forkCloudSync.cron-custom-placeholder')}
                   className="font-mono text-label-sm"
                   data-testid="cloud-sync-custom-cron-input"
@@ -741,6 +764,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                   checked={conflictStrategy === 'skip_on_conflict'}
                   disabled={isBusy}
                   onChange={() => {
+                    formTouchedRef.current = true;
                     setConflictStrategy('skip_on_conflict');
                     setSuccessMessage(null);
                   }}
@@ -770,6 +794,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                   checked={conflictStrategy === 'create_pr'}
                   disabled={isBusy}
                   onChange={() => {
+                    formTouchedRef.current = true;
                     setConflictStrategy('create_pr');
                     setSuccessMessage(null);
                   }}
@@ -999,6 +1024,35 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
             <div className="mb-2 flex items-center gap-1.5 text-caption text-secondary">
               <Info className="size-3.5 text-accent-text shrink-0" aria-hidden="true" />
               <span>{t('forkCloudSync.remote-installed-hint')}</span>
+            </div>
+          )}
+
+          {mode === 'single' && !remoteFile.isLoading && remoteFile.error && (
+            <div
+              role="alert"
+              data-testid="cloud-sync-remote-error"
+              className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-destructive/35 bg-destructive-tint px-3 py-2 text-caption text-destructive"
+            >
+              <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 wrap-break-word">
+                {formatError(remoteFile.error)}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => {
+                  if (fork) {
+                    void loadRemoteWorkflow(fork, targetBranch || fork.default_branch || 'main');
+                  }
+                }}
+                className="h-7 gap-1.5 border-destructive/40 text-destructive"
+                data-testid="cloud-sync-remote-reload-btn"
+              >
+                <RefreshCw className="size-3" aria-hidden="true" />
+                <span>{t('forkCloudSync.reload-remote')}</span>
+              </Button>
             </div>
           )}
 
