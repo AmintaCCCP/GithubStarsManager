@@ -85,11 +85,15 @@ export function useForkCloudSync() {
 
   const remoteRequestIdRef = useRef(0);
   const branchRequestIdRef = useRef(0);
+  const scopeRequestIdRef = useRef(0);
 
   const checkScope = useCallback(async (): Promise<WorkflowScopeState> => {
+    const requestId = ++scopeRequestIdRef.current;
     if (!githubToken) {
       const next: WorkflowScopeState = { status: 'missing', scopes: null };
-      setScopeCheck(next);
+      if (requestId === scopeRequestIdRef.current) {
+        setScopeCheck(next);
+      }
       return next;
     }
     setScopeCheck({ status: 'checking', scopes: null });
@@ -97,12 +101,16 @@ export function useForkCloudSync() {
       const api = createGitHubApiService(githubToken);
       const result = await api.checkWorkflowScope();
       const next: WorkflowScopeState = { status: result.status, scopes: result.scopes };
-      setScopeCheck(next);
+      if (requestId === scopeRequestIdRef.current) {
+        setScopeCheck(next);
+      }
       return next;
     } catch (error) {
       logger.warn('forkCloudSync', 'Failed to preflight PAT workflow scope', error);
       const next: WorkflowScopeState = { status: 'unknown', scopes: null };
-      setScopeCheck(next);
+      if (requestId === scopeRequestIdRef.current) {
+        setScopeCheck(next);
+      }
       return next;
     }
   }, [githubToken]);
