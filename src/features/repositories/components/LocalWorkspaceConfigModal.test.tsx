@@ -10,6 +10,13 @@ const mocks = vi.hoisted(() => ({
   selectDirectory: vi.fn(),
   saveWorkspaceConfig: vi.fn(),
   setConfigModalOpen: vi.fn(),
+  openInEditor: vi.fn(),
+  openInTerminal: vi.fn(),
+  refreshGitStatus: vi.fn(),
+  pullLocalRepo: vi.fn(),
+  batchSyncLocalRepos: vi.fn(),
+  cancelBatchSync: vi.fn(),
+  clearBatchSync: vi.fn(),
   localWorkspace: null as unknown,
 }));
 
@@ -19,6 +26,13 @@ vi.mock('../hooks/useLocalWorkspacePlugin', () => ({
     previewScanWorkspace: mocks.previewScanWorkspace,
     selectDirectory: mocks.selectDirectory,
     saveWorkspaceConfig: mocks.saveWorkspaceConfig,
+    openInEditor: mocks.openInEditor,
+    openInTerminal: mocks.openInTerminal,
+    refreshGitStatus: mocks.refreshGitStatus,
+    pullLocalRepo: mocks.pullLocalRepo,
+    batchSyncLocalRepos: mocks.batchSyncLocalRepos,
+    cancelBatchSync: mocks.cancelBatchSync,
+    clearBatchSync: mocks.clearBatchSync,
     setConfigModalOpen: mocks.setConfigModalOpen,
   }),
 }));
@@ -280,5 +294,103 @@ describe('LocalWorkspaceConfigModal', () => {
       await Promise.resolve();
     });
     expect(mocks.setConfigModalOpen).toHaveBeenCalledWith(false);
+  });
+
+  it('filters local repositories by Git status and displays batch sync progress drawer with quick actions', async () => {
+    const user = userEvent.setup();
+    mocks.localWorkspace = {
+      ...(mocks.localWorkspace as Record<string, unknown>),
+      repoPathMap: {
+        'acme/behind-repo': {
+          repoFullName: 'acme/behind-repo',
+          path: '/workspace-a/behind-repo',
+          branch: 'main',
+          remoteUrl: 'https://github.com/acme/behind-repo.git',
+          scannedAt: 1,
+          gitStatus: {
+            branch: 'main',
+            upstream: 'origin/main',
+            detached: false,
+            dirty: false,
+            ahead: 0,
+            behind: 2,
+            stagedCount: 0,
+            modifiedCount: 0,
+            untrackedCount: 0,
+            checkedAt: 10,
+            error: null,
+          },
+        },
+        'acme/dirty-repo': {
+          repoFullName: 'acme/dirty-repo',
+          path: '/workspace-a/dirty-repo',
+          branch: 'dev',
+          remoteUrl: 'https://github.com/acme/dirty-repo.git',
+          scannedAt: 1,
+          gitStatus: {
+            branch: 'dev',
+            upstream: 'origin/dev',
+            detached: false,
+            dirty: true,
+            ahead: 0,
+            behind: 0,
+            stagedCount: 1,
+            modifiedCount: 1,
+            untrackedCount: 0,
+            checkedAt: 10,
+            error: null,
+          },
+        },
+      },
+      batchSync: {
+        running: false,
+        mode: 'pull',
+        total: 2,
+        completed: 2,
+        canceled: false,
+        startedAt: 100,
+        finishedAt: 200,
+        results: [
+          {
+            repoFullName: 'acme/behind-repo',
+            path: '/workspace-a/behind-repo',
+            status: 'updated',
+          },
+          {
+            repoFullName: 'acme/dirty-repo',
+            path: '/workspace-a/dirty-repo',
+            status: 'skipped',
+            reason: 'dirty_worktree',
+          },
+        ],
+      },
+    };
+
+    renderModal();
+
+    expect(screen.getByTestId('local-workspace-git-section')).toBeInTheDocument();
+    expect(screen.getByTestId('local-workspace-repo-row-acme/behind-repo')).toBeInTheDocument();
+    expect(screen.getByTestId('local-workspace-repo-row-acme/dirty-repo')).toBeInTheDocument();
+
+    // Filter to dirty only
+    await user.click(screen.getByTestId('local-workspace-filter-dirty'));
+    expect(screen.queryByTestId('local-workspace-repo-row-acme/behind-repo')).toBeNull();
+    expect(screen.getByTestId('local-workspace-repo-row-acme/dirty-repo')).toBeInTheDocument();
+
+    // Trigger batch pull
+    await user.click(screen.getByTestId('local-workspace-batch-pull-btn'));
+    expect(mocks.batchSyncLocalRepos).toHaveBeenCalledWith(
+      [expect.objectContaining({ repoFullName: 'acme/dirty-repo' })],
+      'pull',
+    );
+
+    // Batch drawer shows skipped reason and quick editor button
+    const drawer = screen.getByTestId('local-workspace-batch-drawer');
+    expect(drawer).toBeInTheDocument();
+    expect(screen.getByTestId('batch-sync-item-acme/dirty-repo')).toHaveTextContent(
+      '存在未提交改动，已跳过',
+    );
+    await user.click(screen.getByRole('button', { name: 'IDE 打开' }));
+    expect(mocks.openInEditor).toHaveBeenCalledWith('/workspace-a/dirty-repo');
   });
 });

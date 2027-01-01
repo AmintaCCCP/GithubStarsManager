@@ -260,4 +260,125 @@ describe('DesktopAssetDownloadControl', () => {
     fireEvent.click(reverifyBtn);
     expect(onReverify).toHaveBeenCalledWith('task-reverify');
   });
+
+  it('converges completed-state secondary and rollback actions into DropdownMenu alongside primary action and reveal', async () => {
+    const onInstallUpdate = vi.fn();
+    const onReveal = vi.fn();
+    const onRedownload = vi.fn();
+    const onRunHook = vi.fn();
+    const onMarkInstalled = vi.fn();
+    const onRollback = vi.fn();
+
+    render(
+      <DesktopAssetDownloadControl
+        task={makeTask({ status: 'completed', sha256: HASH_OK, checksumStatus: 'verified' })}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={onReveal}
+        onRedownload={onRedownload}
+        onInstallUpdate={onInstallUpdate}
+        installActionMode="replace_local_app"
+        onRunHook={onRunHook}
+        onMarkInstalled={onMarkInstalled}
+        latestRollbackVersion="v0.9.0"
+        onRollback={onRollback}
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+
+    // Primary button + Reveal + More actions trigger are visible; secondary actions are inside menu
+    const installBtn = screen.getByTestId('desktop-download-install-btn');
+    expect(installBtn).toHaveTextContent('localUpdater.update-local-app');
+    expect(screen.queryByTestId('desktop-download-rollback-btn')).toBeNull();
+    expect(screen.queryByTestId('desktop-download-run-hook-btn')).toBeNull();
+
+    const moreTrigger = screen.getByTestId('desktop-download-more-btn');
+    fireEvent.pointerDown(moreTrigger);
+    fireEvent.click(moreTrigger);
+
+    const rollbackItem = await screen.findByTestId('desktop-download-rollback-btn');
+    expect(rollbackItem).toHaveTextContent('localUpdater.rollback-previous-version');
+    expect(rollbackItem).toHaveTextContent('v0.9.0');
+    fireEvent.click(rollbackItem);
+    expect(onRollback).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders 3-tier installActionMode labels for replace_local_app, open_installer, and open_file', () => {
+    const { rerender } = render(
+      <DesktopAssetDownloadControl
+        task={makeTask({ status: 'completed' })}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={vi.fn()}
+        onRedownload={vi.fn()}
+        onInstallUpdate={vi.fn()}
+        installActionMode="open_installer"
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+    expect(screen.getByTestId('desktop-download-install-btn')).toHaveTextContent(
+      'localUpdater.open-installer',
+    );
+
+    rerender(
+      <DesktopAssetDownloadControl
+        task={makeTask({ status: 'completed' })}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={vi.fn()}
+        onRedownload={vi.fn()}
+        onInstallUpdate={vi.fn()}
+        installActionMode="open_file"
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+    expect(screen.getByTestId('desktop-download-install-btn')).toHaveTextContent(
+      'localUpdater.open-file',
+    );
+  });
+
+  it('renders localized structured error guidance with default-collapsed technical details and warning notices', () => {
+    const { rerender } = render(
+      <DesktopAssetDownloadControl
+        task={makeTask({ status: 'completed' })}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={vi.fn()}
+        onRedownload={vi.fn()}
+        updateLog={{
+          status: 'error',
+          message: 'raw error',
+          errorCode: 'BUNDLE_ID_MISMATCH',
+          rawDetail: 'Expected com.a, got com.b',
+        }}
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+
+    expect(screen.getByText('localUpdater.error-bundle-id-mismatch')).toBeTruthy();
+    expect(screen.getByText('localUpdater.error-bundle-id-mismatch-hint')).toBeTruthy();
+    expect(screen.queryByTestId('desktop-download-log-details')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('desktop-download-log-details-toggle'));
+    expect(screen.getByTestId('desktop-download-log-details')).toHaveTextContent(
+      'Expected com.a, got com.b',
+    );
+
+    rerender(
+      <DesktopAssetDownloadControl
+        task={makeTask({ status: 'completed' })}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={vi.fn()}
+        onRedownload={vi.fn()}
+        updateLog={{
+          status: 'warning',
+          kind: 'installer_launched',
+          message: 'installer_launched',
+        }}
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+    expect(screen.getByText('localUpdater.installer-launched-notice')).toBeTruthy();
+  });
 });

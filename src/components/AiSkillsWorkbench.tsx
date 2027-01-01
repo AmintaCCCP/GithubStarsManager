@@ -1,16 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Broom,
-  Check,
   CheckSquare,
   Download,
   Filter,
   FolderSearch,
   Globe,
   HardDrive,
+  History,
   Languages,
   Layers,
   LoaderCircle,
+  MoreHorizontal,
   Pause,
   Pencil,
   Play,
@@ -30,9 +31,19 @@ import {
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { WorkspacePageHeader } from './WorkspacePageHeader';
 import { SkillPreviewDrawer } from './SkillPreviewDrawer';
 import { SkillScenarioEditDialog } from './SkillScenarioEditDialog';
+import { SkillBackupsDrawer } from './SkillBackupsDrawer';
 import { useAiSkillsWorkbench } from '../features/skills/hooks/useAiSkillsWorkbench';
 import { useSkillScenarios } from '../features/skills/hooks/useSkillScenarios';
 import {
@@ -299,18 +310,20 @@ export const AiSkillsWorkbench: React.FC = () => {
   };
 
   // Scenario creation & edit dialog
-  const [creatingScenario, setCreatingScenario] = useState(false);
-  const [newScenarioName, setNewScenarioName] = useState('');
+  const [creatingScenarioOpen, setCreatingScenarioOpen] = useState(false);
+  // Prefill is snapshotted when the dialog opens so that later list refreshes
+  // (background scans, batch AI analysis) cannot re-seed the in-progress draft.
+  const [createScenarioPrefillIds, setCreateScenarioPrefillIds] = useState<string[]>([]);
   const [editingScenario, setEditingScenario] = useState<SkillScenario | null>(null);
+  const [backupsDrawerOpen, setBackupsDrawerOpen] = useState(false);
 
   // Local batch selection
   const [selectedBatchIds, setSelectedBatchIds] = useState<Set<string>>(new Set());
 
-  // Combine status + tag filter with S3 scenario + intent search filter
-  const statusAndTagFilteredSkills = useMemo(
+  // 1. Tag filter -> 2. Scenario filter -> 3. Intent search filter (BEFORE status filter so status tab counts reflect active scope)
+  const tagFilteredSkills = useMemo(
     () =>
       wb.unifiedSkills.filter((item) => {
-        if (wb.statusFilter !== 'all' && item.status !== wb.statusFilter) return false;
         if (wb.tagFilter) {
           const tags = item.aiAnalysis?.tags ?? [];
           if (!tags.some((tag) => tag.toLowerCase() === wb.tagFilter!.toLowerCase())) {
@@ -319,16 +332,40 @@ export const AiSkillsWorkbench: React.FC = () => {
         }
         return true;
       }),
-    [wb.unifiedSkills, wb.statusFilter, wb.tagFilter],
+    [wb.unifiedSkills, wb.tagFilter],
   );
   const scenarioScopedSkills = useMemo(
-    () => sc.applyScenarioAndIntentFilter(statusAndTagFilteredSkills, ''),
-    [sc, statusAndTagFilteredSkills],
+    () => sc.applyScenarioAndIntentFilter(tagFilteredSkills, ''),
+    [sc, tagFilteredSkills],
   );
-  const displayedSkills = useMemo(
+  const scopedSkillsBeforeStatus = useMemo(
     () => sc.applyScenarioAndIntentFilter(scenarioScopedSkills, wb.searchQuery),
     [sc, scenarioScopedSkills, wb.searchQuery],
   );
+
+  const scopedStatusCounts = useMemo(() => {
+    const counts: Record<'all' | SkillSyncStatus, number> = {
+      all: scopedSkillsBeforeStatus.length,
+      update_available: 0,
+      local_modified: 0,
+      synced: 0,
+      local_only: 0,
+      remote_only: 0,
+    };
+    for (const item of scopedSkillsBeforeStatus) {
+      counts[item.status] += 1;
+    }
+    return counts;
+  }, [scopedSkillsBeforeStatus]);
+
+  const displayedSkills = useMemo(
+    () =>
+      wb.statusFilter === 'all'
+        ? scopedSkillsBeforeStatus
+        : scopedSkillsBeforeStatus.filter((item) => item.status === wb.statusFilter),
+    [scopedSkillsBeforeStatus, wb.statusFilter],
+  );
+
   const aiRerankActive = sc.aiRerankActive && sc.aiRerankQuery === wb.searchQuery.trim();
 
   const selectableDisplayedSkills = useMemo(
@@ -337,13 +374,77 @@ export const AiSkillsWorkbench: React.FC = () => {
     [displayedSkills, wb.isDesktop],
   );
 
-  const selectedBatchSkills = useMemo(
-    () =>
-      wb.unifiedSkills.filter(
-        (s) => selectedBatchIds.has(s.id) && Boolean(s.local && !s.local.isReadOnly),
-      ),
-    [selectedBatchIds, wb.unifiedSkills],
+  const selectableDisplayedIdSet = useMemo(
+    () => new Set(selectableDisplayedSkills.map((s) => s.id)),
+    [selectableDisplayedSkills],
   );
+
+  // Auto-prune hidden skills from batch selection whenever visible selectable set changes
+  useEffect(() => {
+    setSelectedBatchIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (selectableDisplayedIdSet.has(id)) {
+          next.add(id);
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [selectableDisplayedIdSet]);
+
+  const selectedBatchSkills = useMemo(
+    () => selectableDisplayedSkills.filter((s) => selectedBatchIds.has(s.id)),
+    [selectableDisplayedSkills, selectedBatchIds],
+  );
+
+  const updatableBatchSkills = useMemo(
+    () =>
+      selectedBatchSkills.filter((skill) => {
+        if (skill.status !== 'update_available' || !skill.remote) return false;
+        if (skill.localInstances && skill.localInstances.length > 0) {
+          return skill.localInstances.some(
+            (inst) => !inst.isReadOnly && !inst.isSymlink && inst.enabled !== false,
+          );
+        }
+        return Boolean(
+          skill.local &&
+          !skill.local.isReadOnly &&
+          !skill.local.isSymlink &&
+          skill.local.enabled !== false,
+        );
+      }),
+    [selectedBatchSkills],
+  );
+
+  const activeScenario = useMemo(
+    () =>
+      sc.activeScenarioId ? (sc.scenarios.find((s) => s.id === sc.activeScenarioId) ?? null) : null,
+    [sc.activeScenarioId, sc.scenarios],
+  );
+
+  const handleResetAllFilters = () => {
+    wb.setStatusFilter('all');
+    wb.setTagFilter(null);
+    wb.setSearchQuery('');
+    sc.setActiveScenarioId(null);
+    sc.clearAiRerank();
+  };
+
+  const { isDesktop, loadAllBackups } = wb;
+  useEffect(() => {
+    if (isDesktop) {
+      void loadAllBackups?.();
+    }
+  }, [isDesktop, loadAllBackups]);
+
+  const handleOpenBackupsDrawer = () => {
+    setBackupsDrawerOpen(true);
+    void wb.loadAllBackups?.();
+  };
 
   const allDisplayedSelected =
     selectableDisplayedSkills.length > 0 &&
@@ -407,15 +508,9 @@ export const AiSkillsWorkbench: React.FC = () => {
       ? 'shrink-0 bg-warning-tint text-caption text-warning'
       : 'shrink-0 text-caption';
 
-  const handleCreateScenarioSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newScenarioName.trim()) return;
-    sc.createCustomScenario(
-      newScenarioName,
-      displayedSkills.slice(0, 6).map((s) => s.id),
-    );
-    setNewScenarioName('');
-    setCreatingScenario(false);
+  const handleOpenCreateScenario = () => {
+    setCreateScenarioPrefillIds(selectedBatchSkills.map((s) => s.id));
+    setCreatingScenarioOpen(true);
   };
 
   const probePercent =
@@ -431,29 +526,18 @@ export const AiSkillsWorkbench: React.FC = () => {
         title={t('aiSkills.title')}
         description={t('aiSkills.description')}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {wb.isDesktop && (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={wb.scanningLocal}
-                  onClick={() => void wb.scanLocal({ showToast: true })}
-                >
-                  <RefreshCw className={`size-3.5 ${wb.scanningLocal ? 'animate-spin' : ''}`} />
-                  <span>{t('aiSkills.scan-local')}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void wb.scanWorkspace()}
-                >
-                  <FolderSearch className="size-3.5" />
-                  <span>{t('aiSkills.scan-workspace')}</span>
-                </Button>
-              </>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={wb.scanningLocal}
+                onClick={() => void wb.scanLocal({ showToast: true })}
+              >
+                <RefreshCw className={`size-3.5 ${wb.scanningLocal ? 'animate-spin' : ''}`} />
+                <span>{t('aiSkills.scan-local')}</span>
+              </Button>
             )}
             <Button
               type="button"
@@ -472,43 +556,6 @@ export const AiSkillsWorkbench: React.FC = () => {
             </Button>
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
-              disabled={wb.batchAnalyzing}
-              onClick={() =>
-                void wb.analyzeBatchSkills({ forceRerun: true, skills: displayedSkills })
-              }
-              title={t('aiSkills.rerun-analyze-hint')}
-            >
-              <RotateCcw className="size-3.5" />
-              <span>{t('aiSkills.rerun-analyze')}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={wb.probingRemote}
-              onClick={handleCleanInvalidCache}
-              title={t('aiSkills.clean-cache-hint')}
-              data-testid="ai-skills-clean-cache-btn"
-            >
-              <Broom className="size-3.5" />
-              <span>{t('aiSkills.clean-cache')}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={wb.probingRemote}
-              onClick={() => void wb.probeRemote({ forceFull: true })}
-              title={t('aiSkills.force-full-probe-hint')}
-              data-testid="ai-skills-force-probe-btn"
-            >
-              <RefreshCw className="size-3.5" />
-              <span>{t('aiSkills.force-full-probe')}</span>
-            </Button>
-            <Button
-              type="button"
               variant="primary"
               size="sm"
               disabled={wb.probingRemote}
@@ -522,6 +569,108 @@ export const AiSkillsWorkbench: React.FC = () => {
               )}
               <span>{t('aiSkills.probe-starred')}</span>
             </Button>
+            {wb.isDesktop && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleOpenBackupsDrawer}
+                data-testid="ai-skills-backups-btn"
+              >
+                <History className="size-3.5" />
+                <span>{t('aiSkills.history-backups')}</span>
+                {(wb.allBackups?.length ?? 0) > 0 && (
+                  <Badge variant="secondary" className="h-4 min-w-4 px-1 text-[10px] tabular-nums">
+                    {wb.allBackups.length}
+                  </Badge>
+                )}
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={t('aiSkills.more-actions')}
+                  title={t('aiSkills.more-actions')}
+                  data-testid="ai-skills-more-actions-btn"
+                >
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                {wb.isDesktop && (
+                  <>
+                    <DropdownMenuLabel>{t('aiSkills.menu-group-discovery')}</DropdownMenuLabel>
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem
+                        disabled={Boolean(wb.scanningWorkspace)}
+                        onSelect={() => void wb.scanWorkspace()}
+                        data-testid="ai-skills-scan-workspace-btn"
+                      >
+                        {wb.scanningWorkspace ? (
+                          <LoaderCircle className="size-3.5 animate-spin" />
+                        ) : (
+                          <FolderSearch className="size-3.5" />
+                        )}
+                        <div className="flex min-w-0 flex-col">
+                          <span className="truncate">{t('aiSkills.scan-workspace')}</span>
+                          <span className="truncate text-[11px] text-tertiary">
+                            {t('aiSkills.scan-workspace-hint')}
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuLabel>{t('aiSkills.menu-group-maintenance')}</DropdownMenuLabel>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    disabled={wb.batchAnalyzing}
+                    onSelect={() =>
+                      void wb.analyzeBatchSkills({ forceRerun: true, skills: displayedSkills })
+                    }
+                    data-testid="ai-skills-rerun-analyze-btn"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate">{t('aiSkills.rerun-analyze')}</span>
+                      <span className="truncate text-[11px] text-tertiary">
+                        {t('aiSkills.rerun-analyze-hint')}
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={wb.probingRemote}
+                    onSelect={() => void wb.probeRemote({ forceFull: true })}
+                    data-testid="ai-skills-force-probe-btn"
+                  >
+                    <RefreshCw className="size-3.5" />
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate">{t('aiSkills.force-full-probe')}</span>
+                      <span className="truncate text-[11px] text-tertiary">
+                        {t('aiSkills.force-full-probe-hint')}
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={wb.probingRemote}
+                    onSelect={handleCleanInvalidCache}
+                    data-testid="ai-skills-clean-cache-btn"
+                  >
+                    <Broom className="size-3.5" />
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate">{t('aiSkills.clean-cache')}</span>
+                      <span className="truncate text-[11px] text-tertiary">
+                        {t('aiSkills.clean-cache-hint')}
+                      </span>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         }
       />
@@ -570,7 +719,7 @@ export const AiSkillsWorkbench: React.FC = () => {
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => setCreatingScenario((v) => !v)}
+              onClick={handleOpenCreateScenario}
               data-testid="ai-skills-new-scenario-btn"
             >
               <Plus className="size-3.5" />
@@ -578,32 +727,6 @@ export const AiSkillsWorkbench: React.FC = () => {
             </Button>
           </div>
         </div>
-
-        {creatingScenario && (
-          <form onSubmit={handleCreateScenarioSubmit} className="flex items-center gap-2">
-            <Input
-              type="text"
-              value={newScenarioName}
-              onChange={(e) => setNewScenarioName(e.target.value)}
-              placeholder={t('aiSkills.scenario-name-placeholder')}
-              aria-label={t('aiSkills.scenario-name-placeholder')}
-              className="h-8 max-w-xs text-caption"
-            />
-            <Button type="submit" size="sm" variant="primary" className="h-8">
-              <Check className="size-3.5" />
-              <span>{t('aiSkills.create-scenario')}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-8"
-              onClick={() => setCreatingScenario(false)}
-            >
-              <X className="size-3.5" />
-            </Button>
-          </form>
-        )}
 
         {sc.scenarios.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -620,6 +743,8 @@ export const AiSkillsWorkbench: React.FC = () => {
               const isSelected = sc.activeScenarioId === scenario.id;
               const isToggling = sc.togglingScenarioId === scenario.id;
               const tokens = estimateScenarioTokens(scenario, sc.skillById);
+              const writableLocalCount = sc.getScenarioWritableLocalCount(scenario);
+              const canToggleScenario = wb.isDesktop && writableLocalCount > 0;
               return (
                 <div
                   key={scenario.id}
@@ -641,23 +766,36 @@ export const AiSkillsWorkbench: React.FC = () => {
                     </span>
                   </button>
 
-                  {/* Independent [ON/OFF] Toggle Switch */}
+                  {/* Independent [ON/OFF] Toggle Switch (disabled when no writable local skills) */}
                   <button
                     type="button"
-                    disabled={sc.togglingScenarioId !== null}
+                    disabled={!canToggleScenario || sc.togglingScenarioId !== null}
                     onClick={() => void sc.toggleScenarioEnabled(scenario, !scenario.enabled)}
+                    title={!canToggleScenario ? t('aiSkills.scenario-filter-only-hint') : undefined}
                     className={`rounded px-1.5 py-0.5 text-[11px] font-semibold transition-colors ${
-                      scenario.enabled ? 'bg-success-tint text-success' : 'bg-sunken text-tertiary'
+                      !canToggleScenario
+                        ? 'cursor-not-allowed bg-sunken text-tertiary/70 opacity-75'
+                        : scenario.enabled
+                          ? 'bg-success-tint text-success'
+                          : 'bg-sunken text-tertiary'
                     }`}
-                    aria-pressed={scenario.enabled}
-                    aria-label={`${scenario.name} ${scenario.enabled ? t('aiSkills.toggle-on') : t('aiSkills.toggle-off')}`}
+                    aria-pressed={canToggleScenario ? scenario.enabled : false}
+                    aria-label={`${scenario.name} ${
+                      !canToggleScenario
+                        ? t('aiSkills.scenario-filter-only')
+                        : scenario.enabled
+                          ? t('aiSkills.toggle-on')
+                          : t('aiSkills.toggle-off')
+                    }`}
                     data-testid={`scenario-toggle-${scenario.id}`}
                   >
                     {isToggling
                       ? '…'
-                      : scenario.enabled
-                        ? t('aiSkills.toggle-on')
-                        : t('aiSkills.toggle-off')}
+                      : !canToggleScenario
+                        ? t('aiSkills.scenario-filter-only')
+                        : scenario.enabled
+                          ? t('aiSkills.toggle-on')
+                          : t('aiSkills.toggle-off')}
                   </button>
 
                   <button
@@ -946,7 +1084,7 @@ export const AiSkillsWorkbench: React.FC = () => {
                 className="h-7 gap-1 px-2.5 text-caption"
               >
                 <span>{t(`aiSkills.status-${status}`)}</span>
-                <span className="opacity-75 tabular-nums">{wb.statusCounts[status]}</span>
+                <span className="opacity-75 tabular-nums">{scopedStatusCounts[status]}</span>
               </Button>
             ))}
           </div>
@@ -1020,8 +1158,8 @@ export const AiSkillsWorkbench: React.FC = () => {
               type="button"
               size="sm"
               variant="outline"
-              disabled={wb.batchOperating || !selectedBatchSkills.some((s) => Boolean(s.remote))}
-              onClick={() => void wb.batchUpdateLocalSkills(selectedBatchSkills)}
+              disabled={wb.batchOperating || updatableBatchSkills.length === 0}
+              onClick={() => void wb.batchUpdateLocalSkills(updatableBatchSkills)}
               data-testid="batch-update-btn"
             >
               {wb.batchOperating ? (
@@ -1029,7 +1167,11 @@ export const AiSkillsWorkbench: React.FC = () => {
               ) : (
                 <Download className="size-3.5" />
               )}
-              <span>{t('aiSkills.batch-update')}</span>
+              <span>
+                {updatableBatchSkills.length > 0
+                  ? t('aiSkills.batch-update-count', { count: updatableBatchSkills.length })
+                  : t('aiSkills.batch-update')}
+              </span>
             </Button>
             <Button
               type="button"
@@ -1081,29 +1223,124 @@ export const AiSkillsWorkbench: React.FC = () => {
 
       {/* Skills Grid */}
       {displayedSkills.length === 0 ? (
-        <div className="ui-empty-state app-empty-state border border-subtle bg-paper py-12">
-          <Sparkles className="size-9 stroke-[1.5] text-tertiary" aria-hidden="true" />
-          <div className="app-empty-copy">
-            <h2 className="app-empty-title">{t('aiSkills.empty-title')}</h2>
-            <p className="app-empty-description">{t('aiSkills.empty-description')}</p>
+        wb.unifiedSkills.length === 0 ? (
+          <div
+            className="ui-empty-state app-empty-state border border-subtle bg-paper py-12"
+            data-testid="ai-skills-cold-empty"
+          >
+            <Sparkles className="size-9 stroke-[1.5] text-tertiary" aria-hidden="true" />
+            <div className="app-empty-copy">
+              <h2 className="app-empty-title">{t('aiSkills.empty-title')}</h2>
+              <p className="app-empty-description">{t('aiSkills.empty-description')}</p>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              {wb.isDesktop && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void wb.scanLocal({ showToast: true })}
+                >
+                  <HardDrive className="size-3.5" />
+                  <span>{t('aiSkills.scan-local')}</span>
+                </Button>
+              )}
+              <Button type="button" variant="primary" onClick={() => void wb.probeRemote()}>
+                <Globe className="size-3.5" />
+                <span>{t('aiSkills.probe-starred')}</span>
+              </Button>
+            </div>
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-            {wb.isDesktop && (
+        ) : activeScenario && activeScenario.skillIds.length === 0 ? (
+          <div
+            className="ui-empty-state app-empty-state border border-subtle bg-paper py-12"
+            data-testid="ai-skills-empty-scenario"
+          >
+            <Layers className="size-9 stroke-[1.5] text-tertiary" aria-hidden="true" />
+            <div className="app-empty-copy">
+              <h2 className="app-empty-title">
+                {t('aiSkills.empty-scenario-title', { name: activeScenario.name })}
+              </h2>
+              <p className="app-empty-description">{t('aiSkills.empty-scenario-description')}</p>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => setEditingScenario(activeScenario)}
+                data-testid="empty-scenario-edit-btn"
+              >
+                <Pencil className="size-3.5" />
+                <span>{t('aiSkills.edit-scenario-add-skills')}</span>
+              </Button>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => void wb.scanLocal({ showToast: true })}
+                onClick={() => sc.setActiveScenarioId(null)}
+                data-testid="empty-scenario-all-btn"
               >
-                <HardDrive className="size-3.5" />
-                <span>{t('aiSkills.scan-local')}</span>
+                <span>{t('aiSkills.all-scenarios')}</span>
               </Button>
-            )}
-            <Button type="button" variant="primary" onClick={() => void wb.probeRemote()}>
-              <Globe className="size-3.5" />
-              <span>{t('aiSkills.probe-starred')}</span>
-            </Button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            className="ui-empty-state app-empty-state border border-subtle bg-paper py-12"
+            data-testid="ai-skills-filtered-empty"
+          >
+            <Filter className="size-9 stroke-[1.5] text-tertiary" aria-hidden="true" />
+            <div className="app-empty-copy">
+              <h2 className="app-empty-title">{t('aiSkills.filtered-empty-title')}</h2>
+              <p className="app-empty-description">{t('aiSkills.filtered-empty-description')}</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {activeScenario && (
+                <Badge variant="secondary" className="text-caption">
+                  {t('aiSkills.filter-chip-scenario', { name: activeScenario.name })}
+                </Badge>
+              )}
+              {wb.statusFilter !== 'all' && (
+                <Badge variant="secondary" className="text-caption">
+                  {t('aiSkills.filter-chip-status', {
+                    status: t(`aiSkills.status-${wb.statusFilter}`),
+                  })}
+                </Badge>
+              )}
+              {wb.tagFilter && (
+                <Badge variant="secondary" className="text-caption">
+                  {t('aiSkills.filter-chip-tag', { tag: wb.tagFilter })}
+                </Badge>
+              )}
+              {wb.searchQuery.trim() && (
+                <Badge variant="secondary" className="text-caption">
+                  {t('aiSkills.filter-chip-query', { query: wb.searchQuery.trim() })}
+                </Badge>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={handleResetAllFilters}
+                data-testid="reset-all-filters-btn"
+              >
+                <RotateCcw className="size-3.5" />
+                <span>{t('aiSkills.reset-all-filters')}</span>
+              </Button>
+              {activeScenario && wb.statusFilter !== 'all' && scopedStatusCounts.all > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => wb.setStatusFilter('all')}
+                  data-testid="view-all-in-scenario-btn"
+                >
+                  <span>
+                    {t('aiSkills.view-all-in-scenario', { count: scopedStatusCounts.all })}
+                  </span>
+                </Button>
+              )}
+            </div>
+          </div>
+        )
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {displayedSkills.map((skill) => (
@@ -1126,12 +1363,34 @@ export const AiSkillsWorkbench: React.FC = () => {
       )}
 
       <SkillScenarioEditDialog
-        scenario={editingScenario}
+        mode={creatingScenarioOpen ? 'create' : 'edit'}
+        open={creatingScenarioOpen || Boolean(editingScenario)}
+        scenario={creatingScenarioOpen ? null : editingScenario}
+        initialSkillIds={creatingScenarioOpen ? createScenarioPrefillIds : undefined}
         allSkills={wb.unifiedSkills}
-        onClose={() => setEditingScenario(null)}
+        onClose={() => {
+          setCreatingScenarioOpen(false);
+          setEditingScenario(null);
+        }}
+        onCreate={(payload) =>
+          sc.createCustomScenario(payload.name, payload.skillIds, payload.description)
+        }
         onSave={(scenarioId, patch) => sc.updateScenario(scenarioId, patch)}
         onDelete={(scenarioId) => sc.deleteScenario(scenarioId)}
       />
+
+      {wb.isDesktop && (
+        <SkillBackupsDrawer
+          open={backupsDrawerOpen}
+          onClose={() => setBackupsDrawerOpen(false)}
+          backups={wb.allBackups ?? []}
+          loading={Boolean(wb.loadingBackups)}
+          rollingBackId={wb.rollingBackBackupId ?? null}
+          language={wb.language}
+          onRefresh={() => void wb.loadAllBackups?.()}
+          onRestore={(backup) => void wb.restoreBackupById?.(backup.id)}
+        />
+      )}
 
       <SkillPreviewDrawer
         skill={wb.selectedSkill}
@@ -1158,7 +1417,11 @@ export const AiSkillsWorkbench: React.FC = () => {
         onToggleAgentInjection={(skill, agentId, enabled) =>
           void wb.setAgentInjection(skill, agentId, enabled)
         }
-        onSkillMutated={() => void wb.scanLocal()}
+        onUndoDelete={wb.undoDeleteSnapshots}
+        onSkillMutated={() => {
+          void wb.scanLocal();
+          void wb.loadAllBackups?.();
+        }}
       />
     </div>
   );

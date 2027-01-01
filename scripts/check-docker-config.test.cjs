@@ -102,7 +102,7 @@ test('.github/dependabot.yml includes weekly docker rules for / and /server with
   }
 });
 
-test('docker-publish-fullstack.yml includes all required frontend config paths on pull_request and push', () => {
+test('docker-publish-fullstack.yml includes all required frontend config paths and omits obsolete tailwind.config.js', () => {
   const workflow = readRepoFile('.github/workflows/docker-publish-fullstack.yml');
   const requiredPaths = [
     'index.html',
@@ -110,7 +110,6 @@ test('docker-publish-fullstack.yml includes all required frontend config paths o
     'tsconfig.app.json',
     'tsconfig.node.json',
     'postcss.config.js',
-    'tailwind.config.js',
     'scripts/check-bundle-size.cjs',
   ];
 
@@ -129,45 +128,68 @@ test('docker-publish-fullstack.yml includes all required frontend config paths o
       `docker-publish-fullstack.yml on.pull_request.paths must include ${p}`,
     );
   }
+
+  assert.doesNotMatch(
+    pushMatch[1],
+    /tailwind\.config\.js/,
+    'docker-publish-fullstack.yml on.push.paths must not include obsolete tailwind.config.js',
+  );
+  assert.doesNotMatch(
+    prMatch[1],
+    /tailwind\.config\.js/,
+    'docker-publish-fullstack.yml on.pull_request.paths must not include obsolete tailwind.config.js',
+  );
 });
 
-test('all Docker publish workflows have push path filters, least-privilege validate jobs, and SHA-pinned provenance attestations', () => {
+test('all Docker publish workflows declare top-level permissions: {}, path filters, least-privilege jobs, and shared attest-and-promote action', () => {
   const workflows = [
     {
       file: '.github/workflows/docker-publish.yml',
       publishJob: 'build-and-push',
-      expectedAttestations: 2,
+      hasLegacyAlias: true,
     },
     {
       file: '.github/workflows/docker-publish-frontend.yml',
       publishJob: 'build-and-push',
-      expectedAttestations: 1,
+      hasLegacyAlias: false,
     },
     {
       file: '.github/workflows/docker-publish-fullstack.yml',
       publishJob: 'publish',
-      expectedAttestations: 1,
+      hasLegacyAlias: false,
     },
   ];
 
-  for (const { file, publishJob, expectedAttestations } of workflows) {
+  for (const { file, publishJob, hasLegacyAlias } of workflows) {
     const content = readRepoFile(file);
 
-    // Push trigger has both tags: ['v*'] and paths filter, and both push & pull_request include the latest eligibility script
+    // Top-level permissions must be explicitly locked down to {}
+    assert.match(
+      content,
+      /^permissions:\s*\{\}\r?$/m,
+      `${file} must declare top-level permissions: {}`,
+    );
+
+    // Push trigger has both tags: ['v*'] and paths filter, and both push & pull_request include eligibility script and composite action
     const pushBlock = content.match(/^ {2}push:\r?\n([\s\S]*?)^ {2}pull_request:/m);
     const prBlock = content.match(/^ {2}pull_request:\r?\n([\s\S]*?)^ {2}workflow_dispatch:/m);
     assert.ok(pushBlock, `${file} must have on.push block`);
     assert.ok(prBlock, `${file} must have on.pull_request block`);
     assert.match(pushBlock[1], /^\s+tags:\s*\['v\*'\]/m, `${file} on.push must keep v* tags`);
     assert.match(pushBlock[1], /^\s+paths:/m, `${file} on.push must include paths filter`);
-    assert.ok(
-      pushBlock[1].includes("- 'scripts/check-docker-latest-eligibility.cjs'"),
-      `${file} on.push.paths must include scripts/check-docker-latest-eligibility.cjs`,
-    );
-    assert.ok(
-      prBlock[1].includes("- 'scripts/check-docker-latest-eligibility.cjs'"),
-      `${file} on.pull_request.paths must include scripts/check-docker-latest-eligibility.cjs`,
-    );
+    for (const requiredPath of [
+      'scripts/check-docker-latest-eligibility.cjs',
+      '.github/actions/docker-attest-and-promote/**',
+    ]) {
+      assert.ok(
+        pushBlock[1].includes(`- '${requiredPath}'`),
+        `${file} on.push.paths must include ${requiredPath}`,
+      );
+      assert.ok(
+        prBlock[1].includes(`- '${requiredPath}'`),
+        `${file} on.pull_request.paths must include ${requiredPath}`,
+      );
+    }
 
     // Validate job keeps permissions at contents: read only
     const validateBlock = content.match(
@@ -185,7 +207,7 @@ test('all Docker publish workflows have push path filters, least-privilege valid
       `${file} validate job must not elevate permissions`,
     );
 
-    // Publish job grants id-token: write and attestations: write and runs SHA-pinned attest-build-provenance
+    // Publish job grants id-token: write and attestations: write and delegates to shared composite action
     const publishBlock = content.slice(content.indexOf(`  ${publishJob}:`));
     assert.match(
       publishBlock,
@@ -197,29 +219,124 @@ test('all Docker publish workflows have push path filters, least-privilege valid
       /^ {6}attestations: write$/m,
       `${file} ${publishJob} job must grant attestations: write`,
     );
-
-    const attestSteps = [
-      ...publishBlock.matchAll(
-        /uses: actions\/attest-build-provenance@[a-f0-9]{40} # v\d+\.\d+\.\d+\r?\n\s+with:\r?\n\s+subject-name: \$\{\{ steps\.subject\.outputs\.\w+ \}\}\r?\n\s+subject-digest: \$\{\{ steps\.build\.outputs\.digest \}\}\r?\n\s+push-to-registry: true/g,
-      ),
-    ];
-    assert.equal(
-      attestSteps.length,
-      expectedAttestations,
-      `${file} must have ${expectedAttestations} SHA-pinned actions/attest-build-provenance step(s)`,
+    assert.match(
+      publishBlock,
+      /uses:\s*\.\/\.github\/actions\/docker-attest-and-promote/,
+      `${file} ${publishJob} job must call ./.github/actions/docker-attest-and-promote`,
+    );
+    assert.ok(
+      publishBlock.includes(`workflow: ${file}`),
+      `${file} ${publishJob} job must pass workflow: ${file} to docker-attest-and-promote`,
+    );
+    assert.match(
+      publishBlock,
+      /digest:\s*\$\{\{\s*steps\.build\.outputs\.digest\s*\}\}/,
+      `${file} ${publishJob} job must pass steps.build.outputs.digest to docker-attest-and-promote`,
     );
 
-    // Move latest step delegates path-aware eligibility to the shared script
-    const moveLatestIndex = publishBlock.indexOf('- name: Move latest');
-    assert.ok(moveLatestIndex !== -1, `${file} ${publishJob} job must have Move latest step`);
-    const moveLatestBlock = publishBlock.slice(moveLatestIndex);
-    assert.ok(
-      moveLatestBlock.includes(
-        `node scripts/check-docker-latest-eligibility.cjs --workflow ${file}`,
+    if (hasLegacyAlias) {
+      assert.match(
+        publishBlock,
+        /legacy-image-name:\s*\$\{\{\s*env\.LEGACY_IMAGE_NAME\s*\}\}/,
+        `${file} ${publishJob} job must pass legacy-image-name`,
+      );
+    }
+  }
+});
+
+test('.github/actions/docker-attest-and-promote/action.yml enforces SHA-pinned attestation retries, eligibility check, and imagetools retries', () => {
+  const action = readRepoFile('.github/actions/docker-attest-and-promote/action.yml');
+
+  assert.match(action, /^ {2}using:\s*composite$/m, 'action.yml must be a composite action');
+
+  // Primary and legacy attestations each have 3 SHA-pinned attempts with push-to-registry: true
+  const pinnedAttestMatches = [
+    ...action.matchAll(
+      /uses: actions\/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4\.2\.2\r?\n\s+with:\r?\n\s+subject-name: \$\{\{ steps\.subject\.outputs\.\w+ \}\}\r?\n\s+subject-digest: \$\{\{ inputs\.digest \}\}\r?\n\s+push-to-registry: true/g,
+    ),
+  ];
+  assert.equal(
+    pinnedAttestMatches.length,
+    6,
+    'action.yml must have 6 SHA-pinned attest-build-provenance steps (3 primary + 3 legacy attempts)',
+  );
+
+  // Attempts 1 and 2 ignore errors to trigger bounded retry; attempt 3 fails hard
+  for (const prefix of ['attest-primary', 'attest-legacy']) {
+    assert.match(
+      action,
+      new RegExp(
+        `id:\\s*${prefix}-1\\r?\\n(?:\\s+if:[^\\n]+\\r?\\n)?\\s+continue-on-error:\\s*true`,
       ),
-      `${file} Move latest step must call scripts/check-docker-latest-eligibility.cjs with --workflow ${file}`,
+      `${prefix}-1 must set continue-on-error: true`,
+    );
+    assert.match(
+      action,
+      new RegExp(
+        `id:\\s*${prefix}-2\\r?\\n\\s+if:[^\\n]*steps\\.${prefix}-1\\.outcome == 'failure'[^\\n]*\\r?\\n\\s+continue-on-error:\\s*true`,
+      ),
+      `${prefix}-2 must run on attempt 1 failure with continue-on-error: true`,
+    );
+    const attempt3Match = action.match(
+      new RegExp(
+        `id:\\s*${prefix}-3\\r?\\n([\\s\\S]*?)uses:\\s*actions\\/attest-build-provenance@`,
+      ),
+    );
+    assert.ok(attempt3Match, `${prefix}-3 must exist`);
+    assert.match(
+      attempt3Match[1],
+      new RegExp(
+        `steps\\.${prefix}-1\\.outcome == 'failure' && steps\\.${prefix}-2\\.outcome == 'failure'`,
+      ),
+      `${prefix}-3 must run only after attempts 1 and 2 fail`,
+    );
+    assert.doesNotMatch(
+      attempt3Match[1],
+      /continue-on-error:\s*true/,
+      `${prefix}-3 must NOT set continue-on-error: true so permanent failures abort promotion`,
+    );
+    // Inspect the whole step (not only the lines before `uses:`) so a
+    // continue-on-error placed after the `with:` block is still rejected.
+    const attempt3Id = action.indexOf(`id: ${prefix}-3`);
+    const attempt3Start = action.lastIndexOf('\n    - name:', attempt3Id);
+    const attempt3Next = action.indexOf('\n    - name:', attempt3Id);
+    const attempt3Step = action.slice(
+      attempt3Start,
+      attempt3Next === -1 ? undefined : attempt3Next,
+    );
+    assert.doesNotMatch(
+      attempt3Step,
+      /continue-on-error/,
+      `${prefix}-3 must not set continue-on-error anywhere in the step`,
     );
   }
+
+  // Promotion delegates to check-docker-latest-eligibility.cjs and retries docker buildx imagetools create
+  assert.match(
+    action,
+    /if:\s*inputs\.git-ref == 'refs\/heads\/main'/,
+    'action.yml must restrict :latest promotion to refs/heads/main',
+  );
+  assert.match(
+    action,
+    /node scripts\/check-docker-latest-eligibility\.cjs --workflow "\$WORKFLOW_PATH"/,
+    'action.yml must call scripts/check-docker-latest-eligibility.cjs with --workflow "$WORKFLOW_PATH"',
+  );
+  assert.match(
+    action,
+    /while \[ "\$attempt" -le "\$max_attempts" \]; do[\s\S]*?docker buildx imagetools create/,
+    'action.yml must retry docker buildx imagetools create in a bounded loop',
+  );
+  assert.match(
+    action,
+    /^\s*max_attempts=3\r?$/m,
+    'action.yml must bound docker buildx imagetools create to 3 attempts',
+  );
+  assert.match(
+    action,
+    /echo "::error::Failed to promote :latest after \$\{max_attempts\} attempts"\r?\n\s+exit 1/,
+    'action.yml must fail the job after the final imagetools attempt instead of exiting 0 under set -e',
+  );
 });
 
 test('docker-compose manifests omit deprecated top-level version and declare services', () => {

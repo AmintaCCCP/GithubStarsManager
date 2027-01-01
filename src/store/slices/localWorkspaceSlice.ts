@@ -1,11 +1,49 @@
 import type { AppStoreSlice } from '../types';
 
+export interface LocalRepoGitStatus {
+  branch: string | null;
+  upstream: string | null;
+  detached: boolean;
+  dirty: boolean;
+  ahead: number;
+  behind: number;
+  stagedCount: number;
+  modifiedCount: number;
+  untrackedCount: number;
+  checkedAt: number;
+  error?: string | null;
+}
+
 export interface LocalRepoMatch {
   repoFullName: string;
   path: string;
   branch: string | null;
   remoteUrl: string;
   scannedAt: number;
+  gitStatus?: LocalRepoGitStatus | null;
+}
+
+export type LocalRepoSyncSkipReason =
+  'dirty_worktree' | 'diverged' | 'no_upstream' | 'detached_head' | 'canceled';
+
+export interface LocalRepoSyncItemResult {
+  repoFullName: string;
+  path: string;
+  status: 'pending' | 'running' | 'updated' | 'up_to_date' | 'skipped' | 'failed';
+  reason?: LocalRepoSyncSkipReason | 'git_error' | 'pull_failed';
+  message?: string;
+  gitStatus?: LocalRepoGitStatus | null;
+}
+
+export interface LocalWorkspaceBatchSyncState {
+  running: boolean;
+  mode: 'fetch' | 'pull' | null;
+  total: number;
+  completed: number;
+  canceled: boolean;
+  results: LocalRepoSyncItemResult[];
+  startedAt: number | null;
+  finishedAt: number | null;
 }
 
 export interface LocalWorkspaceConfig {
@@ -34,7 +72,21 @@ export interface LocalWorkspaceRuntimeState {
   repoPathMap: Record<string, LocalRepoMatch>;
   detectedEditors: DetectedLocalTool[];
   detectedTerminals: DetectedLocalTool[];
+  checkingGitStatus?: boolean;
+  syncingRepoFullName?: string | null;
+  batchSync?: LocalWorkspaceBatchSyncState;
 }
+
+export const createInitialBatchSyncState = (): LocalWorkspaceBatchSyncState => ({
+  running: false,
+  mode: null,
+  total: 0,
+  completed: 0,
+  canceled: false,
+  results: [],
+  startedAt: null,
+  finishedAt: null,
+});
 
 export const DEFAULT_LOCAL_WORKSPACE_CONFIG: LocalWorkspaceConfig = {
   dirs: [],
@@ -55,6 +107,9 @@ export const createInitialLocalWorkspaceState = (): LocalWorkspaceRuntimeState =
   repoPathMap: {},
   detectedEditors: [],
   detectedTerminals: [],
+  checkingGitStatus: false,
+  syncingRepoFullName: null,
+  batchSync: createInitialBatchSyncState(),
 });
 
 export const createLocalWorkspaceSlice: AppStoreSlice<

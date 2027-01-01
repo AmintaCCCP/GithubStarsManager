@@ -316,6 +316,59 @@ describe('skillsService', () => {
     expect(hashWhenRemoteChanged).not.toBe(hashWhenChecking);
   });
 
+  it('locks local skill fingerprint and AI analysis content to canonical SKILL.md even when subfile content is passed', async () => {
+    mocks.generateChatTextDetailed.mockReset();
+    mocks.generateChatTextDetailed.mockResolvedValueOnce({
+      text: JSON.stringify({ description: 'Canonical summary', tags: ['Review'] }),
+    });
+
+    const localSkill = {
+      id: 'local:canonical-review',
+      name: 'Canonical Review',
+      slug: 'canonical-review',
+      description: 'Reviews code',
+      status: 'local_only' as const,
+      local: {
+        id: 'local:canonical-review',
+        name: 'Canonical Review',
+        slug: 'canonical-review',
+        description: 'Reviews code',
+        rootId: 'claude',
+        rootLabel: 'Claude',
+        dirPath: '/tmp/canonical-review',
+        entryFilePath: '/tmp/canonical-review/SKILL.md',
+        entryFileName: 'SKILL.md',
+        contentHash: 'canonical-entry-hash',
+        content: '# Canonical Entry SKILL.md',
+        isManaged: false,
+        enabled: true,
+        files: ['SKILL.md', 'references/guide.md'],
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    };
+
+    const canonicalHash = computeSkillContentFingerprint(localSkill);
+    const subfileOverrideHash = computeSkillContentFingerprint(
+      localSkill,
+      '# Some completely different subfile reference',
+    );
+    expect(subfileOverrideHash).toBe(canonicalHash);
+
+    const analysis = await analyzeSkillWithAi({
+      skill: localSkill,
+      content: '# Subfile reference that must not poison fingerprint',
+      aiConfig: { id: 'ai-1' } as never,
+      language: 'en',
+      baseDelayMs: 1,
+      maxRetries: 1,
+    });
+
+    expect(analysis.contentHash).toBe(canonicalHash);
+    const promptPayload = JSON.stringify(mocks.generateChatTextDetailed.mock.calls[0]);
+    expect(promptPayload).toContain('# Canonical Entry SKILL.md');
+    expect(promptPayload).not.toContain('Subfile reference that must not poison fingerprint');
+  });
+
   it('merges paginated probe results into existing cache without overwriting prior entries', async () => {
     getRepositoryTree.mockImplementation(async (_owner: string, name: string) => ({
       sha: `sha-${name}`,

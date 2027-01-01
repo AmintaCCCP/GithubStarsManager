@@ -354,9 +354,13 @@ test('ci.yml wires format gate, safe fetch-depth, 5-shard Vitest, and standalone
     /fetch-depth:\s*\$\{\{\s*(?:github\.event_name != 'pull_request' && 1 \|\| 0|github\.event_name == 'pull_request' && '0' \|\| '1')\s*\}\}/,
   );
 
-  // CI scope exposes format with fallback and skips checkout on non-PR events.
+  // CI scope exposes format with fallback, skips checkout on non-PR events, and uses blobless sparse checkout.
   assert.match(ciYml, /format:\s*\$\{\{\s*steps\.scope\.outputs\.format \|\| 'true'\s*\}\}/);
   assert.match(ciYml, /if:\s*github\.event_name == 'pull_request'/);
+  assert.match(
+    ciYml,
+    /changes:[\s\S]*?persist-credentials:\s*false[\s\S]*?fetch-depth:\s*0[\s\S]*?filter:\s*'blob:none'[\s\S]*?sparse-checkout:\s*scripts\/ci-scope\.cjs[\s\S]*?sparse-checkout-cone-mode:\s*false/,
+  );
 
   // Quality gates runs on either full run or docs-only format check.
   assert.match(
@@ -375,10 +379,10 @@ test('ci.yml wires format gate, safe fetch-depth, 5-shard Vitest, and standalone
     /eslint --max-warnings=0 --cache --cache-strategy content --cache-location node_modules\/\.cache\/eslint\/\.eslintcache/,
   );
 
-  // Vitest runs across 5 shards and node_tests is a dedicated parallel job.
+  // Vitest runs across 5 balanced shards and node_tests is a dedicated parallel job.
   assert.match(ciYml, /name:\s*Tests \(\$\{\{ matrix\.shard \}\}\/5\)/);
   assert.match(ciYml, /shard:\s*\[1,\s*2,\s*3,\s*4,\s*5\]/);
-  assert.match(ciYml, /npx vitest run --shard=\$\{\{ matrix\.shard \}\}\/5/);
+  assert.match(ciYml, /node scripts\/run-vitest-shard\.cjs \$\{\{ matrix\.shard \}\}\/5/);
   assert.match(
     ciYml,
     /node_tests:\s*\n\s*name:\s*Node tests\s*\n\s*needs:\s*changes\s*\n\s*if:\s*needs\.changes\.outputs\.run == 'true'/,

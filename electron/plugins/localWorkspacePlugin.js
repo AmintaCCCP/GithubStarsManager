@@ -10,6 +10,10 @@ const LOCAL_WORKSPACE_PLUGIN_ID = 'builtin.local-workspace';
 const CONFIG_STORAGE_KEY = 'workspaceConfig';
 const DEFAULT_MAX_SCAN_DEPTH = 3;
 const MAX_SCANNED_REPOS = 1000;
+const DEFAULT_GIT_CONCURRENCY = 4;
+const MAX_GIT_CONCURRENCY = 8;
+const GIT_STATUS_TIMEOUT_MS = 8000;
+const GIT_NETWORK_TIMEOUT_MS = 30000;
 
 const IGNORED_DIRS = new Set([
   'node_modules',
@@ -482,11 +486,161 @@ function getElectronModules(deps) {
   }
 }
 
+function parseGitStatusPorcelainV2(stdout) {
+  const lines = typeof stdout === 'string' ? stdout.split(/\r?\n/) : [];
+  let branch = null;
+  let upstream = null;
+  let detached = false;
+  let ahead = 0;
+  let behind = 0;
+  let stagedCount = 0;
+  let modifiedCount = 0;
+  let untrackedCount = 0;
+
+  for (const line of lines) {
+    if (!line) continue;
+    if (line.startsWith('# branch.head ')) {
+      const value = line.slice('# branch.head '.length).trim();
+      if (value === '(detached)') {
+        detached = true;
+        branch = 'HEAD';
+      } else {
+        detached = false;
+        branch = value || 'HEAD';
+      }
+      continue;
+    }
+    if (line.startsWith('# branch.upstream ')) {
+      const value = line.slice('# branch.upstream '.length).trim();
+      upstream = value || null;
+      continue;
+    }
+    if (line.startsWith('# branch.ab ')) {
+      const abMatch = line.match(/# branch\.ab \+(\d+) -(\d+)/);
+      if (abMatch) {
+        ahead = Number.parseInt(abMatch[1], 10) || 0;
+        behind = Number.parseInt(abMatch[2], 10) || 0;
+      }
+      continue;
+    }
+    if (line.startsWith('? ')) {
+      untrackedCount += 1;
+      continue;
+    }
+    if (line.startsWith('1 ') || line.startsWith('2 ')) {
+      const xy = line.slice(2, 4);
+      if (xy.length === 2) {
+        if (xy[0] !== '.') stagedCount += 1;
+        if (xy[1] !== '.') modifiedCount += 1;
+      }
+      continue;
+    }
+    if (line.startsWith('u ')) {
+      modifiedCount += 1;
+    }
+  }
+
+  return {
+    branch,
+    upstream,
+    detached,
+    dirty: stagedCount > 0 || modifiedCount > 0 || untrackedCount > 0,
+    ahead,
+    behind,
+    stagedCount,
+    modifiedCount,
+    untrackedCount,
+    checkedAt: Date.now(),
+    error: null,
+  };
+}
+
+async function runWithConcurrency(items, concurrency, worker) {
+  const list = Array.isArray(items) ? items : [];
+  if (list.length === 0) return [];
+  const limit = Math.max(
+    1,
+    Math.min(
+      MAX_GIT_CONCURRENCY,
+      Number.isInteger(concurrency) ? concurrency : DEFAULT_GIT_CONCURRENCY,
+    ),
+  );
+  const results = new Array(list.length);
+  let nextIndex = 0;
+
+  async function runWorker() {
+    while (nextIndex < list.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      results[currentIndex] = await worker(list[currentIndex], currentIndex);
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(limit, list.length) }, () => runWorker());
+  await Promise.all(workers);
+  return results;
+}
+
+function defaultRunGitCommand(repoDir, args, options = {}) {
+  const timeout =
+    typeof options.timeout === 'number' && options.timeout > 0
+      ? options.timeout
+      : GIT_STATUS_TIMEOUT_MS;
+  const execFileFn = typeof options.execFile === 'function' ? options.execFile : execFile;
+  return new Promise((resolve) => {
+    execFileFn(
+      'git',
+      args,
+      {
+        cwd: repoDir,
+        shell: false,
+        timeout,
+        maxBuffer: 2 * 1024 * 1024,
+        env: {
+          ...process.env,
+          // 后台同步绝不能等待凭据输入：关闭终端提示，并清空 askpass 助手
+          // （git 把空的 GIT_ASKPASS 视为未设置，且仍优先于 core.askPass 配置）。
+          GIT_TERMINAL_PROMPT: '0',
+          GIT_ASKPASS: '',
+          SSH_ASKPASS: '',
+          // pullRepo 通过 stderr 英文文案识别“无法快进”，固定 C 区域保证可解析。
+          LC_ALL: 'C',
+        },
+      },
+      (error, stdout, stderr) => {
+        if (error) {
+          const timedOut = Boolean(error.killed || error.code === 'ETIMEDOUT');
+          resolve({
+            ok: false,
+            stdout: typeof stdout === 'string' ? stdout : '',
+            stderr:
+              typeof stderr === 'string' && stderr.trim()
+                ? stderr.trim()
+                : error.message || 'git command failed',
+            code: typeof error.code === 'number' ? error.code : null,
+            timedOut,
+          });
+          return;
+        }
+        resolve({
+          ok: true,
+          stdout: typeof stdout === 'string' ? stdout : '',
+          stderr: typeof stderr === 'string' ? stderr.trim() : '',
+          code: 0,
+          timedOut: false,
+        });
+      },
+    );
+  });
+}
+
 function createLocalWorkspacePlugin({ storage, deps = {} }) {
   const platform = deps.platform || process.platform;
   const spawnFn = deps.spawn || spawn;
   const existsSync = deps.existsSync || fs.existsSync;
   const homedirFn = typeof deps.homedir === 'function' ? deps.homedir : os.homedir;
+  const runGit =
+    typeof deps.runGitCommand === 'function' ? deps.runGitCommand : defaultRunGitCommand;
 
   async function loadConfig() {
     if (!storage) return { ...DEFAULT_CONFIG };
@@ -652,6 +806,258 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
     );
   }
 
+  async function getRepoGitStatus(localPath, options = {}) {
+    if (typeof localPath !== 'string' || !localPath.trim()) {
+      throw new Error('localPath is required');
+    }
+    const resolved = resolveUserPath(localPath, homedirFn);
+    if (!existsSync(resolved)) {
+      return {
+        localPath: resolved,
+        branch: null,
+        upstream: null,
+        detached: false,
+        dirty: false,
+        ahead: 0,
+        behind: 0,
+        stagedCount: 0,
+        modifiedCount: 0,
+        untrackedCount: 0,
+        checkedAt: Date.now(),
+        error: 'Local repository directory does not exist',
+      };
+    }
+
+    const res = await runGit(resolved, ['status', '--porcelain=v2', '--branch'], {
+      timeout: options.timeout || GIT_STATUS_TIMEOUT_MS,
+    });
+    if (!res.ok) {
+      return {
+        localPath: resolved,
+        branch: null,
+        upstream: null,
+        detached: false,
+        dirty: false,
+        ahead: 0,
+        behind: 0,
+        stagedCount: 0,
+        modifiedCount: 0,
+        untrackedCount: 0,
+        checkedAt: Date.now(),
+        error: res.timedOut ? 'git status timed out' : res.stderr || 'git status failed',
+      };
+    }
+
+    const parsed = parseGitStatusPorcelainV2(res.stdout);
+    return {
+      localPath: resolved,
+      ...parsed,
+    };
+  }
+
+  async function fetchRepo(localPath, options = {}) {
+    if (typeof localPath !== 'string' || !localPath.trim()) {
+      throw new Error('localPath is required');
+    }
+    const resolved = resolveUserPath(localPath, homedirFn);
+    if (!existsSync(resolved)) {
+      throw new Error('Local repository directory does not exist');
+    }
+    const fetchRes = await runGit(resolved, ['fetch', '--prune', '--no-tags'], {
+      timeout: options.timeout || GIT_NETWORK_TIMEOUT_MS,
+    });
+    const gitStatus = await getRepoGitStatus(resolved);
+    if (!fetchRes.ok) {
+      return {
+        status: 'failed',
+        reason: 'git_error',
+        message: fetchRes.timedOut ? 'git fetch timed out' : fetchRes.stderr || 'git fetch failed',
+        gitStatus,
+      };
+    }
+    return {
+      status: gitStatus.behind > 0 ? 'updated' : 'up_to_date',
+      gitStatus,
+    };
+  }
+
+  async function pullRepo(localPath, options = {}) {
+    if (typeof localPath !== 'string' || !localPath.trim()) {
+      throw new Error('localPath is required');
+    }
+    const resolved = resolveUserPath(localPath, homedirFn);
+    if (!existsSync(resolved)) {
+      return {
+        status: 'failed',
+        reason: 'git_error',
+        message: 'Local repository directory does not exist',
+        gitStatus: null,
+      };
+    }
+
+    const preStatus = await getRepoGitStatus(resolved);
+    if (preStatus.error) {
+      return {
+        status: 'failed',
+        reason: 'git_error',
+        message: preStatus.error,
+        gitStatus: preStatus,
+      };
+    }
+    if (preStatus.detached) {
+      return {
+        status: 'skipped',
+        reason: 'detached_head',
+        gitStatus: preStatus,
+      };
+    }
+    if (preStatus.dirty) {
+      return {
+        status: 'skipped',
+        reason: 'dirty_worktree',
+        gitStatus: preStatus,
+      };
+    }
+    if (!preStatus.upstream) {
+      return {
+        status: 'skipped',
+        reason: 'no_upstream',
+        gitStatus: preStatus,
+      };
+    }
+
+    let currentStatus = preStatus;
+    if (options.fetchFirst !== false) {
+      const fetchRes = await runGit(resolved, ['fetch', '--prune', '--no-tags'], {
+        timeout: options.timeout || GIT_NETWORK_TIMEOUT_MS,
+      });
+      if (!fetchRes.ok) {
+        return {
+          status: 'failed',
+          reason: 'git_error',
+          message: fetchRes.timedOut
+            ? 'git fetch timed out'
+            : fetchRes.stderr || 'git fetch failed',
+          gitStatus: currentStatus,
+        };
+      }
+      currentStatus = await getRepoGitStatus(resolved);
+      if (currentStatus.error) {
+        return {
+          status: 'failed',
+          reason: 'git_error',
+          message: currentStatus.error,
+          gitStatus: currentStatus,
+        };
+      }
+      if (currentStatus.detached) {
+        return { status: 'skipped', reason: 'detached_head', gitStatus: currentStatus };
+      }
+      if (currentStatus.dirty) {
+        return { status: 'skipped', reason: 'dirty_worktree', gitStatus: currentStatus };
+      }
+      if (!currentStatus.upstream) {
+        return { status: 'skipped', reason: 'no_upstream', gitStatus: currentStatus };
+      }
+    }
+
+    if (currentStatus.ahead > 0 && currentStatus.behind > 0) {
+      return {
+        status: 'skipped',
+        reason: 'diverged',
+        gitStatus: currentStatus,
+      };
+    }
+
+    if (currentStatus.behind === 0) {
+      return {
+        status: 'up_to_date',
+        gitStatus: currentStatus,
+      };
+    }
+
+    const pullRes = await runGit(resolved, ['pull', '--ff-only'], {
+      timeout: options.timeout || GIT_NETWORK_TIMEOUT_MS,
+    });
+    const postStatus = await getRepoGitStatus(resolved);
+    if (!pullRes.ok) {
+      const stderrLower = (pullRes.stderr || '').toLowerCase();
+      if (
+        stderrLower.includes('not possible to fast-forward') ||
+        stderrLower.includes('diverging') ||
+        stderrLower.includes('diverged')
+      ) {
+        return {
+          status: 'skipped',
+          reason: 'diverged',
+          message: pullRes.stderr,
+          gitStatus: postStatus,
+        };
+      }
+      return {
+        status: 'failed',
+        reason: 'pull_failed',
+        message: pullRes.timedOut ? 'git pull timed out' : pullRes.stderr || 'git pull failed',
+        gitStatus: postStatus,
+      };
+    }
+
+    return {
+      status: 'updated',
+      gitStatus: postStatus,
+    };
+  }
+
+  async function batchSyncRepos(payload = {}) {
+    const repos = Array.isArray(payload.repos) ? payload.repos : [];
+    const mode = payload.mode === 'fetch' ? 'fetch' : 'pull';
+    const concurrency = payload.concurrency ?? DEFAULT_GIT_CONCURRENCY;
+    const fetchFirst = payload.fetchFirst !== false;
+
+    const results = await runWithConcurrency(repos, concurrency, async (item) => {
+      const repoFullName = item && typeof item.repoFullName === 'string' ? item.repoFullName : '';
+      const localPath = item && typeof item.localPath === 'string' ? item.localPath : '';
+      if (!localPath) {
+        return {
+          repoFullName,
+          localPath,
+          status: 'failed',
+          reason: 'git_error',
+          message: 'localPath is required',
+          gitStatus: null,
+        };
+      }
+      try {
+        const outcome =
+          mode === 'fetch' ? await fetchRepo(localPath) : await pullRepo(localPath, { fetchFirst });
+        return {
+          repoFullName,
+          localPath: resolveUserPath(localPath, homedirFn),
+          ...outcome,
+        };
+      } catch (error) {
+        return {
+          repoFullName,
+          localPath,
+          status: 'failed',
+          reason: 'git_error',
+          message: error instanceof Error ? error.message : String(error),
+          gitStatus: null,
+        };
+      }
+    });
+
+    const summary = {
+      total: results.length,
+      updated: results.filter((r) => r.status === 'updated').length,
+      upToDate: results.filter((r) => r.status === 'up_to_date').length,
+      skipped: results.filter((r) => r.status === 'skipped').length,
+      failed: results.filter((r) => r.status === 'failed').length,
+    };
+
+    return { mode, results, summary };
+  }
+
   return {
     async runAction(request) {
       const actionId = request && typeof request.actionId === 'string' ? request.actionId : '';
@@ -713,6 +1119,60 @@ function createLocalWorkspacePlugin({ storage, deps = {} }) {
             const data = await cloneRepo(payload);
             return { success: true, result: { type: 'json', data } };
           }
+          case 'getGitStatus': {
+            if (Array.isArray(payload.repos)) {
+              const statuses = await runWithConcurrency(
+                payload.repos,
+                payload.concurrency ?? DEFAULT_GIT_CONCURRENCY,
+                async (item) => {
+                  const repoFullName =
+                    item && typeof item.repoFullName === 'string' ? item.repoFullName : '';
+                  const localPath =
+                    item && typeof item.localPath === 'string' ? item.localPath : '';
+                  // 与 batchSyncRepos 一致：单条无效条目只影响自身，不让整批状态查询失败。
+                  if (!localPath.trim()) {
+                    return {
+                      repoFullName,
+                      localPath,
+                      gitStatus: {
+                        localPath,
+                        branch: null,
+                        upstream: null,
+                        detached: false,
+                        dirty: false,
+                        ahead: 0,
+                        behind: 0,
+                        stagedCount: 0,
+                        modifiedCount: 0,
+                        untrackedCount: 0,
+                        checkedAt: Date.now(),
+                        error: 'localPath is required',
+                      },
+                    };
+                  }
+                  const gitStatus = await getRepoGitStatus(localPath);
+                  return { repoFullName, localPath: gitStatus.localPath, gitStatus };
+                },
+              );
+              return { success: true, result: { type: 'json', data: { statuses } } };
+            }
+            const gitStatus = await getRepoGitStatus(payload.localPath);
+            return { success: true, result: { type: 'json', data: gitStatus } };
+          }
+          case 'fetchRepo': {
+            const data = await fetchRepo(payload.localPath);
+            return { success: true, result: { type: 'json', data } };
+          }
+          case 'pullRepo': {
+            const data = await pullRepo(payload.localPath, {
+              fetchFirst: payload.fetchFirst !== false,
+            });
+            return { success: true, result: { type: 'json', data } };
+          }
+          case 'batchSyncRepos': {
+            const data = await batchSyncRepos(payload);
+            return { success: true, result: { type: 'json', data } };
+          }
           default:
             return {
               success: false,
@@ -741,6 +1201,9 @@ module.exports = {
   parseGitRemoteFullName,
   parseGitConfigOrigin,
   parseGitHeadBranch,
+  parseGitStatusPorcelainV2,
+  runWithConcurrency,
+  defaultRunGitCommand,
   scanWorkspaceDirectories,
   detectAvailableTools,
   createLocalWorkspacePlugin,

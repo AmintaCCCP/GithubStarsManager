@@ -38,7 +38,7 @@ flowchart LR
   subgraph Host["受信任宿主（Electron 主进程与宿主桥）"]
     Secrets["凭据与加密存储<br/>GitHub Token · AI Key · WebDAV"]
     HostBridge["宿主能力路由与权限校验<br/>pluginManager.js · 只读快照 · 隔离 storage · 白名单"]
-    BuiltinLW["第一方内置主进程插件<br/>builtin.local-workspace<br/>runAction 直连路由 · 9 项本地 Git 动作"]
+    BuiltinLW["第一方内置主进程插件<br/>builtin.local-workspace<br/>runAction 直连路由 · 13 项本地 Git 动作"]
     ConfirmGate{"逐次用户确认门禁<br/>ai:invoke · web:search"}
   end
 
@@ -514,19 +514,25 @@ export interface MigrationExportProvider {
 - **目录扫描上限**：`scanWorkspaceDirectories` 默认扫描深度 `DEFAULT_MAX_SCAN_DEPTH = 3`（最高 `6`）、最多扫描 `MAX_SCANNED_REPOS = 1000` 个 Git 仓库；命中 Git 仓库后不再向下递归子目录，并自动跳过 `node_modules`、`.git`、`.cache`、`.Trash`、`.venv`、`venv`、`dist`、`build`、`target`、`__pycache__`、`.next`、`.nuxt`、`.idea`、`.vscode` 等目录。
 - **自动工具探测**：内置探测 6 款主流编辑器（`VS Code`、`Cursor`、`Windsurf`、`Zed`、`WebStorm`、`IntelliJ IDEA`）、跨平台系统终端（macOS `Terminal.app` / `iTerm2` / `Warp`、Windows `Windows Terminal / PowerShell`、Linux `System Terminal` / `GNOME Terminal` / `Konsole` / `Alacritty` / `Kitty`）以及本机 `git` CLI 可用性。
 
-### 全部 9 项动作契约
+### 全部 13 项动作契约
 
-| `actionId`        | 说明                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `getConfig`       | 读取当前 `workspaceConfig`（扫描根目录列表、首选编辑器、首选终端、默认克隆目录）。                                  |
-| `saveConfig`      | 校验并持久化配置（路径规范化去重、根目录上限 20 个）。                                                              |
-| `selectDirectory` | 调用 Electron 原生目录选择对话框返回用户选中的本地路径。                                                            |
-| `detectTools`     | 探测本机可用的编辑器、终端与 `git` 可执行程序清单。                                                                 |
-| `scan`            | 按配置的 `roots`（或入参 `payload.roots`、`payload.maxDepth`）异步扫描本地 Git 仓库，解析 `origin` 远程与当前分支。 |
-| `openInEditor`    | 使用指定或首选编辑器以 `spawn(..., { shell: false, detached: true })` 打开目标本地仓库目录。                        |
-| `openInTerminal`  | 使用指定或首选终端在目标本地仓库目录打开会话。                                                                      |
-| `revealInFolder`  | 在操作系统文件管理器中打开或定位目标本地仓库目录。                                                                  |
-| `cloneRepo`       | 校验克隆 URL 安全性（拒绝以 `-` 开头等异常参数）与目标路径后调用 `git clone` 克隆仓库并返回解析后的本地元数据。     |
+| `actionId`        | 说明                                                                                                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getConfig`       | 读取当前 `workspaceConfig`（扫描根目录列表、首选编辑器、首选终端、默认克隆目录）。                                                                                         |
+| `saveConfig`      | 校验并持久化配置（路径规范化去重、根目录上限 20 个）。                                                                                                                     |
+| `selectDirectory` | 调用 Electron 原生目录选择对话框返回用户选中的本地目录。                                                                                                                   |
+| `detectTools`     | 探测本机可用的编辑器、终端与 `git` 可执行程序清单。                                                                                                                        |
+| `scan`            | 按配置的 `roots`（或入参 `payload.roots`、`payload.maxDepth`）异步扫描本地 Git 仓库，解析 `origin` 远程与当前分支。                                                        |
+| `openInEditor`    | 使用指定或首选编辑器以 `spawn(..., { shell: false, detached: true })` 打开目标本地仓库目录。                                                                               |
+| `openInTerminal`  | 使用指定或首选终端在目标本地仓库目录打开会话。                                                                                                                             |
+| `revealInFolder`  | 在操作系统文件管理器中打开或定位目标本地仓库目录。                                                                                                                         |
+| `cloneRepo`       | 校验克隆 URL 安全性（拒绝以 `-` 开头等异常参数）与目标路径后调用 `git clone` 克隆仓库并返回解析后的本地元数据。                                                            |
+| `getGitStatus`    | 只读：`git status --porcelain=v2 --branch`，返回分支/上游/ahead-behind/暂存·修改·未跟踪计数与 detached 标记；支持 `payload.repos` 批量（并发上限 8，单条失败只影响自身）。 |
+| `fetchRepo`       | `git fetch --prune --no-tags`（网络操作，仅由用户触发），返回更新后的状态。                                                                                                |
+| `pullRepo`        | 严格非破坏：`git pull --ff-only`；`detached_head` / `dirty_worktree` / `no_upstream` / `diverged` 以 `skipped` 结构化跳过，拉取前重新校验工作区。                          |
+| `batchSyncRepos`  | 按 `payload.mode`（`fetch` / `pull`）有界并发同步多个仓库，逐条返回结果与汇总（updated / upToDate / skipped / failed）。                                                   |
+
+所有 `git` 调用均通过 `execFile('git', args, { shell: false, timeout })` 执行，并固定 `GIT_TERMINAL_PROMPT=0`、清空 `GIT_ASKPASS` / `SSH_ASKPASS`（后台同步绝不等待凭据输入）与 `LC_ALL=C`（stderr 文案可解析）；超时会终止子进程并以 `timedOut` 结构化返回。
 
 ## 官方示例
 
