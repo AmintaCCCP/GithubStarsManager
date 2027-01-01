@@ -475,7 +475,7 @@ export const WatchInboxSheet: React.FC = () => {
                         href={CLASSIC_TOKEN_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-7 items-center gap-1.5 rounded-md bg-accent-solid px-2.5 text-caption font-medium text-white hover:opacity-90"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-md bg-accent-solid px-2.5 text-caption font-medium text-on-accent hover:opacity-90"
                       >
                         <span>{t('watchInbox.permission-missing-action')}</span>
                         <ExternalLink className="size-3" aria-hidden="true" />

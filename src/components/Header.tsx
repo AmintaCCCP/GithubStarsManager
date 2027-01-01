@@ -506,7 +506,7 @@ export const Header: React.FC = () => {
                       <span
                         data-testid="header-watch-inbox-badge"
                         aria-hidden="true"
-                        className="pointer-events-none absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-white tabular-nums"
+                        className="pointer-events-none absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-on-destructive tabular-nums"
                       >
                         {inboxBadgeText}
                       </span>

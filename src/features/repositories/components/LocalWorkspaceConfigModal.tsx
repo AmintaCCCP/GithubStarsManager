@@ -1,12 +1,29 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { FolderPlus, RefreshCw, Trash2, FolderGit2, TriangleAlert } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  FolderGit2,
+  FolderPlus,
+  GitBranch,
+  LoaderCircle,
+  RefreshCw,
+  Square,
+  Terminal,
+  Trash2,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 import { useT } from '../../../i18n/useT';
 import {
   useLocalWorkspacePlugin,
   type LocalWorkspacePreviewScanResult,
   type LocalWorkspaceRootStatus,
 } from '../hooks/useLocalWorkspacePlugin';
-import type { LocalWorkspaceConfig } from '../../../store/slices/localWorkspaceSlice';
+import type {
+  LocalRepoMatch,
+  LocalRepoSyncItemResult,
+  LocalWorkspaceConfig,
+} from '../../../store/slices/localWorkspaceSlice';
 import { Modal } from '../../../components/Modal';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
@@ -18,6 +35,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select';
+
+type GitStatusFilter = 'all' | 'behind' | 'dirty' | 'clean';
 
 function mergeDirsWithManualInput(dirs: string[], manualInput: string): string[] {
   const trimmed = manualInput.trim();
@@ -34,8 +53,17 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
     selectDirectory,
     saveWorkspaceConfig,
     previewScanWorkspace,
+    openInEditor,
+    openInTerminal,
+    refreshGitStatus,
+    pullLocalRepo,
+    batchSyncLocalRepos,
+    cancelBatchSync,
+    clearBatchSync,
     setConfigModalOpen,
   } = useLocalWorkspacePlugin();
+
+  const [statusFilter, setStatusFilter] = useState<GitStatusFilter>('all');
 
   const [draft, setDraft] = useState<LocalWorkspaceConfig>(() =>
     structuredClone(localWorkspace.config),
@@ -216,8 +244,118 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
     }
   };
 
-  const detectedRepoCount = Object.keys(localWorkspace.repoPathMap).length;
+  const detectedRepos = useMemo(
+    () =>
+      Object.values(localWorkspace.repoPathMap).sort((a, b) =>
+        a.repoFullName.localeCompare(b.repoFullName),
+      ),
+    [localWorkspace.repoPathMap],
+  );
+  const detectedRepoCount = detectedRepos.length;
   const effectiveDirCount = mergeDirsWithManualInput(draft.dirs, manualRootInput).length;
+
+  const statusCounts = useMemo(() => {
+    let behind = 0;
+    let dirty = 0;
+    let clean = 0;
+    for (const repo of detectedRepos) {
+      const gs = repo.gitStatus;
+      if (gs?.dirty) dirty += 1;
+      if ((gs?.behind ?? 0) > 0) behind += 1;
+      if (gs && !gs.dirty && gs.behind === 0 && !gs.error) clean += 1;
+    }
+    return { all: detectedRepos.length, behind, dirty, clean };
+  }, [detectedRepos]);
+
+  const filteredRepos = useMemo(() => {
+    if (statusFilter === 'all') return detectedRepos;
+    if (statusFilter === 'behind') {
+      return detectedRepos.filter((r) => (r.gitStatus?.behind ?? 0) > 0);
+    }
+    if (statusFilter === 'dirty') {
+      return detectedRepos.filter((r) => Boolean(r.gitStatus?.dirty));
+    }
+    return detectedRepos.filter(
+      (r) => Boolean(r.gitStatus) && !r.gitStatus?.dirty && (r.gitStatus?.behind ?? 0) === 0,
+    );
+  }, [detectedRepos, statusFilter]);
+
+  const batchSync = localWorkspace.batchSync;
+  const isBatchRunning = Boolean(batchSync?.running);
+  const showBatchDrawer = Boolean(batchSync && (batchSync.running || batchSync.results.length > 0));
+  const isCheckingStatus = Boolean(localWorkspace.checkingGitStatus);
+  const syncingRepoFullName = localWorkspace.syncingRepoFullName ?? null;
+
+  const formatSkipReason = (reason?: LocalRepoSyncItemResult['reason']) => {
+    if (reason === 'dirty_worktree') return t('localWorkspace.skip-reason-dirty');
+    if (reason === 'diverged') return t('localWorkspace.skip-reason-diverged');
+    if (reason === 'no_upstream') return t('localWorkspace.skip-reason-no-upstream');
+    if (reason === 'detached_head') return t('localWorkspace.skip-reason-detached');
+    if (reason === 'canceled') return t('localWorkspace.skip-reason-canceled');
+    return '';
+  };
+
+  const handleBatchFetch = () => {
+    const targets = filteredRepos.length > 0 ? filteredRepos : detectedRepos;
+    if (targets.length === 0) return;
+    void batchSyncLocalRepos?.(targets, 'fetch');
+  };
+
+  const handleBatchPull = () => {
+    const targets =
+      statusFilter === 'all'
+        ? detectedRepos.filter((r) => !r.gitStatus || r.gitStatus.behind > 0 || r.gitStatus.dirty)
+        : filteredRepos;
+    const pullList = targets.length > 0 ? targets : detectedRepos;
+    if (pullList.length === 0) return;
+    void batchSyncLocalRepos?.(pullList, 'pull');
+  };
+
+  const renderRepoStatusBadges = (repo: LocalRepoMatch) => {
+    const gs = repo.gitStatus;
+    if (!gs) {
+      return (
+        <span className="rounded-xs bg-sunken px-1.5 py-0.5 text-[11px] text-tertiary">
+          {t('localWorkspace.status-unchecked')}
+        </span>
+      );
+    }
+    if (gs.error) {
+      return (
+        <span
+          className="rounded-xs bg-destructive-tint px-1.5 py-0.5 text-[11px] text-destructive"
+          title={gs.error}
+        >
+          {t('localWorkspace.status-error')}
+        </span>
+      );
+    }
+    const dirtyTotal = gs.stagedCount + gs.modifiedCount + gs.untrackedCount;
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        {gs.behind > 0 && (
+          <span className="rounded-xs bg-accent-tint px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent-text tabular-nums">
+            ↓{gs.behind}
+          </span>
+        )}
+        {gs.ahead > 0 && (
+          <span className="rounded-xs bg-accent-tint px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent-text tabular-nums">
+            ↑{gs.ahead}
+          </span>
+        )}
+        {gs.dirty && (
+          <span className="rounded-xs bg-warning-tint px-1.5 py-0.5 text-[11px] font-medium text-warning tabular-nums">
+            {t('localWorkspace.status-dirty-pill', { count: dirtyTotal })}
+          </span>
+        )}
+        {!gs.dirty && gs.behind === 0 && gs.ahead === 0 && (
+          <span className="rounded-xs bg-success-tint px-1.5 py-0.5 text-[11px] font-medium text-success">
+            {t('localWorkspace.status-clean')}
+          </span>
+        )}
+      </div>
+    );
+  };
 
   const editorOptions =
     localWorkspace.detectedEditors.length > 0
@@ -252,7 +390,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
           <span>{t('localWorkspace.modal-title')}</span>
         </span>
       }
-      maxWidth="max-w-xl"
+      maxWidth={detectedRepoCount > 0 || showBatchDrawer ? 'max-w-4xl' : 'max-w-xl'}
       scrollable
       dialogTestId="local-workspace-config-modal"
       closeDisabled={saving}
@@ -488,6 +626,331 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
             <span>{t('localWorkspace.preview-scan-draft')}</span>
           </Button>
         </div>
+
+        {/* Local Repository Git Status Overview & Batch Sync */}
+        {detectedRepoCount > 0 && (
+          <div
+            data-testid="local-workspace-git-section"
+            className={`grid gap-3 pt-1 ${showBatchDrawer ? 'grid-cols-12' : 'grid-cols-1'}`}
+          >
+            <div className={showBatchDrawer ? 'col-span-7 space-y-2.5' : 'space-y-2.5'}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-caption font-semibold text-foreground">
+                  {t('localWorkspace.git-status-section-title')}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1.5 text-caption"
+                    disabled={isCheckingStatus || isBatchRunning}
+                    onClick={() => void refreshGitStatus?.()}
+                    data-testid="local-workspace-refresh-git-btn"
+                  >
+                    <RefreshCw
+                      className={`size-3 ${isCheckingStatus ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>{t('localWorkspace.refresh-git-status')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1.5 text-caption"
+                    disabled={isBatchRunning || detectedRepoCount === 0}
+                    onClick={handleBatchFetch}
+                    data-testid="local-workspace-batch-fetch-btn"
+                  >
+                    <RefreshCw
+                      className={`size-3 ${isBatchRunning && batchSync?.mode === 'fetch' ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>{t('localWorkspace.check-remote-updates')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    className="h-7 gap-1.5 text-caption"
+                    disabled={isBatchRunning || detectedRepoCount === 0}
+                    onClick={handleBatchPull}
+                    data-testid="local-workspace-batch-pull-btn"
+                  >
+                    <Download className="size-3" aria-hidden="true" />
+                    <span>{t('localWorkspace.batch-safe-pull')}</span>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Status Filter Pills */}
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="tablist"
+                aria-label={t('localWorkspace.git-status-filter-label')}
+              >
+                {(
+                  [
+                    { id: 'all', label: t('localWorkspace.filter-all'), count: statusCounts.all },
+                    {
+                      id: 'behind',
+                      label: t('localWorkspace.filter-behind'),
+                      count: statusCounts.behind,
+                    },
+                    {
+                      id: 'dirty',
+                      label: t('localWorkspace.filter-dirty'),
+                      count: statusCounts.dirty,
+                    },
+                    {
+                      id: 'clean',
+                      label: t('localWorkspace.filter-clean'),
+                      count: statusCounts.clean,
+                    },
+                  ] as const
+                ).map((tab) => {
+                  const active = statusFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-testid={`local-workspace-filter-${tab.id}`}
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                        active
+                          ? 'border-accent-text/40 bg-accent-tint text-accent-text'
+                          : 'border-subtle bg-paper text-secondary hover:bg-fill-hover hover:text-foreground'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span className="tabular-nums opacity-80">{tab.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Filtered Local Repos List */}
+              {filteredRepos.length === 0 ? (
+                <div className="rounded-md border border-dashed border-subtle bg-paper px-3 py-4 text-center text-caption text-tertiary">
+                  {t('localWorkspace.filter-empty')}
+                </div>
+              ) : (
+                <ul
+                  data-testid="local-workspace-repo-list"
+                  className="max-h-60 divide-y divide-subtle overflow-y-auto rounded-md border border-subtle bg-paper"
+                >
+                  {filteredRepos.map((repo) => {
+                    const isPulling =
+                      syncingRepoFullName?.toLowerCase() === repo.repoFullName.toLowerCase();
+                    return (
+                      <li
+                        key={repo.repoFullName}
+                        data-testid={`local-workspace-repo-row-${repo.repoFullName}`}
+                        className="flex items-center justify-between gap-2 px-3 py-2 text-caption"
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="truncate font-medium text-foreground"
+                              title={repo.repoFullName}
+                            >
+                              {repo.repoFullName}
+                            </span>
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded-xs bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-secondary">
+                              <GitBranch className="size-2.5" aria-hidden="true" />
+                              <span>{repo.gitStatus?.branch || repo.branch || 'HEAD'}</span>
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {renderRepoStatusBadges(repo)}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={isPulling || isBatchRunning}
+                            onClick={() => void pullLocalRepo?.(repo)}
+                            title={t('localWorkspace.pull-latest')}
+                            aria-label={`${t('localWorkspace.pull-latest')} ${repo.repoFullName}`}
+                          >
+                            {isPulling ? (
+                              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Download className="size-3.5" aria-hidden="true" />
+                            )}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => void openInEditor?.(repo.path)}
+                            title={t('localWorkspace.open-in-editor')}
+                            aria-label={`${t('localWorkspace.open-in-editor')} ${repo.repoFullName}`}
+                          >
+                            <FolderGit2 className="size-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            onClick={() => void openInTerminal?.(repo.path)}
+                            title={t('localWorkspace.open-in-terminal')}
+                            aria-label={`${t('localWorkspace.open-in-terminal')} ${repo.repoFullName}`}
+                          >
+                            <Terminal className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            {/* Batch Sync Progress Drawer */}
+            {showBatchDrawer && batchSync && (
+              <aside
+                data-testid="local-workspace-batch-drawer"
+                className="col-span-5 flex flex-col rounded-md border border-subtle bg-sunken p-3 text-caption"
+              >
+                <div className="flex items-center justify-between gap-2 pb-2">
+                  <span className="font-semibold text-foreground">
+                    {t('localWorkspace.batch-sync-drawer-title')}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {batchSync.running ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-6 gap-1 px-2 text-[11px]"
+                        onClick={() => cancelBatchSync?.()}
+                        data-testid="local-workspace-cancel-batch-btn"
+                      >
+                        <Square className="size-2.5" aria-hidden="true" />
+                        <span>{t('localWorkspace.cancel-remaining')}</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => clearBatchSync?.()}
+                        aria-label={t('localWorkspace.close-drawer')}
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mb-2 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-secondary tabular-nums">
+                    <span>
+                      {batchSync.running
+                        ? t('localWorkspace.batch-progress-running', {
+                            completed: batchSync.completed,
+                            total: batchSync.total,
+                          })
+                        : t('localWorkspace.batch-progress-done', {
+                            completed: batchSync.completed,
+                            total: batchSync.total,
+                          })}
+                    </span>
+                    <span>
+                      {batchSync.total > 0
+                        ? `${Math.round((batchSync.completed / batchSync.total) * 100)}%`
+                        : '0%'}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill-hover">
+                    <div
+                      className="h-full rounded-full bg-accent-solid transition-all"
+                      style={{
+                        width: `${batchSync.total > 0 ? Math.round((batchSync.completed / batchSync.total) * 100) : 0}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <ul className="max-h-56 flex-1 space-y-1.5 overflow-y-auto pr-0.5">
+                  {batchSync.results.map((item) => {
+                    const skipText = formatSkipReason(item.reason);
+                    return (
+                      <li
+                        key={item.repoFullName}
+                        data-testid={`batch-sync-item-${item.repoFullName}`}
+                        className="rounded-sm border border-subtle bg-paper px-2 py-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="truncate font-medium text-foreground">
+                            {item.repoFullName}
+                          </span>
+                          <span className="shrink-0">
+                            {item.status === 'running' ? (
+                              <LoaderCircle
+                                className="size-3.5 animate-spin text-accent-text"
+                                aria-hidden="true"
+                              />
+                            ) : item.status === 'updated' || item.status === 'up_to_date' ? (
+                              <CheckCircle2 className="size-3.5 text-success" aria-hidden="true" />
+                            ) : item.status === 'skipped' ? (
+                              <TriangleAlert className="size-3.5 text-warning" aria-hidden="true" />
+                            ) : item.status === 'failed' ? (
+                              <TriangleAlert
+                                className="size-3.5 text-destructive"
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] text-secondary">
+                          <span className="truncate">
+                            {item.status === 'updated'
+                              ? t('localWorkspace.batch-item-updated')
+                              : item.status === 'up_to_date'
+                                ? t('localWorkspace.batch-item-up-to-date')
+                                : item.status === 'skipped'
+                                  ? skipText || t('localWorkspace.batch-item-skipped')
+                                  : item.status === 'failed'
+                                    ? item.message || t('localWorkspace.batch-item-failed')
+                                    : item.status === 'running'
+                                      ? t('localWorkspace.batch-item-running')
+                                      : t('localWorkspace.batch-item-pending')}
+                          </span>
+                          {(item.status === 'skipped' || item.status === 'failed') &&
+                            item.reason !== 'canceled' && (
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => void openInEditor?.(item.path)}
+                                  className="rounded-xs px-1 py-0.5 text-[11px] font-medium text-accent-text hover:bg-accent-tint"
+                                >
+                                  {t('localWorkspace.open-in-editor-short')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void openInTerminal?.(item.path)}
+                                  className="rounded-xs px-1 py-0.5 text-[11px] font-medium text-secondary hover:bg-fill-hover hover:text-foreground"
+                                >
+                                  {t('localWorkspace.open-in-terminal-short')}
+                                </button>
+                              </div>
+                            )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </aside>
+            )}
+          </div>
+        )}
       </div>
     </Modal>
   );
