@@ -321,6 +321,7 @@ describe('useVectorSearchActions', () => {
     expect(mocks.setVectorIndexingState).toHaveBeenLastCalledWith({
       isIndexing: false,
       phase: null,
+      pausedForQuery: false,
       result: null,
     });
     expect(mocks.setVectorSearchConfig).not.toHaveBeenCalled();
@@ -543,6 +544,7 @@ describe('useVectorSearchActions', () => {
     expect(mocks.setVectorIndexingState).toHaveBeenLastCalledWith({
       isIndexing: false,
       phase: null,
+      pausedForQuery: false,
       result: null,
     });
   });
@@ -639,6 +641,7 @@ describe('useVectorSearchActions', () => {
       phase: null,
       phaseDone: 0,
       phaseTotal: 0,
+      pausedForQuery: false,
       result: null,
     });
 
