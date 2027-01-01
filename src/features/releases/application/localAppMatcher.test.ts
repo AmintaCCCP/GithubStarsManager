@@ -347,9 +347,10 @@ describe('localAppMatcher', () => {
       },
     };
 
+    const caprineRepo = 'sindresorhus/caprine';
     const plan = resolveBoundTargetUpdates(apps, repos, existingRules);
     expect(plan.scannedUpdates).toHaveLength(2);
-    const caprineUpdate = plan.scannedUpdates.find((u) => u.repoKey === 'sindresorhus/caprine');
+    const caprineUpdate = plan.scannedUpdates.find((u) => u.repoKey === caprineRepo);
     expect(caprineUpdate?.installedVersion).toBe('2.60.0');
     expect(caprineUpdate?.localTarget.install_path).toBe('/Applications/Caprine.app');
     expect(caprineUpdate?.localTarget.team_id).toBe('TEAM123');
