@@ -263,6 +263,78 @@ test('assignShards uses LPT greedy scheduling with deterministic tie-breaking', 
   );
 });
 
+test('assignShards evens out src/components/ test counts when LPT drifts, keeping co-location groups and weight balance', () => {
+  // One heavy feature test lands first; pure LPT then stacks the component tests
+  // [1, 4] across the two shards (weights 151 vs 169) because it only sees weight.
+  const entries = [
+    { file: 'src/features/x/heavy.test.tsx', weight: 100 },
+    { file: 'src/components/e.test.tsx', weight: 44 },
+    { file: 'src/components/d.test.tsx', weight: 43 },
+    { file: 'src/components/c.test.tsx', weight: 42 },
+    { file: 'src/components/b.test.tsx', weight: 41 },
+    { file: 'src/components/a.test.tsx', weight: 40 },
+    // Substring pair that must keep moving as one unit.
+    { file: 'src/store/selectors.test.ts', weight: 5 },
+    { file: 'src/store/selectors.test.tsx', weight: 5 },
+  ];
+  const componentCount = (bucket) =>
+    bucket.files.filter((file) => file.startsWith('src/components/')).length;
+
+  const buckets = assignShards(entries, 2);
+  const counts = buckets.map(componentCount);
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `component counts ${counts}`);
+  assert.deepEqual(
+    buckets.flatMap((bucket) => bucket.files).sort(),
+    entries.map((entry) => entry.file).sort(),
+    'every file is still planned exactly once',
+  );
+
+  const shardByFile = new Map();
+  for (const bucket of buckets)
+    for (const file of bucket.files) shardByFile.set(file, bucket.shard);
+  assert.equal(
+    shardByFile.get('src/store/selectors.test.ts'),
+    shardByFile.get('src/store/selectors.test.tsx'),
+    'substring pair stays in one shard',
+  );
+
+  // Count-neutral repair then moves the pair out of the heavy shard: no shard may end
+  // up heavier than an even split plus one component test.
+  const totalWeight = entries.reduce((sum, entry) => sum + entry.weight, 0);
+  for (const bucket of buckets) {
+    assert.ok(
+      bucket.totalWeight <= totalWeight / 2 + 44,
+      `shard ${bucket.shard} weighs ${bucket.totalWeight} of ${totalWeight}`,
+    );
+  }
+  assert.deepEqual(assignShards(entries, 2), buckets, 'balancing must be deterministic');
+});
+
+test('5-shard plan keeps src/components/ tests within one per shard without worsening weight balance', () => {
+  const plan = planShards(5, ROOT);
+  const counts = plan.map(
+    (bucket) => bucket.files.filter((file) => file.startsWith('src/components/')).length,
+  );
+  assert.ok(
+    Math.max(...counts) - Math.min(...counts) <= 1,
+    `component counts [${counts}] must be within one of each other`,
+  );
+
+  // The heavy suite dominates wall-clock time, so the shard weights stay within a
+  // single component test of each other.
+  const heaviestComponentTest = Math.max(
+    ...plan
+      .flatMap((bucket) => bucket.files)
+      .filter((file) => file.startsWith('src/components/'))
+      .map((file) => estimateTestWeight(file, fs.statSync(path.join(ROOT, file)).size)),
+  );
+  const weights = plan.map((bucket) => bucket.totalWeight);
+  assert.ok(
+    Math.max(...weights) - Math.min(...weights) <= heaviestComponentTest,
+    `shard weights [${weights}] must stay within one component test (${heaviestComponentTest})`,
+  );
+});
+
 test('estimateTestWeight prioritizes src/components/ tests over plain unit tests', () => {
   const componentWeight = estimateTestWeight('src/components/Button.test.tsx', 2000);
   const unitWeight = estimateTestWeight('src/utils/format.test.ts', 2000);

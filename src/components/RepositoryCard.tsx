@@ -451,8 +451,21 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
   const localRepo = useAppStore(
     (state) => state.localWorkspace?.repoPathMap?.[repository.full_name.toLowerCase()] ?? null,
   );
-  const { openInEditor, openInTerminal, revealInFolder, cloneRepo, copyCloneCommand } =
-    useLocalWorkspaceActions();
+  const syncingRepoFullName = useAppStore(
+    (state) => state.localWorkspace?.syncingRepoFullName ?? null,
+  );
+  const {
+    openInEditor,
+    openInTerminal,
+    revealInFolder,
+    cloneRepo,
+    copyCloneCommand,
+    refreshGitStatus,
+    pullLocalRepo,
+  } = useLocalWorkspaceActions();
+  const isPullingThisRepo =
+    Boolean(localRepo) &&
+    syncingRepoFullName?.toLowerCase() === localRepo?.repoFullName.toLowerCase();
   const pluginActionMap = useMemo(() => {
     const map = new Map<string, RegisteredPluginAction>();
     for (const action of pluginActions) {
@@ -1055,6 +1068,26 @@ const OverflowActionRow: React.FC<OverflowActionRowProps> = ({
                   <DropdownMenuItem onSelect={() => void revealInFolder(localRepo.path)}>
                     <FolderOpen className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
                     {t('localWorkspace.reveal-in-folder')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={isPullingThisRepo}
+                    onSelect={() => void refreshGitStatus(localRepo)}
+                  >
+                    <RefreshCw className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+                    {t('localWorkspace.refresh-git-status')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={isPullingThisRepo}
+                    onSelect={() => void pullLocalRepo(localRepo)}
+                  >
+                    {isPullingThisRepo ? (
+                      <LoaderCircle className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Download className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {isPullingThisRepo
+                      ? t('localWorkspace.pulling-latest')
+                      : t('localWorkspace.pull-latest')}
                   </DropdownMenuItem>
                 </>
               ) : (
@@ -1705,25 +1738,65 @@ const RepositoryCardComponent: React.FC<RepositoryCardProps> = ({
     return `${baseClasses} ${selectedClasses} ${exitingClasses}`.trim();
   }, [isSelected, isExitingSelection, viewMode]);
 
+  const localGitStatus = localRepo?.gitStatus ?? null;
   const localBranchLabel = localRepo
     ? t('localWorkspace.cloned-branch-badge', {
-        branch: localRepo.branch || 'HEAD',
+        branch: localGitStatus?.branch || localRepo.branch || 'HEAD',
       })
     : '';
+  const localGitStatusSuffix = (() => {
+    if (!localGitStatus || localGitStatus.error) return '';
+    const parts: string[] = [];
+    if (localGitStatus.behind > 0) parts.push(`↓${localGitStatus.behind}`);
+    if (localGitStatus.ahead > 0) parts.push(`↑${localGitStatus.ahead}`);
+    if (localGitStatus.dirty) {
+      const dirtyTotal =
+        localGitStatus.stagedCount + localGitStatus.modifiedCount + localGitStatus.untrackedCount;
+      parts.push(dirtyTotal > 0 ? `●${dirtyTotal}` : '●');
+    }
+    return parts.join(' ');
+  })();
+  const localGitStatusSummary = (() => {
+    if (!localGitStatus || localGitStatus.error) return '';
+    if (localGitStatus.dirty) {
+      return t('localWorkspace.status-dirty-summary', {
+        count:
+          localGitStatus.stagedCount + localGitStatus.modifiedCount + localGitStatus.untrackedCount,
+      });
+    }
+    if (localGitStatus.behind > 0) {
+      return t('localWorkspace.status-behind-summary', { count: localGitStatus.behind });
+    }
+    if (localGitStatus.ahead > 0) {
+      return t('localWorkspace.status-ahead-summary', { count: localGitStatus.ahead });
+    }
+    return t('localWorkspace.status-clean');
+  })();
   const localBranchTitle = localRepo
-    ? localRepo.path
-      ? `${localBranchLabel}\n${localRepo.path}`
-      : localBranchLabel
+    ? [localBranchLabel, localGitStatusSummary, localRepo.path].filter(Boolean).join('\n')
     : undefined;
 
   const renderLocalCloneBadge = (mode: 'list' | 'grid') => {
     if (!localRepo) return null;
     const layoutClassName = mode === 'list' ? 'max-w-[12rem] min-w-0 shrink' : 'max-w-full min-w-0';
-    const baseBadgeClassName = `inline-flex h-5 ${layoutClassName} items-center gap-1 overflow-hidden rounded-xs bg-success-tint px-1.5 text-label-sm font-medium text-success`;
+    const toneClassName = localGitStatus?.dirty
+      ? 'bg-warning-tint text-warning'
+      : (localGitStatus?.behind ?? 0) > 0 || (localGitStatus?.ahead ?? 0) > 0
+        ? 'bg-accent-tint text-accent-text'
+        : 'bg-success-tint text-success';
+    const baseBadgeClassName = `inline-flex h-5 ${layoutClassName} items-center gap-1 overflow-hidden rounded-xs px-1.5 text-label-sm font-medium ${toneClassName}`;
     const badgeContent = (
       <>
         <FolderGit2 className="size-3 shrink-0" aria-hidden="true" />
         <span className="min-w-0 truncate">{localBranchLabel}</span>
+        {localGitStatusSuffix && (
+          <span
+            data-testid="local-clone-git-status"
+            className="shrink-0 font-mono text-[11px] tabular-nums"
+          >
+            {localGitStatusSuffix}
+          </span>
+        )}
       </>
     );
 

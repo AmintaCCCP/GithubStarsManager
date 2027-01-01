@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Search, Trash2, X } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './ui/button';
@@ -10,28 +10,48 @@ import {
   estimateScenarioTokens,
   type SkillScenario,
 } from '../features/skills/application/skillScenarios';
+import { isSkillWritableLocal } from '../features/skills/hooks/useSkillScenarios';
 import type { UnifiedSkillItem } from '../types/aiSkills';
 
 export interface SkillScenarioEditDialogProps {
+  mode?: 'edit' | 'create';
+  open?: boolean;
   scenario: SkillScenario | null;
+  initialSkillIds?: string[];
   allSkills: UnifiedSkillItem[];
   onClose: () => void;
   onSave: (
     scenarioId: string,
     patch: { name: string; description: string; skillIds: string[] },
   ) => void;
+  onCreate?: (payload: { name: string; description: string; skillIds: string[] }) => void;
   onDelete: (scenarioId: string) => void;
 }
 
+function getSkillWritabilityKind(
+  skill: UnifiedSkillItem,
+): 'writable_local' | 'readonly_local' | 'remote_only' {
+  if (isSkillWritableLocal(skill)) return 'writable_local';
+  if (skill.local) return 'readonly_local';
+  return 'remote_only';
+}
+
 export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = ({
+  mode = 'edit',
+  open,
   scenario,
+  initialSkillIds,
   allSkills,
   onClose,
   onSave,
+  onCreate,
   onDelete,
 }) => {
   const t = useT('app');
   const { confirm } = useDialog();
+
+  const isCreateMode = mode === 'create';
+  const isDialogOpen = typeof open === 'boolean' ? open : Boolean(scenario);
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -39,14 +59,29 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
   const [skillQuery, setSkillQuery] = useState('');
   const [memberFilter, setMemberFilter] = useState<'all' | 'selected'>('all');
 
+  // `initialSkillIds` seeds the draft once per open. It is read through a ref so a
+  // new array identity from the parent (e.g. after a background list refresh) does
+  // not re-run the initializer and wipe the name/description the user is typing.
+  const initialSkillIdsRef = useRef(initialSkillIds);
+  initialSkillIdsRef.current = initialSkillIds;
+
   useEffect(() => {
+    if (!isDialogOpen) return;
+    if (isCreateMode) {
+      setName('');
+      setDescription('');
+      setSelectedIds(new Set(initialSkillIdsRef.current ?? []));
+      setSkillQuery('');
+      setMemberFilter('all');
+      return;
+    }
     if (!scenario) return;
     setName(scenario.name);
     setDescription(scenario.description || '');
     setSelectedIds(new Set(scenario.skillIds));
     setSkillQuery('');
     setMemberFilter('all');
-  }, [scenario]);
+  }, [isCreateMode, isDialogOpen, scenario]);
 
   const skillById = useMemo(() => {
     const map = new Map<string, UnifiedSkillItem>();
@@ -54,10 +89,28 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
     return map;
   }, [allSkills]);
 
+  const selectedWritableLocalCount = useMemo(() => {
+    let count = 0;
+    for (const id of selectedIds) {
+      if (isSkillWritableLocal(skillById.get(id))) count += 1;
+    }
+    return count;
+  }, [selectedIds, skillById]);
+
   const estimatedTokens = useMemo(() => {
-    if (!scenario) return 0;
-    return estimateScenarioTokens({ ...scenario, skillIds: Array.from(selectedIds) }, skillById);
-  }, [scenario, selectedIds, skillById]);
+    const draftScenario: SkillScenario = scenario ?? {
+      id: 'draft',
+      name: name.trim(),
+      skillIds: Array.from(selectedIds),
+      enabled: false,
+      createdAt: '',
+      updatedAt: '',
+    };
+    return estimateScenarioTokens(
+      { ...draftScenario, skillIds: Array.from(selectedIds) },
+      skillById,
+    );
+  }, [name, scenario, selectedIds, skillById]);
 
   const filteredSkills = useMemo(() => {
     const q = skillQuery.trim().toLowerCase();
@@ -106,19 +159,25 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
   };
 
   const handleSave = () => {
-    if (!scenario) return;
     const trimmedName = name.trim();
     if (!trimmedName) return;
-    onSave(scenario.id, {
+    const payload = {
       name: trimmedName,
       description: description.trim(),
       skillIds: Array.from(selectedIds),
-    });
+    };
+    if (isCreateMode) {
+      onCreate?.(payload);
+      onClose();
+      return;
+    }
+    if (!scenario) return;
+    onSave(scenario.id, payload);
     onClose();
   };
 
   const handleDelete = async () => {
-    if (!scenario) return;
+    if (isCreateMode || !scenario) return;
     const confirmed = await confirm(
       t('aiSkills.scenario-delete-confirm-title'),
       t('aiSkills.scenario-delete-confirm-message', { name: scenario.name }),
@@ -129,37 +188,49 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
     onClose();
   };
 
-  const hasChanges = Boolean(
-    scenario &&
-    (name.trim() !== scenario.name ||
-      description.trim() !== (scenario.description || '') ||
-      selectedIds.size !== scenario.skillIds.length ||
-      scenario.skillIds.some((id) => !selectedIds.has(id))),
-  );
+  const hasChanges = isCreateMode
+    ? Boolean(
+        name.trim() || description.trim() || selectedIds.size !== (initialSkillIds?.length ?? 0),
+      )
+    : Boolean(
+        scenario &&
+        (name.trim() !== scenario.name ||
+          description.trim() !== (scenario.description || '') ||
+          selectedIds.size !== scenario.skillIds.length ||
+          scenario.skillIds.some((id) => !selectedIds.has(id))),
+      );
+
+  const prefilledCount = isCreateMode ? (initialSkillIds?.length ?? 0) : 0;
 
   return (
     <Modal
-      isOpen={Boolean(scenario)}
+      isOpen={isDialogOpen}
       onClose={onClose}
-      title={t('aiSkills.scenario-edit-title')}
-      description={t('aiSkills.scenario-edit-subtitle')}
+      title={isCreateMode ? t('aiSkills.scenario-create-title') : t('aiSkills.scenario-edit-title')}
+      description={
+        isCreateMode ? t('aiSkills.scenario-create-subtitle') : t('aiSkills.scenario-edit-subtitle')
+      }
       maxWidth="max-w-2xl"
       scrollable
       dialogTestId="skill-scenario-edit-dialog"
       hasUnsavedChanges={hasChanges}
       footer={({ requestClose }) => (
         <div className="flex items-center justify-between gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="border-destructive/40 text-destructive hover:bg-destructive-tint/40"
-            onClick={() => void handleDelete()}
-            data-testid="scenario-edit-delete-btn"
-          >
-            <Trash2 className="size-3.5" />
-            <span>{t('aiSkills.delete-scenario')}</span>
-          </Button>
+          {!isCreateMode ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="border-destructive/40 text-destructive hover:bg-destructive-tint/40"
+              onClick={() => void handleDelete()}
+              data-testid="scenario-edit-delete-btn"
+            >
+              <Trash2 className="size-3.5" />
+              <span>{t('aiSkills.delete-scenario')}</span>
+            </Button>
+          ) : (
+            <div />
+          )}
           <div className="flex items-center gap-2">
             <Button type="button" size="sm" variant="ghost" onClick={requestClose}>
               {t('common:githubStatus.cancel')}
@@ -173,7 +244,9 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
               data-testid="scenario-edit-save-btn"
             >
               <Check className="size-3.5" />
-              <span>{t('aiSkills.save-scenario')}</span>
+              <span>
+                {isCreateMode ? t('aiSkills.create-scenario-submit') : t('aiSkills.save-scenario')}
+              </span>
             </Button>
           </div>
         </div>
@@ -217,12 +290,23 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
 
         {/* Live Member & Context Budget Summary */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-sunken/50 px-3 py-2 text-caption">
-          <span className="font-medium text-foreground" data-testid="scenario-edit-member-summary">
-            {t('aiSkills.scenario-members-summary', {
-              count: selectedIds.size,
-              tokens: Math.round(estimatedTokens / 100) / 10,
-            })}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="font-medium text-foreground"
+              data-testid="scenario-edit-member-summary"
+            >
+              {t('aiSkills.scenario-members-summary-writable', {
+                count: selectedIds.size,
+                writable: selectedWritableLocalCount,
+                tokens: Math.round(estimatedTokens / 100) / 10,
+              })}
+            </span>
+            {prefilledCount > 0 && selectedIds.size > 0 && (
+              <Badge variant="secondary" className="text-[10px]">
+                {t('aiSkills.scenario-prefilled-batch', { count: prefilledCount })}
+              </Badge>
+            )}
+          </div>
           <div className="flex items-center gap-1.5">
             <Button
               type="button"
@@ -306,6 +390,7 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
           ) : (
             filteredSkills.map((skill) => {
               const checked = selectedIds.has(skill.id);
+              const writability = getSkillWritabilityKind(skill);
               return (
                 <label
                   key={skill.id}
@@ -324,8 +409,17 @@ export const SkillScenarioEditDialog: React.FC<SkillScenarioEditDialogProps> = (
                       <span className="truncate text-label-sm font-medium text-foreground">
                         {skill.name}
                       </span>
-                      <Badge variant="secondary" className="shrink-0 text-[10px]">
-                        {t(`aiSkills.status-${skill.status}`)}
+                      <Badge
+                        variant={writability === 'writable_local' ? 'success' : 'secondary'}
+                        className={`shrink-0 text-[10px] ${
+                          writability === 'readonly_local' ? 'bg-warning-tint text-warning' : ''
+                        }`}
+                      >
+                        {writability === 'writable_local'
+                          ? t('aiSkills.skill-writable-local')
+                          : writability === 'readonly_local'
+                            ? t('aiSkills.skill-readonly-local')
+                            : t('aiSkills.skill-remote-only')}
                       </Badge>
                     </div>
                     <p className="line-clamp-1 text-caption text-tertiary">
