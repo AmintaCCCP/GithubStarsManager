@@ -122,6 +122,7 @@ const resetStore = (
       enableReranking: true,
     },
     vectorSearchStatus: undefined,
+    vectorSearchStatusByIdentity: {},
     vectorIndexingState: {
       isIndexing: false,
       phase: null,
@@ -898,5 +899,45 @@ describe('VectorSearchSettings', () => {
       name: /vectorSearchSettings\.clear-local-index/,
     });
     expect(clearButton).toBeDisabled();
+  });
+
+  it('restores cached cloudflare vectorSearchStatus after switching to local and switching back', async () => {
+    const user = userEvent.setup();
+    resetStore(true, { storageBackend: 'cloudflare', embeddingProvider: 'external-api' });
+    useAppStore.getState().setVectorSearchStatus({
+      connected: true,
+      vectorCount: 2500,
+      dimensions: 1536,
+      backend: 'cloudflare',
+      engine: 'cloudflare',
+      lastSyncAt: '2026-08-20T12:00:00.000Z',
+    });
+
+    render(<VectorSearchSettings t={t} />);
+
+    // Switch to Local + Builtin ONNX and save
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-local/ }),
+    );
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+    expect(useAppStore.getState().vectorSearchStatus).toMatchObject({
+      backend: 'local',
+      vectorCount: 0,
+    });
+
+    // Switch back to Cloudflare + External API and save
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-cloudflare/ }),
+    );
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+
+    expect(useAppStore.getState().vectorSearchStatus).toMatchObject({
+      connected: true,
+      vectorCount: 2500,
+      dimensions: 1536,
+      backend: 'cloudflare',
+      engine: 'cloudflare',
+      lastSyncAt: '2026-08-20T12:00:00.000Z',
+    });
   });
 });

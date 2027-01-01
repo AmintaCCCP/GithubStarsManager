@@ -106,6 +106,49 @@ describe('needsReindex', () => {
     expect(needsReindex(indexed(), false, 'local|model-b')).toBe(false);
   });
 
+  it('isolates indexed state per identity via vector_index_states across config switches', () => {
+    const repo = indexed({
+      vector_indexed_at: '2026-01-12T00:00:00.000Z',
+      vector_indexed_identity: 'local|model-b',
+      vector_index_states: {
+        'cloudflare|openai': {
+          indexedAt: '2026-01-10T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: EMBEDDING_FORMAT_VERSION,
+        },
+        'local|model-b': {
+          indexedAt: '2026-01-12T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: EMBEDDING_FORMAT_VERSION,
+        },
+      },
+    });
+
+    expect(needsReindex(repo, false, 'cloudflare|openai')).toBe(false);
+    expect(needsReindex(repo, false, 'local|model-b')).toBe(false);
+    expect(needsReindex(repo, false, 'local|model-c')).toBe(true);
+  });
+
+  it('evaluates formatVersion per identity in vector_index_states', () => {
+    const repo = indexed({
+      vector_index_states: {
+        'cloudflare|openai': {
+          indexedAt: '2026-01-10T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: 2,
+        },
+        'local|model-b': {
+          indexedAt: '2026-01-12T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: EMBEDDING_FORMAT_VERSION,
+        },
+      },
+    });
+
+    expect(needsReindex(repo, false, 'cloudflare|openai')).toBe(true);
+    expect(needsReindex(repo, false, 'local|model-b')).toBe(false);
+  });
+
   it('treats null vs NOASSERTION sentinel as equal (no reindex)', () => {
     // Both normalize to NO_LICENSE_SENTINEL, so null fingerprint ↔ no-assertion license is a match.
     expect(needsReindex(indexed({ vector_indexed_license: null, license: null }), false)).toBe(

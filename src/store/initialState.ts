@@ -73,6 +73,7 @@ export const createInitialState = (): AppState => ({
   activeEmbeddingConfig: null,
   vectorSearchConfig: { ...defaultVectorSearchConfig },
   vectorSearchStatus: { ...defaultVectorSearchStatus },
+  vectorSearchStatusByIdentity: {},
   vectorIndexingState: {
     isIndexing: false,
     phase: null,

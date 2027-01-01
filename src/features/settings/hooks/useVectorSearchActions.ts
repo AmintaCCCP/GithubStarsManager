@@ -17,6 +17,10 @@ import {
   resolveEmbeddingModelId,
   resolveVectorStorageBackend,
 } from '../../../constants/builtinOnnxModels';
+import {
+  buildRemoveVectorIndexPatch,
+  isLocalVectorIndexIdentity,
+} from '../../../utils/vectorIndexState';
 import { useVectorIndexCounts } from './useUnindexedRepoCount';
 
 export interface EmbeddingDraft {
@@ -181,24 +185,22 @@ export const useVectorSearchActions = (): VectorSearchActions => {
       if (isMountedRef.current) {
         setLocalVectorStatus(nextStatus);
       }
-      state.updateRepositoriesMetadata(
-        state.repositories
-          .filter(
-            (repository) =>
-              repository.vector_indexed_at ||
-              repository.vector_indexed_license !== undefined ||
-              repository.vector_indexed_identity !== undefined,
-          )
-          .map((repository) => ({
-            id: repository.id,
-            patch: {
-              vector_indexed_at: undefined,
-              vector_indexed_license: undefined,
-              vector_indexed_identity: undefined,
-            },
-          })),
-      );
-      if (resolveVectorStorageBackend(state.vectorSearchConfig) === 'local') {
+      const isCurrentlyLocal = resolveVectorStorageBackend(state.vectorSearchConfig) === 'local';
+      const localClearUpdates = state.repositories
+        .map((repository) => {
+          const patch = buildRemoveVectorIndexPatch(
+            repository,
+            isLocalVectorIndexIdentity,
+            isCurrentlyLocal,
+          );
+          return patch ? { id: repository.id, patch } : null;
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+      if (localClearUpdates.length > 0) {
+        state.updateRepositoriesMetadata(localClearUpdates);
+      }
+      state.clearVectorSearchStatusByBackend?.('local');
+      if (isCurrentlyLocal) {
         state.setVectorSearchStatus({
           connected: true,
           vectorCount: 0,

@@ -726,4 +726,173 @@ describe('useVectorSearchActions', () => {
     expect(mocks.localClear).not.toHaveBeenCalled();
     expect(mocks.updateRepositoriesMetadata).not.toHaveBeenCalled();
   });
+
+  it('preserves cloudflare indexed state when switching to local and rebuild fails with 0 indexed', async () => {
+    const cloudflareIdentity = JSON.stringify({
+      v: 1,
+      storageBackend: 'cloudflare',
+      workerUrl: 'https://worker.example.com',
+      embeddingProvider: 'external-api',
+      modelId: 'external:openai:https://example.com/v1:text-embedding-3-small',
+      dimensions: 1536,
+      externalEndpoint: 'https://example.com/v1',
+    });
+    const indexedRepo: Repository = {
+      ...repository,
+      id: 10,
+      vector_indexed_at: '2026-08-26T00:00:00.000Z',
+      vector_indexed_identity: cloudflareIdentity,
+      vector_indexed_license: null,
+      vector_index_states: {
+        [cloudflareIdentity]: {
+          indexedAt: '2026-08-26T00:00:00.000Z',
+          license: null,
+          formatVersion: 3,
+        },
+      },
+    };
+    storeState.repositories = [indexedRepo];
+    storeState.vectorSearchConfig = {
+      enabled: true,
+      embeddingFormatVersion: 3,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-zh-v1.5',
+      workerUrl: 'https://worker.example.com',
+      authToken: 'worker-token',
+      embeddingConfigId: 'embedding',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    } as typeof storeState.vectorSearchConfig;
+    mocks.indexAllRepos.mockResolvedValue({
+      indexed: 0,
+      skipped: 0,
+      errors: 1,
+      error: 'ONNX runtime failed to initialize',
+      indexedRepoIds: [],
+    });
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    await act(async () => {
+      await result.current.rebuildIndex({
+        ...draft,
+        storageBackend: 'local',
+        embeddingProvider: 'builtin-onnx',
+        builtinModelId: 'bge-small-zh-v1.5',
+        model: 'bge-small-zh-v1.5',
+        dimensions: 512,
+      });
+    });
+
+    // Rebuild failed with 0 indexed: must NOT wipe cloudflare stamps or overwrite vectorSearchStatus
+    expect(mocks.updateRepositoriesMetadata).not.toHaveBeenCalled();
+    expect(mocks.setVectorSearchStatus).not.toHaveBeenCalled();
+    expect(storeState.repositories[0].vector_index_states?.[cloudflareIdentity]).toEqual({
+      indexedAt: '2026-08-26T00:00:00.000Z',
+      license: null,
+      formatVersion: 3,
+    });
+  });
+
+  it('preserves cloudflare stamps when rebuilding local index succeeds and when clearing local index', async () => {
+    const cloudflareIdentity = JSON.stringify({
+      v: 1,
+      storageBackend: 'cloudflare',
+      workerUrl: 'https://worker.example.com',
+      embeddingProvider: 'external-api',
+      modelId: 'external:openai:https://example.com/v1:text-embedding-3-small',
+      dimensions: 1536,
+      externalEndpoint: 'https://example.com/v1',
+    });
+    const localIdentity = JSON.stringify({
+      v: 1,
+      storageBackend: 'local',
+      workerUrl: '',
+      embeddingProvider: 'builtin-onnx',
+      modelId: 'builtin:bge-small-zh-v1.5',
+      dimensions: 512,
+      externalEndpoint: '',
+    });
+    const repoWithCloudflare: Repository = {
+      ...repository,
+      id: 20,
+      vector_indexed_at: '2026-08-26T00:00:00.000Z',
+      vector_indexed_identity: cloudflareIdentity,
+      vector_indexed_license: 'MIT',
+      license: 'MIT',
+      vector_index_states: {
+        [cloudflareIdentity]: {
+          indexedAt: '2026-08-26T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: 3,
+        },
+      },
+    };
+    storeState.repositories = [repoWithCloudflare];
+    storeState.vectorSearchConfig = {
+      enabled: true,
+      embeddingFormatVersion: 3,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-zh-v1.5',
+      workerUrl: 'https://worker.example.com',
+      authToken: 'worker-token',
+      embeddingConfigId: 'embedding',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    } as typeof storeState.vectorSearchConfig;
+    mocks.updateRepositoriesMetadata.mockImplementation(
+      (updates: Array<{ id: number; patch: Partial<Repository> }>) => {
+        storeState.repositories = storeState.repositories.map((repo) => {
+          const update = updates.find((u) => u.id === repo.id);
+          return update ? { ...repo, ...update.patch } : repo;
+        });
+      },
+    );
+    mocks.indexAllRepos.mockImplementation(
+      async (_repos, _client, _store, options: { onRepoIndexed?: (id: number) => void }) => {
+        options.onRepoIndexed?.(20);
+        return { indexed: 1, skipped: 0, errors: 0, indexedRepoIds: [20] };
+      },
+    );
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    await act(async () => {
+      await result.current.rebuildIndex({
+        ...draft,
+        storageBackend: 'local',
+        embeddingProvider: 'builtin-onnx',
+        builtinModelId: 'bge-small-zh-v1.5',
+        model: 'bge-small-zh-v1.5',
+        dimensions: 512,
+      });
+    });
+
+    // Both cloudflare and local identities must coexist after local rebuild
+    expect(storeState.repositories[0].vector_index_states?.[cloudflareIdentity]).toEqual({
+      indexedAt: '2026-08-26T00:00:00.000Z',
+      license: 'MIT',
+      formatVersion: 3,
+    });
+    expect(storeState.repositories[0].vector_index_states?.[localIdentity]).toEqual(
+      expect.objectContaining({
+        indexedAt: expect.any(String),
+        license: 'MIT',
+        formatVersion: 3,
+      }),
+    );
+
+    // Clearing local index must remove ONLY local identity while keeping cloudflare intact
+    await act(async () => {
+      await result.current.clearLocalIndex();
+    });
+
+    expect(storeState.repositories[0].vector_index_states?.[localIdentity]).toBeUndefined();
+    expect(storeState.repositories[0].vector_index_states?.[cloudflareIdentity]).toEqual({
+      indexedAt: '2026-08-26T00:00:00.000Z',
+      license: 'MIT',
+      formatVersion: 3,
+    });
+    expect(storeState.repositories[0].vector_indexed_identity).toBe(cloudflareIdentity);
+  });
 });

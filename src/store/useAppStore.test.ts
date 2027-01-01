@@ -728,6 +728,93 @@ describe('useAppStore vector search config normalization', () => {
       useAppStore.getState(),
     );
     expect(stableNormalized.repositories?.[0].vector_indexed_identity).toBe('existing-identity');
+    expect(stableNormalized.repositories?.[0].vector_index_states).toEqual({
+      'existing-identity': {
+        indexedAt: '2026-01-05T00:00:00.000Z',
+        license: null,
+      },
+    });
+  });
+
+  it('migrates legacy vector_indexed_at and vectorSearchStatus into per-identity maps and preserves reference stability', () => {
+    const cloudflareConfig = {
+      enabled: true,
+      storageBackend: 'cloudflare' as const,
+      embeddingProvider: 'external-api' as const,
+      workerUrl: 'https://worker.example.com',
+      authToken: 'token',
+      embeddingConfigId: 'emb-1',
+      indexMode: 'readme' as const,
+      readmeMaxChars: 6000,
+      embeddingFormatVersion: 3,
+    };
+    const embeddingConfigs = [
+      {
+        id: 'emb-1',
+        name: 'OpenAI',
+        apiType: 'openai' as const,
+        baseUrl: 'https://api.openai.com',
+        apiKey: 'sk-test',
+        model: 'text-embedding-3-small',
+        dimensions: 1536,
+        isActive: true,
+      },
+    ];
+    const legacyRepo = createRepository(10, {
+      vector_indexed_at: '2026-05-01T00:00:00.000Z',
+      vector_indexed_license: 'MIT',
+      vector_indexed_identity: undefined,
+      vector_index_states: undefined,
+    });
+    const firstHydration = normalizePersistedState(
+      {
+        repositories: [legacyRepo],
+        vectorSearchConfig: cloudflareConfig,
+        vectorSearchStatus: {
+          connected: true,
+          vectorCount: 3200,
+          dimensions: 1536,
+          backend: 'cloudflare',
+          lastSyncAt: '2026-05-01T00:00:00.000Z',
+        },
+        embeddingConfigs,
+        activeEmbeddingConfig: 'emb-1',
+      },
+      useAppStore.getState(),
+    );
+
+    const expectedIdentity = resolveVectorIndexIdentity(
+      firstHydration.vectorSearchConfig,
+      embeddingConfigs[0],
+    );
+    expect(firstHydration.repositories?.[0].vector_index_states).toEqual({
+      [expectedIdentity]: {
+        indexedAt: '2026-05-01T00:00:00.000Z',
+        license: 'MIT',
+        formatVersion: 3,
+      },
+    });
+    expect(firstHydration.vectorSearchStatusByIdentity?.[expectedIdentity]).toEqual({
+      connected: true,
+      vectorCount: 3200,
+      dimensions: 1536,
+      backend: 'cloudflare',
+      lastSyncAt: '2026-05-01T00:00:00.000Z',
+    });
+
+    // Re-hydrating already-migrated repositories must preserve array reference (avoid dirty shard rewrite)
+    const secondHydration = normalizePersistedState(
+      {
+        repositories: firstHydration.repositories,
+        vectorSearchConfig: firstHydration.vectorSearchConfig,
+        vectorSearchStatus: firstHydration.vectorSearchStatus,
+        vectorSearchStatusByIdentity: firstHydration.vectorSearchStatusByIdentity,
+        embeddingConfigs,
+        activeEmbeddingConfig: 'emb-1',
+      },
+      useAppStore.getState(),
+    );
+    expect(secondHydration.repositories).toBe(firstHydration.repositories);
   });
 });
 

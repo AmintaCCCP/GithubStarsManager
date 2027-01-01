@@ -133,6 +133,7 @@ export interface AppActions {
   // Vector Search actions
   setVectorSearchConfig: (config: Partial<VectorSearchConfig>) => void;
   setVectorSearchStatus: (status: VectorSearchStatus | undefined) => void;
+  clearVectorSearchStatusByBackend: (backend: import('../types').VectorStorageBackend) => void;
   setVectorIndexingState: (state: Partial<VectorIndexingState>) => void;
 
   // MCP service (local prefs; backend SQLite is source of truth when connected)

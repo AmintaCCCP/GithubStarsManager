@@ -7,7 +7,12 @@ import {
   normalizeMcpConfig,
 } from '../schema';
 import { syncActiveProfileMetadata } from '../../services/profileStorage';
-import { resolveEmbeddingProvider } from '../../constants/builtinOnnxModels';
+import {
+  resolveEmbeddingProvider,
+  resolveVectorIndexIdentity,
+  resolveVectorStorageBackend,
+} from '../../constants/builtinOnnxModels';
+import { isLocalVectorIndexIdentity } from '../../utils/vectorIndexState';
 
 export const createConfigurationSlice: AppStoreSlice<
   Pick<
@@ -33,6 +38,7 @@ export const createConfigurationSlice: AppStoreSlice<
     | 'setEmbeddingConfigs'
     | 'setVectorSearchConfig'
     | 'setVectorSearchStatus'
+    | 'clearVectorSearchStatusByBackend'
     | 'setVectorIndexingState'
     | 'setMcpConfig'
   >
@@ -156,7 +162,43 @@ export const createConfigurationSlice: AppStoreSlice<
       syncActiveProfileMetadata({ vectorSearchConfig });
       return { vectorSearchConfig };
     }),
-  setVectorSearchStatus: (status) => set({ vectorSearchStatus: status }),
+  setVectorSearchStatus: (status) =>
+    set((state) => {
+      if (!status) {
+        return { vectorSearchStatus: status };
+      }
+      const activeBackend = resolveVectorStorageBackend(state.vectorSearchConfig);
+      const matchesActiveBackend = !status.backend || status.backend === activeBackend;
+      if (!matchesActiveBackend) {
+        return { vectorSearchStatus: status };
+      }
+      const effectiveEmbeddingConfigId =
+        state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || '';
+      const activeConfig = state.embeddingConfigs.find(
+        (config) => config.id === effectiveEmbeddingConfigId,
+      );
+      const identity = resolveVectorIndexIdentity(state.vectorSearchConfig, activeConfig);
+      return {
+        vectorSearchStatus: status,
+        vectorSearchStatusByIdentity: {
+          ...(state.vectorSearchStatusByIdentity ?? {}),
+          [identity]: status,
+        },
+      };
+    }),
+  clearVectorSearchStatusByBackend: (backend) =>
+    set((state) => {
+      const current = state.vectorSearchStatusByIdentity ?? {};
+      const next: Record<string, import('../../types').VectorSearchStatus> = {};
+      for (const [identity, status] of Object.entries(current)) {
+        const isLocal = status.backend === 'local' || isLocalVectorIndexIdentity(identity);
+        const matchesBackend = backend === 'local' ? isLocal : !isLocal;
+        if (!matchesBackend) {
+          next[identity] = status;
+        }
+      }
+      return { vectorSearchStatusByIdentity: next };
+    }),
   setMcpConfig: (config) =>
     set((state) => ({
       mcpConfig: normalizeMcpConfig({ ...state.mcpConfig, ...config }),

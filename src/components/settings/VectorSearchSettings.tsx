@@ -59,6 +59,7 @@ import {
   MODEL_DOWNLOAD_MIRROR_PRESETS,
   getBuiltinEmbeddingPreset,
   resolveEmbeddingProvider,
+  resolveVectorIndexIdentity,
   resolveVectorStorageBackend,
 } from '../../constants/builtinOnnxModels';
 import { useAppStore } from '../../store/useAppStore';
@@ -96,6 +97,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     activeEmbeddingConfig,
     vectorSearchConfig,
     vectorSearchStatus,
+    vectorSearchStatusByIdentity,
     vectorIndexingState,
     addEmbeddingConfig,
     updateEmbeddingConfig,
@@ -109,6 +111,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       activeEmbeddingConfig: state.activeEmbeddingConfig,
       vectorSearchConfig: state.vectorSearchConfig,
       vectorSearchStatus: state.vectorSearchStatus,
+      vectorSearchStatusByIdentity: state.vectorSearchStatusByIdentity,
       vectorIndexingState: state.vectorIndexingState,
       addEmbeddingConfig: state.addEmbeddingConfig,
       updateEmbeddingConfig: state.updateEmbeddingConfig,
@@ -433,7 +436,8 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       savedEmbeddingId = id;
     }
 
-    setVectorSearchConfig({
+    const nextVectorConfig = {
+      ...vectorSearchConfig,
       enabled: formEnabled,
       storageBackend: formStorageBackend,
       embeddingProvider: formEmbeddingProvider,
@@ -452,11 +456,19 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       enableReranking: formEnableReranking,
       batchSize: nextBatchSize,
       embedConcurrency: nextEmbedConcurrency,
-    });
+    };
+    setVectorSearchConfig(nextVectorConfig);
+
+    const nextIdentity = resolveVectorIndexIdentity(nextVectorConfig, configData);
+    const cachedIdentityStatus = vectorSearchStatusByIdentity?.[nextIdentity];
 
     if (formStorageBackend === 'local') {
       const previousLocalStatus =
-        vectorSearchStatus?.backend === 'local' ? vectorSearchStatus : null;
+        cachedIdentityStatus?.backend === 'local'
+          ? cachedIdentityStatus
+          : vectorSearchStatus?.backend === 'local'
+            ? vectorSearchStatus
+            : null;
       const localStatus = localVectorStatus ?? previousLocalStatus;
       setVectorSearchStatus({
         connected: true,
@@ -480,18 +492,27 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         lastSuccessfulWorkerTest.workerUrl === trimmedWorkerUrl &&
         lastSuccessfulWorkerTest.authToken === trimmedAuthToken
       ) {
+        const preservedLastSyncAt =
+          cachedIdentityStatus?.lastSyncAt ??
+          (!backendChanged &&
+          !workerConnectionChanged &&
+          vectorSearchStatus?.backend !== 'local' &&
+          vectorSearchStatus?.lastSyncAt
+            ? vectorSearchStatus.lastSyncAt
+            : undefined);
         setVectorSearchStatus({
           connected: true,
           vectorCount: lastSuccessfulWorkerTest.vectorCount,
           dimensions: lastSuccessfulWorkerTest.dimensions,
           backend: 'cloudflare',
           engine: 'cloudflare',
-          ...(!backendChanged &&
-          !workerConnectionChanged &&
-          vectorSearchStatus?.backend !== 'local' &&
-          vectorSearchStatus?.lastSyncAt
-            ? { lastSyncAt: vectorSearchStatus.lastSyncAt }
-            : {}),
+          ...(preservedLastSyncAt ? { lastSyncAt: preservedLastSyncAt } : {}),
+        });
+      } else if (cachedIdentityStatus && cachedIdentityStatus.backend === 'cloudflare') {
+        setVectorSearchStatus({
+          ...cachedIdentityStatus,
+          backend: 'cloudflare',
+          engine: 'cloudflare',
         });
       } else if (
         backendChanged ||

@@ -7,6 +7,7 @@
 
 import type { EmbeddingConfig, VectorSearchConfig, Repository } from '../types';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
+import { resolveRepoVectorIndexState } from '../utils/vectorIndexState';
 import { getExcludePersonalNotesFromRemoteAI } from './aiPrivacySettings';
 import {
   DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
@@ -798,18 +799,17 @@ export function needsReindex(
     | 'vector_indexed_at'
     | 'vector_indexed_license'
     | 'vector_indexed_identity'
+    | 'vector_index_states'
   >,
   formatVersionChanged: boolean,
   currentIdentity?: string,
 ): boolean {
-  if (!repo.vector_indexed_at) return true; // 从未索引
-  if (formatVersionChanged) return true; // 格式版本升级，需要重新索引
-  if (
-    currentIdentity &&
-    repo.vector_indexed_identity &&
-    repo.vector_indexed_identity !== currentIdentity
-  ) {
-    return true;
+  const record = resolveRepoVectorIndexState(repo, currentIdentity);
+  if (!record) return true; // 从未在当前向量索引目标下索引
+  if (record.formatVersion !== undefined) {
+    if (record.formatVersion < EMBEDDING_FORMAT_VERSION) return true;
+  } else if (formatVersionChanged) {
+    return true; // 格式版本升级，需要重新索引
   }
   // 取 last_edited 与 analyzed_at 中较新者作为内容时间，更新后需要重新索引
   const contentTime =
@@ -817,12 +817,10 @@ export function needsReindex(
       .filter((t): t is string => !!t)
       .sort()
       .pop() || '';
-  if (contentTime > repo.vector_indexed_at) return true;
+  if (contentTime > record.indexedAt) return true;
   // license 变化（归一化后比对）：GitHub 同步可能仅更新 license 而 last_edited 不变，
   // 此时向量元数据与嵌入文本中的 License 字段会过时，故需重新索引。
-  return (
-    normalizeLicense(repo.vector_indexed_license ?? null) !== normalizeLicense(repo.license ?? null)
-  );
+  return normalizeLicense(record.license ?? null) !== normalizeLicense(repo.license ?? null);
 }
 
 /**

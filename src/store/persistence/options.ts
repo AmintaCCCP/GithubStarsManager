@@ -22,6 +22,7 @@ import {
   normalizeRepositoryChatSettings,
   normalizeVectorSearchConfig,
   normalizeVectorSearchStatus,
+  normalizeVectorSearchStatusByIdentity,
   PersistedAppState,
 } from '../schema';
 import { normalizePersistedState } from '../normalizers/persistedState';
@@ -81,6 +82,7 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
     vectorSearchConfig: state.vectorSearchConfig,
     // 持久化向量搜索状态（vectorCount 等，跨重启保留）
     vectorSearchStatus: state.vectorSearchStatus,
+    vectorSearchStatusByIdentity: state.vectorSearchStatusByIdentity,
 
     // MCP prefs + bearer token (stable across restarts; only changes on user reset)
     mcpConfig: state.mcpConfig,
@@ -244,6 +246,9 @@ export const appPersistenceOptions: PersistOptions<AppStoreState, PersistedAppSt
     // 从旧版本升级时，确保 vectorSearchStatus 字段存在（vectorCount 等）
     if (state) {
       state.vectorSearchStatus = normalizeVectorSearchStatus(state.vectorSearchStatus);
+      state.vectorSearchStatusByIdentity = normalizeVectorSearchStatusByIdentity(
+        state.vectorSearchStatusByIdentity,
+      );
     }
 
     // Additive: MCP config defaults when missing (upgrade). Old builds ignore this key on downgrade.

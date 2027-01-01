@@ -62,6 +62,7 @@ export const PERSISTENCE_SHARD_FIELDS: Record<PersistenceShardName, readonly str
     'activeEmbeddingConfig',
     'vectorSearchConfig',
     'vectorSearchStatus',
+    'vectorSearchStatusByIdentity',
     'mcpConfig',
     'webdavConfigs',
     'activeWebDAVConfig',

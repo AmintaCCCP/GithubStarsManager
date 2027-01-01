@@ -21,6 +21,7 @@ const LOCAL_REPOSITORY_FIELDS: Array<keyof Repository> = [
   'last_edited',
   'vector_indexed_at',
   'vector_indexed_identity',
+  'vector_index_states',
   // GitHub 原生状态字段：后端不存储，但 Repository Health / 筛选依赖它们。
   // 必须同时出现在 CLIENT_ONLY_REPOSITORY_FIELDS（不参与后端同步指纹），
   // 否则每次拉取都会把它们清空并触发一次多余的「已变化」判定。
@@ -62,6 +63,7 @@ export const CLIENT_ONLY_REPOSITORY_FIELDS: ReadonlySet<keyof Repository> = new 
   'tombstoned_at',
   'tombstone_reason',
   'vector_indexed_identity',
+  'vector_index_states',
 ]);
 
 export function mergeRepositoriesPreservingLocalMetadata(
