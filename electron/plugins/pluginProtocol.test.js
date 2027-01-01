@@ -13,6 +13,8 @@ const {
   validateRunExporterRequest,
   validatePluginExporterResult,
   validateExporterRelativePath,
+  validateExporterFiles,
+  normalizeExporterPathKey,
   validateRunReleaseProcessorRequest,
   validatePluginReleaseProcessorResult,
 } = require('./pluginProtocol');
@@ -186,11 +188,59 @@ test('supports high repository export limits with structured error code and safe
     () =>
       validateRunExporterRequest({
         pluginId: 'com.example.obsidian',
-        exporterId: 'obsidian-vault',
+        exporterId: 'obsidian-by-category',
         repositories: oversized,
       }),
     { code: 'PLUGIN_EXPORT_TOO_MANY_REPOSITORIES' },
   );
+});
+
+test('rejects case-folded and Unicode-normalized duplicate or file-directory conflicts', () => {
+  assert.equal(
+    normalizeExporterPathKey('Notes/Café.md'),
+    normalizeExporterPathKey('notes/Cafe\u0301.md'),
+  );
+  assert.equal(normalizeExporterPathKey('Repositories/Group/Foo.md'), 'repositories/group/foo.md');
+
+  assert.throws(
+    () =>
+      validateExporterFiles([
+        { relativePath: 'Notes/Foo.md', content: '# A' },
+        { relativePath: 'notes/foo.md', content: '# B' },
+      ]),
+    { code: 'PLUGIN_RESULT_INVALID' },
+  );
+  assert.throws(
+    () =>
+      validateExporterFiles([
+        { relativePath: 'Café.md', content: '# A' },
+        { relativePath: 'Cafe\u0301.md', content: '# B' },
+      ]),
+    { code: 'PLUGIN_RESULT_INVALID' },
+  );
+  assert.throws(
+    () =>
+      validateExporterFiles([
+        { relativePath: 'Notes', content: 'file' },
+        { relativePath: 'notes/foo.md', content: 'nested' },
+      ]),
+    { code: 'PLUGIN_RESULT_INVALID' },
+  );
+  assert.throws(
+    () =>
+      validateExporterFiles([
+        { relativePath: 'Notes/foo.md', content: 'nested' },
+        { relativePath: 'notes', content: 'file' },
+      ]),
+    { code: 'PLUGIN_RESULT_INVALID' },
+  );
+
+  // Siblings in differently-cased directories share one folder on case-insensitive filesystems.
+  const valid = validateExporterFiles([
+    { relativePath: 'Notes/foo.md', content: '# A' },
+    { relativePath: 'notes/bar.md', content: '# B' },
+  ]);
+  assert.equal(valid.length, 2);
 });
 
 test('sanitizes release inputs and accepts only recommendations for its assets', () => {

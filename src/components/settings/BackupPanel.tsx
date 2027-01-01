@@ -92,7 +92,6 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
   const [keepCurrentWebDAVOnGistRestore, setKeepCurrentWebDAVOnGistRestore] = useState(true);
   const [gistRestoreMode, setGistRestoreMode] = useState<'merge' | 'replace'>('merge');
   const [conflictAction, setConflictAction] = useState<'merge-push' | 'pull-restore'>('merge-push');
-  const [conflictPassphrase, setConflictPassphrase] = useState('');
   const restoreTriggerRef = useRef<HTMLButtonElement | null>(null);
   const skipFocusReturnRef = useRef(false);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -132,12 +131,12 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
     }
   }, [gistSync.pendingInspection]);
 
+  const activePendingConflict = gistSync.pendingConflict;
   useEffect(() => {
-    if (gistSync.pendingConflict) {
+    if (activePendingConflict) {
       setConflictAction('merge-push');
-      setConflictPassphrase(gistSync.passphrase);
     }
-  }, [gistSync.pendingConflict, gistSync.passphrase]);
+  }, [activePendingConflict]);
 
   const handleOpenRestorePicker = async () => {
     if (isListingInFlightRef.current || isRestoring || !activeConfigId) return;
@@ -932,7 +931,8 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                 gistSync.pendingRestoreDiff &&
                 (gistSync.pendingRestoreDiff.localOnlyAnnotatedRepoCount > 0 ||
                   gistSync.pendingRestoreDiff.localOnlyAiAnalyzedRepoCount > 0 ||
-                  gistSync.pendingRestoreDiff.localOnlyCustomCategoryCount > 0) && (
+                  gistSync.pendingRestoreDiff.localOnlyCustomCategoryCount > 0 ||
+                  gistSync.pendingRestoreDiff.localOnlyReleaseSubscriptionCount > 0) && (
                   <SettingsNotice
                     tone="destructive"
                     icon={<TriangleAlert />}
@@ -949,6 +949,12 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                         categories: gistSync.pendingRestoreDiff.localOnlyCustomCategoryCount,
                       })}
                     </p>
+                    {gistSync.pendingRestoreDiff.localOnlyReleaseSubscriptionCount > 0 && (
+                      <p className="mt-1 font-medium text-destructive">
+                        {t('settings:gistSync.compare-row-subscriptions')}:{' '}
+                        {gistSync.pendingRestoreDiff.localOnlyReleaseSubscriptionCount}
+                      </p>
+                    )}
                   </SettingsNotice>
                 )}
 
@@ -1217,11 +1223,8 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                     <span>{t('settings:gistSync.conflict-remote-encrypted-hint')}</span>
                   </div>
                   <PasswordInput
-                    value={conflictPassphrase}
-                    onChange={(event) => {
-                      setConflictPassphrase(event.target.value);
-                      gistSync.setPassphrase(event.target.value);
-                    }}
+                    value={gistSync.passphrase}
+                    onChange={(event) => gistSync.setPassphrase(event.target.value)}
                     placeholder={t('settings:gistSync.decryption-passphrase-placeholder')}
                     aria-label={t('settings:gistSync.decryption-passphrase-placeholder')}
                     disabled={gistSync.isResolvingConflict}
@@ -1256,7 +1259,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                 type="button"
                 variant="primary"
                 onClick={() => {
-                  const effectivePass = conflictPassphrase.trim() || undefined;
+                  const effectivePass = gistSync.passphrase.trim() || undefined;
                   if (conflictAction === 'merge-push') {
                     void gistSync.resolveConflictMergeAndPush(effectivePass);
                   } else {

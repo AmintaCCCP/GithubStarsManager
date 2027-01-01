@@ -2,10 +2,27 @@
 
 const GSM_AUTO_START = '<!-- GSM:AUTO-START -->';
 const GSM_AUTO_END = '<!-- GSM:AUTO-END -->';
+const ESCAPED_GSM_AUTO_START = '&lt;!-- GSM:AUTO-START --&gt;';
+const ESCAPED_GSM_AUTO_END = '&lt;!-- GSM:AUTO-END --&gt;';
 
 let context;
 
 const WINDOWS_RESERVED_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+
+function escapeAutoMarkers(value) {
+  const input = String(value ?? '');
+  if (!input.includes('GSM:AUTO-')) return input;
+  return input
+    .replaceAll(GSM_AUTO_START, ESCAPED_GSM_AUTO_START)
+    .replaceAll(GSM_AUTO_END, ESCAPED_GSM_AUTO_END);
+}
+
+function encodeMarkdownLinkPath(relativePath) {
+  return String(relativePath)
+    .split('/')
+    .map((segment) => encodeURIComponent(segment).replace(/\(/g, '%28').replace(/\)/g, '%29'))
+    .join('/');
+}
 
 function sanitizeSegment(raw, fallback) {
   let withoutControls = '';
@@ -60,22 +77,33 @@ function collectTags(repo) {
 }
 
 function buildRepositoryNote(repo, { useWikilinks = true } = {}) {
-  const tags = collectTags(repo);
-  const category = typeof repo.custom_category === 'string' ? repo.custom_category.trim() : '';
-  const summary = typeof repo.ai_summary === 'string' ? repo.ai_summary.trim() : '';
-  const personalNotes =
+  const tags = collectTags(repo).map(escapeAutoMarkers);
+  const category = escapeAutoMarkers(
+    typeof repo.custom_category === 'string' ? repo.custom_category.trim() : '',
+  );
+  const summary = escapeAutoMarkers(
+    typeof repo.ai_summary === 'string' ? repo.ai_summary.trim() : '',
+  );
+  const personalNotes = escapeAutoMarkers(
     (typeof repo.custom_notes === 'string' && repo.custom_notes.trim()) ||
-    (typeof repo.custom_description === 'string' && repo.custom_description.trim()) ||
-    '';
-  const description = typeof repo.description === 'string' ? repo.description.trim() : '';
+      (typeof repo.custom_description === 'string' && repo.custom_description.trim()) ||
+      '',
+  );
+  const description = escapeAutoMarkers(
+    typeof repo.description === 'string' ? repo.description.trim() : '',
+  );
+  const repoName = escapeAutoMarkers(String(repo.name || ''));
+  const fullName = escapeAutoMarkers(String(repo.full_name || ''));
+  const url = escapeAutoMarkers(String(repo.html_url || ''));
+  const language = escapeAutoMarkers(String(repo.language || ''));
 
   const frontmatterLines = [
     '---',
     `id: ${repo.id}`,
-    `name: ${yamlEscape(repo.name || '')}`,
-    `full_name: ${yamlEscape(repo.full_name || '')}`,
-    `url: ${yamlEscape(repo.html_url || '')}`,
-    `language: ${yamlEscape(repo.language || '')}`,
+    `name: ${yamlEscape(repoName)}`,
+    `full_name: ${yamlEscape(fullName)}`,
+    `url: ${yamlEscape(url)}`,
+    `language: ${yamlEscape(language)}`,
     `stars: ${Number(repo.stargazers_count || 0)}`,
     `forks: ${Number(repo.forks_count || 0)}`,
     `category: ${yamlEscape(category)}`,
@@ -85,10 +113,10 @@ function buildRepositoryNote(repo, { useWikilinks = true } = {}) {
   ];
 
   if (typeof repo.starred_at === 'string' && repo.starred_at.trim()) {
-    frontmatterLines.push(`starred_at: ${yamlEscape(repo.starred_at)}`);
+    frontmatterLines.push(`starred_at: ${yamlEscape(escapeAutoMarkers(repo.starred_at))}`);
   }
   if (typeof repo.pushed_at === 'string' && repo.pushed_at.trim()) {
-    frontmatterLines.push(`pushed_at: ${yamlEscape(repo.pushed_at)}`);
+    frontmatterLines.push(`pushed_at: ${yamlEscape(escapeAutoMarkers(repo.pushed_at))}`);
   }
 
   if (tags.length > 0) {
@@ -101,17 +129,17 @@ function buildRepositoryNote(repo, { useWikilinks = true } = {}) {
   }
   frontmatterLines.push('---');
 
-  const title = repo.full_name || repo.name || `repo-${repo.id}`;
+  const title = fullName || repoName || `repo-${repo.id}`;
   const bodyLines = [
     GSM_AUTO_START,
     `# ${title}`,
     '',
-    `- **GitHub**: [${title}](${repo.html_url || ''})`,
+    `- **GitHub**: [${title}](${url})`,
     `- **Stars**: ${Number(repo.stargazers_count || 0)}`,
   ];
 
-  if (repo.language) {
-    bodyLines.push(`- **Language**: ${repo.language}`);
+  if (language) {
+    bodyLines.push(`- **Language**: ${language}`);
   }
   if (category) {
     const formattedCategory = useWikilinks
@@ -198,16 +226,19 @@ function buildObsidianVaultBundle(
 
   const sortedGroups = Array.from(grouped.entries()).sort(([a], [b]) => a.localeCompare(b));
   for (const [groupName, items] of sortedGroups) {
-    indexLines.push(`## ${groupName} (${items.length})`, '');
+    indexLines.push(`## ${escapeAutoMarkers(groupName)} (${items.length})`, '');
     for (const { repo, relativePath } of items) {
       const wikilinkTarget = relativePath.replace(/\.md$/i, '');
-      const snippet = String(repo.ai_summary || repo.description || '')
-        .replace(/\r?\n/g, ' ')
-        .trim();
+      const snippet = escapeAutoMarkers(
+        String(repo.ai_summary || repo.description || '')
+          .replace(/\r?\n/g, ' ')
+          .trim(),
+      );
       const suffix = snippet ? ` — ${snippet.slice(0, 120)}` : '';
+      const linkLabel = escapeAutoMarkers(repo.full_name || repo.name || '');
       const linkText = useWikilinks
-        ? `[[${wikilinkTarget}|${repo.full_name || repo.name}]]`
-        : `[${repo.full_name || repo.name}](${relativePath})`;
+        ? `[[${wikilinkTarget}|${linkLabel}]]`
+        : `[${linkLabel}](${encodeMarkdownLinkPath(relativePath)})`;
       indexLines.push(`- ${linkText}${suffix}`);
     }
     indexLines.push('');

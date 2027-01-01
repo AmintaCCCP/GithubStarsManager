@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TranslateFn } from '../../../i18n/useT';
 import { useAppStore } from '../../../store/useAppStore';
+import type { Repository } from '../../../types';
 import {
   usePluginExporters,
   type RegisteredPluginExporter,
@@ -12,11 +13,15 @@ import {
   type PluginExportDeliveryMode,
 } from '../../../services/electronProxy';
 import { logger } from '../../../services/logger';
+import { ACTIVE_PROFILE_ID } from '../../../services/profileStorage';
 import {
-  OBSIDIAN_EXPORTER_KEY,
+  OBSIDIAN_EXPORTER_ID,
   OBSIDIAN_EXPORTER_PLUGIN_ID,
+  buildKnowledgeBaseAccountKey,
+  buildKnowledgeBaseExporterKey,
   loadKnowledgeBaseSyncPreferences,
   loadLastKnowledgeBaseSyncSummary,
+  resolveObsidianExporter,
   saveKnowledgeBaseSyncPreferences,
   saveLastKnowledgeBaseSyncSummary,
   subscribeKnowledgeBaseSyncState,
@@ -26,8 +31,16 @@ import {
 
 const AUTO_SYNC_DEBOUNCE_MS = 3500;
 
-export function buildExporterKey(exporter: RegisteredPluginExporter): string {
-  return `${exporter.pluginId}:${exporter.id}`;
+export function selectActiveKnowledgeBaseRepositories(
+  repositories: Repository[] | undefined,
+): Repository[] {
+  return (repositories ?? []).filter(
+    (repository) => !repository.star_status || repository.star_status === 'active',
+  );
+}
+
+export function buildExporterKey(exporter: RegisteredPluginExporter, accountKey: string): string {
+  return buildKnowledgeBaseExporterKey(accountKey, exporter);
 }
 
 export function useKnowledgeBaseSync(options: {
@@ -36,6 +49,14 @@ export function useKnowledgeBaseSync(options: {
 }) {
   const { t, toast } = options;
   const repositories = useAppStore((state) => state.repositories);
+  const user = useAppStore((state) => state.user);
+  const accountKey = buildKnowledgeBaseAccountKey(user, ACTIVE_PROFILE_ID);
+  const accountKeyRef = useRef(accountKey);
+  accountKeyRef.current = accountKey;
+  const activeRepositories = useMemo(
+    () => selectActiveKnowledgeBaseRepositories(repositories),
+    [repositories],
+  );
   const {
     exporters: pluginExporters,
     runExporter,
@@ -44,8 +65,7 @@ export function useKnowledgeBaseSync(options: {
   const canWriteDirectory = pluginExporterBridge.canWriteDirectory();
 
   const obsidianExporter = useMemo(
-    () =>
-      pluginExporters.find((exporter) => exporter.pluginId === OBSIDIAN_EXPORTER_PLUGIN_ID) ?? null,
+    () => resolveObsidianExporter(pluginExporters),
     [pluginExporters],
   );
   const otherExporters = useMemo(
@@ -54,10 +74,10 @@ export function useKnowledgeBaseSync(options: {
   );
 
   const [prefs, setPrefs] = useState<KnowledgeBaseSyncPreferences>(() =>
-    loadKnowledgeBaseSyncPreferences(),
+    loadKnowledgeBaseSyncPreferences(accountKey),
   );
   const [lastSyncSummary, setLastSyncSummary] = useState<KnowledgeBaseLastSyncSummary | null>(() =>
-    loadLastKnowledgeBaseSyncSummary(),
+    loadLastKnowledgeBaseSyncSummary(accountKey),
   );
   const [rememberedDir, setRememberedDir] = useState<string | null>(null);
   const [isSyncingObsidian, setIsSyncingObsidian] = useState(false);
@@ -71,15 +91,25 @@ export function useKnowledgeBaseSync(options: {
   } | null>(null);
 
   useEffect(() => {
+    setPrefs(loadKnowledgeBaseSyncPreferences(accountKey));
+    setLastSyncSummary(loadLastKnowledgeBaseSyncSummary(accountKey));
     return subscribeKnowledgeBaseSyncState(() => {
-      setPrefs(loadKnowledgeBaseSyncPreferences());
-      setLastSyncSummary(loadLastKnowledgeBaseSyncSummary());
+      const currentAccountKey = accountKeyRef.current;
+      setPrefs(loadKnowledgeBaseSyncPreferences(currentAccountKey));
+      setLastSyncSummary(loadLastKnowledgeBaseSyncSummary(currentAccountKey));
     });
-  }, []);
+  }, [accountKey]);
 
-  const obsidianExporterKey = obsidianExporter
-    ? buildExporterKey(obsidianExporter)
-    : OBSIDIAN_EXPORTER_KEY;
+  const obsidianExporterKey = useMemo(
+    () =>
+      obsidianExporter
+        ? buildExporterKey(obsidianExporter, accountKey)
+        : buildKnowledgeBaseExporterKey(accountKey, {
+            pluginId: OBSIDIAN_EXPORTER_PLUGIN_ID,
+            id: OBSIDIAN_EXPORTER_ID,
+          }),
+    [accountKey, obsidianExporter],
+  );
 
   useEffect(() => {
     if (!obsidianExporter || !canWriteDirectory) {
@@ -97,10 +127,13 @@ export function useKnowledgeBaseSync(options: {
     };
   }, [canWriteDirectory, obsidianExporter, obsidianExporterKey]);
 
-  const updatePrefs = useCallback((patch: Partial<KnowledgeBaseSyncPreferences>) => {
-    const next = saveKnowledgeBaseSyncPreferences(patch);
-    setPrefs(next);
-  }, []);
+  const updatePrefs = useCallback(
+    (patch: Partial<KnowledgeBaseSyncPreferences>) => {
+      const next = saveKnowledgeBaseSyncPreferences(patch, accountKey);
+      setPrefs(next);
+    },
+    [accountKey],
+  );
 
   const changeObsidianDirectory = useCallback(async () => {
     if (!obsidianExporter || !canWriteDirectory) return;
@@ -136,13 +169,14 @@ export function useKnowledgeBaseSync(options: {
   const syncObsidianNow = useCallback(
     async (promptForDirectory = false) => {
       if (!obsidianExporter) return;
-      if (repositories.length === 0) {
+      if (activeRepositories.length === 0 && (promptForDirectory || !rememberedDir)) {
         toast(t('plugins:knowledgeBaseExport.no-repositories'), 'warning');
         return;
       }
+      const syncAccountKey = accountKey;
       setIsSyncingObsidian(true);
       try {
-        const operation = await runExporter(obsidianExporter, repositories, {
+        const operation = await runExporter(obsidianExporter, activeRepositories, {
           groupByCategory: prefs.groupByCategory,
           useWikilinks: prefs.useWikilinks,
         });
@@ -162,17 +196,21 @@ export function useKnowledgeBaseSync(options: {
           return;
         }
         if (delivery.status === 'saved-directory') {
+          if (accountKeyRef.current !== syncAccountKey) return;
           setRememberedDir(delivery.targetDir);
-          const summary = saveLastKnowledgeBaseSyncSummary({
-            targetDir: delivery.targetDir,
-            fileCount: delivery.fileCount,
-            createdCount: delivery.createdCount,
-            updatedCount: delivery.updatedCount,
-            skippedCount: delivery.skippedCount,
-            archivedCount: delivery.archivedCount,
-            syncedAt: new Date().toISOString(),
-            trigger: 'manual',
-          });
+          const summary = saveLastKnowledgeBaseSyncSummary(
+            {
+              targetDir: delivery.targetDir,
+              fileCount: delivery.fileCount,
+              createdCount: delivery.createdCount,
+              updatedCount: delivery.updatedCount,
+              skippedCount: delivery.skippedCount,
+              archivedCount: delivery.archivedCount,
+              syncedAt: new Date().toISOString(),
+              trigger: 'manual',
+            },
+            syncAccountKey,
+          );
           setLastSyncSummary(summary);
           toast(
             t('plugins:knowledgeBaseExport.obsidian-incremental-sync-success', {
@@ -191,13 +229,14 @@ export function useKnowledgeBaseSync(options: {
       }
     },
     [
+      accountKey,
+      activeRepositories,
       obsidianExporter,
       obsidianExporterKey,
       prefs.groupByCategory,
       prefs.unstarredPolicy,
       prefs.useWikilinks,
       rememberedDir,
-      repositories,
       runExporter,
       t,
       toast,
@@ -206,13 +245,13 @@ export function useKnowledgeBaseSync(options: {
 
   const exportObsidianZip = useCallback(async () => {
     if (!obsidianExporter) return;
-    if (repositories.length === 0) {
+    if (activeRepositories.length === 0) {
       toast(t('plugins:knowledgeBaseExport.no-repositories'), 'warning');
       return;
     }
     setIsExportingObsidianZip(true);
     try {
-      const operation = await runExporter(obsidianExporter, repositories, {
+      const operation = await runExporter(obsidianExporter, activeRepositories, {
         groupByCategory: prefs.groupByCategory,
         useWikilinks: prefs.useWikilinks,
       });
@@ -243,10 +282,10 @@ export function useKnowledgeBaseSync(options: {
       setIsExportingObsidianZip(false);
     }
   }, [
+    activeRepositories,
     obsidianExporter,
     prefs.groupByCategory,
     prefs.useWikilinks,
-    repositories,
     runExporter,
     t,
     toast,
@@ -340,23 +379,146 @@ export function useKnowledgeBaseSync(options: {
  */
 export function useKnowledgeBaseAutoSync(): void {
   const lastSync = useAppStore((state) => state.lastSync);
+  const user = useAppStore((state) => state.user);
+  const accountKey = buildKnowledgeBaseAccountKey(user, ACTIVE_PROFILE_ID);
   const { exporters, runExporter, supported } = usePluginExporters();
   const [prefs, setPrefs] = useState<KnowledgeBaseSyncPreferences>(() =>
-    loadKnowledgeBaseSyncPreferences(),
+    loadKnowledgeBaseSyncPreferences(accountKey),
   );
-  const previousLastSyncRef = useRef<string | null | undefined>(undefined);
-  const inFlightRef = useRef(false);
+  const obsidianExporter = useMemo(() => resolveObsidianExporter(exporters), [exporters]);
 
-  useEffect(() => {
-    return subscribeKnowledgeBaseSyncState(() => {
-      setPrefs(loadKnowledgeBaseSyncPreferences());
-    });
+  const accountKeyRef = useRef(accountKey);
+  const prefsRef = useRef(prefs);
+  const obsidianExporterRef = useRef(obsidianExporter);
+  const supportedRef = useRef(supported);
+  const runExporterRef = useRef(runExporter);
+  const runAutoSyncRef = useRef<() => Promise<void>>(async () => undefined);
+  const previousLastSyncRef = useRef<string | null | undefined>(undefined);
+  const mountedRef = useRef(true);
+  const timerRef = useRef<number | null>(null);
+  const inFlightRef = useRef(false);
+  const pendingSyncRef = useRef(false);
+
+  accountKeyRef.current = accountKey;
+  prefsRef.current = prefs;
+  obsidianExporterRef.current = obsidianExporter;
+  supportedRef.current = supported;
+  runExporterRef.current = runExporter;
+
+  const clearAutoSyncTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
   }, []);
 
-  const obsidianExporter = useMemo(
-    () => exporters.find((exporter) => exporter.pluginId === OBSIDIAN_EXPORTER_PLUGIN_ID) ?? null,
-    [exporters],
-  );
+  const scheduleAutoSync = useCallback((delay: number) => {
+    if (!mountedRef.current || timerRef.current !== null) return;
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      void runAutoSyncRef.current();
+    }, delay);
+  }, []);
+
+  const runAutoSync = useCallback(async () => {
+    if (!mountedRef.current) return;
+    if (inFlightRef.current) {
+      pendingSyncRef.current = true;
+      return;
+    }
+    const currentExporter = obsidianExporterRef.current;
+    const currentPrefs = prefsRef.current;
+    if (!currentPrefs.autoSyncAfterStars) {
+      pendingSyncRef.current = false;
+      return;
+    }
+    if (!supportedRef.current || !currentExporter || !pluginExporterBridge.canWriteDirectory()) {
+      return;
+    }
+
+    const flightAccountKey = accountKeyRef.current;
+    const exporterKey = buildKnowledgeBaseExporterKey(flightAccountKey, currentExporter);
+    inFlightRef.current = true;
+    pendingSyncRef.current = false;
+    try {
+      const rememberedDir = await pluginExporterBridge.getRememberedExportDirectory(exporterKey);
+      if (!rememberedDir) return;
+      if (accountKeyRef.current !== flightAccountKey) return;
+      const activeRepositories = selectActiveKnowledgeBaseRepositories(
+        useAppStore.getState().repositories,
+      );
+      const operation = await runExporterRef.current(currentExporter, activeRepositories, {
+        groupByCategory: prefsRef.current.groupByCategory,
+        useWikilinks: prefsRef.current.useWikilinks,
+      });
+      if (!operation.success) {
+        logger.warn('plugins', 'Auto Obsidian incremental sync failed in plugin worker', {
+          error: operation.error,
+        });
+        return;
+      }
+      const delivery = await deliverPluginExporterResult(operation.result, 'directory', {
+        exporterKey,
+        targetDir: rememberedDir,
+        promptForDirectory: false,
+        unstarredPolicy: prefsRef.current.unstarredPolicy,
+      });
+      if (delivery.status === 'saved-directory' && accountKeyRef.current === flightAccountKey) {
+        saveLastKnowledgeBaseSyncSummary(
+          {
+            targetDir: delivery.targetDir,
+            fileCount: delivery.fileCount,
+            createdCount: delivery.createdCount,
+            updatedCount: delivery.updatedCount,
+            skippedCount: delivery.skippedCount,
+            archivedCount: delivery.archivedCount,
+            syncedAt: new Date().toISOString(),
+            trigger: 'auto',
+          },
+          flightAccountKey,
+        );
+        logger.info('plugins', 'Auto Obsidian incremental sync completed', {
+          created: delivery.createdCount,
+          updated: delivery.updatedCount,
+          skipped: delivery.skippedCount,
+          archived: delivery.archivedCount,
+        });
+      }
+    } catch (error) {
+      logger.warn('plugins', 'Auto Obsidian incremental sync threw unexpected error', {
+        error,
+      });
+    } finally {
+      inFlightRef.current = false;
+      if (
+        mountedRef.current &&
+        accountKeyRef.current === flightAccountKey &&
+        pendingSyncRef.current
+      ) {
+        pendingSyncRef.current = false;
+        clearAutoSyncTimer();
+        scheduleAutoSync(0);
+      }
+    }
+  }, [clearAutoSyncTimer, scheduleAutoSync]);
+  runAutoSyncRef.current = runAutoSync;
+
+  useEffect(() => {
+    pendingSyncRef.current = false;
+    clearAutoSyncTimer();
+    setPrefs(loadKnowledgeBaseSyncPreferences(accountKey));
+    return subscribeKnowledgeBaseSyncState(() => {
+      setPrefs(loadKnowledgeBaseSyncPreferences(accountKeyRef.current));
+    });
+  }, [accountKey, clearAutoSyncTimer]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearAutoSyncTimer();
+    };
+  }, [clearAutoSyncTimer]);
 
   useEffect(() => {
     if (previousLastSyncRef.current === undefined) {
@@ -369,82 +531,20 @@ export function useKnowledgeBaseAutoSync(): void {
     }
     previousLastSyncRef.current = lastSync;
 
-    if (!supported || !obsidianExporter || !prefs.autoSyncAfterStars) {
+    if (!prefsRef.current.autoSyncAfterStars) {
       return;
     }
-    if (!pluginExporterBridge.canWriteDirectory()) {
+    pendingSyncRef.current = true;
+    scheduleAutoSync(AUTO_SYNC_DEBOUNCE_MS);
+  }, [lastSync, scheduleAutoSync]);
+
+  useEffect(() => {
+    if (!prefs.autoSyncAfterStars) {
+      pendingSyncRef.current = false;
       return;
     }
-
-    const timer = window.setTimeout(() => {
-      if (inFlightRef.current) return;
-      const currentRepos = useAppStore.getState().repositories;
-      if (!currentRepos.length) return;
-
-      const exporterKey = buildExporterKey(obsidianExporter);
-      inFlightRef.current = true;
-      void (async () => {
-        try {
-          const rememberedDir =
-            await pluginExporterBridge.getRememberedExportDirectory(exporterKey);
-          if (!rememberedDir) {
-            return;
-          }
-          const operation = await runExporter(obsidianExporter, currentRepos, {
-            groupByCategory: prefs.groupByCategory,
-            useWikilinks: prefs.useWikilinks,
-          });
-          if (!operation.success) {
-            logger.warn('plugins', 'Auto Obsidian incremental sync failed in plugin worker', {
-              error: operation.error,
-            });
-            return;
-          }
-          const delivery = await deliverPluginExporterResult(operation.result, 'directory', {
-            exporterKey,
-            targetDir: rememberedDir,
-            promptForDirectory: false,
-            unstarredPolicy: prefs.unstarredPolicy,
-          });
-          if (delivery.status === 'saved-directory') {
-            saveLastKnowledgeBaseSyncSummary({
-              targetDir: delivery.targetDir,
-              fileCount: delivery.fileCount,
-              createdCount: delivery.createdCount,
-              updatedCount: delivery.updatedCount,
-              skippedCount: delivery.skippedCount,
-              archivedCount: delivery.archivedCount,
-              syncedAt: new Date().toISOString(),
-              trigger: 'auto',
-            });
-            logger.info('plugins', 'Auto Obsidian incremental sync completed', {
-              created: delivery.createdCount,
-              updated: delivery.updatedCount,
-              skipped: delivery.skippedCount,
-              archived: delivery.archivedCount,
-            });
-          }
-        } catch (error) {
-          logger.warn('plugins', 'Auto Obsidian incremental sync threw unexpected error', {
-            error,
-          });
-        } finally {
-          inFlightRef.current = false;
-        }
-      })();
-    }, AUTO_SYNC_DEBOUNCE_MS);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [
-    lastSync,
-    obsidianExporter,
-    prefs.autoSyncAfterStars,
-    prefs.groupByCategory,
-    prefs.unstarredPolicy,
-    prefs.useWikilinks,
-    runExporter,
-    supported,
-  ]);
+    if (pendingSyncRef.current && supported && obsidianExporter && !inFlightRef.current) {
+      scheduleAutoSync(0);
+    }
+  }, [obsidianExporter, prefs.autoSyncAfterStars, scheduleAutoSync, supported]);
 }

@@ -4,6 +4,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DataBackupSubPanel } from './DataBackupSubPanel';
 import { i18n } from '../../../i18n';
 import type { Repository } from '../../../types';
+import { ACTIVE_PROFILE_ID } from '../../../services/profileStorage';
+import { buildKnowledgeBaseAccountKey } from '../../../features/settings/application/knowledgeBaseSyncConfig';
 
 const mocks = vi.hoisted(() => ({
   exporters: [] as Array<{
@@ -280,8 +282,16 @@ describe('DataBackupSubPanel knowledge-base plugin export', () => {
       {
         pluginId: 'com.githubstarsmanager.obsidian-exporter',
         pluginName: 'Obsidian 知识库导出器',
-        id: 'obsidian-vault',
-        title: 'Obsidian Vault Markdown 知识库',
+        id: 'obsidian-markdown',
+        title: 'Obsidian Markdown',
+        format: 'multi-file',
+        permissions: ['repositories:read', 'repositories:personal-read'],
+      },
+      {
+        pluginId: 'com.githubstarsmanager.obsidian-exporter',
+        pluginName: 'Obsidian 知识库导出器',
+        id: 'obsidian-by-category',
+        title: 'Obsidian Vault Notes (by Category)',
         format: 'multi-file',
         permissions: ['repositories:read', 'repositories:personal-read'],
       },
@@ -319,7 +329,7 @@ describe('DataBackupSubPanel knowledge-base plugin export', () => {
         expect.objectContaining({ files: [{ relativePath: 'README.md', content: '# Index' }] }),
         'directory',
         expect.objectContaining({
-          exporterKey: 'com.githubstarsmanager.obsidian-exporter:obsidian-vault',
+          exporterKey: `${buildKnowledgeBaseAccountKey(null, ACTIVE_PROFILE_ID)}:com.githubstarsmanager.obsidian-exporter:obsidian-by-category`,
           targetDir: '/Users/dev/ObsidianVault',
           promptForDirectory: false,
         }),

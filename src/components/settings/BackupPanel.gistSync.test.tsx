@@ -238,6 +238,7 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
     expect(replaceWarning.textContent).toContain('8 条备注');
     expect(replaceWarning.textContent).toContain('3 条 AI 分析');
     expect(replaceWarning.textContent).toContain('1 个自定义分类');
+    expect(replaceWarning.textContent).toContain('Release 订阅: 2');
 
     // Switch back to merge and confirm
     fireEvent.click(screen.getByTestId('gist-restore-mode-merge'));
@@ -251,7 +252,7 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
     config.ownerLogin = 'AmintaCCCP';
     config.requiresInitialPull = false;
 
-    mocks.useGistSyncActions.mockReturnValue({
+    const hookState = {
       isAuthenticated: true,
       ownerLogin: 'AmintaCCCP',
       config,
@@ -316,13 +317,21 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
       resolveConflictMergeAndPush: mocks.resolveConflictMergeAndPush,
       resolveConflictPullRestore: mocks.resolveConflictPullRestore,
       resolveConflictForceOverwrite: mocks.resolveConflictForceOverwrite,
-    });
+    };
+    mocks.useGistSyncActions.mockReturnValue(hookState);
 
-    render(<BackupPanel t={t} />);
+    const { rerender } = render(<BackupPanel t={t} />);
 
     expect(screen.getByTestId('gist-conflict-dialog')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '确认合并并推送' }));
     expect(mocks.resolveConflictMergeAndPush).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByDisplayValue('pull-restore'));
+    hookState.passphrase = 'updated-passphrase';
+    rerender(<BackupPanel t={t} />);
+    expect(screen.getByDisplayValue('pull-restore')).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: '查看云端恢复预览' }));
+    expect(mocks.resolveConflictPullRestore).toHaveBeenCalledWith('updated-passphrase');
 
     fireEvent.click(screen.getByRole('button', { name: '强制以本地覆盖云端' }));
     expect(mocks.resolveConflictForceOverwrite).toHaveBeenCalledTimes(1);

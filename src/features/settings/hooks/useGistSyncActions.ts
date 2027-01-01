@@ -6,7 +6,7 @@ import { createDefaultGistSyncConfig } from '../../../store/schema';
 import { useOptionalDialog } from '../../../hooks/useDialog';
 import { useUserFacingError } from '../../../utils/userFacingError';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
-import type { GistSyncConfig } from '../../../types';
+import type { AppState, GistSyncConfig } from '../../../types';
 import {
   buildGistSyncRestorePatch,
   computeGistSyncRestoreDiff,
@@ -23,6 +23,7 @@ import {
   inspectRemoteGistManifest,
   inspectRemoteGistSync,
   pushGistSync,
+  type GistSyncApiClient,
   type GistSyncError,
   type RemoteGistSyncInspection,
 } from '../application/gistSyncService';
@@ -46,6 +47,37 @@ export interface PendingGistConflict {
     aiAnalyzedRepoCount: number;
   };
   diff: GistSyncRestoreDiff | null;
+}
+
+interface GistAuthSession {
+  login: string;
+  token: string;
+  userId: number | null;
+}
+
+function captureAuthSession(auth: {
+  login: string;
+  latestState: Pick<AppState, 'githubToken' | 'user'>;
+}): GistAuthSession {
+  return {
+    login: auth.login,
+    token: auth.latestState.githubToken ?? '',
+    userId: auth.latestState.user?.id ?? null,
+  };
+}
+
+function isAuthSessionCurrent(session: GistAuthSession): boolean {
+  const latest = useAppStore.getState();
+  return Boolean(
+    latest.isAuthenticated &&
+    latest.githubToken === session.token &&
+    (latest.user?.login ?? null) === session.login &&
+    (latest.user?.id ?? null) === session.userId,
+  );
+}
+
+function isGistBindingCurrent(manifestGistId: string | null): boolean {
+  return (useAppStore.getState().gistSyncConfig?.manifestGistId ?? null) === manifestGistId;
 }
 
 export interface UseGistSyncActionsReturn {
@@ -362,7 +394,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       try {
         return await pushGistSync(auth.client, auth.latestState, currentConfig, auth.login, {
           passphrase: pushPassphrase,
-          forceOverwrite: pushOptions.forceOverwrite,
+          ...(pushOptions.forceOverwrite ? { forceOverwrite: true } : {}),
         });
       } catch (err) {
         const syncErr = classifyGistApiError(err);
@@ -381,7 +413,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
           }
           return await pushGistSync(auth.client, auth.latestState, currentConfig, auth.login, {
             passphrase: undefined,
-            forceOverwrite: pushOptions.forceOverwrite,
+            ...(pushOptions.forceOverwrite ? { forceOverwrite: true } : {}),
             allowEncryptionDowngrade: true,
           });
         }
@@ -391,10 +423,71 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
     [confirm, passphrase, t],
   );
 
+  const inspectPendingConflict = useCallback(
+    async (
+      client: GistSyncApiClient,
+      config: GistSyncConfig,
+      login: string,
+      effectivePassphrase: string,
+    ): Promise<{ pendingConflict: PendingGistConflict; requestDecryption: boolean }> => {
+      const meta = await inspectRemoteGistManifest(client, config, login);
+      let inspection: RemoteGistSyncInspection | null = null;
+      let diff: GistSyncRestoreDiff | null = null;
+      let requestDecryption = false;
+
+      if (!meta.anyEncrypted || effectivePassphrase.trim()) {
+        try {
+          inspection = await inspectRemoteGistSync(client, config, login, {
+            passphrase: effectivePassphrase.trim() || undefined,
+          });
+          diff = computeGistSyncRestoreDiff(useAppStore.getState(), inspection.bundle);
+        } catch (inspectErr) {
+          const classified = classifyGistApiError(inspectErr);
+          if (
+            classified.code === 'passphrase_required' ||
+            classified.code === 'decryption_failed'
+          ) {
+            requestDecryption = true;
+          }
+        }
+      } else {
+        requestDecryption = true;
+      }
+
+      return {
+        requestDecryption,
+        pendingConflict: {
+          remoteUpdatedAt: meta.manifestUpdatedAt,
+          localUpdatedAt:
+            useAppStore.getState().gistSyncConfig?.lastManifestUpdatedAt ??
+            config.lastManifestUpdatedAt,
+          remoteEncrypted: meta.anyEncrypted,
+          inspection,
+          remoteSummary: inspection
+            ? {
+                customCategoryCount: inspection.summary.customCategoryCount,
+                releaseSubscriptionCount: inspection.summary.releaseSubscriptionCount,
+                annotatedRepoCount: inspection.summary.annotatedRepoCount,
+                aiAnalyzedRepoCount: inspection.summary.aiAnalyzedRepoCount,
+              }
+            : {
+                customCategoryCount: null,
+                releaseSubscriptionCount: null,
+                annotatedRepoCount: meta.manifest.modules.annotations.itemCount,
+                aiAnalyzedRepoCount: meta.manifest.modules.aiAnalysis.itemCount,
+              },
+          diff,
+        },
+      };
+    },
+    [],
+  );
+
   const push = useCallback(async (): Promise<boolean> => {
     if (inFlightRef.current) return false;
     const auth = requireGitHubClient();
     if (!auth) return false;
+    const session = captureAuthSession(auth);
 
     const currentConfig = auth.latestState.gistSyncConfig;
     if (currentConfig.encryptionEnabled && !passphrase.trim()) {
@@ -409,7 +502,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
     setLastError(null);
     try {
       const result = await executePushWithDowngradeGuard(auth);
-      if (!result) {
+      if (!result || !isAuthSessionCurrent(session)) {
         return false;
       }
       storeState.setGistSyncConfig(result.config);
@@ -431,51 +524,19 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       const syncErr = classifyGistApiError(err);
       if (syncErr.code === 'conflict') {
         try {
-          const meta = await inspectRemoteGistManifest(auth.client, currentConfig, auth.login);
-          let inspection: RemoteGistSyncInspection | null = null;
-          let diff: GistSyncRestoreDiff | null = null;
-          if (!meta.anyEncrypted || passphrase.trim()) {
-            try {
-              inspection = await inspectRemoteGistSync(auth.client, currentConfig, auth.login, {
-                passphrase: passphrase.trim() || undefined,
-              });
-              diff = computeGistSyncRestoreDiff(auth.latestState, inspection.bundle);
-            } catch (inspectErr) {
-              const classified = classifyGistApiError(inspectErr);
-              if (
-                classified.code === 'passphrase_required' ||
-                classified.code === 'decryption_failed'
-              ) {
-                setDecryptionRequested(true);
-              }
-            }
-          } else if (meta.anyEncrypted) {
-            setDecryptionRequested(true);
-          }
-
-          setPendingConflict({
-            remoteUpdatedAt: meta.manifestUpdatedAt,
-            localUpdatedAt: currentConfig.lastManifestUpdatedAt,
-            remoteEncrypted: meta.anyEncrypted,
-            inspection,
-            remoteSummary: inspection
-              ? {
-                  customCategoryCount: inspection.summary.customCategoryCount,
-                  releaseSubscriptionCount: inspection.summary.releaseSubscriptionCount,
-                  annotatedRepoCount: inspection.summary.annotatedRepoCount,
-                  aiAnalyzedRepoCount: inspection.summary.aiAnalyzedRepoCount,
-                }
-              : {
-                  customCategoryCount: null,
-                  releaseSubscriptionCount: null,
-                  annotatedRepoCount: meta.manifest.modules.annotations.itemCount,
-                  aiAnalyzedRepoCount: meta.manifest.modules.aiAnalysis.itemCount,
-                },
-            diff,
-          });
+          const conflictResult = await inspectPendingConflict(
+            auth.client,
+            currentConfig,
+            auth.login,
+            passphrase,
+          );
+          if (!isAuthSessionCurrent(session)) return false;
+          setPendingConflict(conflictResult.pendingConflict);
+          if (conflictResult.requestDecryption) setDecryptionRequested(true);
           setLastError(null);
           return false;
         } catch (metaErr) {
+          if (!isAuthSessionCurrent(session)) return false;
           const classified = classifyGistApiError(metaErr);
           const message = formatGistSyncError(classified, t, resolveError);
           setLastError(message);
@@ -484,6 +545,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         }
       }
 
+      if (!isAuthSessionCurrent(session)) return false;
       if (syncErr.code === 'passphrase_required' || syncErr.code === 'decryption_failed') {
         setDecryptionRequested(true);
       }
@@ -497,6 +559,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
     }
   }, [
     executePushWithDowngradeGuard,
+    inspectPendingConflict,
     passphrase,
     requireGitHubClient,
     resolveError,
@@ -510,6 +573,8 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       if (inFlightRef.current) return null;
       const auth = requireGitHubClient();
       if (!auth) return null;
+      const session = captureAuthSession(auth);
+      const expectedManifestGistId = auth.latestState.gistSyncConfig.manifestGistId;
 
       const effectivePassphrase = (overridePassphrase ?? passphrase).trim();
 
@@ -525,6 +590,9 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
             passphrase: effectivePassphrase || undefined,
           },
         );
+        if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+          return null;
+        }
         if (overridePassphrase !== undefined) {
           setPassphrase(overridePassphrase);
         }
@@ -532,6 +600,9 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         setPendingInspection(inspection);
         return inspection;
       } catch (err) {
+        if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+          return null;
+        }
         const syncErr = classifyGistApiError(err);
         if (syncErr.code === 'passphrase_required' || syncErr.code === 'decryption_failed') {
           setDecryptionRequested(true);
@@ -611,47 +682,45 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       if (!pendingConflict || inFlightRef.current) return false;
       const auth = requireGitHubClient();
       if (!auth) return false;
+      const session = captureAuthSession(auth);
+      const expectedManifestGistId = auth.latestState.gistSyncConfig.manifestGistId;
 
       const effectivePassphrase = (overridePassphrase ?? passphrase).trim();
-      if (pendingConflict.remoteEncrypted && !effectivePassphrase && !pendingConflict.inspection) {
-        setDecryptionRequested(true);
-        const msg = t('gistSync.error-passphrase-required');
-        setLastError(msg);
-        toast(msg, 'error');
-        return false;
-      }
 
       inFlightRef.current = true;
       setIsResolvingConflict(true);
       setLastError(null);
       try {
-        const inspection =
-          pendingConflict.inspection ??
-          (await inspectRemoteGistSync(auth.client, auth.latestState.gistSyncConfig, auth.login, {
+        const inspection = await inspectRemoteGistSync(
+          auth.client,
+          auth.latestState.gistSyncConfig,
+          auth.login,
+          {
             passphrase: effectivePassphrase || undefined,
-          }));
+          },
+        );
+        if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+          return false;
+        }
 
         if (overridePassphrase !== undefined) {
           setPassphrase(overridePassphrase);
         }
 
-        const latestState = useAppStore.getState();
-        const mergedPatch = buildGistSyncRestorePatch(latestState, inspection.bundle, {
+        const mergeBaseState = useAppStore.getState();
+        const mergedPatch = buildGistSyncRestorePatch(mergeBaseState, inspection.bundle, {
           keepCurrentWebDAV: true,
           mode: 'merge',
         });
-        const nextLocalState = {
-          ...latestState,
-          ...mergedPatch,
-          gistSyncConfig: {
-            ...inspection.nextConfig,
-            encryptionEnabled: latestState.gistSyncConfig.encryptionEnabled,
-          },
+        const pushConfig: GistSyncConfig = {
+          ...inspection.nextConfig,
+          encryptionEnabled: mergeBaseState.gistSyncConfig.encryptionEnabled,
         };
-        useAppStore.setState({
+        const nextLocalState = {
+          ...mergeBaseState,
           ...mergedPatch,
-          gistSyncConfig: nextLocalState.gistSyncConfig,
-        });
+          gistSyncConfig: pushConfig,
+        };
 
         const pushResult = await executePushWithDowngradeGuard(
           {
@@ -659,14 +728,34 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
             latestState: nextLocalState,
           },
           {
-            forceOverwrite: true,
             overridePassphrase: effectivePassphrase || undefined,
           },
         );
-        if (!pushResult) {
+        if (
+          !pushResult ||
+          !isAuthSessionCurrent(session) ||
+          !isGistBindingCurrent(expectedManifestGistId)
+        ) {
           return false;
         }
-        storeState.setGistSyncConfig(pushResult.config);
+
+        const latestState = useAppStore.getState();
+        const safePatch: Partial<AppState> = {};
+        for (const key of Object.keys(mergedPatch) as Array<keyof AppState>) {
+          if (mergedPatch[key] !== undefined && Object.is(latestState[key], mergeBaseState[key])) {
+            (safePatch as Record<string, unknown>)[key] = mergedPatch[key];
+          }
+        }
+        const latestConfig = latestState.gistSyncConfig;
+        safePatch.gistSyncConfig =
+          latestConfig === mergeBaseState.gistSyncConfig
+            ? pushResult.config
+            : {
+                ...pushResult.config,
+                encryptionEnabled: latestConfig.encryptionEnabled,
+              };
+
+        useAppStore.setState(safePatch);
         setPendingConflict(null);
         setDecryptionRequested(false);
         toast(
@@ -678,6 +767,35 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         return true;
       } catch (err) {
         const syncErr = classifyGistApiError(err);
+        if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+          return false;
+        }
+        if (syncErr.code === 'conflict') {
+          try {
+            const conflictResult = await inspectPendingConflict(
+              auth.client,
+              auth.latestState.gistSyncConfig,
+              auth.login,
+              effectivePassphrase,
+            );
+            if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+              return false;
+            }
+            setPendingConflict(conflictResult.pendingConflict);
+            if (conflictResult.requestDecryption) setDecryptionRequested(true);
+            setLastError(null);
+            return false;
+          } catch (metaErr) {
+            if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+              return false;
+            }
+            const classified = classifyGistApiError(metaErr);
+            const message = formatGistSyncError(classified, t, resolveError);
+            setLastError(message);
+            toast(message, 'error');
+            return false;
+          }
+        }
         if (syncErr.code === 'passphrase_required' || syncErr.code === 'decryption_failed') {
           setDecryptionRequested(true);
         }
@@ -692,11 +810,11 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
     },
     [
       executePushWithDowngradeGuard,
+      inspectPendingConflict,
       passphrase,
       pendingConflict,
       requireGitHubClient,
       resolveError,
-      storeState,
       t,
       toast,
     ],
@@ -705,25 +823,27 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
   const resolveConflictPullRestore = useCallback(
     async (overridePassphrase?: string): Promise<boolean> => {
       if (!pendingConflict || inFlightRef.current) return false;
-      if (pendingConflict.inspection) {
-        setPendingInspection(pendingConflict.inspection);
-        setPendingConflict(null);
-        return true;
-      }
+      const auth = requireGitHubClient();
+      if (!auth) return false;
+      const session = captureAuthSession(auth);
+      const expectedManifestGistId = auth.latestState.gistSyncConfig.manifestGistId;
       const inspection = await preparePull(overridePassphrase);
-      if (inspection) {
-        setPendingConflict(null);
-        return true;
+      if (!inspection) return false;
+      if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+        return false;
       }
-      return false;
+      setPendingConflict(null);
+      return true;
     },
-    [pendingConflict, preparePull],
+    [pendingConflict, preparePull, requireGitHubClient],
   );
 
   const resolveConflictForceOverwrite = useCallback(async (): Promise<boolean> => {
     if (!pendingConflict || inFlightRef.current) return false;
     const auth = requireGitHubClient();
     if (!auth) return false;
+    const session = captureAuthSession(auth);
+    const expectedManifestGistId = auth.latestState.gistSyncConfig.manifestGistId;
 
     const currentConfig = auth.latestState.gistSyncConfig;
     if (currentConfig.encryptionEnabled && !passphrase.trim()) {
@@ -742,13 +862,22 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       },
     );
     if (!confirmed) return false;
+    if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+      return false;
+    }
 
     inFlightRef.current = true;
     setIsResolvingConflict(true);
     setLastError(null);
     try {
       const result = await executePushWithDowngradeGuard(auth, { forceOverwrite: true });
-      if (!result) return false;
+      if (
+        !result ||
+        !isAuthSessionCurrent(session) ||
+        !isGistBindingCurrent(expectedManifestGistId)
+      ) {
+        return false;
+      }
       storeState.setGistSyncConfig(result.config);
       setPendingConflict(null);
       setDecryptionRequested(false);
@@ -761,6 +890,9 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       );
       return true;
     } catch (err) {
+      if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+        return false;
+      }
       const syncErr = classifyGistApiError(err);
       const message = formatGistSyncError(syncErr, t, resolveError);
       setLastError(message);

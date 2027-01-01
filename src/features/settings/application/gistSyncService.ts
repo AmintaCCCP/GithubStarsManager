@@ -508,6 +508,17 @@ export async function pushGistSync(
 
       const existingModuleGist = await client.getGist(remoteEntry.gistId);
       assertSecretOwnedGist(existingModuleGist, ownerLogin, `Module "${key}" Gist`);
+      if (
+        !options.forceOverwrite &&
+        remoteEntry.updatedAt &&
+        existingModuleGist.updated_at &&
+        existingModuleGist.updated_at !== remoteEntry.updatedAt
+      ) {
+        throw new GistSyncError(
+          'conflict',
+          `Module "${key}" Gist was updated at ${existingModuleGist.updated_at} (manifest recorded ${remoteEntry.updatedAt}). Pull first to avoid overwriting remote changes.`,
+        );
+      }
 
       const encoded = await encodeModuleFiles(key, payload, options);
       const fileOps = buildUpdateFileOperations(existingModuleGist, encoded.files);
@@ -662,6 +673,20 @@ export async function inspectRemoteGistSync(
       const decoded = await decodeModuleFiles(key, fileContents, entry.files, {
         passphrase: options.passphrase,
       });
+      const expectsFallbackHash = entry.hash.startsWith('fnv-');
+      const canVerifySha256 = typeof globalThis.crypto?.subtle?.digest === 'function';
+      if (expectsFallbackHash || canVerifySha256) {
+        const decodedHash = await computeModuleContentHash(decoded, {
+          forceFallback: expectsFallbackHash,
+        });
+        if (decodedHash !== entry.hash) {
+          throw new GistSyncError(
+            'corrupted_module',
+            `Module "${key}" content hash mismatch (expected ${entry.hash}, got ${decodedHash})`,
+          );
+        }
+      }
+      // shortcut: insecure LAN pages may lack WebCrypto and cannot verify SHA-256 writes from another client.
 
       if (key === 'settings') {
         decodedModules.settings = decoded as GistSyncBundle['settings'];

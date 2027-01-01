@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   MAX_EXPORTER_BUNDLE_BYTES,
+  normalizeExporterPathKey,
   protocolError,
   validateExporterFiles,
 } = require('./pluginProtocol');
@@ -67,6 +68,89 @@ function isManagedRepositoryNoteContent(content) {
   const isManaged = /^\s*gsm_managed:\s*['"]?true['"]?\s*$/m.test(yaml);
   const isIndex = /^\s*total_repositories:\s*\d+\s*$/m.test(yaml);
   return isManaged && !isIndex;
+}
+
+function parseFrontmatterScalar(yaml, key) {
+  const match = yaml.match(new RegExp(`^[ \\t]*${key}:[ \\t]*(.*?)[ \\t]*$`, 'm'));
+  if (!match) return null;
+  const raw = match[1].trim();
+  if (!raw) return null;
+  if (raw.startsWith('"')) {
+    try {
+      const parsed = JSON.parse(raw);
+      return typeof parsed === 'string' ? parsed : String(parsed);
+    } catch {
+      return null;
+    }
+  }
+  if (raw.startsWith("'") && raw.endsWith("'") && raw.length >= 2) {
+    return raw.slice(1, -1).replace(/''/g, "'");
+  }
+  return raw;
+}
+
+/**
+ * Extract the stable repository identity from a managed repository note.
+ * Returns `{ id, fullName }` for managed non-index notes, otherwise null.
+ */
+function parseManagedRepositoryNote(content) {
+  if (!isManagedRepositoryNoteContent(content)) return null;
+  const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  const yaml = frontmatter[1];
+  const rawId = parseFrontmatterScalar(yaml, 'id');
+  const rawFullName = parseFrontmatterScalar(yaml, 'full_name');
+  const id = rawId && rawId.trim() ? rawId.trim() : null;
+  const fullName = rawFullName && rawFullName.trim() ? rawFullName.trim().toLowerCase() : null;
+  if (!id && !fullName) return null;
+  return {
+    id,
+    fullName,
+  };
+}
+
+function matchesPlannedActiveNote(note, planned) {
+  if (note.id) {
+    if (planned.ids.has(note.id)) return true;
+    return Boolean(note.fullName && planned.idlessFullNames.has(note.fullName));
+  }
+  return Boolean(note.fullName && planned.fullNames.has(note.fullName));
+}
+
+async function selectFreeArchiveDestination({
+  fsp,
+  pathModule,
+  cursorDir,
+  parentRelativePath,
+  fileName,
+  reservedKeys,
+}) {
+  const dotIndex = fileName.lastIndexOf('.');
+  const extension = dotIndex > 0 ? fileName.slice(dotIndex) : '';
+  const baseName = extension ? fileName.slice(0, dotIndex) : fileName;
+  for (let attempt = 1; attempt <= 10000; attempt += 1) {
+    const candidateName = attempt === 1 ? fileName : `${baseName} (${attempt})${extension}`;
+    const candidatePath = pathModule.join(cursorDir, candidateName);
+    const relativePath = parentRelativePath
+      ? `${parentRelativePath}/${candidateName}`
+      : candidateName;
+    const normalizedKey = normalizeExporterPathKey(relativePath);
+    if (reservedKeys.has(normalizedKey)) continue;
+    let exists = false;
+    try {
+      await fsp.lstat(candidatePath);
+      exists = true;
+    } catch (error) {
+      if (!error || error.code !== 'ENOENT') throw error;
+    }
+    if (!exists && !reservedKeys.has(normalizedKey)) {
+      reservedKeys.add(normalizedKey);
+      return { destPath: candidatePath, relativePath };
+    }
+  }
+  throw protocolError(
+    'PLUGIN_EXPORT_WRITE_FAILED',
+    `Unable to find an available archive filename for ${fileName}`,
+  );
 }
 
 /**
@@ -168,7 +252,7 @@ async function collectExistingMarkdownFiles(fsp, realTargetDir, pathModule) {
     for (const entry of entries) {
       const name = entry.name;
       if (isIgnoredSyncPlaceholder(name)) continue;
-      if (name === ARCHIVED_DIR_NAME && relPrefix === '') continue;
+      if (normalizeExporterPathKey(name) === ARCHIVED_DIR_NAME && relPrefix === '') continue;
       if (name.startsWith('.gsm-export-') && name.endsWith('.tmp')) continue;
 
       const fullPath = pathModule.join(dirPath, name);
@@ -270,13 +354,13 @@ async function writeExporterBundleToDirectory({
   // First pass: validate every destination path, parent segment, overwrite eligibility,
   // and compute SHA-256 content hashes after preserving manual suffixes.
   const writePlan = new Array(validatedFiles.length);
-  const plannedRelativePaths = new Set();
+  const plannedPathKeys = new Set();
   await runWithConcurrency(validatedFiles, effectiveConcurrency, async (file, index) => {
     if (index > 0 && index % EVENT_LOOP_YIELD_BATCH === 0) {
       await yieldToEventLoop();
     }
 
-    plannedRelativePaths.add(file.relativePath);
+    plannedPathKeys.add(normalizeExporterPathKey(file.relativePath));
     const segments = file.relativePath.split('/');
     const parentSegments = segments.slice(0, -1);
     const fileName = segments[segments.length - 1];
@@ -460,17 +544,35 @@ async function writeExporterBundleToDirectory({
   // Never deletes files or touches unmanaged user notes or cloud-sync placeholder files.
   let archivedCount = 0;
   if (unstarredPolicy === 'mark-unstarred' || unstarredPolicy === 'move-archived') {
+    const plannedNotes = {
+      ids: new Set(),
+      fullNames: new Set(),
+      idlessFullNames: new Set(),
+    };
+    for (const entry of writePlan) {
+      const note = parseManagedRepositoryNote(entry.content);
+      if (!note) continue;
+      if (note.id) plannedNotes.ids.add(note.id);
+      if (note.fullName) {
+        plannedNotes.fullNames.add(note.fullName);
+        if (!note.id) plannedNotes.idlessFullNames.add(note.fullName);
+      }
+    }
+
     const existingMarkdownFiles = await collectExistingMarkdownFiles(
       fsp,
       realTargetDir,
       pathModule,
     );
-    const candidates = existingMarkdownFiles.filter(
-      (item) =>
-        !plannedRelativePaths.has(item.relativePath) &&
-        item.relativePath !== 'index.md' &&
-        item.stat.size <= MAX_EXPORTER_BUNDLE_BYTES,
-    );
+    const candidates = existingMarkdownFiles.filter((item) => {
+      const normalizedKey = normalizeExporterPathKey(item.relativePath);
+      return (
+        !plannedPathKeys.has(normalizedKey) &&
+        normalizedKey !== 'index.md' &&
+        item.stat.size <= MAX_EXPORTER_BUNDLE_BYTES
+      );
+    });
+    const reservedArchiveKeys = new Set();
 
     await runWithConcurrency(candidates, effectiveConcurrency, async (item) => {
       let existingContent;
@@ -479,15 +581,23 @@ async function writeExporterBundleToDirectory({
       } catch {
         return;
       }
-      if (!isManagedRepositoryNoteContent(existingContent)) {
-        return;
-      }
+      const existingNote = parseManagedRepositoryNote(existingContent);
+      if (!existingNote) return;
+      if (matchesPlannedActiveNote(existingNote, plannedNotes)) return;
 
-      const markedContent = markContentUnstarred(existingContent);
       const existingMode = item.stat.mode & 0o777;
 
       if (unstarredPolicy === 'mark-unstarred') {
-        if (sha256Hex(existingContent) === sha256Hex(markedContent)) {
+        let latestContent;
+        try {
+          latestContent = await fsp.readFile(item.fullPath, 'utf8');
+        } catch {
+          return;
+        }
+        const latestNote = parseManagedRepositoryNote(latestContent);
+        if (!latestNote || matchesPlannedActiveNote(latestNote, plannedNotes)) return;
+        const markedContent = markContentUnstarred(latestContent);
+        if (sha256Hex(latestContent) === sha256Hex(markedContent)) {
           return;
         }
         const parentDir = pathModule.dirname(item.fullPath);
@@ -515,13 +625,48 @@ async function writeExporterBundleToDirectory({
         cursorDir = nextDir;
       }
 
-      const destPath = pathModule.join(cursorDir, archivedFileName);
+      if (!isPathInsideRoot(realTargetDir, cursorDir, pathModule)) {
+        return;
+      }
+      const { destPath, relativePath: destRelativePath } = await selectFreeArchiveDestination({
+        fsp,
+        pathModule,
+        cursorDir,
+        parentRelativePath: archivedParentSegments.join('/'),
+        fileName: archivedFileName,
+        reservedKeys: reservedArchiveKeys,
+      });
       if (!isPathInsideRoot(realTargetDir, destPath, pathModule)) {
         return;
       }
-      await atomicWriteFile(cursorDir, destPath, archivedRelPath, markedContent, existingMode);
-      await fsp.unlink(item.fullPath);
-      archivedCount += 1;
+
+      // Move first so edits written by Obsidian right up to this moment travel with the file.
+      try {
+        await fsp.rename(item.fullPath, destPath);
+      } catch (error) {
+        if (error && error.code === 'ENOENT') return;
+        throw error;
+      }
+
+      try {
+        const movedContent = await fsp.readFile(destPath, 'utf8');
+        const markedContent = markContentUnstarred(movedContent);
+        if (sha256Hex(movedContent) !== sha256Hex(markedContent)) {
+          await atomicWriteFile(cursorDir, destPath, destRelativePath, markedContent, existingMode);
+        }
+        archivedCount += 1;
+      } catch (error) {
+        try {
+          await fsp.lstat(item.fullPath);
+        } catch {
+          try {
+            await fsp.rename(destPath, item.fullPath);
+          } catch {
+            /* best-effort restore; surface the original archive error */
+          }
+        }
+        throw error;
+      }
     });
   }
 

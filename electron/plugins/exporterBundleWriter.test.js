@@ -485,3 +485,330 @@ test('ignores cloud/OS placeholder files and safely archives unstarred managed n
     assert.equal(fs.existsSync(path.join(targetDir, 'repos', 'personal.md')), true);
   });
 });
+
+test('rejects case-folded and Unicode-normalized duplicate targets before writing', async () => {
+  await withTempDir(async (targetDir) => {
+    await assert.rejects(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir,
+          files: [
+            { relativePath: 'Notes/Foo.md', content: '# A' },
+            { relativePath: 'notes/foo.md', content: '# B' },
+          ],
+        }),
+      { code: 'PLUGIN_RESULT_INVALID' },
+    );
+    await assert.rejects(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir,
+          files: [
+            { relativePath: 'Café.md', content: '# A' },
+            { relativePath: 'Cafe\u0301.md', content: '# B' },
+          ],
+        }),
+      { code: 'PLUGIN_RESULT_INVALID' },
+    );
+    assert.deepEqual(fs.readdirSync(targetDir), []);
+  });
+});
+
+test('keeps still-starred managed notes when regrouping or renaming changes paths', async () => {
+  await withTempDir(async (targetDir) => {
+    const note = (id, fullName) =>
+      [
+        '---',
+        `id: ${id}`,
+        `full_name: ${JSON.stringify(fullName)}`,
+        'gsm_managed: true',
+        'status: starred',
+        '---',
+        '<!-- GSM:AUTO-START -->',
+        `# ${fullName}`,
+        '<!-- GSM:AUTO-END -->',
+        '',
+      ].join('\n');
+
+    await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'Repositories/owner-repo.md', content: note(7, 'owner/repo') }],
+    });
+
+    // Category regrouping moves the same repository to a new path.
+    const regrouped = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [
+        {
+          relativePath: 'Repositories/Tools/owner-repo.md',
+          content: note(7, 'owner/repo'),
+        },
+      ],
+      unstarredPolicy: 'move-archived',
+    });
+    assert.equal(regrouped.archivedCount, 0);
+    assert.equal(fs.existsSync(path.join(targetDir, 'Repositories', 'owner-repo.md')), true);
+    assert.equal(fs.existsSync(path.join(targetDir, '_archived')), false);
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(targetDir, 'Repositories', 'owner-repo.md'), 'utf8'),
+      /^status: unstarred$/m,
+    );
+
+    // Repository rename keeps the same stable id and must not be marked unstarred.
+    const renamed = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [
+        {
+          relativePath: 'Repositories/owner-renamed.md',
+          content: note(7, 'owner/renamed'),
+        },
+      ],
+      unstarredPolicy: 'mark-unstarred',
+    });
+    assert.equal(renamed.archivedCount, 0);
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(targetDir, 'Repositories', 'owner-repo.md'), 'utf8'),
+      /^status: unstarred$/m,
+    );
+  });
+
+  // full_name is the fallback when the candidate note has no id.
+  await withTempDir(async (targetDir) => {
+    const legacyNote = [
+      '---',
+      'full_name: "owner/legacy"',
+      'gsm_managed: true',
+      'status: starred',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# owner/legacy',
+      '<!-- GSM:AUTO-END -->',
+      '',
+    ].join('\n');
+    await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'Repositories/owner-legacy.md', content: legacyNote }],
+    });
+    const movedLegacy = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'Repositories/Archive/owner-legacy.md', content: legacyNote }],
+      unstarredPolicy: 'move-archived',
+    });
+    assert.equal(movedLegacy.archivedCount, 0);
+    assert.equal(fs.existsSync(path.join(targetDir, 'Repositories', 'owner-legacy.md')), true);
+  });
+});
+
+test('archives unstarred notes to collision-free filenames without overwriting existing archives', async () => {
+  await withTempDir(async (targetDir) => {
+    const note = (id, fullName) =>
+      [
+        '---',
+        `id: ${id}`,
+        `full_name: ${JSON.stringify(fullName)}`,
+        'gsm_managed: true',
+        'status: starred',
+        '---',
+        '<!-- GSM:AUTO-START -->',
+        `# ${fullName}`,
+        '<!-- GSM:AUTO-END -->',
+        '',
+      ].join('\n');
+
+    const activeNote = note(1, 'owner/active');
+    const oldNote = note(2, 'owner/old');
+    await writeExporterBundleToDirectory({
+      targetDir,
+      files: [
+        { relativePath: 'Repositories/owner-active.md', content: activeNote },
+        { relativePath: 'Repositories/owner-old.md', content: oldNote },
+      ],
+    });
+
+    fs.mkdirSync(path.join(targetDir, '_archived', 'Repositories'), { recursive: true });
+    const existingUnmanagedArchive = path.join(
+      targetDir,
+      '_archived',
+      'Repositories',
+      'owner-old.md',
+    );
+    fs.writeFileSync(existingUnmanagedArchive, '# pre-existing personal archive\n', 'utf8');
+    const existingManagedArchive = path.join(
+      targetDir,
+      '_archived',
+      'Repositories',
+      'owner-old (2).md',
+    );
+    const managedArchiveContent =
+      '---\ngsm_managed: true\nfull_name: "owner/old-copy"\n---\nmanaged archive\n';
+    fs.writeFileSync(existingManagedArchive, managedArchiveContent, 'utf8');
+
+    const result = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'Repositories/owner-active.md', content: activeNote }],
+      unstarredPolicy: 'move-archived',
+    });
+
+    assert.equal(result.archivedCount, 1);
+    assert.equal(
+      fs.readFileSync(existingUnmanagedArchive, 'utf8'),
+      '# pre-existing personal archive\n',
+    );
+    assert.equal(fs.readFileSync(existingManagedArchive, 'utf8'), managedArchiveContent);
+    const archivedThird = path.join(targetDir, '_archived', 'Repositories', 'owner-old (3).md');
+    assert.equal(fs.existsSync(archivedThird), true);
+    assert.match(fs.readFileSync(archivedThird, 'utf8'), /^status: unstarred$/m);
+    assert.equal(fs.existsSync(path.join(targetDir, 'Repositories', 'owner-old.md')), false);
+  });
+});
+
+test('preserves edits written just before the archive move and restores the source if rewriting fails', async () => {
+  await withTempDir(async (targetDir) => {
+    const realTargetDir = fs.realpathSync(targetDir);
+    const activeNote = [
+      '---',
+      'id: 1',
+      'full_name: "owner/active"',
+      'gsm_managed: true',
+      'status: starred',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# owner/active',
+      '<!-- GSM:AUTO-END -->',
+      '',
+    ].join('\n');
+    const oldNote = [
+      '---',
+      'id: 2',
+      'full_name: "owner/old"',
+      'gsm_managed: true',
+      'status: starred',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# owner/old',
+      '<!-- GSM:AUTO-END -->',
+      '',
+      '## Manual notes',
+      'original manual note',
+      '',
+    ].join('\n');
+
+    await writeExporterBundleToDirectory({
+      targetDir,
+      files: [
+        { relativePath: 'Repositories/owner-active.md', content: activeNote },
+        { relativePath: 'Repositories/owner-old.md', content: oldNote },
+      ],
+    });
+    const sourcePath = path.join(realTargetDir, 'Repositories', 'owner-old.md');
+
+    // Simulate Obsidian appending an edit right before the rename moves the file.
+    const concurrentFs = {
+      promises: {
+        ...fs.promises,
+        rename: async (from, to) => {
+          if (from === sourcePath) {
+            await fs.promises.appendFile(from, 'latest edit before move\n', 'utf8');
+          }
+          return fs.promises.rename(from, to);
+        },
+      },
+    };
+    const moved = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'Repositories/owner-active.md', content: activeNote }],
+      fsModule: concurrentFs,
+      unstarredPolicy: 'move-archived',
+    });
+    assert.equal(moved.archivedCount, 1);
+    const archivedPath = path.join(targetDir, '_archived', 'Repositories', 'owner-old.md');
+    const archivedContent = fs.readFileSync(archivedPath, 'utf8');
+    assert.match(archivedContent, /^status: unstarred$/m);
+    assert.match(archivedContent, /latest edit before move/);
+    assert.match(archivedContent, /original manual note/);
+    assert.equal(fs.existsSync(sourcePath), false);
+
+    // Recreate the source note, then simulate the archived frontmatter rewrite failing.
+    await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'Repositories/owner-old.md', content: oldNote }],
+    });
+    const failingRewriteFs = {
+      promises: {
+        ...fs.promises,
+        writeFile: async (filePath, ...rest) => {
+          if (String(filePath).includes(`${path.sep}_archived${path.sep}`)) {
+            throw new Error('simulated archived rewrite failure');
+          }
+          return fs.promises.writeFile(filePath, ...rest);
+        },
+      },
+    };
+    await assert.rejects(
+      () =>
+        writeExporterBundleToDirectory({
+          targetDir,
+          files: [{ relativePath: 'Repositories/owner-active.md', content: activeNote }],
+          fsModule: failingRewriteFs,
+          unstarredPolicy: 'move-archived',
+        }),
+      /simulated archived rewrite failure/,
+    );
+    assert.equal(fs.existsSync(sourcePath), true);
+    const restoredContent = fs.readFileSync(sourcePath, 'utf8');
+    assert.match(restoredContent, /original manual note/);
+    assert.doesNotMatch(restoredContent, /^status: unstarred$/m);
+    assert.equal(
+      fs.existsSync(path.join(targetDir, '_archived', 'Repositories', 'owner-old (2).md')),
+      false,
+    );
+    assert.equal(fs.existsSync(archivedPath), true);
+  });
+});
+
+test('does not archive managed notes that carry no repository identity', async () => {
+  await withTempDir(async (targetDir) => {
+    const activeNote = [
+      '---',
+      'id: 1',
+      'full_name: "owner/active"',
+      'gsm_managed: true',
+      'status: starred',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# owner/active',
+      '<!-- GSM:AUTO-END -->',
+      '',
+    ].join('\n');
+    const identitylessNote = [
+      '---',
+      'gsm_managed: true',
+      'status: starred',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# no identity',
+      '<!-- GSM:AUTO-END -->',
+      '',
+    ].join('\n');
+
+    await writeExporterBundleToDirectory({
+      targetDir,
+      files: [
+        { relativePath: 'Repositories/owner-active.md', content: activeNote },
+        { relativePath: 'Repositories/no-identity.md', content: identitylessNote },
+      ],
+    });
+
+    const result = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'Repositories/owner-active.md', content: activeNote }],
+      unstarredPolicy: 'move-archived',
+    });
+
+    assert.equal(result.archivedCount, 0);
+    assert.equal(
+      fs.readFileSync(path.join(targetDir, 'Repositories', 'no-identity.md'), 'utf8'),
+      identitylessNote,
+    );
+  });
+});

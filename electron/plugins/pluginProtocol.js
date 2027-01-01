@@ -511,6 +511,17 @@ function validateExporterRelativePath(relativePath) {
 }
 
 /**
+ * Normalize an exporter relative path into a collision key that mirrors
+ * case-insensitive and Unicode-normalizing desktop filesystems (Windows/macOS).
+ */
+function normalizeExporterPathKey(relativePath) {
+  return String(relativePath)
+    .split('/')
+    .map((segment) => segment.normalize('NFC').toLowerCase())
+    .join('/');
+}
+
+/**
  * Validate a multi-file exporter bundle and detect duplicate or file/directory
  * path conflicts before any caller touches disk.
  * @param {unknown} files
@@ -531,8 +542,8 @@ function validateExporterFiles(files, options = {}) {
     );
   }
 
-  const seen = new Set();
-  const directoryPaths = new Set();
+  const seen = new Map();
+  const directoryPaths = new Map();
   let totalBytes = 0;
   const validated = files.map((item) => {
     if (!isRecord(item) || typeof item.content !== 'string') {
@@ -542,16 +553,18 @@ function validateExporterFiles(files, options = {}) {
       );
     }
     const relativePath = validateExporterRelativePath(item.relativePath);
-    if (seen.has(relativePath)) {
+    const normalizedKey = normalizeExporterPathKey(relativePath);
+    if (seen.has(normalizedKey)) {
       throw protocolError(
         'PLUGIN_RESULT_INVALID',
         `Duplicate exporter relativePath '${relativePath}'`,
       );
     }
-    seen.add(relativePath);
+    seen.set(normalizedKey, relativePath);
     const segments = relativePath.split('/');
     for (let index = 1; index < segments.length; index += 1) {
-      directoryPaths.add(segments.slice(0, index).join('/'));
+      const directoryPath = segments.slice(0, index).join('/');
+      directoryPaths.set(normalizeExporterPathKey(directoryPath), directoryPath);
     }
     totalBytes += Buffer.byteLength(item.content, 'utf8');
     if (totalBytes > MAX_EXPORTER_BUNDLE_BYTES) {
@@ -563,8 +576,8 @@ function validateExporterFiles(files, options = {}) {
     return { relativePath, content: item.content };
   });
 
-  for (const relativePath of seen) {
-    if (directoryPaths.has(relativePath)) {
+  for (const [normalizedKey, relativePath] of seen) {
+    if (directoryPaths.has(normalizedKey)) {
       throw protocolError(
         'PLUGIN_RESULT_INVALID',
         `Exporter path '${relativePath}' conflicts with a directory of the same name`,
@@ -624,6 +637,7 @@ module.exports = {
   MAX_EXPORTER_FILES,
   MAX_EXPORTER_BUNDLE_BYTES,
   protocolError,
+  normalizeExporterPathKey,
   validateExporterRelativePath,
   validateExporterFiles,
   validateRunActionRequest,

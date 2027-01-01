@@ -1,6 +1,41 @@
 export const OBSIDIAN_EXPORTER_PLUGIN_ID = 'com.githubstarsmanager.obsidian-exporter';
-export const OBSIDIAN_EXPORTER_ID = 'obsidian-vault';
+export const OBSIDIAN_EXPORTER_ID = 'obsidian-by-category';
 export const OBSIDIAN_EXPORTER_KEY = `${OBSIDIAN_EXPORTER_PLUGIN_ID}:${OBSIDIAN_EXPORTER_ID}`;
+export const ANONYMOUS_ACCOUNT_SCOPE = 'anonymous';
+
+export interface KnowledgeBaseAccountUser {
+  id?: number | null;
+}
+
+export function buildKnowledgeBaseAccountKey(
+  user: KnowledgeBaseAccountUser | null | undefined,
+  profileId: string = 'default',
+): string {
+  const safeProfileId =
+    typeof profileId === 'string' && profileId.trim() ? profileId.trim() : 'default';
+  const userId =
+    typeof user?.id === 'number' && Number.isFinite(user.id)
+      ? `u${user.id}`
+      : ANONYMOUS_ACCOUNT_SCOPE;
+  return `${safeProfileId}:${userId}`;
+}
+
+export function buildKnowledgeBaseExporterKey(
+  accountKey: string,
+  exporter: { pluginId: string; id: string },
+): string {
+  return `${accountKey}:${exporter.pluginId}:${exporter.id}`;
+}
+
+export function resolveObsidianExporter<T extends { pluginId: string; id: string }>(
+  exporters: readonly T[],
+): T | null {
+  const official = exporters.filter(
+    (exporter) => exporter.pluginId === OBSIDIAN_EXPORTER_PLUGIN_ID,
+  );
+  if (official.length === 0) return null;
+  return official.find((exporter) => exporter.id === OBSIDIAN_EXPORTER_ID) ?? official[0];
+}
 
 export type KnowledgeBaseUnstarredPolicy = 'none' | 'mark-unstarred' | 'move-archived';
 
@@ -31,6 +66,7 @@ export const DEFAULT_KNOWLEDGE_BASE_SYNC_PREFS: KnowledgeBaseSyncPreferences = {
 
 const PREFS_STORAGE_KEY = 'gsm:knowledge-base-sync-prefs:v1';
 const LAST_SYNC_STORAGE_KEY = 'gsm:knowledge-base-last-sync:v1';
+const DEFAULT_ACCOUNT_KEY = buildKnowledgeBaseAccountKey(null);
 
 const listeners = new Set<() => void>();
 
@@ -78,12 +114,18 @@ export function normalizeKnowledgeBaseSyncPreferences(
   };
 }
 
-export function loadKnowledgeBaseSyncPreferences(): KnowledgeBaseSyncPreferences {
+function scopedAccountStorageKey(base: string, accountKey: string): string {
+  return `${base}__${accountKey}`;
+}
+
+export function loadKnowledgeBaseSyncPreferences(
+  accountKey: string = DEFAULT_ACCOUNT_KEY,
+): KnowledgeBaseSyncPreferences {
   if (typeof localStorage === 'undefined') {
     return { ...DEFAULT_KNOWLEDGE_BASE_SYNC_PREFS };
   }
   try {
-    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedAccountStorageKey(PREFS_STORAGE_KEY, accountKey));
     if (!raw) return { ...DEFAULT_KNOWLEDGE_BASE_SYNC_PREFS };
     const parsed = JSON.parse(raw) as Partial<KnowledgeBaseSyncPreferences>;
     return normalizeKnowledgeBaseSyncPreferences(parsed);
@@ -94,14 +136,18 @@ export function loadKnowledgeBaseSyncPreferences(): KnowledgeBaseSyncPreferences
 
 export function saveKnowledgeBaseSyncPreferences(
   patch: Partial<KnowledgeBaseSyncPreferences>,
+  accountKey: string = DEFAULT_ACCOUNT_KEY,
 ): KnowledgeBaseSyncPreferences {
   const next = normalizeKnowledgeBaseSyncPreferences({
-    ...loadKnowledgeBaseSyncPreferences(),
+    ...loadKnowledgeBaseSyncPreferences(accountKey),
     ...patch,
   });
   if (typeof localStorage !== 'undefined') {
     try {
-      localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(
+        scopedAccountStorageKey(PREFS_STORAGE_KEY, accountKey),
+        JSON.stringify(next),
+      );
     } catch {
       // Ignore quota / restricted storage errors
     }
@@ -110,10 +156,12 @@ export function saveKnowledgeBaseSyncPreferences(
   return next;
 }
 
-export function loadLastKnowledgeBaseSyncSummary(): KnowledgeBaseLastSyncSummary | null {
+export function loadLastKnowledgeBaseSyncSummary(
+  accountKey: string = DEFAULT_ACCOUNT_KEY,
+): KnowledgeBaseLastSyncSummary | null {
   if (typeof localStorage === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(LAST_SYNC_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedAccountStorageKey(LAST_SYNC_STORAGE_KEY, accountKey));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<KnowledgeBaseLastSyncSummary>;
     if (!parsed || typeof parsed.targetDir !== 'string' || !parsed.targetDir.trim()) {
@@ -136,10 +184,14 @@ export function loadLastKnowledgeBaseSyncSummary(): KnowledgeBaseLastSyncSummary
 
 export function saveLastKnowledgeBaseSyncSummary(
   summary: KnowledgeBaseLastSyncSummary,
+  accountKey: string = DEFAULT_ACCOUNT_KEY,
 ): KnowledgeBaseLastSyncSummary {
   if (typeof localStorage !== 'undefined') {
     try {
-      localStorage.setItem(LAST_SYNC_STORAGE_KEY, JSON.stringify(summary));
+      localStorage.setItem(
+        scopedAccountStorageKey(LAST_SYNC_STORAGE_KEY, accountKey),
+        JSON.stringify(summary),
+      );
     } catch {
       // Ignore storage errors
     }

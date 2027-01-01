@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { Repository } from '../../types';
 import { pluginClient } from '../pluginClient';
 import { pluginRegistry } from '../pluginRegistry';
@@ -39,14 +39,12 @@ export function usePluginExporters() {
     });
   }, [snapshot.plugins, supported]);
 
-  return {
-    supported,
-    exporters,
-    runExporter(
+  const runExporter = useCallback(
+    (
       exporter: RegisteredPluginExporter,
       repositories: Repository[],
       options?: Record<string, boolean | number | string>,
-    ) {
+    ) => {
       return pluginClient.runExporter({
         pluginId: exporter.pluginId,
         exporterId: exporter.id,
@@ -54,5 +52,12 @@ export function usePluginExporters() {
         ...(options ? { options } : {}),
       });
     },
+    [],
+  );
+
+  return {
+    supported,
+    exporters,
+    runExporter,
   };
 }
