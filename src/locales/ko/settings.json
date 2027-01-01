@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "원격에 없는 로컬 메모 {{annotations}}개와 AI 분석 {{ai}}개가 영구 삭제됩니다. 병합 복원을 권장합니다.",
     "restore-dialog-confirm-merge": "병합 복원 확인",
     "restore-dialog-confirm-replace": "로컬 덮어쓰기 확인",
-    "toast-merge-push-success": "원격 데이터와 병합하여 푸시했습니다({{count}}개 모듈 업데이트)"
+    "toast-merge-push-success_one": "원격 데이터와 병합하여 푸시했습니다({{count}}개 모듈 업데이트)",
+    "toast-merge-push-success_other": "원격 데이터와 병합하여 푸시했습니다({{count}}개 모듈 업데이트)"
   },
   "updateNotification": {
     "view-changelog": "변경 내용 보기"

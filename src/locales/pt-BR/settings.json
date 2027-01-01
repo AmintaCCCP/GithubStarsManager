@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "Você tem {{annotations}} notas e {{ai}} análises de IA apenas locais que serão removidas permanentemente. Recomenda-se a restauração mesclada.",
     "restore-dialog-confirm-merge": "Confirmar restauração mesclada",
     "restore-dialog-confirm-replace": "Confirmar substituição local",
-    "toast-merge-push-success": "Mesclado com a nuvem e enviado ({{count}} módulos atualizados)"
+    "toast-merge-push-success_one": "Mesclado com a nuvem e enviado ({{count}} módulo atualizado)",
+    "toast-merge-push-success_other": "Mesclado com a nuvem e enviado ({{count}} módulos atualizados)"
   },
   "updateNotification": {
     "view-changelog": "Ver novidades"

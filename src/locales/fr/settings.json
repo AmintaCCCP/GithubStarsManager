@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "{{annotations}} notes et {{ai}} analyses IA présentes uniquement en local seront définitivement supprimées. La fusion est recommandée.",
     "restore-dialog-confirm-merge": "Confirmer la fusion",
     "restore-dialog-confirm-replace": "Confirmer le remplacement",
-    "toast-merge-push-success": "Fusionné avec le cloud et poussé ({{count}} modules mis à jour)"
+    "toast-merge-push-success_one": "Fusionné avec le cloud et poussé ({{count}} module mis à jour)",
+    "toast-merge-push-success_other": "Fusionné avec le cloud et poussé ({{count}} modules mis à jour)"
   },
   "updateNotification": {
     "view-changelog": "Voir les nouveautés"

@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "Tienes {{annotations}} notas y {{ai}} análisis de IA solo en local que se eliminarán permanentemente. Se recomienda la restauración combinada.",
     "restore-dialog-confirm-merge": "Confirmar combinación",
     "restore-dialog-confirm-replace": "Confirmar reemplazo local",
-    "toast-merge-push-success": "Combinado con la nube y subido ({{count}} módulos actualizados)"
+    "toast-merge-push-success_one": "Combinado con la nube y subido ({{count}} módulo actualizado)",
+    "toast-merge-push-success_other": "Combinado con la nube y subido ({{count}} módulos actualizados)"
   },
   "updateNotification": {
     "view-changelog": "Ver novedades"

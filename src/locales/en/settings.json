@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "You have {{annotations}} local-only annotations and {{ai}} AI analyses not present in the remote backup. Replacing will permanently remove them. Merge Restore is recommended.",
     "restore-dialog-confirm-merge": "Confirm Merge Restore",
     "restore-dialog-confirm-replace": "Confirm Replace Local",
-    "toast-merge-push-success": "Merged with remote and pushed successfully ({{count}} modules updated)"
+    "toast-merge-push-success_one": "Merged with remote and pushed successfully ({{count}} module updated)",
+    "toast-merge-push-success_other": "Merged with remote and pushed successfully ({{count}} modules updated)"
   },
   "updateNotification": {
     "view-changelog": "View changelog"

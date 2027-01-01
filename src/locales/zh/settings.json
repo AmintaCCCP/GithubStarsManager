@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "当前本地有 {{annotations}} 条备注和 {{ai}} 条 AI 分析在云端不存在，选择“全量覆盖本地”将被永久清除。建议优先使用“合并恢复”。",
     "restore-dialog-confirm-merge": "确认合并恢复",
     "restore-dialog-confirm-replace": "确认覆盖本地",
-    "toast-merge-push-success": "已与云端数据合并并完成推送（更新 {{count}} 个模块）"
+    "toast-merge-push-success_one": "已与云端数据合并并完成推送（更新 {{count}} 个模块）",
+    "toast-merge-push-success_other": "已与云端数据合并并完成推送（更新 {{count}} 个模块）"
   },
   "updateNotification": {
     "view-changelog": "查看更新内容"

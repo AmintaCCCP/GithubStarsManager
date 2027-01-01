@@ -671,7 +671,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         setDecryptionRequested(false);
         toast(
           t('gistSync.toast-merge-push-success', {
-            updated: pushResult.updatedModules.length,
+            count: pushResult.updatedModules.length,
           }),
           'success',
         );

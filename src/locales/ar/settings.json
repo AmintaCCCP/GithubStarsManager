@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "لديك {{annotations}} ملاحظات و{{ai}} تحليلات ذكاء اصطناعي محلية فقط غير موجودة في السحابة وستُحذف نهائياً. يوصى بالاستعادة بالدمج.",
     "restore-dialog-confirm-merge": "تأكيد الاستعادة بالدمج",
     "restore-dialog-confirm-replace": "تأكيد استبدال المحلي",
-    "toast-merge-push-success": "تم الدمج مع السحابة والدفع بنجاح (تم تحديث {{count}} وحدات)"
+    "toast-merge-push-success_one": "تم الدمج مع السحابة والدفع بنجاح (تم تحديث وحدة واحدة: {{count}})",
+    "toast-merge-push-success_other": "تم الدمج مع السحابة والدفع بنجاح (تم تحديث {{count}} وحدات)"
   },
   "updateNotification": {
     "view-changelog": "عرض سجل التغييرات"

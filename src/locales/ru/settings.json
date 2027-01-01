@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "Локальные заметки ({{annotations}}) и ИИ-анализы ({{ai}}), отсутствующие в облаке, будут безвозвратно удалены. Рекомендуется слияние.",
     "restore-dialog-confirm-merge": "Подтвердить слияние",
     "restore-dialog-confirm-replace": "Подтвердить замену",
-    "toast-merge-push-success": "Данные объединены и отправлены в облако (обновлено модулей: {{count}})"
+    "toast-merge-push-success_one": "Данные объединены и отправлены в облако (обновлён {{count}} модуль)",
+    "toast-merge-push-success_other": "Данные объединены и отправлены в облако (обновлено модулей: {{count}})"
   },
   "updateNotification": {
     "view-changelog": "Что нового"

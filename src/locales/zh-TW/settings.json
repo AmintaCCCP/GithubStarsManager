@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "目前本機有 {{annotations}} 筆備註與 {{ai}} 筆 AI 分析不存在於雲端，選擇「全量覆蓋本機」將被永久清除。建議優先使用「合併還原」。",
     "restore-dialog-confirm-merge": "確認合併還原",
     "restore-dialog-confirm-replace": "確認覆蓋本機",
-    "toast-merge-push-success": "已與雲端資料合併並完成推送（更新 {{count}} 個模組）"
+    "toast-merge-push-success_one": "已與雲端資料合併並完成推送（更新 {{count}} 個模組）",
+    "toast-merge-push-success_other": "已與雲端資料合併並完成推送（更新 {{count}} 個模組）"
   },
   "updateNotification": {
     "view-changelog": "檢視更新內容"

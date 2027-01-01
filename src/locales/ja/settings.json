@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "クラウドに存在しないローカルのメモ {{annotations}} 件と AI 分析 {{ai}} 件が完全に削除されます。「マージ復元」を推奨します。",
     "restore-dialog-confirm-merge": "マージ復元を実行",
     "restore-dialog-confirm-replace": "ローカルを置換する",
-    "toast-merge-push-success": "リモートとマージしてプッシュしました（{{count}} モジュール更新）"
+    "toast-merge-push-success_one": "リモートとマージしてプッシュしました（{{count}} モジュール更新）",
+    "toast-merge-push-success_other": "リモートとマージしてプッシュしました（{{count}} モジュール更新）"
   },
   "updateNotification": {
     "view-changelog": "更新内容を見る"

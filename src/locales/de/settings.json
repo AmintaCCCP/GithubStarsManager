@@ -414,7 +414,8 @@
     "restore-replace-warning-desc": "{{annotations}} lokale Notizen und {{ai}} KI-Analysen fehlen in der Cloud und werden dauerhaft gelöscht. Zusammenführen wird empfohlen.",
     "restore-dialog-confirm-merge": "Zusammenführen bestätigen",
     "restore-dialog-confirm-replace": "Lokales Ersetzen bestätigen",
-    "toast-merge-push-success": "Mit Cloud zusammengeführt und gepusht ({{count}} Module aktualisiert)"
+    "toast-merge-push-success_one": "Mit Cloud zusammengeführt und gepusht ({{count}} Modul aktualisiert)",
+    "toast-merge-push-success_other": "Mit Cloud zusammengeführt und gepusht ({{count}} Module aktualisiert)"
   },
   "updateNotification": {
     "view-changelog": "Änderungen anzeigen"
