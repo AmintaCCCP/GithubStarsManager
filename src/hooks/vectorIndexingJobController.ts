@@ -2,17 +2,27 @@ import { useSyncExternalStore } from 'react';
 import type {
   EmbeddingApiType,
   EmbeddingConfig,
+  EmbeddingProviderType,
   VectorIndexingState,
   VectorSearchConfig,
+  VectorStorageBackend,
 } from '../types';
 import { DEFAULT_EMBEDDING_DIMENSIONS } from '../constants/embeddingApiTypes';
 import {
+  DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
+  getBuiltinEmbeddingPreset,
+  resolveEmbeddingModelId,
+  resolveEmbeddingProvider,
+  resolveVectorIndexIdentity,
+  resolveVectorStorageBackend,
+} from '../constants/builtinOnnxModels';
+import {
   DEFAULT_EMBED_CONCURRENCY,
   EMBEDDING_FORMAT_VERSION,
-  EmbeddingClient,
+  createEmbeddingClient,
+  createVectorStore,
   indexAllRepos,
   selectIndexableRepos,
-  VectorSearchService,
 } from '../services/vectorSearchService';
 import { createGitHubApiService } from '../services/githubApiFactory';
 import { findConflictingVectorProfile, normalizeVectorWorkerUrl } from '../services/profileStorage';
@@ -26,6 +36,9 @@ import { retainForegroundGuard } from './useForegroundTaskGuard';
 import type { TranslateFn } from '../i18n/useT';
 
 export interface VectorIndexRunDraft {
+  storageBackend?: VectorStorageBackend;
+  embeddingProvider?: EmbeddingProviderType;
+  builtinModelId?: string;
   apiType: EmbeddingApiType;
   baseUrl: string;
   apiKey: string;
@@ -73,6 +86,43 @@ export function resolveSavedVectorIndexReadiness(
     return { status: 'disabled' };
   }
 
+  const storageBackend = resolveVectorStorageBackend(vectorConfig);
+  const embeddingProvider = resolveEmbeddingProvider(vectorConfig);
+  const workerUrl = vectorConfig.workerUrl || '';
+  const authToken = vectorConfig.authToken || '';
+
+  if (storageBackend === 'cloudflare' && (!workerUrl.trim() || !authToken.trim())) {
+    return { status: 'incomplete' };
+  }
+
+  if (embeddingProvider === 'builtin-onnx') {
+    const builtinModelId =
+      vectorConfig.builtinModelId?.trim() || DEFAULT_BUILTIN_EMBEDDING_MODEL_ID;
+    const preset = getBuiltinEmbeddingPreset(builtinModelId);
+    const activeConfig = state.embeddingConfigs.find(
+      (config) => config.id === state.activeEmbeddingConfig,
+    );
+    return {
+      status: 'ready',
+      draft: {
+        storageBackend,
+        embeddingProvider,
+        builtinModelId,
+        apiType: activeConfig?.apiType || 'openai',
+        baseUrl: activeConfig?.baseUrl || '',
+        apiKey: activeConfig?.apiKey || '',
+        model: builtinModelId,
+        dimensions: preset.dimensions,
+        workerUrl,
+        authToken,
+        indexMode: vectorConfig.indexMode || 'readme',
+        readmeMaxChars: vectorConfig.readmeMaxChars || 6000,
+        batchSize: vectorConfig.batchSize ?? 32,
+        embedConcurrency: vectorConfig.embedConcurrency ?? DEFAULT_EMBED_CONCURRENCY,
+      },
+    };
+  }
+
   const activeConfig = state.embeddingConfigs.find(
     (config) => config.id === state.activeEmbeddingConfig,
   );
@@ -84,15 +134,9 @@ export function resolveSavedVectorIndexReadiness(
   const baseUrl = activeConfig.baseUrl || '';
   const apiKey = activeConfig.apiKey || '';
   const model = activeConfig.model || '';
-  const workerUrl = vectorConfig.workerUrl || '';
-  const authToken = vectorConfig.authToken || '';
 
   const hasRequiredFields = Boolean(
-    baseUrl.trim() &&
-    model.trim() &&
-    (apiType === 'ollama' || apiKey.trim()) &&
-    workerUrl.trim() &&
-    authToken.trim(),
+    baseUrl.trim() && model.trim() && (apiType === 'ollama' || apiKey.trim()),
   );
 
   if (!hasRequiredFields) {
@@ -102,6 +146,9 @@ export function resolveSavedVectorIndexReadiness(
   return {
     status: 'ready',
     draft: {
+      storageBackend,
+      embeddingProvider,
+      builtinModelId: vectorConfig.builtinModelId || DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
       apiType,
       baseUrl,
       apiKey,
@@ -122,6 +169,7 @@ export const INITIAL_VECTOR_INDEXING_STATE = {
   phase: null as 'readme' | 'embedding' | 'uploading' | null,
   phaseDone: 0,
   phaseTotal: 0,
+  pausedForQuery: false,
   result: null as {
     indexed: number;
     skipped: number;
@@ -206,7 +254,12 @@ async function startIndex(params: {
   if (isRunning) return;
 
   const initialStore = useAppStore.getState();
-  if (draft.workerUrl.trim()) {
+  const storageBackend =
+    draft.storageBackend ?? resolveVectorStorageBackend(initialStore.vectorSearchConfig);
+  const embeddingProvider =
+    draft.embeddingProvider ?? resolveEmbeddingProvider(initialStore.vectorSearchConfig);
+
+  if (storageBackend === 'cloudflare' && draft.workerUrl.trim()) {
     // Indexing writes vectors to the draft URL. If that differs from the saved
     // config the search path keeps querying the old worker, so require a save
     // first instead of silently filling a worker the app will not use.
@@ -219,6 +272,7 @@ async function startIndex(params: {
         phase: null,
         phaseDone: 0,
         phaseTotal: 0,
+        pausedForQuery: false,
         result: {
           indexed: 0,
           skipped: 0,
@@ -235,6 +289,7 @@ async function startIndex(params: {
         phase: null,
         phaseDone: 0,
         phaseTotal: 0,
+        pausedForQuery: false,
         result: {
           indexed: 0,
           skipped: 0,
@@ -251,7 +306,7 @@ async function startIndex(params: {
   const activeConfig = initialStore.embeddingConfigs.find(
     (config) => config.id === initialStore.activeEmbeddingConfig,
   );
-  if (!activeConfig) return;
+  if (embeddingProvider === 'external-api' && !activeConfig) return;
 
   const runToken = ++activeRunToken;
   const controller = new AbortController();
@@ -260,12 +315,14 @@ async function startIndex(params: {
   emitChange();
 
   let currentFormatVersion = LEGACY_EMBEDDING_FORMAT_VERSION;
+  let currentIdentity: string | undefined;
   try {
     initialStore.setVectorIndexingState({
       isIndexing: true,
       phase: null,
       phaseDone: 0,
       phaseTotal: 0,
+      pausedForQuery: false,
       result: null,
     });
 
@@ -276,15 +333,41 @@ async function startIndex(params: {
       ? currentState.vectorSearchConfig.embeddingFormatVersion
       : LEGACY_EMBEDDING_FORMAT_VERSION;
 
-    const embeddingClient = new EmbeddingClient({
-      ...activeConfig,
-      ...draft,
-      isActive: activeConfig.isActive,
-    });
-    const vectorService = new VectorSearchService({
+    const effectiveVectorConfig: VectorSearchConfig = {
+      ...currentState.vectorSearchConfig,
+      storageBackend,
+      embeddingProvider,
+      builtinModelId:
+        draft.builtinModelId ||
+        currentState.vectorSearchConfig.builtinModelId ||
+        DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
       workerUrl: draft.workerUrl,
       authToken: draft.authToken,
+    };
+    const effectiveEmbeddingConfig: EmbeddingConfig | null = activeConfig
+      ? {
+          ...activeConfig,
+          apiType: draft.apiType,
+          baseUrl: draft.baseUrl,
+          apiKey: draft.apiKey,
+          model: draft.model,
+          dimensions: draft.dimensions,
+          isActive: activeConfig.isActive,
+        }
+      : null;
+
+    const embeddingClient = createEmbeddingClient(effectiveVectorConfig, effectiveEmbeddingConfig, {
+      priority: 'background',
     });
+    if (!embeddingClient) {
+      throw new Error('Embedding provider is not configured');
+    }
+    const embeddingModelId = resolveEmbeddingModelId(
+      effectiveVectorConfig,
+      effectiveEmbeddingConfig,
+    );
+    currentIdentity = resolveVectorIndexIdentity(effectiveVectorConfig, effectiveEmbeddingConfig);
+    const vectorService = createVectorStore(effectiveVectorConfig, { modelId: embeddingModelId });
     const githubApi = initialStore.githubToken
       ? createGitHubApiService(initialStore.githubToken)
       : null;
@@ -313,6 +396,7 @@ async function startIndex(params: {
       incremental,
       formatVersion: currentFormatVersion,
       currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+      currentIdentity,
     });
     const licenseById = new Map<number, string | null>();
     for (const repository of uploadCandidates) {
@@ -325,6 +409,7 @@ async function startIndex(params: {
       patch: {
         vector_indexed_at: now,
         vector_indexed_license: normalizeLicense(licenseById.get(id) ?? null),
+        vector_indexed_identity: currentIdentity,
       },
     });
     const newlyIndexed = new Set(
@@ -341,7 +426,11 @@ async function startIndex(params: {
           )
           .map((repository) => ({
             id: repository.id,
-            patch: { vector_indexed_at: undefined, vector_indexed_license: undefined },
+            patch: {
+              vector_indexed_at: undefined,
+              vector_indexed_license: undefined,
+              vector_indexed_identity: undefined,
+            },
           })),
       );
     }
@@ -361,6 +450,7 @@ async function startIndex(params: {
             phase: progress.phase,
             phaseDone: progress.done,
             phaseTotal: progress.total,
+            pausedForQuery: Boolean(progress.pausedForQuery),
           });
         },
         signal: controller.signal,
@@ -371,6 +461,7 @@ async function startIndex(params: {
         batchSize: draft.batchSize,
         embedConcurrency: draft.embedConcurrency,
         incremental,
+        currentIdentity,
         ...(incremental
           ? {
               formatVersion: currentFormatVersion,
@@ -404,15 +495,49 @@ async function startIndex(params: {
     if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
     const latestStore = useAppStore.getState();
-    latestStore.setVectorIndexingState({ result, isIndexing: false, phase: null });
+    latestStore.setVectorIndexingState({
+      result,
+      isIndexing: false,
+      phase: null,
+      pausedForQuery: false,
+    });
     const previousCount = latestStore.vectorSearchStatus?.vectorCount ?? 0;
+    const computedCount = incremental
+      ? previousCount + result.indexedRepoIds.filter((id) => newlyIndexed.has(id)).length
+      : result.indexed + excludedVectorIdSet.size;
+    let statusExtras: {
+      vectorCount?: number;
+      dimensions?: number;
+      storageBytes?: number;
+      dbPath?: string;
+      engine?: 'sqlite' | 'indexeddb' | 'cloudflare';
+      modelId?: string;
+    } = {};
+    if (storageBackend === 'local') {
+      try {
+        const localStatus = await vectorService.getStatus();
+        statusExtras = {
+          vectorCount: localStatus.vectorCount,
+          dimensions: localStatus.dimensions || draft.dimensions,
+          storageBytes: localStatus.storageBytes,
+          dbPath: localStatus.dbPath,
+          engine: localStatus.engine,
+          modelId: localStatus.modelId || embeddingModelId,
+        };
+      } catch {
+        // Fallback to computed counts if status query fails
+      }
+    }
     latestStore.setVectorSearchStatus({
       connected: true,
-      vectorCount: incremental
-        ? previousCount + result.indexedRepoIds.filter((id) => newlyIndexed.has(id)).length
-        : result.indexed + excludedVectorIdSet.size,
-      dimensions: draft.dimensions,
+      vectorCount: statusExtras.vectorCount ?? computedCount,
+      dimensions: statusExtras.dimensions ?? draft.dimensions,
       lastSyncAt: new Date().toISOString(),
+      backend: storageBackend,
+      engine: statusExtras.engine ?? (storageBackend === 'cloudflare' ? 'cloudflare' : undefined),
+      storageBytes: statusExtras.storageBytes,
+      dbPath: statusExtras.dbPath,
+      modelId: statusExtras.modelId ?? embeddingModelId,
     });
     const hasExcludedLegacyVector =
       currentFormatVersion < EMBEDDING_FORMAT_VERSION && excludedVectorIds.length > 0;
@@ -426,17 +551,24 @@ async function startIndex(params: {
       controller.signal.aborted ||
       (reason instanceof Error && (reason.name === 'AbortError' || reason.message === 'Aborted'));
     if (isCancelled) {
-      latestStore.setVectorIndexingState({ isIndexing: false, phase: null, result: null });
+      latestStore.setVectorIndexingState({
+        isIndexing: false,
+        phase: null,
+        pausedForQuery: false,
+        result: null,
+      });
     } else {
       const repositories = latestStore.repositories;
       const indexable = selectIndexableRepos(repositories, {
         incremental,
         formatVersion: currentFormatVersion,
         currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+        currentIdentity,
       }).length;
       latestStore.setVectorIndexingState({
         isIndexing: false,
         phase: null,
+        pausedForQuery: false,
         result: {
           indexed: 0,
           skipped: repositories.length - indexable,

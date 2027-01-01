@@ -9,12 +9,17 @@ import type { AppLanguage } from '../../../i18n/languages';
 import { getOutputLanguageDirective } from '../../../i18n/aiLanguage';
 import { AIService, AIStreamUnsupportedError, isAbortError } from '../../../services/aiService';
 import { getExcludePersonalNotesFromRemoteAI } from '../../../services/aiPrivacySettings';
-import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
+import { createCrossEncoderReranker } from '../../../services/crossEncoderReranker';
 import {
   rankStructuredCandidates,
   runVectorSearchPipeline,
 } from '../../../services/vectorSearchPipeline';
-import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
+import { createEmbeddingClient, createVectorStore } from '../../../services/vectorSearchService';
+import {
+  resolveEmbeddingModelId,
+  resolveEmbeddingProvider,
+  resolveVectorStorageBackend,
+} from '../../../constants/builtinOnnxModels';
 import { createSecureId } from '../../../utils/cryptoRandom';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../../../utils/licenseFilter';
 
@@ -204,19 +209,28 @@ export async function recallGlobalChatCandidates(
   const excludePersonalNotes =
     options.excludePersonalNotes ?? getExcludePersonalNotesFromRemoteAI();
 
-  const canUseVector = Boolean(
-    vectorSearchConfig?.enabled &&
-    vectorSearchConfig.workerUrl?.trim() &&
-    vectorSearchConfig.authToken?.trim() &&
-    embeddingConfig?.baseUrl?.trim() &&
-    embeddingConfig?.model?.trim(),
-  );
+  const storageBackend = resolveVectorStorageBackend(vectorSearchConfig);
+  const embeddingProvider = resolveEmbeddingProvider(vectorSearchConfig);
+  const storageReady =
+    storageBackend === 'local' ||
+    Boolean(vectorSearchConfig?.workerUrl?.trim() && vectorSearchConfig?.authToken?.trim());
+  const embeddingReady =
+    embeddingProvider === 'builtin-onnx' ||
+    Boolean(embeddingConfig?.baseUrl?.trim() && embeddingConfig?.model?.trim());
+  const canUseVector = Boolean(vectorSearchConfig?.enabled && storageReady && embeddingReady);
 
-  if (canUseVector && vectorSearchConfig && embeddingConfig) {
+  if (canUseVector && vectorSearchConfig) {
     try {
-      const embeddingClient = new EmbeddingClient(embeddingConfig);
-      const vectorService = new VectorSearchService(vectorSearchConfig);
-      const crossEncoder = new CrossEncoderReranker(embeddingConfig);
+      const embeddingClient = createEmbeddingClient(vectorSearchConfig, embeddingConfig, {
+        priority: 'high',
+      });
+      if (!embeddingClient) {
+        throw new Error('Embedding provider is not configured');
+      }
+      const vectorService = createVectorStore(vectorSearchConfig, {
+        modelId: resolveEmbeddingModelId(vectorSearchConfig, embeddingConfig),
+      });
+      const crossEncoder = createCrossEncoderReranker(vectorSearchConfig, embeddingConfig) ?? null;
       const aiService = aiConfig ? new AIService(aiConfig, language) : null;
 
       const pipelineResult = await runVectorSearchPipeline({

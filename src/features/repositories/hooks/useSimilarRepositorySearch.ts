@@ -5,8 +5,13 @@ import type { Repository } from '../../../types';
 import { useAppStore } from '../../../store/useAppStore';
 import { useDialog } from '../../../hooks/useDialog';
 import { AIService, isAbortError } from '../../../services/aiService';
-import { CrossEncoderReranker } from '../../../services/crossEncoderReranker';
-import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
+import { createCrossEncoderReranker } from '../../../services/crossEncoderReranker';
+import { createEmbeddingClient, createVectorStore } from '../../../services/vectorSearchService';
+import {
+  resolveEmbeddingModelId,
+  resolveEmbeddingProvider,
+  resolveVectorStorageBackend,
+} from '../../../constants/builtinOnnxModels';
 import { createGitHubApiService } from '../../../services/githubApiFactory';
 
 let cachedSimilarRepositoryPipeline:
@@ -108,6 +113,8 @@ export const useSimilarRepositorySearch = (): UseSimilarRepositorySearchResult =
   const [findingSimilarRepoId, setFindingSimilarRepoId] = useState<number | null>(null);
 
   const vectorSearchAvailable = useMemo(() => {
+    const storageBackend = resolveVectorStorageBackend(vectorSearchConfig);
+    const embeddingProvider = resolveEmbeddingProvider(vectorSearchConfig);
     const activeConfig = embeddingConfigs?.find((config) => config.id === activeEmbeddingConfig);
     const configComplete =
       !!activeConfig &&
@@ -115,13 +122,20 @@ export const useSimilarRepositorySearch = (): UseSimilarRepositorySearchResult =
       !!activeConfig.model &&
       (activeConfig.apiType === 'ollama' || !!activeConfig.apiKey);
 
+    const storageReady =
+      storageBackend === 'local' ||
+      (!!vectorSearchConfig?.workerUrl && !!vectorSearchConfig?.authToken);
+    const embeddingReady = embeddingProvider === 'builtin-onnx' || configComplete;
+    const statusBackendMatches =
+      !vectorSearchStatus?.backend || vectorSearchStatus.backend === storageBackend;
+
     return (
       Boolean(vectorSearchConfig?.enabled) &&
       !!vectorSearchStatus?.connected &&
       (vectorSearchStatus?.vectorCount ?? 0) > 0 &&
-      configComplete &&
-      !!vectorSearchConfig?.workerUrl &&
-      !!vectorSearchConfig?.authToken
+      statusBackendMatches &&
+      storageReady &&
+      embeddingReady
     );
   }, [embeddingConfigs, activeEmbeddingConfig, vectorSearchConfig, vectorSearchStatus]);
 
@@ -143,8 +157,9 @@ export const useSimilarRepositorySearch = (): UseSimilarRepositorySearchResult =
         return;
       }
 
+      const embeddingProvider = resolveEmbeddingProvider(vectorSearchConfig);
       const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
-      if (!activeConfig) return;
+      if (embeddingProvider === 'external-api' && !activeConfig) return;
 
       // 若此前有其他仓库的在途相似检索，中止旧请求并超代
       cancelActiveSimilarSearch();
@@ -183,17 +198,14 @@ export const useSimilarRepositorySearch = (): UseSimilarRepositorySearchResult =
           throw new DOMException('Similar search superseded', 'AbortError');
         }
 
-        const embeddingClient = new EmbeddingClient({
-          ...activeConfig,
-          apiType: activeConfig.apiType,
-          baseUrl: activeConfig.baseUrl,
-          apiKey: activeConfig.apiKey,
-          model: activeConfig.model,
-          dimensions: activeConfig.dimensions,
+        const embeddingClient = createEmbeddingClient(vectorSearchConfig, activeConfig, {
+          priority: 'high',
         });
-        const vectorService = new VectorSearchService({
-          workerUrl: vectorSearchConfig.workerUrl,
-          authToken: vectorSearchConfig.authToken,
+        if (!embeddingClient) {
+          throw new Error('Embedding provider is not configured');
+        }
+        const vectorService = createVectorStore(vectorSearchConfig, {
+          modelId: resolveEmbeddingModelId(vectorSearchConfig, activeConfig),
         });
         // Indexing enriches documents with README text in readme mode. Mirror that
         // source representation for card-level similarity without changing SearchBar.
@@ -227,7 +239,7 @@ export const useSimilarRepositorySearch = (): UseSimilarRepositorySearchResult =
           embeddingConfig: activeConfig,
           vectorService,
           aiService,
-          crossEncoder: new CrossEncoderReranker(activeConfig),
+          crossEncoder: createCrossEncoderReranker(vectorSearchConfig, activeConfig) ?? null,
           readmeFetcher,
           signal: controller.signal,
         });

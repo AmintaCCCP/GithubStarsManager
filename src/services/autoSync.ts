@@ -592,13 +592,41 @@ function alignRepositorySubscriptionsForPush(
  */
 export function vectorSearchFingerprint(config: unknown): string {
   const c = (config ?? {}) as Record<string, unknown>;
+  const workerUrl = typeof c.workerUrl === 'string' ? c.workerUrl : '';
+  const embeddingConfigId = typeof c.embeddingConfigId === 'string' ? c.embeddingConfigId : '';
+  const storageBackend =
+    c.storageBackend === 'local' || c.storageBackend === 'cloudflare'
+      ? c.storageBackend
+      : workerUrl.trim()
+        ? 'cloudflare'
+        : 'local';
+  const embeddingProvider =
+    c.embeddingProvider === 'builtin-onnx' || c.embeddingProvider === 'external-api'
+      ? c.embeddingProvider
+      : embeddingConfigId.trim() || workerUrl.trim()
+        ? 'external-api'
+        : 'builtin-onnx';
   return quickHash({
     enabled: !!c.enabled,
-    workerUrl: c.workerUrl ?? '',
+    storageBackend,
+    embeddingProvider,
+    builtinModelId:
+      typeof c.builtinModelId === 'string' && c.builtinModelId.trim()
+        ? c.builtinModelId.trim()
+        : 'bge-small-zh-v1.5',
+    modelDownloadMirror: typeof c.modelDownloadMirror === 'string' ? c.modelDownloadMirror : '',
+    rerankEnabled: typeof c.rerankEnabled === 'boolean' ? c.rerankEnabled : false,
+    rerankModelId:
+      typeof c.rerankModelId === 'string' && c.rerankModelId.trim()
+        ? c.rerankModelId.trim()
+        : 'ms-marco-MiniLM-L-6-v2',
+    workerUrl,
     authToken: c.authToken ?? '',
-    embeddingConfigId: c.embeddingConfigId ?? '',
+    embeddingConfigId,
     indexMode: c.indexMode ?? 'readme',
     readmeMaxChars: c.readmeMaxChars ?? 6000,
+    batchSize: typeof c.batchSize === 'number' ? c.batchSize : 32,
+    embedConcurrency: typeof c.embedConcurrency === 'number' ? c.embedConcurrency : 3,
     searchThreshold: c.searchThreshold ?? 0.35,
     searchTopK: c.searchTopK ?? 30,
     enableHyDE: c.enableHyDE ?? true,

@@ -450,6 +450,141 @@ export interface ElectronSkillsBridge {
   }>;
 }
 
+export interface ElectronVectorStoreVector {
+  id: string;
+  values: number[];
+  metadata: {
+    full_name: string;
+    description: string;
+    language: string;
+    stars: number;
+    tags: string[];
+    license?: string;
+  };
+}
+
+export interface ElectronVectorStoreQueryMatch {
+  id: string;
+  score: number;
+  metadata: {
+    full_name: string;
+    description: string;
+    language: string;
+    stars: number;
+    tags: string[];
+    license?: string;
+  };
+}
+
+export interface ElectronVectorStoreStatus {
+  vectorCount: number;
+  dimensions: number;
+  modelId?: string;
+  storageBytes: number;
+  dbPath: string;
+  engine: 'sqlite';
+}
+
+export interface ElectronVectorStoreBridge {
+  upsert: (payload: {
+    profileId: string;
+    vectors: ElectronVectorStoreVector[];
+    modelId?: string;
+  }) => Promise<{ upserted: number }>;
+  query: (payload: {
+    profileId: string;
+    vector: number[];
+    topK?: number;
+    threshold?: number;
+    modelId?: string;
+  }) => Promise<{ matches: ElectronVectorStoreQueryMatch[] }>;
+  delete: (payload: { profileId: string; ids: string[]; modelId?: string }) => Promise<{
+    deleted: number;
+  }>;
+  cleanup: (payload: { profileId: string; keepIds: string[]; modelId?: string }) => Promise<{
+    deleted: number;
+  }>;
+  getStatus: (payload: {
+    profileId: string;
+    modelId?: string;
+  }) => Promise<ElectronVectorStoreStatus>;
+  clear: (payload: { profileId: string; modelId?: string }) => Promise<{ deleted: number }>;
+  dropProfile: (payload: { profileId: string }) => Promise<{
+    dropped: boolean;
+    deletedFiles: number;
+  }>;
+}
+
+export interface ElectronOnnxModelStatus {
+  id: string;
+  task: 'embedding' | 'rerank';
+  hfRepoId: string;
+  displayName: string;
+  dimensions?: number;
+  sizeMB: number;
+  downloaded: boolean;
+  diskBytes: number;
+  modelDir: string;
+  missingFiles?: string[];
+}
+
+export interface ElectronOnnxDownloadProgress {
+  modelId: string;
+  file: string;
+  fileIndex: number;
+  totalFiles: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  status: 'downloading' | 'verifying' | 'completed' | 'cancelled' | 'error';
+  error?: string;
+}
+
+export interface ElectronOnnxModelsBridge {
+  list: () => Promise<{
+    ok: boolean;
+    models: ElectronOnnxModelStatus[];
+    modelsRoot: string;
+    error?: string;
+  }>;
+  download: (payload: { modelId: string; mirrorBaseUrl?: string }) => Promise<{
+    ok: boolean;
+    model?: ElectronOnnxModelStatus;
+    cancelled?: boolean;
+    error?: string;
+  }>;
+  cancelDownload: (payload: { modelId: string }) => Promise<{ ok: boolean }>;
+  delete: (payload: {
+    modelId: string;
+  }) => Promise<{ ok: boolean; freedBytes?: number; error?: string }>;
+  embed: (payload: {
+    requestId: string;
+    modelId: string;
+    texts: string[];
+    purpose?: 'document' | 'query';
+  }) => Promise<{
+    ok: boolean;
+    vectors?: number[][];
+    dimensions?: number;
+    error?: string;
+    aborted?: boolean;
+  }>;
+  rerank: (payload: {
+    requestId: string;
+    modelId: string;
+    query: string;
+    documents: Array<{ id: string; text: string }>;
+    topN?: number;
+  }) => Promise<{
+    ok: boolean;
+    results?: Array<{ id: string; score: number; rank: number }>;
+    error?: string;
+    aborted?: boolean;
+  }>;
+  cancelInference: (payload: { requestId: string }) => Promise<{ ok: boolean }>;
+  onDownloadProgress: (listener: (progress: ElectronOnnxDownloadProgress) => void) => () => void;
+}
+
 declare module '../services/electronProxy' {
   interface ElectronAPI {
     downloads?: {
@@ -459,6 +594,8 @@ declare module '../services/electronProxy' {
     };
     forkMonitor?: ElectronForkMonitorBridge;
     recovery?: ElectronRecoveryBridge;
+    vectorStore?: ElectronVectorStoreBridge;
+    onnxModels?: ElectronOnnxModelsBridge;
   }
 }
 

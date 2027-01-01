@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "A busca inteligente não encontrou correspondências próximas — exibindo resultados por palavras-chave.",
     "search-unexpected-error": "A busca falhou devido a um erro inesperado. Tente novamente.",
     "retry": "Tentar novamente",
-    "update-token": "Atualizar token"
+    "update-token": "Atualizar token",
+    "onnx-rerank-model-missing-skipped": "O modelo local ONNX Rerank ainda não foi baixado; o reranking foi ignorado nesta busca."
   },
   "repositoryHealthPanel": {
     "activity": "Atividade",

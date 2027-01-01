@@ -445,6 +445,8 @@ interface ElectronAPI {
   mcp?: McpElectronAPI;
   localApps?: import('../types/electron-desktop-extensions').ElectronLocalAppsBridge;
   skills?: import('../types/electron-desktop-extensions').ElectronSkillsBridge;
+  vectorStore?: import('../types/electron-desktop-extensions').ElectronVectorStoreBridge;
+  onnxModels?: import('../types/electron-desktop-extensions').ElectronOnnxModelsBridge;
   /** Diagnostics bridge (desktop only; absent in web builds). */
   diagnostics?: DiagnosticsElectronAPI;
   plugins?: ElectronPluginAPI & {

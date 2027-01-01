@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "スマート検索で近い一致が見つかりませんでした。キーワード一致を表示しています。",
     "search-unexpected-error": "予期しないエラーにより検索に失敗しました。もう一度お試しください。",
     "retry": "再試行",
-    "update-token": "トークンを更新"
+    "update-token": "トークンを更新",
+    "onnx-rerank-model-missing-skipped": "ローカル ONNX Rerank モデルが未ダウンロードのため、今回の検索では再ランキングをスキップしました。"
   },
   "repositoryHealthPanel": {
     "activity": "アクティビティ",

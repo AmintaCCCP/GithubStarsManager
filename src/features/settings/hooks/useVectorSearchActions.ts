@@ -1,8 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { EmbeddingApiType } from '../../../types';
-import { EmbeddingClient, VectorSearchService } from '../../../services/vectorSearchService';
+import type { EmbeddingApiType, EmbeddingProviderType, VectorStorageBackend } from '../../../types';
+import type {
+  ElectronOnnxDownloadProgress,
+  ElectronOnnxModelStatus,
+} from '../../../types/electron-desktop-extensions';
+import {
+  EmbeddingClient,
+  LocalVectorStore,
+  VectorSearchService,
+  type VectorStoreStatus,
+} from '../../../services/vectorSearchService';
 import { useT } from '../../../i18n/useT';
 import { vectorIndexingJobController } from '../../../hooks/vectorIndexingJobController';
+import { useAppStore } from '../../../store/useAppStore';
+import {
+  resolveEmbeddingModelId,
+  resolveVectorStorageBackend,
+} from '../../../constants/builtinOnnxModels';
 import { useVectorIndexCounts } from './useUnindexedRepoCount';
 
 export interface EmbeddingDraft {
@@ -19,6 +33,9 @@ export interface VectorWorkerDraft {
 }
 
 export interface VectorIndexDraft extends EmbeddingDraft, VectorWorkerDraft {
+  storageBackend?: VectorStorageBackend;
+  embeddingProvider?: EmbeddingProviderType;
+  builtinModelId?: string;
   indexMode: 'description' | 'readme';
   readmeMaxChars: number;
   /** 每个 embedding 请求的仓库数（缺省 32） */
@@ -47,6 +64,14 @@ export interface VectorSearchActions {
   workerTestResult: WorkerTestResult | null;
   incrementalTargetCount: number;
   unindexedRepoCount: number;
+  localVectorStatus: VectorStoreStatus | null;
+  loadingLocalStatus: boolean;
+  clearingLocalIndex: boolean;
+  onnxAvailable: boolean;
+  onnxModels: ElectronOnnxModelStatus[];
+  onnxModelsRoot: string;
+  onnxDownloadProgress: Record<string, ElectronOnnxDownloadProgress>;
+  loadingOnnxModels: boolean;
   testEmbedding: (draft: EmbeddingDraft) => Promise<EmbeddingTestResult>;
   resetEmbeddingTest: () => void;
   testWorker: (draft: VectorWorkerDraft) => Promise<WorkerTestResult>;
@@ -54,6 +79,17 @@ export interface VectorSearchActions {
   rebuildIndex: (draft: VectorIndexDraft) => Promise<void>;
   incrementalIndex: (draft: VectorIndexDraft) => Promise<void>;
   abortIndexing: () => void;
+  refreshLocalVectorStatus: () => Promise<VectorStoreStatus | null>;
+  clearLocalIndex: () => Promise<number>;
+  refreshOnnxModels: () => Promise<void>;
+  downloadOnnxModel: (
+    modelId: string,
+    mirrorBaseUrl?: string,
+  ) => Promise<{ ok: boolean; cancelled?: boolean; error?: string }>;
+  cancelOnnxDownload: (modelId: string) => Promise<void>;
+  deleteOnnxModel: (
+    modelId: string,
+  ) => Promise<{ ok: boolean; freedBytes?: number; error?: string }>;
 }
 
 /**
@@ -66,12 +102,202 @@ export const useVectorSearchActions = (): VectorSearchActions => {
   const [embeddingTestResult, setEmbeddingTestResult] = useState<EmbeddingTestResult | null>(null);
   const [testingWorker, setTestingWorker] = useState(false);
   const [workerTestResult, setWorkerTestResult] = useState<WorkerTestResult | null>(null);
+  const [localVectorStatus, setLocalVectorStatus] = useState<VectorStoreStatus | null>(null);
+  const [loadingLocalStatus, setLoadingLocalStatus] = useState(false);
+  const [clearingLocalIndex, setClearingLocalIndex] = useState(false);
+  const [onnxModels, setOnnxModels] = useState<ElectronOnnxModelStatus[]>([]);
+  const [onnxModelsRoot, setOnnxModelsRoot] = useState('');
+  const [onnxDownloadProgress, setOnnxDownloadProgress] = useState<
+    Record<string, ElectronOnnxDownloadProgress>
+  >({});
+  const [loadingOnnxModels, setLoadingOnnxModels] = useState(false);
+
   const embeddingTestRequestRef = useRef(0);
   const workerTestRequestRef = useRef(0);
+  const isMountedRef = useRef(true);
 
-  useEffect(() => vectorIndexingJobController.registerSettingsPanelMount(), []);
+  const onnxAvailable = Boolean(
+    typeof window !== 'undefined' && window.electronAPI?.onnxModels?.list,
+  );
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const unregister = vectorIndexingJobController.registerSettingsPanelMount();
+    return () => {
+      isMountedRef.current = false;
+      unregister();
+    };
+  }, []);
 
   const { incrementalTargetCount, unindexedRepoCount } = useVectorIndexCounts();
+
+  const refreshLocalVectorStatus = useCallback(async (): Promise<VectorStoreStatus | null> => {
+    setLoadingLocalStatus(true);
+    try {
+      const state = useAppStore.getState();
+      const activeConfig = state.embeddingConfigs.find(
+        (config) =>
+          config.id ===
+          (state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || ''),
+      );
+      const store = new LocalVectorStore({
+        modelId: resolveEmbeddingModelId(state.vectorSearchConfig, activeConfig),
+      });
+      const status = await store.getStatus();
+      if (isMountedRef.current) {
+        setLocalVectorStatus(status);
+      }
+      return status;
+    } catch {
+      if (isMountedRef.current) {
+        setLocalVectorStatus(null);
+      }
+      return null;
+    } finally {
+      if (isMountedRef.current) {
+        setLoadingLocalStatus(false);
+      }
+    }
+  }, []);
+
+  const clearLocalIndex = useCallback(async (): Promise<number> => {
+    if (useAppStore.getState().vectorIndexingState?.isIndexing) {
+      throw new Error('Cannot clear local index while indexing');
+    }
+    setClearingLocalIndex(true);
+    try {
+      const store = new LocalVectorStore();
+      const { deleted } = await store.clear();
+      const state = useAppStore.getState();
+      const activeConfig = state.embeddingConfigs.find(
+        (config) =>
+          config.id ===
+          (state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || ''),
+      );
+      const modelStore = new LocalVectorStore({
+        modelId: resolveEmbeddingModelId(state.vectorSearchConfig, activeConfig),
+      });
+      const nextStatus = await modelStore.getStatus().catch(() => null);
+      if (isMountedRef.current) {
+        setLocalVectorStatus(nextStatus);
+      }
+      state.updateRepositoriesMetadata(
+        state.repositories
+          .filter(
+            (repository) =>
+              repository.vector_indexed_at ||
+              repository.vector_indexed_license !== undefined ||
+              repository.vector_indexed_identity !== undefined,
+          )
+          .map((repository) => ({
+            id: repository.id,
+            patch: {
+              vector_indexed_at: undefined,
+              vector_indexed_license: undefined,
+              vector_indexed_identity: undefined,
+            },
+          })),
+      );
+      if (resolveVectorStorageBackend(state.vectorSearchConfig) === 'local') {
+        state.setVectorSearchStatus({
+          connected: true,
+          vectorCount: 0,
+          dimensions: 0,
+          backend: 'local',
+          engine: nextStatus?.engine,
+          storageBytes: nextStatus?.storageBytes ?? 0,
+          dbPath: nextStatus?.dbPath,
+        });
+      }
+      return deleted;
+    } finally {
+      if (isMountedRef.current) {
+        setClearingLocalIndex(false);
+      }
+    }
+  }, []);
+
+  const refreshOnnxModels = useCallback(async (): Promise<void> => {
+    const api = typeof window !== 'undefined' ? window.electronAPI?.onnxModels : undefined;
+    if (!api?.list) return;
+    setLoadingOnnxModels(true);
+    try {
+      const res = await api.list();
+      if (isMountedRef.current && res?.ok) {
+        setOnnxModels(res.models || []);
+        setOnnxModelsRoot(res.modelsRoot || '');
+      }
+    } catch {
+      // Ignore transient IPC failures
+    } finally {
+      if (isMountedRef.current) {
+        setLoadingOnnxModels(false);
+      }
+    }
+  }, []);
+
+  const downloadOnnxModel = useCallback(
+    async (
+      modelId: string,
+      mirrorBaseUrl?: string,
+    ): Promise<{ ok: boolean; cancelled?: boolean; error?: string }> => {
+      const api = typeof window !== 'undefined' ? window.electronAPI?.onnxModels : undefined;
+      if (!api?.download) {
+        return { ok: false, error: 'ONNX model download requires Desktop app' };
+      }
+      const res = await api.download({ modelId, mirrorBaseUrl });
+      await refreshOnnxModels();
+      if (isMountedRef.current && (res.ok || res.cancelled)) {
+        setOnnxDownloadProgress((prev) => {
+          const next = { ...prev };
+          delete next[modelId];
+          return next;
+        });
+      }
+      return res;
+    },
+    [refreshOnnxModels],
+  );
+
+  const cancelOnnxDownload = useCallback(async (modelId: string): Promise<void> => {
+    const api = typeof window !== 'undefined' ? window.electronAPI?.onnxModels : undefined;
+    if (!api?.cancelDownload) return;
+    await api.cancelDownload({ modelId });
+  }, []);
+
+  const deleteOnnxModel = useCallback(
+    async (modelId: string): Promise<{ ok: boolean; freedBytes?: number; error?: string }> => {
+      const api = typeof window !== 'undefined' ? window.electronAPI?.onnxModels : undefined;
+      if (!api?.delete) {
+        return { ok: false, error: 'ONNX model management requires Desktop app' };
+      }
+      const res = await api.delete({ modelId });
+      await refreshOnnxModels();
+      return res;
+    },
+    [refreshOnnxModels],
+  );
+
+  useEffect(() => {
+    void refreshLocalVectorStatus();
+    void refreshOnnxModels();
+    const api = typeof window !== 'undefined' ? window.electronAPI?.onnxModels : undefined;
+    if (!api?.onDownloadProgress) return;
+    return api.onDownloadProgress((progress) => {
+      if (!isMountedRef.current || !progress?.modelId) return;
+      setOnnxDownloadProgress((prev) => {
+        if (progress.status === 'completed' || progress.status === 'cancelled') {
+          const next = { ...prev };
+          delete next[progress.modelId];
+          return next;
+        }
+        return {
+          ...prev,
+          [progress.modelId]: progress,
+        };
+      });
+    });
+  }, [refreshLocalVectorStatus, refreshOnnxModels]);
 
   /**
    * Drop any in-flight embedding probe's right to update local state. The
@@ -152,13 +378,17 @@ export const useVectorSearchActions = (): VectorSearchActions => {
 
   const rebuildIndex = useCallback(
     (draft: VectorIndexDraft) =>
-      vectorIndexingJobController.startIndex({ draft, incremental: false, t }),
-    [t],
+      vectorIndexingJobController.startIndex({ draft, incremental: false, t }).finally(() => {
+        void refreshLocalVectorStatus();
+      }),
+    [t, refreshLocalVectorStatus],
   );
   const incrementalIndex = useCallback(
     (draft: VectorIndexDraft) =>
-      vectorIndexingJobController.startIndex({ draft, incremental: true, t }),
-    [t],
+      vectorIndexingJobController.startIndex({ draft, incremental: true, t }).finally(() => {
+        void refreshLocalVectorStatus();
+      }),
+    [t, refreshLocalVectorStatus],
   );
   const abortIndexing = useCallback(() => {
     vectorIndexingJobController.abortIndexing();
@@ -171,6 +401,14 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     workerTestResult,
     incrementalTargetCount,
     unindexedRepoCount,
+    localVectorStatus,
+    loadingLocalStatus,
+    clearingLocalIndex,
+    onnxAvailable,
+    onnxModels,
+    onnxModelsRoot,
+    onnxDownloadProgress,
+    loadingOnnxModels,
     testEmbedding,
     resetEmbeddingTest,
     testWorker,
@@ -178,5 +416,11 @@ export const useVectorSearchActions = (): VectorSearchActions => {
     rebuildIndex,
     incrementalIndex,
     abortIndexing,
+    refreshLocalVectorStatus,
+    clearLocalIndex,
+    refreshOnnxModels,
+    downloadOnnxModel,
+    cancelOnnxDownload,
+    deleteOnnxModel,
   };
 };

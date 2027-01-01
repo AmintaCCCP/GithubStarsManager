@@ -141,6 +141,14 @@ export function initializeSchema(db: Database.Database): void {
       enable_hyde INTEGER DEFAULT 1,
       enable_reranking INTEGER DEFAULT 1,
       embedding_format_version INTEGER,
+      storage_backend TEXT,
+      embedding_provider TEXT,
+      builtin_model_id TEXT,
+      model_download_mirror TEXT,
+      rerank_enabled INTEGER,
+      rerank_model_id TEXT,
+      batch_size INTEGER,
+      embed_concurrency INTEGER,
       status_json TEXT,
       last_sync_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -173,6 +181,14 @@ export function initializeSchema(db: Database.Database): void {
   addColumnIfMissing(db, 'vector_search_configs', 'enable_hyde', 'INTEGER DEFAULT 1');
   addColumnIfMissing(db, 'vector_search_configs', 'enable_reranking', 'INTEGER DEFAULT 1');
   addColumnIfMissing(db, 'vector_search_configs', 'embedding_format_version', 'INTEGER');
+  addColumnIfMissing(db, 'vector_search_configs', 'storage_backend', 'TEXT');
+  addColumnIfMissing(db, 'vector_search_configs', 'embedding_provider', 'TEXT');
+  addColumnIfMissing(db, 'vector_search_configs', 'builtin_model_id', 'TEXT');
+  addColumnIfMissing(db, 'vector_search_configs', 'model_download_mirror', 'TEXT');
+  addColumnIfMissing(db, 'vector_search_configs', 'rerank_enabled', 'INTEGER');
+  addColumnIfMissing(db, 'vector_search_configs', 'rerank_model_id', 'TEXT');
+  addColumnIfMissing(db, 'vector_search_configs', 'batch_size', 'INTEGER');
+  addColumnIfMissing(db, 'vector_search_configs', 'embed_concurrency', 'INTEGER');
   addColumnIfMissing(db, 'repositories', 'vector_indexed_at', 'TEXT');
   addColumnIfMissing(db, 'repositories', 'license', 'TEXT');
   addColumnIfMissing(db, 'webdav_configs', 'custom_user_agent', 'TEXT');

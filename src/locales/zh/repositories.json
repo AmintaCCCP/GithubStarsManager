@@ -312,7 +312,8 @@
     "vector-fallback-no-matches": "智能搜索未找到相近结果，已改用关键词匹配结果。",
     "search-unexpected-error": "搜索遇到意外错误，请重试。",
     "retry": "重试",
-    "update-token": "更新 Token"
+    "update-token": "更新 Token",
+    "onnx-rerank-model-missing-skipped": "本地 ONNX Rerank 模型尚未下载，本次搜索已自动跳过精排。"
   },
   "repositoryHealthPanel": {
     "activity": "活跃度",
