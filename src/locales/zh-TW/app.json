@@ -1693,7 +1693,7 @@
     "remote-sync-recovered_one": "已從 Cloudflare 還原 {{count}} 個已索引儲存庫狀態（遠端共 {{total}} 條向量），無需重複呼叫 Embedding API。",
     "remote-sync-recovered_other": "已從 Cloudflare 還原 {{count}} 個已索引儲存庫狀態（遠端共 {{total}} 條向量），無需重複呼叫 Embedding API。",
     "remote-sync-already-synced": "本機索引狀態已與 Cloudflare 保持一致（遠端共 {{total}} 條向量）。",
-    "remote-sync-remote-empty": "Cloudflare Vectorize 中尚無已索引向量。",
+    "remote-sync-remote-empty": "Cloudflare Vectorize 中沒有找到目前組態對應的已索引向量。",
     "remote-sync-worker-outdated_one": "Cloudflare 遠端已有 {{count}} 條向量，但目前部署的 Worker 尚未支援 /get-by-ids 狀態同步端點。請更新部署 cloudflare-worker（不會清除既有向量）後再重試同步，以避免重複呼叫付費 Embedding API。",
     "remote-sync-worker-outdated_other": "Cloudflare 遠端已有 {{count}} 條向量，但目前部署的 Worker 尚未支援 /get-by-ids 狀態同步端點。請更新部署 cloudflare-worker（不會清除既有向量）後再重試同步，以避免重複呼叫付費 Embedding API。",
     "remote-sync-dimension-mismatch": "遠端 Cloudflare 索引維度（{{remoteDimensions}}）與目前模型維度（{{modelDimensions}}）不一致，已略過狀態還原。",

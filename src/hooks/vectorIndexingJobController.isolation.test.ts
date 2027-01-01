@@ -5,6 +5,7 @@ import { useAppStore } from '../store/useAppStore';
 import { useVectorIndexCounts } from '../features/settings/hooks/useUnindexedRepoCount';
 import { vectorIndexingJobController } from './vectorIndexingJobController';
 import { EMBEDDING_FORMAT_VERSION } from '../services/vectorSearchService';
+import { resolveVectorIndexIdentity } from '../constants/builtinOnnxModels';
 
 vi.unmock('../store/useAppStore');
 
@@ -527,6 +528,99 @@ describe('vector index state isolation across config switches and failed rebuild
     expect(embedSpy).not.toHaveBeenCalled();
     expect(result.current.incrementalTargetCount).toBe(0);
     expect(useAppStore.getState().vectorSearchStatus?.vectorCount).toBe(3);
+  });
+
+  it('reconciles missing local state even when the remote vector count equals the local indexed count', async () => {
+    const currentIdentity = resolveVectorIndexIdentity(cloudflareConfig, cloudflareEmbedding);
+    const localState = {
+      indexedAt: '2026-01-10T00:00:00.000Z',
+      license: 'MIT',
+      formatVersion: EMBEDDING_FORMAT_VERSION,
+    };
+    useAppStore.setState({
+      repositories: [
+        makeAnalyzedRepo(1, {
+          vector_indexed_at: localState.indexedAt,
+          vector_indexed_identity: currentIdentity,
+          vector_indexed_license: 'MIT',
+          vector_index_states: { [currentIdentity]: localState },
+        }),
+        makeAnalyzedRepo(2, {
+          vector_indexed_at: localState.indexedAt,
+          vector_indexed_identity: currentIdentity,
+          vector_indexed_license: 'MIT',
+          vector_index_states: { [currentIdentity]: localState },
+        }),
+        makeAnalyzedRepo(3),
+      ],
+    });
+
+    const embedSpy = vi.fn();
+    const getByIdsSpy = vi.fn();
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/status')) {
+        return new Response(JSON.stringify({ success: true, vectorCount: 2, dimensions: 1536 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/get-by-ids')) {
+        const body = JSON.parse(String(init?.body || '{}')) as { ids?: string[] };
+        getByIdsSpy(body.ids);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            records: [
+              {
+                id: '3',
+                metadata: {
+                  full_name: 'owner/repo-3',
+                  description: 'Repo 3',
+                  language: 'TypeScript',
+                  stars: 100,
+                  tags: [],
+                  license: 'MIT',
+                  index_identity: currentIdentity,
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('/v1/embeddings')) {
+        embedSpy();
+        throw new Error('Embedding API must not be called for a repo already present remotely');
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    }) as typeof fetch;
+
+    await vectorIndexingJobController.startIndex({
+      draft: {
+        storageBackend: 'cloudflare',
+        embeddingProvider: 'external-api',
+        apiType: cloudflareEmbedding.apiType,
+        baseUrl: cloudflareEmbedding.baseUrl,
+        apiKey: cloudflareEmbedding.apiKey,
+        model: cloudflareEmbedding.model,
+        dimensions: cloudflareEmbedding.dimensions,
+        workerUrl: cloudflareConfig.workerUrl,
+        authToken: cloudflareConfig.authToken,
+        indexMode: 'description',
+        readmeMaxChars: 6000,
+      },
+      incremental: true,
+      t,
+    });
+
+    expect(getByIdsSpy).toHaveBeenCalledWith(['3']);
+    expect(embedSpy).not.toHaveBeenCalled();
+    expect(
+      useAppStore
+        .getState()
+        .repositories.every((repo) => Boolean(repo.vector_index_states?.[currentIdentity])),
+    ).toBe(true);
   });
 
   it('blocks accidental paid re-embedding when local state is wiped, remote has vectors, and old Worker returns 404 on /get-by-ids', async () => {

@@ -7,6 +7,7 @@ import type {
   EmbeddingTestResult,
   RemoteIndexSyncResult,
 } from '../../features/settings/hooks/useVectorSearchActions';
+import { resolveVectorIndexIdentity } from '../../constants/builtinOnnxModels';
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -19,6 +20,11 @@ const mocks = vi.hoisted(() => ({
   resetRemoteSyncResult: vi.fn(),
   syncingRemoteState: false,
   remoteSyncResult: null as RemoteIndexSyncResult | null,
+  localVectorStatus: null as {
+    vectorCount: number;
+    dimensions: number;
+    engine?: string;
+  } | null,
   rebuildIndex: vi.fn(),
   incrementalIndex: vi.fn(),
   abortIndexing: vi.fn(),
@@ -52,6 +58,7 @@ vi.mock('../../features/settings/hooks/useVectorSearchActions', () => ({
     workerTestResult: null,
     syncingRemoteState: mocks.syncingRemoteState,
     remoteSyncResult: mocks.remoteSyncResult,
+    localVectorStatus: mocks.localVectorStatus,
     incrementalTargetCount: mocks.incrementalTargetCount,
     unindexedRepoCount: mocks.incrementalTargetCount,
     testEmbedding: mocks.testEmbedding,
@@ -153,6 +160,7 @@ describe('VectorSearchSettings', () => {
     mocks.incrementalTargetCount = 3;
     mocks.onnxAvailable = false;
     mocks.onnxModels = [];
+    mocks.localVectorStatus = null;
     mocks.findConflictingVectorProfile.mockReturnValue(null);
     mocks.testEmbedding.mockResolvedValue({ success: true, dimensions: 3072 });
     mocks.testWorker.mockResolvedValue({ success: true, vectorCount: 42, dimensions: 1536 });
@@ -948,6 +956,55 @@ describe('VectorSearchSettings', () => {
       dimensions: 1536,
       backend: 'cloudflare',
       engine: 'cloudflare',
+      lastSyncAt: '2026-08-20T12:00:00.000Z',
+    });
+  });
+
+  it('restores cached local status for the selected model instead of the previous model live status', async () => {
+    const user = userEvent.setup();
+    resetStore(true, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    const savedConfig = useAppStore.getState().vectorSearchConfig;
+    const previousIdentity = resolveVectorIndexIdentity(savedConfig, null);
+    const nextIdentity = resolveVectorIndexIdentity(
+      { ...savedConfig, builtinModelId: 'bge-small-en-v1.5' },
+      null,
+    );
+    const previousStatus = {
+      connected: true,
+      vectorCount: 10,
+      dimensions: 512,
+      backend: 'local' as const,
+      engine: 'sqlite' as const,
+    };
+    const cachedStatus = {
+      connected: true,
+      vectorCount: 24,
+      dimensions: 384,
+      backend: 'local' as const,
+      engine: 'sqlite' as const,
+      lastSyncAt: '2026-08-20T12:00:00.000Z',
+    };
+    mocks.localVectorStatus = {
+      vectorCount: previousStatus.vectorCount,
+      dimensions: previousStatus.dimensions,
+      engine: previousStatus.engine,
+    };
+    useAppStore.setState({
+      vectorSearchStatus: previousStatus,
+      vectorSearchStatusByIdentity: {
+        [previousIdentity]: previousStatus,
+        [nextIdentity]: cachedStatus,
+      },
+    });
+
+    render(<VectorSearchSettings t={t} />);
+    await user.click(screen.getByRole('radio', { name: /BGE-Small-EN v1\.5/ }));
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+
+    expect(useAppStore.getState().vectorSearchStatus).toMatchObject({
+      vectorCount: 24,
+      dimensions: 384,
+      backend: 'local',
       lastSyncAt: '2026-08-20T12:00:00.000Z',
     });
   });

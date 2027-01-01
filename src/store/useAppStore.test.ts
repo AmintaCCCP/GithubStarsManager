@@ -816,6 +816,45 @@ describe('useAppStore vector search config normalization', () => {
     );
     expect(secondHydration.repositories).toBe(firstHydration.repositories);
   });
+
+  it('caches an explicitly scoped vector status without overwriting the active identity status', () => {
+    const vectorSearchConfig: VectorSearchConfig = {
+      enabled: true,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-zh-v1.5',
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    };
+    const activeStatus: VectorSearchStatus = {
+      connected: true,
+      vectorCount: 10,
+      dimensions: 512,
+      backend: 'local',
+    };
+    useAppStore.setState({
+      vectorSearchConfig,
+      embeddingConfigs: [],
+      activeEmbeddingConfig: null,
+      vectorSearchStatus: activeStatus,
+      vectorSearchStatusByIdentity: {},
+    });
+
+    const scopedStatus: VectorSearchStatus = {
+      connected: true,
+      vectorCount: 42,
+      dimensions: 1536,
+      backend: 'cloudflare',
+    };
+    useAppStore.getState().setVectorSearchStatus(scopedStatus, 'older-cloudflare-identity');
+
+    const state = useAppStore.getState();
+    expect(state.vectorSearchStatus).toEqual(activeStatus);
+    expect(state.vectorSearchStatusByIdentity?.['older-cloudflare-identity']).toEqual(scopedStatus);
+  });
 });
 
 describe('useAppStore repository performance guards', () => {

@@ -483,6 +483,25 @@ describe('indexAllRepos duplicate id handling', () => {
     expect(indexedIds).toEqual([1]);
     expect(result.indexedRepoIds).toEqual([1]);
   });
+
+  it('tags uploaded vectors with the current index identity and format version', async () => {
+    const identity = 'cloudflare|model-a|1536';
+    const repos = [makeRepository(1, { vector_indexed_at: undefined })];
+    const vectorService = makeVectorService();
+
+    await indexAllRepos(repos, makeIndexClient(), vectorService, {
+      indexMode: 'description',
+      currentIdentity: identity,
+    });
+
+    const uploaded = (vectorService.upsert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Array<{
+      metadata: { index_identity?: string; format_version?: number };
+    }>;
+    expect(uploaded[0].metadata).toMatchObject({
+      index_identity: identity,
+      format_version: EMBEDDING_FORMAT_VERSION,
+    });
+  });
 });
 
 describe('embedWithFallback', () => {
@@ -1139,5 +1158,74 @@ describe('reconcileRemoteVectorIndexState', () => {
     expect(result.status).toBe('dimension-mismatch');
     expect(result.remoteDimensions).toBe(1024);
     expect(getByIds).not.toHaveBeenCalled();
+  });
+
+  it('uses the stored format version when legacy remote metadata has no format_version', async () => {
+    const repos = [
+      makeRepository(1, { vector_indexed_at: undefined, vector_index_states: undefined }),
+    ];
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 1, dimensions: 1536 }),
+        getByIds: vi.fn().mockResolvedValue([
+          {
+            id: '1',
+            metadata: {
+              full_name: 'owner/repo-1',
+              description: 'Repository 1',
+              language: 'TypeScript',
+              stars: 10,
+              tags: [],
+              license: 'MIT',
+            },
+          },
+        ]),
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+        currentFormatVersion: 2,
+        now: '2026-08-27T00:00:00.000Z',
+      },
+    );
+
+    expect(result.status).toBe('recovered');
+    expect(result.patches[0].patch.vector_index_states?.[cfIdentity]?.formatVersion).toBe(2);
+  });
+
+  it('does not recover remote vectors tagged for a different index identity', async () => {
+    const repos = [
+      makeRepository(1, { vector_indexed_at: undefined, vector_index_states: undefined }),
+    ];
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 1, dimensions: 1536 }),
+        getByIds: vi.fn().mockResolvedValue([
+          {
+            id: '1',
+            metadata: {
+              full_name: 'owner/repo-1',
+              description: 'Repository 1',
+              language: 'TypeScript',
+              stars: 10,
+              tags: [],
+              index_identity: 'cloudflare|model-b|1536',
+            },
+          },
+        ]),
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+      },
+    );
+
+    expect(result.status).toBe('remote-empty');
+    expect(result.recoveredCount).toBe(0);
+    expect(result.patches).toEqual([]);
   });
 });

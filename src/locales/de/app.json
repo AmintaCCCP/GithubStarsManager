@@ -1693,7 +1693,7 @@
     "remote-sync-recovered_one": "{{count}} indexiertes Repository aus Cloudflare wiederhergestellt ({{total}} Remote-Vektoren). Keine Embedding-API-Aufrufe erforderlich.",
     "remote-sync-recovered_other": "{{count}} indexierte Repositories aus Cloudflare wiederhergestellt ({{total}} Remote-Vektoren). Keine Embedding-API-Aufrufe erforderlich.",
     "remote-sync-already-synced": "Der lokale Indexstatus ist bereits mit Cloudflare synchronisiert ({{total}} Remote-Vektoren).",
-    "remote-sync-remote-empty": "In Cloudflare Vectorize wurden noch keine indexierten Vektoren gefunden.",
+    "remote-sync-remote-empty": "Für die aktuelle Konfiguration wurden in Cloudflare Vectorize keine indexierten Vektoren gefunden.",
     "remote-sync-worker-outdated_one": "Cloudflare enthält bereits {{count}} Vektor, aber Ihr bereitgestellter Worker unterstützt /get-by-ids noch nicht. Stellen Sie cloudflare-worker erneut bereit (vorhandene Vektoren bleiben erhalten) und synchronisieren Sie erneut, um erneute Embedding-API-Aufrufe zu vermeiden.",
     "remote-sync-worker-outdated_other": "Cloudflare enthält bereits {{count}} Vektoren, aber Ihr bereitgestellter Worker unterstützt /get-by-ids noch nicht. Stellen Sie cloudflare-worker erneut bereit (vorhandene Vektoren bleiben erhalten) und synchronisieren Sie erneut, um erneute Embedding-API-Aufrufe zu vermeiden.",
     "remote-sync-dimension-mismatch": "Die Dimensionen des Remote-Cloudflare-Index ({{remoteDimensions}}) stimmen nicht mit den konfigurierten Modelldimensionen ({{modelDimensions}}) überein. Wiederherstellung übersprungen.",

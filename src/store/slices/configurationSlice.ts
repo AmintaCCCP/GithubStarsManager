@@ -162,28 +162,39 @@ export const createConfigurationSlice: AppStoreSlice<
       syncActiveProfileMetadata({ vectorSearchConfig });
       return { vectorSearchConfig };
     }),
-  setVectorSearchStatus: (status) =>
+  setVectorSearchStatus: (status, identityOverride) =>
     set((state) => {
       if (!status) {
         return { vectorSearchStatus: status };
       }
       const activeBackend = resolveVectorStorageBackend(state.vectorSearchConfig);
       const matchesActiveBackend = !status.backend || status.backend === activeBackend;
-      if (!matchesActiveBackend) {
-        return { vectorSearchStatus: status };
-      }
       const effectiveEmbeddingConfigId =
         state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || '';
       const activeConfig = state.embeddingConfigs.find(
         (config) => config.id === effectiveEmbeddingConfigId,
       );
       const identity = resolveVectorIndexIdentity(state.vectorSearchConfig, activeConfig);
+      const targetIdentity = identityOverride || identity;
+      const nextStatusByIdentity = {
+        ...(state.vectorSearchStatusByIdentity ?? {}),
+        [targetIdentity]: status,
+      };
+      if (identityOverride) {
+        if (!matchesActiveBackend || identityOverride !== identity) {
+          return { vectorSearchStatusByIdentity: nextStatusByIdentity };
+        }
+        return {
+          vectorSearchStatus: status,
+          vectorSearchStatusByIdentity: nextStatusByIdentity,
+        };
+      }
+      if (!matchesActiveBackend) {
+        return { vectorSearchStatus: status };
+      }
       return {
         vectorSearchStatus: status,
-        vectorSearchStatusByIdentity: {
-          ...(state.vectorSearchStatusByIdentity ?? {}),
-          [identity]: status,
-        },
+        vectorSearchStatusByIdentity: nextStatusByIdentity,
       };
     }),
   clearVectorSearchStatusByBackend: (backend) =>

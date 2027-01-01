@@ -117,6 +117,24 @@ describe('Cloudflare Worker Vectorize metadata compaction', () => {
     expect(metadata).not.toHaveProperty('url');
   });
 
+  it('keeps index reconciliation fields when oversized unknown metadata forces the fallback', () => {
+    const metadata = compact({
+      ...baseMetadata,
+      description: '',
+      tags: [],
+      url: 'u'.repeat(100_000),
+      indexed_at: '2026-08-27T00:00:00.000Z',
+      format_version: 3,
+      index_identity: '{"v":1,"storageBackend":"cloudflare"}',
+    });
+
+    expect(jsonBytes(metadata)).toBeLessThanOrEqual(VECTORIZE_METADATA_LIMIT_BYTES);
+    expect(metadata).not.toHaveProperty('url');
+    expect(metadata.indexed_at).toBe('2026-08-27T00:00:00.000Z');
+    expect(metadata.format_version).toBe(3);
+    expect(metadata.index_identity).toBe('{"v":1,"storageBackend":"cloudflare"}');
+  });
+
   it('applies compaction to each vector at the upsert boundary', () => {
     const vectors = [
       { id: '1', values: [0.1, 0.2], namespace: 'a', metadata: baseMetadata },

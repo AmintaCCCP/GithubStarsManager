@@ -464,17 +464,22 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     };
     setVectorSearchConfig(nextVectorConfig);
 
+    const savedIdentity = resolveVectorIndexIdentity(vectorSearchConfig, activeConfig);
     const nextIdentity = resolveVectorIndexIdentity(nextVectorConfig, configData);
     const cachedIdentityStatus = vectorSearchStatusByIdentity?.[nextIdentity];
+    const identityChanged = savedIdentity !== nextIdentity;
 
     if (formStorageBackend === 'local') {
       const previousLocalStatus =
+        vectorSearchStatus?.backend === 'local' ? vectorSearchStatus : null;
+      const localStatus =
         cachedIdentityStatus?.backend === 'local'
           ? cachedIdentityStatus
-          : vectorSearchStatus?.backend === 'local'
-            ? vectorSearchStatus
-            : null;
-      const localStatus = localVectorStatus ?? previousLocalStatus;
+          : identityChanged
+            ? null
+            : (localVectorStatus ?? previousLocalStatus);
+      const localLastSyncAt =
+        localStatus && 'lastSyncAt' in localStatus ? localStatus.lastSyncAt : undefined;
       setVectorSearchStatus({
         connected: true,
         vectorCount: localStatus?.vectorCount ?? 0,
@@ -484,8 +489,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         storageBytes: localStatus?.storageBytes,
         dbPath: localStatus?.dbPath,
         modelId: localStatus?.modelId,
-        ...(previousLocalStatus?.lastSyncAt ? { lastSyncAt: previousLocalStatus.lastSyncAt } : {}),
+        ...(localLastSyncAt ? { lastSyncAt: localLastSyncAt } : {}),
       });
+      void refreshLocalVectorStatus?.();
     } else {
       const trimmedWorkerUrl = formWorkerUrl.trim();
       const trimmedAuthToken = formAuthToken.trim();

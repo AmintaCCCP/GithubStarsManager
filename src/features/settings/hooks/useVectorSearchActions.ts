@@ -5,7 +5,6 @@ import type {
   ElectronOnnxModelStatus,
 } from '../../../types/electron-desktop-extensions';
 import {
-  EMBEDDING_FORMAT_VERSION,
   EmbeddingClient,
   LocalVectorStore,
   VectorSearchService,
@@ -14,7 +13,11 @@ import {
 } from '../../../services/vectorSearchService';
 import { useT } from '../../../i18n/useT';
 import { vectorIndexingJobController } from '../../../hooks/vectorIndexingJobController';
-import { useAppStore } from '../../../store/useAppStore';
+import {
+  isKnownEmbeddingFormatVersion,
+  LEGACY_EMBEDDING_FORMAT_VERSION,
+  useAppStore,
+} from '../../../store/useAppStore';
 import {
   DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
   resolveEmbeddingModelId,
@@ -430,10 +433,16 @@ export const useVectorSearchActions = (): VectorSearchActions => {
           workerUrl: draft.workerUrl,
           authToken: draft.authToken,
         });
+        const currentFormatVersion = isKnownEmbeddingFormatVersion(
+          state.vectorSearchConfig.embeddingFormatVersion,
+        )
+          ? state.vectorSearchConfig.embeddingFormatVersion
+          : LEGACY_EMBEDDING_FORMAT_VERSION;
 
         const reconciled = await reconcileRemoteVectorIndexState(state.repositories, service, {
           currentIdentity,
           expectedDimensions: draft.dimensions,
+          currentFormatVersion,
         });
 
         const syncResult: RemoteIndexSyncResult = {
@@ -451,22 +460,18 @@ export const useVectorSearchActions = (): VectorSearchActions => {
         const latestStore = useAppStore.getState();
         if (reconciled.status === 'recovered' && reconciled.patches.length > 0) {
           latestStore.updateRepositoriesMetadata(reconciled.patches);
-          latestStore.setVectorSearchStatus({
-            connected: true,
-            vectorCount: reconciled.remoteVectorCount,
-            dimensions: reconciled.remoteDimensions || draft.dimensions,
-            lastSyncAt: new Date().toISOString(),
-            backend: 'cloudflare',
-            engine: 'cloudflare',
-            modelId: embeddingModelId,
-          });
-          if (
-            (latestStore.vectorSearchConfig.embeddingFormatVersion ?? 1) < EMBEDDING_FORMAT_VERSION
-          ) {
-            latestStore.setVectorSearchConfig({
-              embeddingFormatVersion: EMBEDDING_FORMAT_VERSION,
-            });
-          }
+          latestStore.setVectorSearchStatus(
+            {
+              connected: true,
+              vectorCount: reconciled.remoteVectorCount,
+              dimensions: reconciled.remoteDimensions || draft.dimensions,
+              lastSyncAt: new Date().toISOString(),
+              backend: 'cloudflare',
+              engine: 'cloudflare',
+              modelId: embeddingModelId,
+            },
+            currentIdentity,
+          );
         } else if (
           reconciled.status === 'already-synced' ||
           reconciled.status === 'worker-outdated' ||
@@ -479,15 +484,18 @@ export const useVectorSearchActions = (): VectorSearchActions => {
                   ? latestStore.vectorSearchStatus?.lastSyncAt
                   : undefined))
               : undefined;
-          latestStore.setVectorSearchStatus({
-            connected: true,
-            vectorCount: reconciled.remoteVectorCount,
-            dimensions: reconciled.remoteDimensions || draft.dimensions,
-            ...(preservedLastSyncAt ? { lastSyncAt: preservedLastSyncAt } : {}),
-            backend: 'cloudflare',
-            engine: 'cloudflare',
-            modelId: embeddingModelId,
-          });
+          latestStore.setVectorSearchStatus(
+            {
+              connected: true,
+              vectorCount: reconciled.remoteVectorCount,
+              dimensions: reconciled.remoteDimensions || draft.dimensions,
+              ...(preservedLastSyncAt ? { lastSyncAt: preservedLastSyncAt } : {}),
+              backend: 'cloudflare',
+              engine: 'cloudflare',
+              modelId: embeddingModelId,
+            },
+            currentIdentity,
+          );
         }
 
         if (isMountedRef.current && remoteSyncRequestRef.current === requestId) {

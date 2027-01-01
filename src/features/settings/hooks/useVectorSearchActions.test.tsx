@@ -215,6 +215,7 @@ describe('useVectorSearchActions', () => {
     );
     expect(mocks.setVectorSearchStatus).toHaveBeenLastCalledWith(
       expect.objectContaining({ vectorCount: 2 }),
+      expect.any(String),
     );
   });
 
@@ -898,7 +899,7 @@ describe('useVectorSearchActions', () => {
     expect(storeState.repositories[0].vector_indexed_identity).toBe(cloudflareIdentity);
   });
 
-  it('syncRemoteIndexState recovers remote patches, updates status, and bumps embeddingFormatVersion', async () => {
+  it('syncRemoteIndexState recovers remote patches and updates status without bumping embeddingFormatVersion', async () => {
     mocks.reconcileRemoteVectorIndexState.mockResolvedValue({
       status: 'recovered',
       recoveredCount: 1,
@@ -938,10 +939,17 @@ describe('useVectorSearchActions', () => {
         backend: 'cloudflare',
         lastSyncAt: expect.any(String),
       }),
+      expect.any(String),
     );
-    expect(mocks.setVectorSearchConfig).toHaveBeenCalledWith({
-      embeddingFormatVersion: 3,
-    });
+    expect(mocks.reconcileRemoteVectorIndexState).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.anything(),
+      expect.objectContaining({
+        currentIdentity: expect.any(String),
+        currentFormatVersion: 1,
+      }),
+    );
+    expect(mocks.setVectorSearchConfig).not.toHaveBeenCalled();
     expect(result.current.remoteSyncResult?.status).toBe('recovered');
   });
 
@@ -975,6 +983,7 @@ describe('useVectorSearchActions', () => {
         lastSyncAt: '2026-08-20T12:00:00.000Z',
         backend: 'cloudflare',
       }),
+      expect.any(String),
     );
 
     // Stale in-flight sync invalidated by resetRemoteSyncResult must not mutate store or result

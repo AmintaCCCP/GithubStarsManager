@@ -418,10 +418,11 @@ async function startIndex(params: {
         if (!isCurrentRun(runToken)) return;
         if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
-        if (remoteStatus && remoteStatus.vectorCount > localIndexedCount) {
+        if (remoteStatus && remoteStatus.vectorCount > 0) {
           const reconciled = await reconcileRemoteVectorIndexState(repositories, vectorService, {
             currentIdentity,
             expectedDimensions: draft.dimensions,
+            currentFormatVersion,
             remoteStatus,
             signal: controller.signal,
           }).catch((error) => {
@@ -441,15 +442,18 @@ async function startIndex(params: {
           if (reconciled?.status === 'recovered' && reconciled.patches.length > 0) {
             const syncStore = useAppStore.getState();
             syncStore.updateRepositoriesMetadata(reconciled.patches);
-            syncStore.setVectorSearchStatus({
-              connected: true,
-              vectorCount: reconciled.remoteVectorCount,
-              dimensions: reconciled.remoteDimensions || draft.dimensions,
-              lastSyncAt: new Date().toISOString(),
-              backend: 'cloudflare',
-              engine: 'cloudflare',
-              modelId: embeddingModelId,
-            });
+            syncStore.setVectorSearchStatus(
+              {
+                connected: true,
+                vectorCount: reconciled.remoteVectorCount,
+                dimensions: reconciled.remoteDimensions || draft.dimensions,
+                lastSyncAt: new Date().toISOString(),
+                backend: 'cloudflare',
+                engine: 'cloudflare',
+                modelId: embeddingModelId,
+              },
+              currentIdentity,
+            );
             repositories = useAppStore.getState().repositories;
           } else if (
             reconciled?.status === 'worker-outdated' &&
@@ -459,14 +463,17 @@ async function startIndex(params: {
             // 远端已有向量但本地状态全空，且旧版 Worker 尚未部署 /get-by-ids：
             // 主动拦截，防止用户误触发全量付费 Embedding API 调用。
             const blockedStore = useAppStore.getState();
-            blockedStore.setVectorSearchStatus({
-              connected: true,
-              vectorCount: reconciled.remoteVectorCount,
-              dimensions: reconciled.remoteDimensions || draft.dimensions,
-              backend: 'cloudflare',
-              engine: 'cloudflare',
-              modelId: embeddingModelId,
-            });
+            blockedStore.setVectorSearchStatus(
+              {
+                connected: true,
+                vectorCount: reconciled.remoteVectorCount,
+                dimensions: reconciled.remoteDimensions || draft.dimensions,
+                backend: 'cloudflare',
+                engine: 'cloudflare',
+                modelId: embeddingModelId,
+              },
+              currentIdentity,
+            );
             blockedStore.setVectorIndexingState({
               isIndexing: false,
               phase: null,
@@ -657,17 +664,21 @@ async function startIndex(params: {
           // Fallback to computed counts if status query fails
         }
       }
-      latestStore.setVectorSearchStatus({
-        connected: true,
-        vectorCount: statusExtras.vectorCount ?? computedCount,
-        dimensions: statusExtras.dimensions ?? draft.dimensions,
-        lastSyncAt: new Date().toISOString(),
-        backend: storageBackend,
-        engine: statusExtras.engine ?? (storageBackend === 'cloudflare' ? 'cloudflare' : undefined),
-        storageBytes: statusExtras.storageBytes,
-        dbPath: statusExtras.dbPath,
-        modelId: statusExtras.modelId ?? embeddingModelId,
-      });
+      latestStore.setVectorSearchStatus(
+        {
+          connected: true,
+          vectorCount: statusExtras.vectorCount ?? computedCount,
+          dimensions: statusExtras.dimensions ?? draft.dimensions,
+          lastSyncAt: new Date().toISOString(),
+          backend: storageBackend,
+          engine:
+            statusExtras.engine ?? (storageBackend === 'cloudflare' ? 'cloudflare' : undefined),
+          storageBytes: statusExtras.storageBytes,
+          dbPath: statusExtras.dbPath,
+          modelId: statusExtras.modelId ?? embeddingModelId,
+        },
+        currentIdentity,
+      );
     }
     const hasExcludedLegacyVector =
       currentFormatVersion < EMBEDDING_FORMAT_VERSION && excludedVectorIds.length > 0;

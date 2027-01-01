@@ -14,6 +14,9 @@ export type CompactMetadata = {
   stars: number;
   tags: string[];
   license?: string;
+  indexed_at?: string;
+  format_version?: number;
+  index_identity?: string;
 };
 
 /** Mirror of Vectorize's metadata value types, kept free of workers-types. */
@@ -75,6 +78,11 @@ function normalizeMetadata(input: unknown): CompactMetadata {
       : [],
   };
   if (typeof source.license === 'string') metadata.license = source.license;
+  if (typeof source.indexed_at === 'string') metadata.indexed_at = source.indexed_at;
+  if (typeof source.format_version === 'number' && Number.isFinite(source.format_version)) {
+    metadata.format_version = source.format_version;
+  }
+  if (typeof source.index_identity === 'string') metadata.index_identity = source.index_identity;
   return metadata;
 }
 
@@ -174,7 +182,15 @@ export function compactVectorMetadata(input: unknown): Record<string, VectorMeta
     tags: [],
   };
   if (metadata.license) fallback.license = truncateUtf8(metadata.license, 256);
+  if (metadata.indexed_at) fallback.indexed_at = truncateUtf8(metadata.indexed_at, 64);
+  if (metadata.format_version !== undefined) fallback.format_version = metadata.format_version;
+  if (metadata.index_identity) {
+    fallback.index_identity = truncateUtf8(metadata.index_identity, 1024);
+  }
   if (jsonByteLength(fallback) > VECTORIZE_METADATA_SAFE_BYTES) delete fallback.license;
+  if (jsonByteLength(fallback) > VECTORIZE_METADATA_SAFE_BYTES) delete fallback.index_identity;
+  if (jsonByteLength(fallback) > VECTORIZE_METADATA_SAFE_BYTES) delete fallback.indexed_at;
+  if (jsonByteLength(fallback) > VECTORIZE_METADATA_SAFE_BYTES) delete fallback.format_version;
   return fallback as Record<string, VectorMetadata>;
 }
 

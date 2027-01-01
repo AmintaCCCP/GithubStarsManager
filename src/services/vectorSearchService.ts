@@ -508,6 +508,7 @@ export interface VectorizeVector {
     // 可选：用于远端状态恢复与跨设备对账（旧向量不含这些键，按可选处理）。
     indexed_at?: string;
     format_version?: number;
+    index_identity?: string;
   };
 }
 
@@ -954,6 +955,7 @@ export async function reconcileRemoteVectorIndexState(
   options: {
     currentIdentity: string;
     expectedDimensions?: number;
+    currentFormatVersion?: number;
     remoteStatus?: VectorizeStatus;
     batchSize?: number;
     signal?: AbortSignal;
@@ -963,9 +965,14 @@ export async function reconcileRemoteVectorIndexState(
   const {
     currentIdentity,
     expectedDimensions = 0,
+    currentFormatVersion = EMBEDDING_FORMAT_VERSION,
     batchSize = REMOTE_RECONCILE_BATCH_SIZE,
     signal,
   } = options;
+  const fallbackFormatVersion =
+    Number.isInteger(currentFormatVersion) && currentFormatVersion >= 1
+      ? currentFormatVersion
+      : EMBEDDING_FORMAT_VERSION;
 
   const uniqueAnalyzedRepos: Repository[] = [];
   const seenIds = new Set<number>();
@@ -1079,11 +1086,21 @@ export async function reconcileRemoteVectorIndexState(
   for (const repo of missingStateRepos) {
     const remoteRecord = foundById.get(String(repo.id));
     if (!remoteRecord) continue;
+    const remoteIdentity = remoteRecord.metadata?.index_identity;
+    if (
+      remoteIdentity !== undefined &&
+      remoteIdentity !== null &&
+      remoteIdentity !== currentIdentity
+    ) {
+      continue;
+    }
 
+    const rawRemoteIndexedAt = remoteRecord.metadata?.indexed_at;
     const remoteIndexedAt =
-      typeof remoteRecord.metadata?.indexed_at === 'string' &&
-      remoteRecord.metadata.indexed_at.trim()
-        ? remoteRecord.metadata.indexed_at.trim()
+      typeof rawRemoteIndexedAt === 'string' &&
+      rawRemoteIndexedAt.trim() &&
+      Number.isFinite(Date.parse(rawRemoteIndexedAt))
+        ? rawRemoteIndexedAt.trim()
         : null;
     const contentTime =
       [repo.last_edited, repo.analyzed_at]
@@ -1103,7 +1120,7 @@ export async function reconcileRemoteVectorIndexState(
       Number.isInteger(remoteFormatVersion) &&
       remoteFormatVersion >= 1
         ? remoteFormatVersion
-        : EMBEDDING_FORMAT_VERSION;
+        : fallbackFormatVersion;
 
     patches.push({
       id: repo.id,
@@ -1116,7 +1133,7 @@ export async function reconcileRemoteVectorIndexState(
   }
 
   return {
-    status: patches.length > 0 ? 'recovered' : 'already-synced',
+    status: patches.length > 0 ? 'recovered' : 'remote-empty',
     recoveredCount: patches.length,
     checkedCount,
     localIndexedCount,
@@ -1575,6 +1592,7 @@ export async function indexAllRepos(
               license: normalizeLicense(batch[j].license),
               indexed_at: new Date().toISOString(),
               format_version: EMBEDDING_FORMAT_VERSION,
+              ...(options.currentIdentity ? { index_identity: options.currentIdentity } : {}),
             },
           });
         } else {

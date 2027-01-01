@@ -1693,7 +1693,7 @@
     "remote-sync-recovered_one": "Cloudflare에서 인덱싱된 저장소 {{count}}개의 상태를 복구했습니다(원격 벡터 총 {{total}}개). Embedding API를 다시 호출하지 않았습니다.",
     "remote-sync-recovered_other": "Cloudflare에서 인덱싱된 저장소 {{count}}개의 상태를 복구했습니다(원격 벡터 총 {{total}}개). Embedding API를 다시 호출하지 않았습니다.",
     "remote-sync-already-synced": "로컬 인덱스 상태가 이미 Cloudflare와 동기화되어 있습니다(원격 벡터 총 {{total}}개).",
-    "remote-sync-remote-empty": "Cloudflare Vectorize에 아직 인덱싱된 벡터가 없습니다.",
+    "remote-sync-remote-empty": "현재 구성에 해당하는 인덱싱된 벡터를 Cloudflare Vectorize에서 찾을 수 없습니다.",
     "remote-sync-worker-outdated_one": "Cloudflare에 이미 {{count}}개의 벡터가 있지만 배포된 Worker가 아직 /get-by-ids를 지원하지 않습니다. cloudflare-worker를 다시 배포(기존 벡터 유지)한 뒤 다시 동기화하여 Embedding API 중복 호출을 방지하세요.",
     "remote-sync-worker-outdated_other": "Cloudflare에 이미 {{count}}개의 벡터가 있지만 배포된 Worker가 아직 /get-by-ids를 지원하지 않습니다. cloudflare-worker를 다시 배포(기존 벡터 유지)한 뒤 다시 동기화하여 Embedding API 중복 호출을 방지하세요.",
     "remote-sync-dimension-mismatch": "원격 Cloudflare 인덱스 차원({{remoteDimensions}})이 설정된 모델 차원({{modelDimensions}})과 일치하지 않아 상태 복구를 건너뛰었습니다.",

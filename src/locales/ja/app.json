@@ -1693,7 +1693,7 @@
     "remote-sync-recovered_one": "Cloudflare から {{count}} 件のインデックス済みリポジトリ状態を復元しました（リモート合計 {{total}} ベクトル）。Embedding API の再呼び出しは不要でした。",
     "remote-sync-recovered_other": "Cloudflare から {{count}} 件のインデックス済みリポジトリ状態を復元しました（リモート合計 {{total}} ベクトル）。Embedding API の再呼び出しは不要でした。",
     "remote-sync-already-synced": "ローカルのインデックス状態は Cloudflare と同期済みです（リモート合計 {{total}} ベクトル）。",
-    "remote-sync-remote-empty": "Cloudflare Vectorize にはまだインデックス済みベクトルがありません。",
+    "remote-sync-remote-empty": "現在の設定に対応するインデックス済みベクトルが Cloudflare Vectorize に見つかりません。",
     "remote-sync-worker-outdated_one": "Cloudflare にはすでに {{count}} 件のベクトルが存在しますが、デプロイ済みの Worker が /get-by-ids に未対応です。cloudflare-worker を再デプロイ（既存ベクトルは保持）してから再同期し、Embedding API の重複課金を防いでください。",
     "remote-sync-worker-outdated_other": "Cloudflare にはすでに {{count}} 件のベクトルが存在しますが、デプロイ済みの Worker が /get-by-ids に未対応です。cloudflare-worker を再デプロイ（既存ベクトルは保持）してから再同期し、Embedding API の重複課金を防いでください。",
     "remote-sync-dimension-mismatch": "リモート Cloudflare インデックスの次元数（{{remoteDimensions}}）が設定モデルの次元数（{{modelDimensions}}）と一致しないため、状態復元をスキップしました。",

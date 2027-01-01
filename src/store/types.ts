@@ -132,7 +132,7 @@ export interface AppActions {
 
   // Vector Search actions
   setVectorSearchConfig: (config: Partial<VectorSearchConfig>) => void;
-  setVectorSearchStatus: (status: VectorSearchStatus | undefined) => void;
+  setVectorSearchStatus: (status: VectorSearchStatus | undefined, identity?: string) => void;
   clearVectorSearchStatusByBackend: (backend: import('../types').VectorStorageBackend) => void;
   setVectorIndexingState: (state: Partial<VectorIndexingState>) => void;
 

@@ -1693,7 +1693,7 @@
     "remote-sync-recovered_one": "Recovered {{count}} indexed repository from Cloudflare ({{total}} remote vectors). No Embedding API calls were needed.",
     "remote-sync-recovered_other": "Recovered {{count}} indexed repositories from Cloudflare ({{total}} remote vectors). No Embedding API calls were needed.",
     "remote-sync-already-synced": "Local index state is already in sync with Cloudflare ({{total}} remote vectors).",
-    "remote-sync-remote-empty": "No indexed vectors were found in Cloudflare Vectorize yet.",
+    "remote-sync-remote-empty": "No indexed vectors were found for the current configuration in Cloudflare Vectorize.",
     "remote-sync-worker-outdated_one": "Cloudflare already has {{count}} vector, but your deployed Worker does not support /get-by-ids yet. Redeploy cloudflare-worker (existing vectors are preserved) and sync again to avoid re-calling the Embedding API.",
     "remote-sync-worker-outdated_other": "Cloudflare already has {{count}} vectors, but your deployed Worker does not support /get-by-ids yet. Redeploy cloudflare-worker (existing vectors are preserved) and sync again to avoid re-calling the Embedding API.",
     "remote-sync-dimension-mismatch": "Remote Cloudflare index dimensions ({{remoteDimensions}}) do not match the configured model dimensions ({{modelDimensions}}). Skipped state recovery.",
