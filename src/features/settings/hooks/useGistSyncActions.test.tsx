@@ -174,6 +174,10 @@ describe('useGistSyncActions', () => {
     expect(useAppStore.getState().gistSyncConfig.requiresInitialPull).toBe(false);
     expect(useAppStore.getState().customCategories).toHaveLength(1);
     expect(result.current.pendingInspection).toBeNull();
+    expect(mocks.toast).toHaveBeenLastCalledWith(expect.stringContaining('合并恢复'), 'success');
+    const lastToastMsg = mocks.toast.mock.calls.at(-1)?.[0] as string;
+    expect(lastToastMsg).not.toContain('gistSync.toast-restore-merge-success');
+    expect(lastToastMsg).toContain('1 个自定义分类');
   });
 
   it('surfaces clear error when GitHub token lacks gist scope', async () => {

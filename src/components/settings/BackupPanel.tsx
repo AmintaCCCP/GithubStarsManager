@@ -762,93 +762,96 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
           }
         }}
       >
-        <DialogContent className="max-w-xl" data-testid="gist-restore-dialog">
-          <DialogHeader>
+        <DialogContent
+          className="flex max-h-[85vh] max-w-xl flex-col gap-3 overflow-hidden"
+          data-testid="gist-restore-dialog"
+        >
+          <DialogHeader className="shrink-0">
             <DialogTitle>{t('settings:gistSync.restore-dialog-title')}</DialogTitle>
             <DialogDescription>{t('settings:gistSync.restore-dialog-desc')}</DialogDescription>
           </DialogHeader>
 
           {gistSync.pendingInspection && (
-            <div className="space-y-3.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
               {gistSync.pendingRestoreDiff && (
                 <div className="overflow-hidden rounded-lg border border-subtle bg-sunken/60">
                   <table className="w-full border-collapse text-left text-label-sm">
                     <thead>
                       <tr className="border-b border-subtle bg-sunken text-xs text-secondary">
-                        <th className="px-3.5 py-2 font-medium">
+                        <th className="px-3 py-1.5 font-medium">
                           {t('settings:gistSync.compare-col-type')}
                         </th>
-                        <th className="px-3.5 py-2 text-right font-medium">
+                        <th className="px-3 py-1.5 text-right font-medium">
                           {t('settings:gistSync.compare-col-local')}
                         </th>
-                        <th className="px-3.5 py-2 text-right font-medium">
+                        <th className="px-3 py-1.5 text-right font-medium">
                           {t('settings:gistSync.compare-col-remote')}
                         </th>
-                        <th className="px-3.5 py-2 text-right font-medium">
+                        <th className="px-3 py-1.5 text-right font-medium">
                           {t('settings:gistSync.compare-col-local-only')}
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-subtle tabular-nums">
                       <tr>
-                        <td className="px-3.5 py-2 font-medium text-foreground">
+                        <td className="px-3 py-1.5 font-medium text-foreground">
                           {t('settings:gistSync.compare-row-categories')}
                         </td>
-                        <td className="px-3.5 py-2 text-right text-foreground">
+                        <td className="px-3 py-1.5 text-right text-foreground">
                           {gistSync.pendingRestoreDiff.localCustomCategoryCount}
                         </td>
-                        <td className="px-3.5 py-2 text-right text-secondary">
+                        <td className="px-3 py-1.5 text-right text-secondary">
                           {gistSync.pendingRestoreDiff.remoteCustomCategoryCount}
                         </td>
-                        <td className="px-3.5 py-2 text-right font-medium text-brand">
+                        <td className="px-3 py-1.5 text-right font-medium text-brand">
                           {gistSync.pendingRestoreDiff.localOnlyCustomCategoryCount > 0
                             ? `+${gistSync.pendingRestoreDiff.localOnlyCustomCategoryCount}`
                             : '0'}
                         </td>
                       </tr>
                       <tr>
-                        <td className="px-3.5 py-2 font-medium text-foreground">
+                        <td className="px-3 py-1.5 font-medium text-foreground">
                           {t('settings:gistSync.compare-row-subscriptions')}
                         </td>
-                        <td className="px-3.5 py-2 text-right text-foreground">
+                        <td className="px-3 py-1.5 text-right text-foreground">
                           {gistSync.pendingRestoreDiff.localReleaseSubscriptionCount}
                         </td>
-                        <td className="px-3.5 py-2 text-right text-secondary">
+                        <td className="px-3 py-1.5 text-right text-secondary">
                           {gistSync.pendingRestoreDiff.remoteReleaseSubscriptionCount}
                         </td>
-                        <td className="px-3.5 py-2 text-right font-medium text-brand">
+                        <td className="px-3 py-1.5 text-right font-medium text-brand">
                           {gistSync.pendingRestoreDiff.localOnlyReleaseSubscriptionCount > 0
                             ? `+${gistSync.pendingRestoreDiff.localOnlyReleaseSubscriptionCount}`
                             : '0'}
                         </td>
                       </tr>
                       <tr>
-                        <td className="px-3.5 py-2 font-medium text-foreground">
+                        <td className="px-3 py-1.5 font-medium text-foreground">
                           {t('settings:gistSync.compare-row-annotations')}
                         </td>
-                        <td className="px-3.5 py-2 text-right text-foreground">
+                        <td className="px-3 py-1.5 text-right text-foreground">
                           {gistSync.pendingRestoreDiff.localAnnotatedRepoCount}
                         </td>
-                        <td className="px-3.5 py-2 text-right text-secondary">
+                        <td className="px-3 py-1.5 text-right text-secondary">
                           {gistSync.pendingRestoreDiff.remoteAnnotatedRepoCount}
                         </td>
-                        <td className="px-3.5 py-2 text-right font-medium text-brand">
+                        <td className="px-3 py-1.5 text-right font-medium text-brand">
                           {gistSync.pendingRestoreDiff.localOnlyAnnotatedRepoCount > 0
                             ? `+${gistSync.pendingRestoreDiff.localOnlyAnnotatedRepoCount}`
                             : '0'}
                         </td>
                       </tr>
                       <tr>
-                        <td className="px-3.5 py-2 font-medium text-foreground">
+                        <td className="px-3 py-1.5 font-medium text-foreground">
                           {t('settings:gistSync.compare-row-ai')}
                         </td>
-                        <td className="px-3.5 py-2 text-right text-foreground">
+                        <td className="px-3 py-1.5 text-right text-foreground">
                           {gistSync.pendingRestoreDiff.localAiAnalyzedRepoCount}
                         </td>
-                        <td className="px-3.5 py-2 text-right text-secondary">
+                        <td className="px-3 py-1.5 text-right text-secondary">
                           {gistSync.pendingRestoreDiff.remoteAiAnalyzedRepoCount}
                         </td>
-                        <td className="px-3.5 py-2 text-right font-medium text-brand">
+                        <td className="px-3 py-1.5 text-right font-medium text-brand">
                           {gistSync.pendingRestoreDiff.localOnlyAiAnalyzedRepoCount > 0
                             ? `+${gistSync.pendingRestoreDiff.localOnlyAiAnalyzedRepoCount}`
                             : '0'}
@@ -865,7 +868,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                 aria-label={t('settings:gistSync.restore-mode-label')}
               >
                 <label
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors ${
                     gistRestoreMode === 'merge'
                       ? 'border-brand bg-brand-tint/40 ring-1 ring-brand/40'
                       : 'border-subtle bg-raised hover:bg-sunken/50'
@@ -891,7 +894,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                 </label>
 
                 <label
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors ${
                     gistRestoreMode === 'replace'
                       ? 'border-destructive bg-destructive-tint/40 ring-1 ring-destructive/40'
                       : 'border-subtle bg-raised hover:bg-sunken/50'
@@ -963,7 +966,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                 </p>
               </SettingsNotice>
 
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-subtle px-3 py-2">
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-subtle px-3 py-1.5">
                 <div className="min-w-0">
                   <p className="text-label-sm font-medium text-foreground">
                     {t('settings:backupPanel.keep-current-webdav-label')}
@@ -981,7 +984,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button
               type="button"
               variant="outline"

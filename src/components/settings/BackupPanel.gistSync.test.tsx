@@ -231,9 +231,13 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
     expect(screen.getByText('以下可再生缓存不会被覆盖，恢复后可按需重新拉取')).toBeInTheDocument();
     expect(screen.queryByTestId('gist-restore-replace-warning')).toBeNull();
 
-    // Clicking replace shows high-risk warning for local-only data
+    // Clicking replace shows high-risk warning for local-only data including custom categories
     fireEvent.click(screen.getByTestId('gist-restore-mode-replace'));
-    expect(screen.getByTestId('gist-restore-replace-warning')).toBeInTheDocument();
+    const replaceWarning = screen.getByTestId('gist-restore-replace-warning');
+    expect(replaceWarning).toBeInTheDocument();
+    expect(replaceWarning.textContent).toContain('8 条备注');
+    expect(replaceWarning.textContent).toContain('3 条 AI 分析');
+    expect(replaceWarning.textContent).toContain('1 个自定义分类');
 
     // Switch back to merge and confirm
     fireEvent.click(screen.getByTestId('gist-restore-mode-merge'));
