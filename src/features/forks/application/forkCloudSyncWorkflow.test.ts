@@ -195,7 +195,7 @@ describe('forkCloudSyncWorkflow', () => {
     });
 
     it('quotes branch names that YAML would resolve to non-string scalars', () => {
-      for (const branch of ['true', 'null', '123', 'on', '-dash']) {
+      for (const branch of ['true', 'null', '123', 'on', '-dash', '0x10', '2024-release']) {
         const yaml = generateCloudSyncWorkflowYaml({
           upstreamRepository: 'vitejs/vite',
           targetBranch: branch,

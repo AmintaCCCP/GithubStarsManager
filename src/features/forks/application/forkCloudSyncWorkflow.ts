@@ -167,12 +167,16 @@ const YAML_PLAIN_SAFE_RE = /^[A-Za-z0-9._/-]+$/;
 // quoted so a branch named `true`, `null`, or `123` stays a string env value.
 const YAML_IMPLICIT_NON_STRING_RE =
   /^(?:~|null|true|false|yes|no|on|off|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?|\.inf|\.nan)$/i;
+// Also quote scalars starting with a digit or sign so forms such as `0x10`,
+// `010`, `1_000`, or `2.0` cannot be coerced to YAML numbers.
+const YAML_NUMERIC_LIKE_START_RE = /^[0-9+]/;
 
 function formatYamlScalar(value: string): string {
   const sanitized = value.replace(/[\r\n]+/g, ' ').trim();
   if (
     YAML_PLAIN_SAFE_RE.test(sanitized) &&
     !YAML_IMPLICIT_NON_STRING_RE.test(sanitized) &&
+    !YAML_NUMERIC_LIKE_START_RE.test(sanitized) &&
     !sanitized.startsWith('-') &&
     !sanitized.startsWith('.')
   ) {
