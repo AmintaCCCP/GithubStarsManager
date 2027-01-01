@@ -12,6 +12,82 @@ const execFileAsync = promisify(execFile);
 
 const INSTALLER_EXTENSIONS = new Set(['.pkg', '.exe', '.msi', '.deb', '.rpm']);
 const MACOS_ARCHIVE_EXTENSIONS = new Set(['.zip', '.dmg']);
+// Installers and archives that must never be copied over a bound executable
+// target as if they were a portable binary. Mirrors the renderer capability
+// resolver (`NON_PORTABLE_BINARY_EXT_RE`) so direct IPC callers cannot turn an
+// "open" action into a destructive replacement. `.exe` stays replaceable as a
+// Windows portable binary.
+const NON_PORTABLE_REPLACE_EXTENSIONS = new Set([
+  '.pkg',
+  '.msi',
+  '.deb',
+  '.rpm',
+  '.zip',
+  '.dmg',
+  '.tar',
+  '.tgz',
+  '.gz',
+  '.bz2',
+  '.xz',
+  '.7z',
+  '.rar',
+  '.iso',
+  '.txt',
+  '.text',
+  '.md',
+  '.markdown',
+  '.rst',
+  '.json',
+  '.yml',
+  '.yaml',
+  '.xml',
+  '.toml',
+  '.csv',
+  '.tsv',
+  '.log',
+  '.htm',
+  '.html',
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.svg',
+  '.ico',
+  '.bmp',
+  '.sig',
+  '.minisig',
+  '.asc',
+  '.pem',
+  '.crt',
+  '.cer',
+  '.der',
+  '.pub',
+  '.sha1',
+  '.sha256',
+  '.sha512',
+  '.sha1sum',
+  '.sha256sum',
+  '.sha512sum',
+  '.md5',
+  '.md5sum',
+  '.b3',
+  '.sum',
+  '.sbom',
+  '.spdx',
+  '.plist',
+  '.mod',
+  '.info',
+  '.lock',
+  '.whl',
+  '.gem',
+  '.nupkg',
+  '.vsix',
+  '.crate',
+  '.apk',
+  '.ipa',
+]);
 const MAX_BACKUP_ENTRIES_PER_REPO = 5;
 
 function sanitizeRepoDirName(repoFullName) {
@@ -319,6 +395,53 @@ async function listBackups({ backupRoot, repoFullName }) {
   return items;
 }
 
+async function listAllBackups({ backupRoot }) {
+  if (!backupRoot) return {};
+  let repoDirs;
+  try {
+    repoDirs = await fsp.readdir(backupRoot, { withFileTypes: true });
+  } catch {
+    return {};
+  }
+  // Null-prototype map: a crafted meta whose repoFullName happens to be a
+  // built-in property name ("constructor", "__proto__", …) must not break the
+  // whole listing for every other repository.
+  const grouped = Object.create(null);
+  for (const repoDir of repoDirs) {
+    if (!repoDir.isDirectory()) continue;
+    const repoPath = path.join(backupRoot, repoDir.name);
+    let snapshots;
+    try {
+      snapshots = await fsp.readdir(repoPath, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of snapshots) {
+      if (!entry.isDirectory()) continue;
+      const metaPath = path.join(repoPath, entry.name, 'backup-meta.json');
+      try {
+        const meta = JSON.parse(await fsp.readFile(metaPath, 'utf8'));
+        const repoFullName = typeof meta.repoFullName === 'string' ? meta.repoFullName.trim() : '';
+        if (!repoFullName || !repoFullName.includes('/')) continue;
+        const expectedDir = sanitizeRepoDirName(repoFullName);
+        if (repoDir.name !== expectedDir) continue;
+        const repoKey = repoFullName.toLowerCase();
+        if (!grouped[repoKey]) grouped[repoKey] = [];
+        grouped[repoKey].push({
+          id: entry.name,
+          ...meta,
+        });
+      } catch {
+        // Skip incomplete or invalid backup folders
+      }
+    }
+  }
+  for (const key of Object.keys(grouped)) {
+    grouped[key].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  }
+  return grouped;
+}
+
 async function createTargetBackup({ backupRoot, repoFullName, targetPath, previousVersion }) {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const repoBackupDir = path.join(backupRoot, sanitizeRepoDirName(repoFullName));
@@ -433,7 +556,13 @@ async function findFirstAppBundle(dirPath) {
  * Apply a verified downloaded release asset to a local target.
  * Strictly refuses execution when `task.checksumStatus === 'mismatch'`.
  */
-async function applyDownloadedUpdate({
+async function applyDownloadedUpdate(options) {
+  return withRepoOperationLock(options?.task?.repoFullName, () =>
+    applyDownloadedUpdateUnlocked(options),
+  );
+}
+
+async function applyDownloadedUpdateUnlocked({
   task,
   rule,
   backupRoot,
@@ -476,7 +605,6 @@ async function applyDownloadedUpdate({
         ok: true,
         mode: 'installer_launched',
         launchedPath: task.finalPath,
-        installedVersion: task.tagName || '',
       };
     }
     return {
@@ -578,7 +706,7 @@ async function applyDownloadedUpdate({
       }
 
       if (running) {
-        const quitArgs = buildMacQuitAppArgs(currentInfo);
+        const quitArgs = buildMacQuitAppArgs(target.install_path);
         if (!quitArgs) {
           return {
             ok: false,
@@ -649,7 +777,11 @@ async function applyDownloadedUpdate({
   }
 
   // 3. Portable executable / single-file replacement
-  if (target?.type === 'executable' && target.install_path) {
+  if (
+    target?.type === 'executable' &&
+    target.install_path &&
+    !NON_PORTABLE_REPLACE_EXTENSIONS.has(ext)
+  ) {
     const backup = fs.existsSync(target.install_path)
       ? await createTargetBackup({
           backupRoot,
@@ -696,9 +828,8 @@ async function applyDownloadedUpdate({
     }
     return {
       ok: true,
-      mode: 'installer_launched',
+      mode: 'file_opened',
       launchedPath: task.finalPath,
-      installedVersion: task.tagName || '',
     };
   }
 
@@ -709,7 +840,67 @@ async function applyDownloadedUpdate({
   };
 }
 
-async function rollbackLastUpdate({ backupRoot, repoFullName, backupId, execFn = execFileAsync }) {
+// Serialises apply / rollback per repository so two overlapping requests can
+// never interleave their staging → remove → rename sequence on the same target.
+const inFlightRepoOperations = new Set();
+
+function repoOperationKey(repoFullName) {
+  const raw = typeof repoFullName === 'string' ? repoFullName.trim().toLowerCase() : '';
+  return raw || null;
+}
+
+async function withRepoOperationLock(repoFullName, operation) {
+  const key = repoOperationKey(repoFullName);
+  if (!key) return operation();
+  if (inFlightRepoOperations.has(key)) {
+    return {
+      ok: false,
+      errorCode: 'OPERATION_IN_PROGRESS',
+      error: 'Another local app update or rollback is already in progress for this repository',
+    };
+  }
+  inFlightRepoOperations.add(key);
+  try {
+    return await operation();
+  } finally {
+    inFlightRepoOperations.delete(key);
+  }
+}
+
+async function rollbackLastUpdate({
+  backupRoot,
+  repoFullName,
+  backupId,
+  quitRunningApp = false,
+  quitPollIntervalMs = 500,
+  quitPollTimeoutMs = 10000,
+  execFn = execFileAsync,
+  platform = process.platform,
+}) {
+  return withRepoOperationLock(repoFullName, () =>
+    rollbackLastUpdateUnlocked({
+      backupRoot,
+      repoFullName,
+      backupId,
+      quitRunningApp,
+      quitPollIntervalMs,
+      quitPollTimeoutMs,
+      execFn,
+      platform,
+    }),
+  );
+}
+
+async function rollbackLastUpdateUnlocked({
+  backupRoot,
+  repoFullName,
+  backupId,
+  quitRunningApp = false,
+  quitPollIntervalMs = 500,
+  quitPollTimeoutMs = 10000,
+  execFn = execFileAsync,
+  platform = process.platform,
+}) {
   const backups = await listBackups({ backupRoot, repoFullName });
   const chosen = backupId ? backups.find((item) => item.id === backupId) : backups[0];
   if (!chosen || !chosen.payloadPath || !chosen.targetPath) {
@@ -722,26 +913,84 @@ async function rollbackLastUpdate({ backupRoot, repoFullName, backupId, execFn =
       error: 'Rollback backup does not belong to the requested repository',
     };
   }
-  if (isMacAppTarget(chosen.targetPath, chosen)) {
-    const running = await isMacAppRunning(chosen.targetPath, execFn);
-    if (running) {
+  // Verify the restore payload before asking the user's app to quit: a missing
+  // snapshot must never cost the user a running application.
+  if (!fs.existsSync(chosen.payloadPath)) {
+    return { ok: false, errorCode: 'BACKUP_MISSING', error: 'Backup payload is missing on disk' };
+  }
+  if (platform === 'darwin' && isMacAppTarget(chosen.targetPath, chosen)) {
+    const currentInfo = await readMacOsAppInfo(chosen.targetPath, {
+      platform,
+      execFileAsync: execFn,
+      skipCodesign: true,
+    }).catch(() => null);
+    const running = await isMacAppRunning(chosen.targetPath, execFn, currentInfo);
+    if (running && !quitRunningApp) {
       return {
         ok: false,
         errorCode: 'APP_RUNNING',
         appRunning: true,
-        error: `${path.basename(chosen.targetPath)} is currently running`,
+        error: `${currentInfo?.display_name || path.basename(chosen.targetPath)} is currently running`,
       };
     }
-  }
-  if (!fs.existsSync(chosen.payloadPath)) {
-    return { ok: false, errorCode: 'BACKUP_MISSING', error: 'Backup payload is missing on disk' };
+    if (running) {
+      const quitArgs = buildMacQuitAppArgs(chosen.targetPath);
+      if (!quitArgs) {
+        return {
+          ok: false,
+          errorCode: 'APP_RUNNING',
+          appRunning: true,
+          error: `${currentInfo?.display_name || path.basename(chosen.targetPath)} is currently running`,
+        };
+      }
+      try {
+        await execFn('osascript', quitArgs, { timeout: 5000 });
+      } catch {
+        // Best-effort graceful quit
+      }
+      const exited = await waitForMacAppExit(chosen.targetPath, execFn, {
+        appInfo: currentInfo,
+        intervalMs: quitPollIntervalMs,
+        timeoutMs: quitPollTimeoutMs,
+      });
+      if (!exited) {
+        return {
+          ok: false,
+          errorCode: 'APP_RUNNING',
+          appRunning: true,
+          error: `${currentInfo?.display_name || path.basename(chosen.targetPath)} did not quit`,
+        };
+      }
+    }
   }
 
   const stagingPath = `${chosen.targetPath}.gsm-rollback-${Date.now()}`;
+  const previousPath = `${chosen.targetPath}.gsm-rollback-previous-${Date.now()}`;
+  let targetMovedAside = false;
   try {
     await copyRecursive(chosen.payloadPath, stagingPath);
-    await fsp.rm(chosen.targetPath, { recursive: true, force: true });
-    await fsp.rename(stagingPath, chosen.targetPath);
+    // Move the current app aside instead of deleting it first, so a failed
+    // swap can restore the exact previous installation.
+    if (fs.existsSync(chosen.targetPath)) {
+      await fsp.rename(chosen.targetPath, previousPath);
+      targetMovedAside = true;
+    }
+    try {
+      await fsp.rename(stagingPath, chosen.targetPath);
+    } catch (swapErr) {
+      if (targetMovedAside) {
+        await fsp.rename(previousPath, chosen.targetPath).then(
+          () => {
+            targetMovedAside = false;
+          },
+          () => {},
+        );
+      }
+      throw swapErr;
+    }
+    if (targetMovedAside) {
+      await fsp.rm(previousPath, { recursive: true, force: true }).catch(() => {});
+    }
     return {
       ok: true,
       restoredVersion: chosen.previousVersion || '',
@@ -749,6 +998,11 @@ async function rollbackLastUpdate({ backupRoot, repoFullName, backupId, execFn =
       backupId: chosen.id,
     };
   } catch (err) {
+    if (targetMovedAside) {
+      // Best effort: never abandon the moved-aside installation if the restore
+      // failed for a transient reason.
+      await fsp.rename(previousPath, chosen.targetPath).catch(() => {});
+    }
     await fsp.rm(stagingPath, { recursive: true, force: true }).catch(() => {});
     return {
       ok: false,
@@ -851,32 +1105,36 @@ async function runPostDownloadHook({ task, hook, timeoutMs = 120000 }) {
   });
 }
 
-function buildMacQuitAppArgs(appInfo) {
-  if (appInfo?.bundle_id) {
-    return [
-      '-e',
-      'on run argv',
-      '-e',
-      'tell application id (item 1 of argv) to quit',
-      '-e',
-      'end run',
-      '--',
-      String(appInfo.bundle_id),
-    ];
+/**
+ * Path-exact graceful quit for macOS app bundles.
+ *
+ * The script only enumerates already-running applications and asks the one whose
+ * bundle URL equals the supplied path to quit normally (`NSRunningApplication
+ * -terminate`, the same request as the Quit menu: documents may still prompt to
+ * save). It never resolves an app by name or bundle identifier, so a different
+ * copy of the same app, an unrelated app with a coincidentally equal name, or a
+ * backup snapshot can never be targeted, and nothing can be launched as a side
+ * effect. The path travels as `argv`, never interpolated into the script text.
+ */
+const MAC_QUIT_APP_SCRIPT = `function run(argv) {
+  ObjC.import('AppKit');
+  var target = argv[0];
+  var apps = $.NSWorkspace.sharedWorkspace.runningApplications;
+  var terminated = 0;
+  for (var i = 0; i < apps.count; i++) {
+    var app = apps.objectAtIndex(i);
+    var bundleUrl = app.bundleURL;
+    if (bundleUrl && ObjC.unwrap(bundleUrl.path) === target) {
+      app.terminate;
+      terminated += 1;
+    }
   }
-  if (appInfo?.display_name) {
-    return [
-      '-e',
-      'on run argv',
-      '-e',
-      'tell application (item 1 of argv) to quit',
-      '-e',
-      'end run',
-      '--',
-      String(appInfo.display_name),
-    ];
-  }
-  return null;
+  return String(terminated);
+}`;
+
+function buildMacQuitAppArgs(appPath) {
+  if (typeof appPath !== 'string' || !appPath.trim()) return null;
+  return ['-l', 'JavaScript', '-e', MAC_QUIT_APP_SCRIPT, '--', path.resolve(appPath)];
 }
 
 module.exports = {
@@ -884,6 +1142,7 @@ module.exports = {
   buildMacQuitAppArgs,
   extractVersionFromOutput,
   isMacAppRunning,
+  listAllBackups,
   listBackups,
   parseXmlPlistFields,
   probeLocalTargetVersion,
