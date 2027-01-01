@@ -31,6 +31,36 @@ function toPosixPath(filePath) {
 }
 
 /**
+ * Mirror Vitest's CLI file filter semantics: every positional argument passed to
+ * `vitest run` is a case-insensitive substring match against the test file path
+ * (see `filterTestFiles` in vitest). `src/a.test.ts` therefore also selects
+ * `src/a.test.tsx`, which would make that file run in two different shards.
+ * @param {string} testFile POSIX relative path of a discovered test file
+ * @param {string} filter POSIX relative path used as a CLI filter
+ * @returns {boolean}
+ */
+function matchesVitestFilter(testFile, filter) {
+  return testFile.toLowerCase().includes(filter.toLowerCase());
+}
+
+/**
+ * Compute the set of test files Vitest would actually execute for the given
+ * CLI filters, using the same substring semantics Vitest applies.
+ * @param {string[]} filters Planned shard files (relative POSIX paths)
+ * @param {string[]} allFiles All discovered test files (relative POSIX paths)
+ * @returns {string[]} Sorted relative POSIX paths Vitest will run
+ */
+function resolveVitestFilterMatches(filters, allFiles) {
+  const loweredFilters = filters.map((filter) => filter.toLowerCase());
+  return allFiles
+    .filter((file) => {
+      const loweredFile = file.toLowerCase();
+      return loweredFilters.some((filter) => loweredFile.includes(filter));
+    })
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
  * Parse a `<shard>/<total>` specification (e.g. `1/5`).
  * @param {string} raw
  * @returns {{ index: number, total: number }}
@@ -118,7 +148,9 @@ function estimateTestWeight(relPath, sizeBytes) {
 
 /**
  * Deterministically assign weighted test entries across `totalShards` buckets
- * using Longest Processing Time (LPT) greedy scheduling.
+ * using Longest Processing Time (LPT) greedy scheduling, then co-locate files
+ * whose paths contain another planned file so Vitest's substring-based CLI
+ * filters cannot select a file from more than one shard.
  * @param {Array<{ file: string, weight: number, sizeBytes?: number }>} entries
  * @param {number} totalShards
  * @returns {Array<{ shard: number, totalWeight: number, files: string[] }>}
@@ -138,6 +170,7 @@ function assignShards(entries, totalShards) {
     totalWeight: 0,
     files: [],
   }));
+  const bucketByFile = new Map();
 
   for (const entry of sorted) {
     let target = buckets[0];
@@ -148,6 +181,30 @@ function assignShards(entries, totalShards) {
     }
     target.files.push(entry.file);
     target.totalWeight += entry.weight;
+    bucketByFile.set(entry.file, target);
+  }
+
+  // Vitest applies CLI file arguments as case-insensitive substring filters, so
+  // a planned file whose path contains another planned file (e.g.
+  // `a.test.ts` inside `a.test.tsx`) would also be selected by that other
+  // file's shard and run twice. Keep such pairs in the same shard so the
+  // runtime partition equals the plan and every file runs exactly once.
+  const loweredByFile = new Map(sorted.map((entry) => [entry.file, entry.file.toLowerCase()]));
+  for (const filter of sorted) {
+    const filterLower = loweredByFile.get(filter.file);
+    const target = bucketByFile.get(filter.file);
+    for (const entry of sorted) {
+      if (entry.file === filter.file || !loweredByFile.get(entry.file).includes(filterLower)) {
+        continue;
+      }
+      const current = bucketByFile.get(entry.file);
+      if (current === target) continue;
+      current.files.splice(current.files.indexOf(entry.file), 1);
+      current.totalWeight -= entry.weight;
+      target.files.push(entry.file);
+      target.totalWeight += entry.weight;
+      bucketByFile.set(entry.file, target);
+    }
   }
 
   for (const bucket of buckets) {
@@ -243,6 +300,16 @@ function runCli(argv = process.argv.slice(2), rootDir = ROOT_DIR) {
     return 0;
   }
 
+  // Vitest treats CLI file arguments as case-insensitive substring filters, so
+  // fail closed instead of silently running files planned for another shard.
+  const runtimeFiles = resolveVitestFilterMatches(bucket.files, discoverTestFiles(rootDir));
+  const unexpected = runtimeFiles.filter((file) => !bucket.files.includes(file));
+  if (unexpected.length > 0 || runtimeFiles.length !== bucket.files.length) {
+    throw new Error(
+      `Shard ${index}/${total} filters would also select ${unexpected.join(', ')}; refusing to run overlapping shards.`,
+    );
+  }
+
   const vitestEntry = path.join(rootDir, 'node_modules', 'vitest', 'vitest.mjs');
   let result;
   if (fs.existsSync(vitestEntry)) {
@@ -280,8 +347,10 @@ module.exports = {
   discoverTestFiles,
   estimateTestWeight,
   getShardFiles,
+  matchesVitestFilter,
   parseCliArgs,
   parseShardArg,
   planShards,
+  resolveVitestFilterMatches,
   runCli,
 };
