@@ -150,7 +150,7 @@ describe('useT on-demand deferred locale loading', () => {
     });
   });
 
-  it('keeps t function reference stable when an unrelated namespace or language resource loads', () => {
+  it('keeps t function reference stable when a resource for an unrelated language loads', () => {
     const capturedRefs: TranslateFn[] = [];
 
     const RefTracker: React.FC = () => {
@@ -164,10 +164,10 @@ describe('useT on-demand deferred locale loading', () => {
     const initialRef = capturedRefs[0];
 
     act(() => {
-      i18n.addResourceBundle('zh', 'gists', { title: '代码片段' });
       i18n.addResourceBundle('ja', 'repositories', {
         'repositoryCard.no-description': '説明なし',
       });
+      i18n.addResourceBundle('ja', 'gists', { title: 'コード片' });
     });
 
     expect(capturedRefs).toHaveLength(1);
@@ -181,5 +181,63 @@ describe('useT on-demand deferred locale loading', () => {
 
     expect(capturedRefs.length).toBeGreaterThan(1);
     expect(capturedRefs[capturedRefs.length - 1]).not.toBe(initialRef);
+  });
+
+  // Regression: 56 call sites translate keys of ANOTHER namespace (`t('other:key')`),
+  // and the deferred tier (search/plugins/chat/…) loads in a separate async step
+  // after core (idle prefetch in main.tsx, App view effect). A component bound to a
+  // core namespace must still refresh when such a bundle arrives, otherwise it keeps
+  // showing raw keys until an unrelated re-render happens.
+  const CrossNamespaceProbe: React.FC = () => {
+    const t = useT('app');
+    const memoizedMode = useMemo(() => t('search:explanation.mode-vector'), [t]);
+    return (
+      <div>
+        <div data-testid="inline">{t('search:explanation.mode-ai')}</div>
+        <div data-testid="memoized">{memoizedMode}</div>
+      </div>
+    );
+  };
+
+  it('refreshes cross-namespace keys when another namespace bundle loads for the active language', async () => {
+    i18n.addResourceBundle('zh', 'app', { 'header.title': '仓库' });
+    i18n.addResourceBundle('en', 'app', { 'header.title': 'Repositories' });
+
+    render(<CrossNamespaceProbe />);
+    // i18next returns the bare key while the `search` namespace has no bundle at all.
+    expect(screen.getByTestId('inline')).toHaveTextContent('explanation.mode-ai');
+    expect(screen.getByTestId('memoized')).toHaveTextContent('explanation.mode-vector');
+
+    await act(async () => {
+      i18n.addResourceBundle('zh', 'search', {
+        'explanation.mode-ai': 'AI 模式',
+        'explanation.mode-vector': '向量模式',
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('inline')).toHaveTextContent('AI 模式');
+      expect(screen.getByTestId('memoized')).toHaveTextContent('向量模式');
+    });
+  });
+
+  it('refreshes cross-namespace keys when the fallback language bundle for another namespace loads', async () => {
+    i18n.addResourceBundle('zh', 'app', { 'header.title': '仓库' });
+
+    render(<CrossNamespaceProbe />);
+    expect(screen.getByTestId('inline')).toHaveTextContent('explanation.mode-ai');
+    expect(screen.getByTestId('memoized')).toHaveTextContent('explanation.mode-vector');
+
+    await act(async () => {
+      i18n.addResourceBundle('en', 'search', {
+        'explanation.mode-ai': 'AI mode',
+        'explanation.mode-vector': 'Vector mode',
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('inline')).toHaveTextContent('AI mode');
+      expect(screen.getByTestId('memoized')).toHaveTextContent('Vector mode');
+    });
   });
 });
