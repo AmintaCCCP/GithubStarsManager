@@ -6,7 +6,7 @@ import { Switch } from '../ui/switch';
 import { Badge } from '../ui/badge';
 import { NumberInput } from '../ui/NumberInput';
 import { Modal } from '../Modal';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Cable,
@@ -86,8 +86,19 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
   } = useMcpActions();
   const [showToken, setShowToken] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hostInput, setHostInput] = useState(mcpConfig.host || MCP_DEFAULT_HOST);
   const [portInput, setPortInput] = useState(String(mcpConfig.port || MCP_DEFAULT_PORT));
+
+  useEffect(
+    () => () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const isElectronApp = isElectron();
   const isLocalElectronMode = isElectronApp && !backendMode;
@@ -245,7 +256,13 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
       toast(t('mcpSettingsPanel.copied'), 'success');
-      setTimeout(() => setCopiedKey(null), 1500);
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = setTimeout(() => {
+        copiedTimerRef.current = null;
+        setCopiedKey(null);
+      }, 1500);
     } catch {
       toast(t('mcpSettingsPanel.copy-failed'), 'error');
     }
@@ -387,10 +404,6 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                   draftValue={portInput}
                   onDraftChange={(value) => {
                     setPortInput(value);
-                    const parsed = Number(value);
-                    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
-                      setMcpConfig({ port: parsed });
-                    }
                   }}
                   onDraftCommit={(parsed) => {
                     const port = parsed ?? MCP_DEFAULT_PORT;
@@ -700,8 +713,13 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                           type="button"
                           variant="ghost"
                           size={client.configError ? 'sm' : 'icon-sm'}
+                          disabled={client.configDirExists === false}
                           onClick={() => void handleOpenClientConfigDir?.(client.configDir)}
-                          title={t('settings:mcpSettingsPanel.open-config-dir')}
+                          title={
+                            client.configDirExists === false
+                              ? t('settings:mcpSettingsPanel.config-dir-not-created')
+                              : t('settings:mcpSettingsPanel.open-config-dir')
+                          }
                           aria-label={t('settings:mcpSettingsPanel.open-config-dir-for-client', {
                             client: client.name,
                           })}
@@ -711,7 +729,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                             <span>{t('settings:mcpSettingsPanel.open-config-dir')}</span>
                           )}
                         </Button>
-                        {client.status === 'not_installed' && client.configDirExists === false && (
+                        {client.configDirExists === false && (
                           <span className="truncate text-caption text-tertiary">
                             {t('settings:mcpSettingsPanel.config-dir-not-created')}
                           </span>
