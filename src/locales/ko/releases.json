@@ -841,6 +841,16 @@
     "error-ipc-error-hint": "메인 프로세스와의 통신에 실패했습니다. 다시 시도하거나 앱을 재시작하세요.",
     "error-desktop-only": "데스크톱 앱 필요",
     "error-desktop-only-hint": "로컬 앱 업데이트와 롤백은 Electron 데스크톱 앱에서만 지원됩니다.",
+    "error-hook-disabled": "업데이트 명령이 비활성화되어 있습니다",
+    "error-hook-disabled-hint": "저장소 규칙에서 다운로드 후 명령을 활성화하거나 수동으로 업데이트하세요.",
+    "error-hook-timeout": "업데이트 명령이 시간 초과되었습니다",
+    "error-hook-timeout-hint": "다운로드 후 명령이 제시간에 끝나지 않았습니다. 저장소 규칙의 명령을 확인하고 필요하면 직접 실행하세요.",
+    "error-hook-spawn-error": "업데이트 명령을 시작할 수 없습니다",
+    "error-hook-spawn-error-hint": "저장소 규칙의 명령이 존재하고 경로가 올바른지 확인하세요.",
+    "error-apply-failed": "업데이트를 적용하지 못했습니다",
+    "error-apply-failed-hint": "아카이브 압축 해제 또는 로컬 앱 교체에 실패했습니다. 디스크 여유 공간과 쓰기 권한을 확인한 후 다시 시도하세요.",
+    "error-operation-in-progress": "업데이트 또는 롤백이 이미 진행 중입니다",
+    "error-operation-in-progress-hint": "현재 작업이 끝난 뒤 이 저장소에서 새 작업을 시작하세요.",
     "error-unknown": "로컬 업데이트 또는 롤백 실패",
     "error-unknown-hint": "아래 기술 세부 정보를 펼쳐 정확한 원인을 확인하세요."
   }

@@ -841,6 +841,16 @@
     "error-ipc-error-hint": "Échec de communication avec le processus principal. Réessayez ou redémarrez l’application.",
     "error-desktop-only": "Application bureau requise",
     "error-desktop-only-hint": "Les mises à jour et restaurations locales nécessitent l’application Electron.",
+    "error-hook-disabled": "La commande de mise à jour n’est pas activée",
+    "error-hook-disabled-hint": "Activez une commande post-téléchargement dans les règles du dépôt ou effectuez la mise à jour manuellement.",
+    "error-hook-timeout": "Délai de la commande de mise à jour dépassé",
+    "error-hook-timeout-hint": "La commande post-téléchargement ne s’est pas terminée à temps. Vérifiez-la dans les règles du dépôt et lancez-la manuellement si nécessaire.",
+    "error-hook-spawn-error": "Impossible de démarrer la commande de mise à jour",
+    "error-hook-spawn-error-hint": "Vérifiez que la commande des règles du dépôt existe et que son chemin est correct.",
+    "error-apply-failed": "Échec de l’application de la mise à jour",
+    "error-apply-failed-hint": "L’archive n’a pas pu être extraite ou l’application locale remplacée. Vérifiez l’espace disque et les droits d’écriture, puis réessayez.",
+    "error-operation-in-progress": "Une mise à jour ou une restauration est déjà en cours",
+    "error-operation-in-progress-hint": "Attendez la fin de l’opération en cours avant d’en lancer une autre pour ce dépôt.",
     "error-unknown": "Échec de la mise à jour ou de la restauration locale",
     "error-unknown-hint": "Développez les détails techniques ci-dessous pour analyser l’erreur."
   }

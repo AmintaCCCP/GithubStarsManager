@@ -841,6 +841,16 @@
     "error-ipc-error-hint": "与主进程交互时发生异常，请重试或重启桌面客户端。",
     "error-desktop-only": "仅桌面客户端支持此操作",
     "error-desktop-only-hint": "请在 Electron 桌面端中执行本机应用更新与回滚。",
+    "error-hook-disabled": "更新命令未启用",
+    "error-hook-disabled-hint": "请在仓库规则中启用下载后命令，或手动完成更新。",
+    "error-hook-timeout": "更新命令执行超时",
+    "error-hook-timeout-hint": "下载后命令未在限定时间内结束，请检查仓库规则中的命令，必要时手动执行。",
+    "error-hook-spawn-error": "无法启动更新命令",
+    "error-hook-spawn-error-hint": "请检查仓库规则中的命令是否存在且路径正确。",
+    "error-apply-failed": "应用更新失败",
+    "error-apply-failed-hint": "无法解压安装包或替换本机应用，请检查磁盘剩余空间与写入权限后重试。",
+    "error-operation-in-progress": "已有更新或回滚正在进行",
+    "error-operation-in-progress-hint": "请等待当前操作完成后再对此仓库发起新的操作。",
     "error-unknown": "本机更新或回滚失败",
     "error-unknown-hint": "请展开下方技术详情排查具体原因。"
   }

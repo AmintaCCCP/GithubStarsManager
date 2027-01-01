@@ -841,6 +841,16 @@
     "error-ipc-error-hint": "與主處理程序互動時發生錯誤，請重試或重新啟動桌面應用程式。",
     "error-desktop-only": "僅桌面應用程式支援此操作",
     "error-desktop-only-hint": "請在 Electron 桌面版中執行本機應用程式更新與還原。",
+    "error-hook-disabled": "更新指令未啟用",
+    "error-hook-disabled-hint": "請在儲存庫規則中啟用下載後指令，或手動完成更新。",
+    "error-hook-timeout": "更新指令執行逾時",
+    "error-hook-timeout-hint": "下載後指令未在限定時間內結束，請檢查儲存庫規則中的指令，必要時手動執行。",
+    "error-hook-spawn-error": "無法啟動更新指令",
+    "error-hook-spawn-error-hint": "請檢查儲存庫規則中的指令是否存在且路徑正確。",
+    "error-apply-failed": "套用更新失敗",
+    "error-apply-failed-hint": "無法解壓縮安裝檔或取代本機應用程式，請檢查磁碟剩餘空間與寫入權限後再試。",
+    "error-operation-in-progress": "已有更新或還原正在進行",
+    "error-operation-in-progress-hint": "請等待目前操作完成後，再對此儲存庫發起新的操作。",
     "error-unknown": "本機更新或還原失敗",
     "error-unknown-hint": "請展開下方技術詳細資訊以排查具體原因。"
   }

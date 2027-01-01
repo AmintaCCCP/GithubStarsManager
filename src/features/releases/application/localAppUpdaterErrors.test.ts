@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { RepoReleaseRule } from '../../../types/releaseMonitor';
 import {
   formatLocalAppUpdateError,
+  listLocalAppUpdateErrorCodes,
   resolveAssetLocalUpdateCapability,
 } from './localAppUpdaterErrors';
 
@@ -144,6 +147,11 @@ describe('formatLocalAppUpdateError', () => {
       'ROLLBACK_FAILED',
       'IPC_ERROR',
       'DESKTOP_ONLY',
+      'APPLY_FAILED',
+      'OPERATION_IN_PROGRESS',
+      'HOOK_DISABLED',
+      'HOOK_TIMEOUT',
+      'HOOK_SPAWN_ERROR',
     ];
 
     for (const code of knownCodes) {
@@ -152,6 +160,62 @@ describe('formatLocalAppUpdateError', () => {
       expect(formatted.hint).toContain('localUpdater.error-');
       expect(formatted.rawDetail).toContain(`code=${code}`);
       expect(formatted.rawDetail).toContain(`raw-${code}`);
+    }
+  });
+
+  it('has dedicated copy for every errorCode the local-app updater can emit', () => {
+    const read = (relativePath: string) =>
+      readFileSync(resolve(process.cwd(), relativePath), 'utf8');
+    const updaterSource = read('electron/localAppUpdater.js');
+    const mainSource = read('electron/main.js');
+    // Only the localApps IPC handlers of main.js belong to this domain.
+    const localAppsStart = mainSource.indexOf("handleTrustedIpc('localApps:scan'");
+    const localAppsEnd = mainSource.indexOf("handleTrustedIpc('skills:scanLocal'");
+    expect(localAppsStart).toBeGreaterThan(-1);
+    expect(localAppsEnd).toBeGreaterThan(localAppsStart);
+    const localAppsHandlers = mainSource.slice(localAppsStart, localAppsEnd);
+    const hookSource = read('src/features/releases/hooks/useLocalAppUpdater.ts');
+
+    const emitted = new Set<string>();
+    for (const source of [updaterSource, localAppsHandlers, hookSource]) {
+      for (const match of source.matchAll(/errorCode:\s*'([A-Z][A-Z0-9_]+)'/g)) {
+        emitted.add(match[1]!);
+      }
+    }
+    // Sanity: the scan really found the updater's codes.
+    for (const code of ['APP_RUNNING', 'CHECKSUM_MISMATCH', 'ROLLBACK_FAILED', 'HOOK_TIMEOUT']) {
+      expect(emitted.has(code), code).toBe(true);
+    }
+
+    const known = new Set(listLocalAppUpdateErrorCodes());
+    expect([...emitted].filter((code) => !known.has(code))).toEqual([]);
+  });
+
+  it('resolves non-empty title and hint copy for every mapped code in all 11 locales', () => {
+    const locales = ['en', 'zh', 'zh-TW', 'de', 'fr', 'es', 'ja', 'ko', 'pt-BR', 'ru', 'ar'];
+    for (const locale of locales) {
+      const messages = JSON.parse(
+        readFileSync(resolve(process.cwd(), 'src', 'locales', locale, 'releases.json'), 'utf8'),
+      ) as { localUpdater: Record<string, string> };
+      // Keys in this module are `<section>.<name>` inside the `releases` namespace,
+      // which is how `useT('releases')` consumes them.
+      const t = (key: string) => {
+        const dot = key.indexOf('.');
+        const section = key.slice(0, dot);
+        const name = key.slice(dot + 1);
+        return (
+          (messages as unknown as Record<string, Record<string, string>>)[section]?.[name] ?? ''
+        );
+      };
+      for (const code of listLocalAppUpdateErrorCodes()) {
+        const formatted = formatLocalAppUpdateError(code, undefined, 'raw', t);
+        expect(formatted.title, `${locale}:${code}`).not.toBe('');
+        expect(formatted.hint, `${locale}:${code}`).not.toBe('');
+        expect(formatted.title, `${locale}:${code}`).not.toContain('localUpdater.');
+      }
+      for (const key of ['error-unknown', 'error-unknown-hint']) {
+        expect(messages.localUpdater[key], `${locale}:${key}`).toBeTruthy();
+      }
     }
   });
 

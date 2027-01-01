@@ -841,6 +841,16 @@
     "error-ipc-error-hint": "メインプロセスとの通信に失敗しました。再試行またはアプリを再起動してください。",
     "error-desktop-only": "デスクトップアプリが必要です",
     "error-desktop-only-hint": "ローカル更新とロールバックは Electron デスクトップ版のみ対応しています。",
+    "error-hook-disabled": "更新コマンドが無効です",
+    "error-hook-disabled-hint": "リポジトリルールでダウンロード後コマンドを有効にするか、手動で更新してください。",
+    "error-hook-timeout": "更新コマンドがタイムアウトしました",
+    "error-hook-timeout-hint": "ダウンロード後コマンドが時間内に終了しませんでした。リポジトリルールのコマンドを確認し、必要なら手動で実行してください。",
+    "error-hook-spawn-error": "更新コマンドを開始できませんでした",
+    "error-hook-spawn-error-hint": "リポジトリルールのコマンドが存在し、パスが正しいことを確認してください。",
+    "error-apply-failed": "更新を適用できませんでした",
+    "error-apply-failed-hint": "アーカイブの展開またはアプリの置き換えに失敗しました。空き容量と書き込み権限を確認して再試行してください。",
+    "error-operation-in-progress": "更新またはロールバックが進行中です",
+    "error-operation-in-progress-hint": "現在の操作が完了してから、このリポジトリで新しい操作を開始してください。",
     "error-unknown": "ローカル更新またはロールバックに失敗しました",
     "error-unknown-hint": "下の技術詳細を展開して原因を確認してください。"
   }

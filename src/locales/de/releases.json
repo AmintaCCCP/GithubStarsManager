@@ -841,6 +841,16 @@
     "error-ipc-error-hint": "Fehler bei der Kommunikation mit dem Hauptprozess. Erneut versuchen oder App neu starten.",
     "error-desktop-only": "Desktop-App erforderlich",
     "error-desktop-only-hint": "Lokale App-Updates und Rollbacks sind nur in der Electron-Desktop-App verfügbar.",
+    "error-hook-disabled": "Update-Befehl ist nicht aktiviert",
+    "error-hook-disabled-hint": "Aktivieren Sie einen Befehl nach dem Download in den Repository-Regeln oder führen Sie das Update manuell aus.",
+    "error-hook-timeout": "Zeitüberschreitung des Update-Befehls",
+    "error-hook-timeout-hint": "Der Befehl nach dem Download wurde nicht rechtzeitig beendet. Prüfen Sie ihn in den Repository-Regeln und führen Sie ihn bei Bedarf manuell aus.",
+    "error-hook-spawn-error": "Update-Befehl konnte nicht gestartet werden",
+    "error-hook-spawn-error-hint": "Prüfen Sie, dass der Befehl in den Repository-Regeln existiert und der Pfad korrekt ist.",
+    "error-apply-failed": "Update konnte nicht angewendet werden",
+    "error-apply-failed-hint": "Das Archiv konnte nicht entpackt oder die App nicht ersetzt werden. Prüfen Sie freien Speicherplatz und Schreibrechte und versuchen Sie es erneut.",
+    "error-operation-in-progress": "Ein Update oder Rollback läuft bereits",
+    "error-operation-in-progress-hint": "Warten Sie, bis der aktuelle Vorgang abgeschlossen ist, bevor Sie für dieses Repository einen neuen starten.",
     "error-unknown": "Lokales Update oder Rollback fehlgeschlagen",
     "error-unknown-hint": "Erweitern Sie die technischen Details unten, um die Ursache zu prüfen."
   }

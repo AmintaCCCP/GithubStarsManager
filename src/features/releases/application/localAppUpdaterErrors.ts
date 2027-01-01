@@ -151,7 +151,32 @@ const ERROR_CODE_KEYS: Record<string, ErrorCopyKeys> = {
     titleKey: 'localUpdater.error-desktop-only',
     hintKey: 'localUpdater.error-desktop-only-hint',
   },
+  APPLY_FAILED: {
+    titleKey: 'localUpdater.error-apply-failed',
+    hintKey: 'localUpdater.error-apply-failed-hint',
+  },
+  OPERATION_IN_PROGRESS: {
+    titleKey: 'localUpdater.error-operation-in-progress',
+    hintKey: 'localUpdater.error-operation-in-progress-hint',
+  },
+  HOOK_DISABLED: {
+    titleKey: 'localUpdater.error-hook-disabled',
+    hintKey: 'localUpdater.error-hook-disabled-hint',
+  },
+  HOOK_TIMEOUT: {
+    titleKey: 'localUpdater.error-hook-timeout',
+    hintKey: 'localUpdater.error-hook-timeout-hint',
+  },
+  HOOK_SPAWN_ERROR: {
+    titleKey: 'localUpdater.error-hook-spawn-error',
+    hintKey: 'localUpdater.error-hook-spawn-error-hint',
+  },
 };
+
+/** Every main-process / renderer error code that has dedicated localized copy. */
+export function listLocalAppUpdateErrorCodes(): string[] {
+  return Object.keys(ERROR_CODE_KEYS);
+}
 
 function buildStructuredDetail(
   errorCode: string | undefined,

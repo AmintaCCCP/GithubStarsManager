@@ -841,6 +841,16 @@
     "error-ipc-error-hint": "Falha na comunicação com o processo principal. Tente novamente ou reinicie o app.",
     "error-desktop-only": "Aplicativo desktop necessário",
     "error-desktop-only-hint": "Atualizações e reversões locais estão disponíveis apenas no aplicativo Electron.",
+    "error-hook-disabled": "O comando de atualização não está ativado",
+    "error-hook-disabled-hint": "Ative um comando pós-download nas regras do repositório ou faça a atualização manualmente.",
+    "error-hook-timeout": "Tempo limite do comando de atualização excedido",
+    "error-hook-timeout-hint": "O comando pós-download não terminou a tempo. Verifique-o nas regras do repositório e execute-o manualmente se necessário.",
+    "error-hook-spawn-error": "Não foi possível iniciar o comando de atualização",
+    "error-hook-spawn-error-hint": "Verifique se o comando das regras do repositório existe e se o caminho está correto.",
+    "error-apply-failed": "Falha ao aplicar a atualização",
+    "error-apply-failed-hint": "Não foi possível extrair o arquivo ou substituir o app local. Verifique o espaço em disco e as permissões de gravação e tente novamente.",
+    "error-operation-in-progress": "Uma atualização ou reversão já está em andamento",
+    "error-operation-in-progress-hint": "Aguarde a operação atual terminar antes de iniciar outra para este repositório.",
     "error-unknown": "Falha na atualização ou reversão local",
     "error-unknown-hint": "Expanda os detalhes técnicos abaixo para investigar a causa."
   }
