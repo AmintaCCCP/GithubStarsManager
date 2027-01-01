@@ -22,10 +22,12 @@ const INSTALLER_EXT_RE = /\.(pkg|exe|msi|deb|rpm)$/i;
 const MACOS_ARCHIVE_EXT_RE = /\.(zip|dmg)$/i;
 /**
  * Files that must never be copied over a bound executable: installer packages
- * other than a Windows portable `.exe`, and archives that would need
- * extracting before they could run.
+ * other than a Windows portable `.exe`, archives that would need extracting
+ * before they could run, and non-executable sidecars (checksums, signatures,
+ * release notes, metadata) that commonly accompany CLI release assets.
  */
-const NON_PORTABLE_BINARY_EXT_RE = /\.(pkg|msi|deb|rpm|zip|dmg|tar|tgz|gz|bz2|xz|7z|rar|iso)$/i;
+const NON_PORTABLE_BINARY_EXT_RE =
+  /\.(pkg|msi|deb|rpm|zip|dmg|tar|tgz|gz|bz2|xz|7z|rar|iso|txt|text|md|markdown|rst|json|ya?ml|xml|toml|csv|tsv|log|html?|pdf|png|jpe?g|gif|webp|svg|ico|bmp|sig|minisig|asc|pem|crt|cer|der|pub|sha(?:1|256|512)(?:sum)?|md5(?:sum)?|b3|sum|sbom|spdx|plist|mod|info|lock|whl|gem|nupkg|vsix|crate|apk|ipa)$/i;
 
 /**
  * Classifies how a downloaded release asset can be applied locally so the UI

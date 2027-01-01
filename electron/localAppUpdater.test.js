@@ -641,6 +641,8 @@ test('applyDownloadedUpdate omits installedVersion for installer_launched and re
   try {
     const pkgPath = path.join(tmpDir, 'Demo-2.0.pkg');
     const zipPath = path.join(tmpDir, 'Demo-2.0-source.tar.gz');
+    const targetApp = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(targetApp, { version: '1.0.0' });
     fs.writeFileSync(pkgPath, 'pkg-data');
     fs.writeFileSync(zipPath, 'tar-data');
 
@@ -650,29 +652,300 @@ test('applyDownloadedUpdate omits installedVersion for installer_launched and re
       return '';
     };
 
+    // Even when a macOS app target is bound, an installer package is handed to
+    // the system installer and must never replace the bundle in-place.
     const installerRes = await applyDownloadedUpdate({
-      task: { finalPath: pkgPath, fileName: 'Demo-2.0.pkg', checksumStatus: 'verified' },
-      target: { type: 'macos_app', install_path: '/Applications/Demo.app' },
-      repoFullName: 'owner/demo',
-      targetVersion: 'v2.0.0',
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: pkgPath,
+        fileName: 'Demo-2.0.pkg',
+        checksumStatus: 'verified',
+      },
+      rule: {
+        local_target: {
+          type: 'macos_app',
+          install_path: targetApp,
+          bundle_id: 'com.example.demo',
+        },
+      },
+      backupRoot: path.join(tmpDir, 'backups'),
       openPathFn,
+      execFn: createMacExecMock().execFn,
+      platform: 'darwin',
     });
     assert.equal(installerRes.ok, true);
     assert.equal(installerRes.mode, 'installer_launched');
     assert.equal('installedVersion' in installerRes, false);
+    assert.equal(
+      (await readMacOsAppInfo(targetApp, { platform: 'darwin', skipCodesign: true })).version,
+      '1.0.0',
+    );
 
     const fileRes = await applyDownloadedUpdate({
-      task: { finalPath: zipPath, fileName: 'Demo-2.0-source.tar.gz', checksumStatus: 'verified' },
-      target: null,
-      repoFullName: 'owner/demo',
-      targetVersion: 'v2.0.0',
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: zipPath,
+        fileName: 'Demo-2.0-source.tar.gz',
+        checksumStatus: 'verified',
+      },
+      rule: {
+        local_target: {
+          type: 'macos_app',
+          install_path: targetApp,
+          bundle_id: 'com.example.demo',
+        },
+      },
+      backupRoot: path.join(tmpDir, 'backups'),
       openPathFn,
+      execFn: createMacExecMock().execFn,
+      platform: 'darwin',
     });
     assert.equal(fileRes.ok, true);
     assert.equal(fileRes.mode, 'file_opened');
     assert.equal('installedVersion' in fileRes, false);
+    assert.equal(
+      (await readMacOsAppInfo(targetApp, { platform: 'darwin', skipCodesign: true })).version,
+      '1.0.0',
+    );
     assert.deepEqual(openedPaths, [pkgPath, zipPath]);
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate never copies an archive or installer over an executable target', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-exec-guard-'));
+  try {
+    const targetPath = path.join(tmpDir, 'tool');
+    fs.writeFileSync(targetPath, 'v1-binary');
+    const openedPaths = [];
+    const openPathFn = async (p) => {
+      openedPaths.push(p);
+      return '';
+    };
+    const rule = { local_target: { type: 'executable', install_path: targetPath } };
+
+    for (const name of [
+      'tool-2.0.zip',
+      'tool-2.0.pkg',
+      'tool-2.0.tar.gz',
+      'tool-2.0.msi',
+      'checksums.txt',
+      'tool-2.0.sha256',
+    ]) {
+      const assetPath = path.join(tmpDir, name);
+      fs.writeFileSync(assetPath, `payload-${name}`);
+      const res = await applyDownloadedUpdate({
+        task: {
+          repoFullName: 'owner/tool',
+          tagName: 'v2.0.0',
+          finalPath: assetPath,
+          checksumStatus: 'verified',
+        },
+        rule,
+        backupRoot: path.join(tmpDir, 'backups'),
+        openPathFn,
+      });
+      assert.equal(res.ok, true, name);
+      assert.equal(res.mode, 'file_opened', name);
+      assert.equal('installedVersion' in res, false, name);
+      assert.equal(fs.readFileSync(targetPath, 'utf8'), 'v1-binary', name);
+    }
+    assert.equal(openedPaths.length, 6);
+
+    // A Windows portable .exe is still replaced in place.
+    const exePath = path.join(tmpDir, 'tool-2.0.exe');
+    fs.writeFileSync(exePath, 'v2-binary');
+    const exeRes = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/tool',
+        tagName: 'v2.0.0',
+        finalPath: exePath,
+        checksumStatus: 'verified',
+      },
+      rule,
+      backupRoot: path.join(tmpDir, 'backups'),
+      openPathFn,
+    });
+    assert.equal(exeRes.ok, true);
+    assert.equal(exeRes.mode, 'portable_replaced');
+    assert.equal(exeRes.installedVersion, 'v2.0.0');
+    assert.equal(fs.readFileSync(targetPath, 'utf8'), 'v2-binary');
+    assert.equal(openedPaths.length, 6);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate quits the exact running app on consent and then replaces it', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-apply-quit-ok-'));
+  try {
+    const targetApp = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(targetApp, { version: '1.0.0' });
+    const assetPath = path.join(tmpDir, 'Demo.zip');
+    fs.writeFileSync(assetPath, 'zip', 'utf8');
+    let running = true;
+    const calls = [];
+    const execFn = async (command, args) => {
+      calls.push({ command, args });
+      if (command === 'ditto') {
+        writeMacAppBundle(path.join(args[2], 'Demo.app'), {
+          bundleId: 'com.example.demo',
+          version: '2.0.0',
+        });
+        return { stdout: '', stderr: '' };
+      }
+      if (command === 'codesign') {
+        if (args[0] === '--verify') return { stdout: '', stderr: '' };
+        return { stdout: '', stderr: 'TeamIdentifier=TEAM123456\n' };
+      }
+      if (command === 'pgrep') {
+        if (running) return { stdout: '12345\n', stderr: '' };
+        throw Object.assign(new Error('not found'), { code: 1 });
+      }
+      if (command === 'osascript') {
+        running = false;
+        return { stdout: '1', stderr: '' };
+      }
+      return { stdout: '', stderr: '' };
+    };
+    const backupRoot = path.join(tmpDir, 'backups');
+    const res = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'verified',
+      },
+      rule: {
+        local_target: {
+          type: 'macos_app',
+          install_path: targetApp,
+          bundle_id: 'com.example.demo',
+          team_id: 'TEAM123456',
+        },
+      },
+      backupRoot,
+      quitRunningApp: true,
+      quitPollIntervalMs: 1,
+      quitPollTimeoutMs: 100,
+      execFn,
+      platform: 'darwin',
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.mode, 'macos_app_replaced');
+    assert.equal(res.installedVersion, '2.0.0');
+    const quitCalls = calls.filter((call) => call.command === 'osascript');
+    assert.equal(quitCalls.length, 1);
+    assert.equal(quitCalls[0].args.at(-1), path.resolve(targetApp));
+    assert.equal(
+      calls.some((call) => /^(kill|pkill|killall)$/i.test(call.command)),
+      false,
+    );
+    assert.equal(
+      (await readMacOsAppInfo(targetApp, { platform: 'darwin', skipCodesign: true })).version,
+      '2.0.0',
+    );
+    const backups = await listBackups({ backupRoot, repoFullName: 'owner/demo' });
+    assert.equal(backups.length, 1);
+    assert.equal(backups[0].previousVersion, '1.0.0');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate re-runs integrity checks before quitting the running app on a quitRunningApp retry', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-apply-quit-integrity-'));
+  try {
+    const targetApp = path.join(tmpDir, 'Demo.app');
+    writeMacAppBundle(targetApp, { version: '1.0.0' });
+    const assetPath = path.join(tmpDir, 'Demo.zip');
+    fs.writeFileSync(assetPath, 'zip', 'utf8');
+    const rule = {
+      local_target: {
+        type: 'macos_app',
+        install_path: targetApp,
+        bundle_id: 'com.example.demo',
+        team_id: 'TEAM123456',
+      },
+    };
+
+    // Checksum mismatch: the guard must run before the quit step.
+    const checksumMock = createMacExecMock({ running: true });
+    const checksumRes = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'mismatch',
+      },
+      rule,
+      backupRoot: path.join(tmpDir, 'backups'),
+      quitRunningApp: true,
+      execFn: checksumMock.execFn,
+      platform: 'darwin',
+    });
+    assert.equal(checksumRes.ok, false);
+    assert.equal(checksumRes.errorCode, 'CHECKSUM_MISMATCH');
+    assert.equal(checksumMock.calls.filter((call) => call.command === 'osascript').length, 0);
+
+    // Bundle ID mismatch: validation happens before any quit request.
+    const bundleMock = createMacExecMock({
+      running: true,
+      extractedBundle: { bundleId: 'com.example.other' },
+    });
+    const bundleRes = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/demo',
+        tagName: 'v2.0.0',
+        finalPath: assetPath,
+        checksumStatus: 'verified',
+      },
+      rule,
+      backupRoot: path.join(tmpDir, 'backups'),
+      quitRunningApp: true,
+      execFn: bundleMock.execFn,
+      platform: 'darwin',
+    });
+    assert.equal(bundleRes.ok, false);
+    assert.equal(bundleRes.errorCode, 'BUNDLE_ID_MISMATCH');
+    assert.equal(bundleMock.calls.filter((call) => call.command === 'osascript').length, 0);
+    assert.equal(
+      (await readMacOsAppInfo(targetApp, { platform: 'darwin', skipCodesign: true })).version,
+      '1.0.0',
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('rollbackLastUpdate restores the current app when the final swap rename fails', async () => {
+  const { tmpDir, repoFullName, appPath, backupRoot } = createRollbackFixture('gsm-rollback-fail-');
+  const realRename = fs.promises.rename;
+  try {
+    fs.promises.rename = async (src, dest) => {
+      if (String(src).includes('.gsm-rollback-') && !String(src).includes('-previous-')) {
+        throw new Error('simulated swap failure');
+      }
+      return realRename.call(fs.promises, src, dest);
+    };
+    const res = await rollbackLastUpdate({
+      repoFullName,
+      backupRoot,
+      platform: 'darwin',
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'ROLLBACK_FAILED');
+    const info = await readMacOsAppInfo(appPath, { platform: 'darwin', skipCodesign: true });
+    assert.equal(info.version, '2.0.0');
+    assert.equal(
+      fs.readdirSync(tmpDir).some((name) => name.includes('.gsm-rollback-')),
+      false,
+    );
+  } finally {
+    fs.promises.rename = realRename;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

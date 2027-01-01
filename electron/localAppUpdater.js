@@ -12,6 +12,82 @@ const execFileAsync = promisify(execFile);
 
 const INSTALLER_EXTENSIONS = new Set(['.pkg', '.exe', '.msi', '.deb', '.rpm']);
 const MACOS_ARCHIVE_EXTENSIONS = new Set(['.zip', '.dmg']);
+// Installers and archives that must never be copied over a bound executable
+// target as if they were a portable binary. Mirrors the renderer capability
+// resolver (`NON_PORTABLE_BINARY_EXT_RE`) so direct IPC callers cannot turn an
+// "open" action into a destructive replacement. `.exe` stays replaceable as a
+// Windows portable binary.
+const NON_PORTABLE_REPLACE_EXTENSIONS = new Set([
+  '.pkg',
+  '.msi',
+  '.deb',
+  '.rpm',
+  '.zip',
+  '.dmg',
+  '.tar',
+  '.tgz',
+  '.gz',
+  '.bz2',
+  '.xz',
+  '.7z',
+  '.rar',
+  '.iso',
+  '.txt',
+  '.text',
+  '.md',
+  '.markdown',
+  '.rst',
+  '.json',
+  '.yml',
+  '.yaml',
+  '.xml',
+  '.toml',
+  '.csv',
+  '.tsv',
+  '.log',
+  '.htm',
+  '.html',
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.svg',
+  '.ico',
+  '.bmp',
+  '.sig',
+  '.minisig',
+  '.asc',
+  '.pem',
+  '.crt',
+  '.cer',
+  '.der',
+  '.pub',
+  '.sha1',
+  '.sha256',
+  '.sha512',
+  '.sha1sum',
+  '.sha256sum',
+  '.sha512sum',
+  '.md5',
+  '.md5sum',
+  '.b3',
+  '.sum',
+  '.sbom',
+  '.spdx',
+  '.plist',
+  '.mod',
+  '.info',
+  '.lock',
+  '.whl',
+  '.gem',
+  '.nupkg',
+  '.vsix',
+  '.crate',
+  '.apk',
+  '.ipa',
+]);
 const MAX_BACKUP_ENTRIES_PER_REPO = 5;
 
 function sanitizeRepoDirName(repoFullName) {
@@ -701,7 +777,11 @@ async function applyDownloadedUpdateUnlocked({
   }
 
   // 3. Portable executable / single-file replacement
-  if (target?.type === 'executable' && target.install_path) {
+  if (
+    target?.type === 'executable' &&
+    target.install_path &&
+    !NON_PORTABLE_REPLACE_EXTENSIONS.has(ext)
+  ) {
     const backup = fs.existsSync(target.install_path)
       ? await createTargetBackup({
           backupRoot,
@@ -885,10 +965,32 @@ async function rollbackLastUpdateUnlocked({
   }
 
   const stagingPath = `${chosen.targetPath}.gsm-rollback-${Date.now()}`;
+  const previousPath = `${chosen.targetPath}.gsm-rollback-previous-${Date.now()}`;
+  let targetMovedAside = false;
   try {
     await copyRecursive(chosen.payloadPath, stagingPath);
-    await fsp.rm(chosen.targetPath, { recursive: true, force: true });
-    await fsp.rename(stagingPath, chosen.targetPath);
+    // Move the current app aside instead of deleting it first, so a failed
+    // swap can restore the exact previous installation.
+    if (fs.existsSync(chosen.targetPath)) {
+      await fsp.rename(chosen.targetPath, previousPath);
+      targetMovedAside = true;
+    }
+    try {
+      await fsp.rename(stagingPath, chosen.targetPath);
+    } catch (swapErr) {
+      if (targetMovedAside) {
+        await fsp.rename(previousPath, chosen.targetPath).then(
+          () => {
+            targetMovedAside = false;
+          },
+          () => {},
+        );
+      }
+      throw swapErr;
+    }
+    if (targetMovedAside) {
+      await fsp.rm(previousPath, { recursive: true, force: true }).catch(() => {});
+    }
     return {
       ok: true,
       restoredVersion: chosen.previousVersion || '',
@@ -896,6 +998,11 @@ async function rollbackLastUpdateUnlocked({
       backupId: chosen.id,
     };
   } catch (err) {
+    if (targetMovedAside) {
+      // Best effort: never abandon the moved-aside installation if the restore
+      // failed for a transient reason.
+      await fsp.rename(previousPath, chosen.targetPath).catch(() => {});
+    }
     await fsp.rm(stagingPath, { recursive: true, force: true }).catch(() => {});
     return {
       ok: false,

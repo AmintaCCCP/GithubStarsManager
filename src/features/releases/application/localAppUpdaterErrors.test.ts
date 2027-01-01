@@ -96,10 +96,61 @@ describe('resolveAssetLocalUpdateCapability', () => {
       'demo-src.tar.xz',
       'Demo-2.0.7z',
       'repo-abc123.zip',
+      'checksums.txt',
+      'release-notes.md',
+      'metadata.json',
+      'checksums.sha256',
+      'checksums.sha512sum',
+      'Demo-2.0.zip.sig',
+      'Demo-2.0.zip.asc',
+      'Demo-2.0.zip.minisig',
     ]) {
       expect(resolveAssetLocalUpdateCapability({ fileName, repoRule: exeRule }), fileName).toBe(
         'open_file',
       );
+    }
+    // The main process keeps the same blocklist so a direct IPC caller cannot
+    // turn an "open" action into a portable replacement.
+    const mainSource = readFileSync(resolve(process.cwd(), 'electron/localAppUpdater.js'), 'utf8');
+    const blockStart = mainSource.indexOf('const NON_PORTABLE_REPLACE_EXTENSIONS = new Set([');
+    const blockEnd = mainSource.indexOf(']);', blockStart);
+    expect(blockStart).toBeGreaterThan(-1);
+    expect(blockEnd).toBeGreaterThan(blockStart);
+    const mainExtensions = new Set(
+      [...mainSource.slice(blockStart, blockEnd).matchAll(/'(\.[a-z0-9]+)'/g)].map((m) => m[1]),
+    );
+    for (const ext of [
+      '.pkg',
+      '.msi',
+      '.deb',
+      '.rpm',
+      '.zip',
+      '.dmg',
+      '.tar',
+      '.tgz',
+      '.gz',
+      '.bz2',
+      '.xz',
+      '.7z',
+      '.rar',
+      '.iso',
+      '.txt',
+      '.md',
+      '.json',
+      '.yml',
+      '.yaml',
+      '.xml',
+      '.sig',
+      '.minisig',
+      '.asc',
+      '.sha256',
+      '.sha256sum',
+      '.sum',
+    ]) {
+      expect(mainExtensions.has(ext), ext).toBe(true);
+      expect(
+        resolveAssetLocalUpdateCapability({ fileName: `asset${ext}`, repoRule: exeRule }),
+      ).toBe('open_file');
     }
     expect(
       resolveAssetLocalUpdateCapability({
