@@ -36,7 +36,8 @@
     "loading-bulk-actions": "正在加载批量操作栏…",
     "loading-bulk-categorize": "正在加载批量分类…",
     "loading-bulk-restore": "正在加载批量恢复…",
-    "loading-plugin-page": "正在加载插件页面…"
+    "loading-plugin-page": "正在加载插件页面…",
+    "loading-quick-snippet": "正在加载快速保存代码片段…"
   },
   "aiSetupPopover": {
     "title": "尚未配置 AI 服务",

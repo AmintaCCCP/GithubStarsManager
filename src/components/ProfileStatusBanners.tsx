@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { TriangleAlert, ArrowLeftRight, LoaderCircle, RefreshCw, X } from 'lucide-react';
 import { useT } from '../i18n/useT';
 import { useUserFacingError } from '../utils/userFacingError';
@@ -61,22 +62,28 @@ export const ProfileStatusBanners: React.FC = () => {
     (p) => p.id !== activeProfileId && p.id !== DEFAULT_PROFILE_ID,
   );
 
+  const switchingOverlay = isSwitching ? (
+    <div
+      className="fixed inset-0 z-lightbox flex items-center justify-center bg-scrim backdrop-blur-[2px]"
+      role="status"
+      data-testid="account-switching-overlay"
+    >
+      <div className="flex items-center gap-3 rounded-xl bg-floating px-5 py-3.5 shadow-elev-3">
+        <LoaderCircle className="size-4 animate-spin text-accent-text" />
+        <span className="text-label font-medium text-foreground">
+          {t('accountSwitcher.switching-account')}
+        </span>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <>
       <GitHubStatusBanner />
-      {isSwitching && (
-        <div
-          className="fixed inset-0 z-lightbox flex items-center justify-center bg-scrim backdrop-blur-[2px]"
-          role="status"
-        >
-          <div className="flex items-center gap-3 rounded-xl bg-floating px-5 py-3.5 shadow-elev-3">
-            <LoaderCircle className="size-4 animate-spin text-accent-text" />
-            <span className="text-label font-medium text-foreground">
-              {t('accountSwitcher.switching-account')}
-            </span>
-          </div>
-        </div>
-      )}
+      {switchingOverlay &&
+        (typeof document !== 'undefined' && document.body
+          ? createPortal(switchingOverlay, document.body)
+          : switchingOverlay)}
 
       {showLoggedOutSwitcher && (
         <div

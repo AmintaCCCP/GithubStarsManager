@@ -854,4 +854,81 @@ describe('useDesktopDeepLink', () => {
       event: { kind: 'gist', gistId: 'aa5a315d61ae9438b18d' },
     });
   });
+
+  it('returns structured multi-file data and structured error messages from fetchGistForSnippet', async () => {
+    mocks.getGist.mockResolvedValueOnce({
+      id: 'gist-multi',
+      description: 'Multi-file gist',
+      public: true,
+      files: {
+        'a.ts': { filename: 'a.ts', content: 'export const a = 1;', truncated: false },
+        'b.ts': { filename: 'b.ts', content: 'export const b = 2;', truncated: false },
+      },
+    });
+
+    const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    const okResult = await result.current.fetchGistForSnippet('gist-multi');
+    expect(okResult).toEqual({
+      ok: true,
+      description: 'Multi-file gist',
+      filename: 'a.ts',
+      content: 'export const a = 1;',
+      isPublic: true,
+      files: [
+        { filename: 'a.ts', content: 'export const a = 1;', truncated: false },
+        { filename: 'b.ts', content: 'export const b = 2;', truncated: false },
+      ],
+      totalFiles: 2,
+    });
+
+    const { GitHubTokenPermissionError } = await import('../../../services/githubApi');
+    mocks.getGist.mockRejectedValueOnce(new GitHubTokenPermissionError());
+
+    const permResult = await result.current.fetchGistForSnippet('gist-secret');
+    expect(permResult).toEqual({
+      ok: false,
+      errorCode: 'permission',
+      errorMessage: 'quickSnippetError.token-permission-error',
+      errorKey: 'quickSnippetError.token-permission-error',
+    });
+
+    mocks.getGist.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+    const notFoundResult = await result.current.fetchGistForSnippet('gist-missing');
+    expect(notFoundResult).toEqual({
+      ok: false,
+      errorCode: 'not-found',
+      errorMessage: 'quickSnippetError.not-found',
+      errorKey: 'quickSnippetError.not-found',
+    });
+  });
+
+  it('reports Gist permission error instead of Star permission error when createGist fails with 403', async () => {
+    const { GitHubTokenPermissionError } = await import('../../../services/githubApi');
+    mocks.createGist.mockRejectedValueOnce(new GitHubTokenPermissionError());
+
+    const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    let saved = true;
+    await act(async () => {
+      saved = await result.current.saveQuickSnippet({
+        description: 'Demo',
+        filename: 'demo.ts',
+        content: 'export const x = 1;',
+        isPublic: false,
+      });
+    });
+
+    expect(saved).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.stringContaining('quickSnippetError.token-permission-error'),
+      'error',
+    );
+    expect(mocks.toast).not.toHaveBeenCalledWith(
+      expect.stringContaining('batchStar.token-permission-error'),
+      'error',
+    );
+  });
 });

@@ -111,10 +111,22 @@ export const createPreferenceSlice: AppStoreSlice<
 
   // Update actions
   setUpdateNotification: (notification) => set({ updateNotification: notification }),
-  dismissUpdateNotification: () => set({ updateNotification: null }),
+  dismissUpdateNotification: () =>
+    set((state) => ({
+      updateNotification: state.updateNotification
+        ? { ...state.updateNotification, dismissed: true }
+        : null,
+    })),
   setAutoUpdateCheckEnabled: (autoUpdateCheckEnabled) => set({ autoUpdateCheckEnabled }),
   setUpdatePromptDismissedVersion: (updatePromptDismissedVersion) =>
-    set({ updatePromptDismissedVersion }),
+    set((state) => ({
+      updatePromptDismissedVersion,
+      updateNotification:
+        updatePromptDismissedVersion &&
+        state.updateNotification?.version === updatePromptDismissedVersion
+          ? { ...state.updateNotification, dismissed: true }
+          : state.updateNotification,
+    })),
   setAnalysisProgress: (newProgress) => set({ analysisProgress: newProgress }),
   setProxyConfig: (updates) =>
     set((state) => ({

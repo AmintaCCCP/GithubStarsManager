@@ -352,5 +352,13 @@
     "error-pull-required": "L’envoi est verrouillé jusqu’à la fin de la première récupération et restauration valide sur cet appareil nouvellement associé.",
     "error-conflict": "Le manifeste distant contient des mises à jour plus récentes. Récupérez et restaurez d’abord pour éviter d’écraser les changements distants.",
     "cancel": "Annuler"
+  },
+  "updateNotification": {
+    "view-changelog": "Voir les nouveautés"
+  },
+  "updateChecker": {
+    "new-version-badge": "Nouvelle v{{version}}",
+    "view-update": "Voir la mise à jour",
+    "recheck": "Vérifier à nouveau"
   }
 }

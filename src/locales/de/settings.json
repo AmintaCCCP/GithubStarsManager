@@ -352,5 +352,13 @@
     "error-pull-required": "Das Hochladen ist gesperrt, bis auf diesem neu verknüpften Gerät der erste gültige Abruf mit Wiederherstellung abgeschlossen wurde.",
     "error-conflict": "Das entfernte Manifest enthält neuere Änderungen. Rufe zuerst ab und stelle wieder her, um entfernte Änderungen nicht zu überschreiben.",
     "cancel": "Abbrechen"
+  },
+  "updateNotification": {
+    "view-changelog": "Änderungen anzeigen"
+  },
+  "updateChecker": {
+    "new-version-badge": "Neu v{{version}}",
+    "view-update": "Update anzeigen",
+    "recheck": "Erneut prüfen"
   }
 }

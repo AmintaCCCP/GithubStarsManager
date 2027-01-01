@@ -73,10 +73,20 @@ export function setBulkToolbarOffset(offsetPx: number | null): void {
   syncBulkToolbarOffsetCssVar(normalized);
 }
 
+function readComputedBottomInsetPx(node: HTMLElement): number {
+  if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
+    return 0;
+  }
+  const rawBottom = window.getComputedStyle(node).bottom;
+  const parsed = Number.parseFloat(rawBottom);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.ceil(parsed) : 0;
+}
+
 export function useBulkToolbarOffset(
   active: boolean,
   elementRef: RefObject<HTMLElement | null>,
   fallbackHeightPx = 72,
+  fallbackBottomInsetPx = 0,
 ): void {
   useEffect(() => {
     if (!active) {
@@ -87,15 +97,39 @@ export function useBulkToolbarOffset(
     const measure = () => {
       const node = elementRef.current;
       if (node) {
+        const rect = node.getBoundingClientRect();
         const layoutHeight = node.offsetHeight;
-        const rectHeight = Math.ceil(node.getBoundingClientRect().height);
-        const height = Math.max(layoutHeight, rectHeight);
-        if (height > 0) {
-          setBulkToolbarOffset(height);
+        const rectHeight = Math.ceil(rect.height);
+        const elementHeight = Math.max(layoutHeight, rectHeight);
+
+        const viewportHeight =
+          typeof window !== 'undefined' && Number.isFinite(window.innerHeight)
+            ? window.innerHeight
+            : 0;
+        if (
+          rect.height > 0 &&
+          viewportHeight > 0 &&
+          rect.bottom > 0 &&
+          rect.top >= 0 &&
+          rect.top < viewportHeight
+        ) {
+          const occupiedFromViewportBottom = Math.ceil(viewportHeight - rect.top);
+          if (occupiedFromViewportBottom >= elementHeight) {
+            setBulkToolbarOffset(occupiedFromViewportBottom);
+            return;
+          }
+        }
+
+        const computedBottomInset = readComputedBottomInsetPx(node);
+        const effectiveBottomInset =
+          computedBottomInset > 0 ? computedBottomInset : Math.max(0, fallbackBottomInsetPx);
+
+        if (elementHeight > 0) {
+          setBulkToolbarOffset(elementHeight + effectiveBottomInset);
           return;
         }
       }
-      setBulkToolbarOffset(fallbackHeightPx);
+      setBulkToolbarOffset(fallbackHeightPx + Math.max(0, fallbackBottomInsetPx));
     };
 
     measure();
@@ -113,5 +147,5 @@ export function useBulkToolbarOffset(
       window.removeEventListener('resize', measure);
       setBulkToolbarOffset(null);
     };
-  }, [active, elementRef, fallbackHeightPx]);
+  }, [active, elementRef, fallbackHeightPx, fallbackBottomInsetPx]);
 }

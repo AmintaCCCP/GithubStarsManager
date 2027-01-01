@@ -115,7 +115,17 @@
     "clear-all-filters": "Borrar todos los filtros",
     "ai-search-active": "Búsqueda IA aplicada",
     "cancel-ai-search": "Cancelar búsqueda",
-    "category-local": "Fragmentos locales"
+    "category-local": "Fragmentos locales",
+    "empty-folder-title": "Aún no hay fragmentos en la carpeta «{{folder}}»",
+    "empty-folder-local-hint": "Al crear uno aquí se guardará como fragmento local sin conexión en esta carpeta.",
+    "empty-folder-cloud-hint": "Los fragmentos creados aquí se asignarán automáticamente a esta carpeta.",
+    "create-in-folder": "Nuevo fragmento en esta carpeta",
+    "back-to-all-folders": "Todas las carpetas",
+    "empty-local-title": "Aún no hay fragmentos locales sin conexión",
+    "empty-local-description": "Los fragmentos locales se guardan solo en este dispositivo y funcionan sin iniciar sesión ni internet.",
+    "empty-offline-description": "No hay un token de GitHub configurado. Crea un fragmento local sin conexión o conecta GitHub en ajustes.",
+    "create-local-snippet": "Nuevo fragmento local",
+    "configure-github-token": "Configurar token de GitHub"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "No se encontró el token de GitHub. Inicie sesión nuevamente.",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "{{count}} fragmentos movidos a la carpeta",
     "moved-to-uncategorized-toast_one": "{{count}} fragmento movido a Sin categoría",
     "moved-to-uncategorized-toast_other": "{{count}} fragmentos movidos a Sin categoría"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "No se pudo obtener el contenido del Gist",
+    "retry-fetch": "Reintentar",
+    "multi-file-notice_one": "Este Gist contiene {{count}} archivo; solo se guardará el archivo seleccionado",
+    "multi-file-notice_other": "Este Gist contiene {{count}} archivos; solo se guardará el archivo seleccionado",
+    "select-file-label": "Archivo a guardar",
+    "overwrite-confirm-message": "Has editado el contenido del código. Si continúas se sobrescribirán tus cambios.",
+    "overwrite-confirm-action": "Sobrescribir",
+    "overwrite-cancel-action": "Conservar cambios"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "No has iniciado sesión o falta el token de GitHub para cargar este Gist. Puedes pegar el código abajo manualmente.",
+    "token-permission-error": "GitHub rechazó este token (403). Los tokens clásicos requieren el alcance gist; los tokens granulares requieren permiso de lectura y escritura en Gists.",
+    "unauthorized": "El token de GitHub no es válido o caducó (401). Actualízalo en Ajustes generales e inténtalo de nuevo.",
+    "not-found": "Gist no encontrado (404). Puede haberse eliminado o ser secreto sin permiso de lectura.",
+    "rate-limit": "Se alcanzó el límite de solicitudes de la API de GitHub (429). Inténtalo más tarde.",
+    "network": "No se pudo conectar con GitHub. Comprueba tu red o proxy e inténtalo de nuevo."
   }
 }

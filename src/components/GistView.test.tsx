@@ -20,6 +20,14 @@ const dialogMocks = vi.hoisted(() => ({
   searchGistsWithReranking: vi.fn(),
 }));
 
+const editorMocks = vi.hoisted(() => ({
+  lastProps: null as {
+    isOpen?: boolean;
+    initialFolderId?: string | null;
+    defaultStorageScope?: string;
+  } | null,
+}));
+
 vi.mock('../hooks/useDialog', () => ({
   useDialog: () => ({
     toast: dialogMocks.toast,
@@ -58,8 +66,14 @@ vi.mock('./GistDetailModal', () => ({
 }));
 
 vi.mock('./GistEditorModal', () => ({
-  GistEditorModal: ({ isOpen }: { isOpen: boolean }) =>
-    isOpen ? <div data-testid="gist-editor-modal">Gist editor open</div> : null,
+  GistEditorModal: (props: {
+    isOpen: boolean;
+    initialFolderId?: string | null;
+    defaultStorageScope?: string;
+  }) => {
+    editorMocks.lastProps = props;
+    return props.isOpen ? <div data-testid="gist-editor-modal">Gist editor open</div> : null;
+  },
 }));
 
 const sampleGist: Gist = {
@@ -425,6 +439,7 @@ describe('SelectTrigger alignment', () => {
 describe('GistView loading skeletons and sync guards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    editorMocks.lastProps = null;
     storeState = createStoreState();
     storeState.language = 'en' as unknown as 'zh';
     mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
@@ -749,5 +764,99 @@ describe('GistView loading skeletons and sync guards', () => {
     // Clicking parent folder filters recursively to include child folder snippet
     await user.click(screen.getByRole('button', { name: /DevOps/ }));
     expect(nextState.setGistSearchResults).toHaveBeenLastCalledWith([localSnippet]);
+  });
+
+  it('shows local snippet creation as primary CTA and Configure GitHub Token as secondary when unauthenticated', () => {
+    const offlineState = {
+      ...createStoreState(),
+      githubToken: null,
+      gists: [],
+      starredGists: [],
+      localSnippets: [],
+      gistSearchResults: [],
+      selectedGistCategory: 'all' as const,
+      language: 'zh' as const,
+    };
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof offlineState) => unknown) =>
+      selector ? selector(offlineState) : offlineState) as unknown as typeof useAppStore);
+    (mockUseAppStore as unknown as { getState: () => typeof offlineState }).getState = () =>
+      offlineState;
+
+    render(<GistView />);
+
+    expect(screen.getByRole('button', { name: '新建本地片段' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '配置 GitHub Token' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '同步 Gist' })).not.toBeInTheDocument();
+  });
+
+  it('hides cloud sync and token buttons on empty local snippets category even when authenticated', () => {
+    const localEmptyState = {
+      ...createStoreState(),
+      githubToken: 'ghp_test',
+      gists: [],
+      starredGists: [],
+      localSnippets: [],
+      gistSearchResults: [],
+      selectedGistCategory: 'local' as const,
+      language: 'zh' as const,
+    };
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof localEmptyState) => unknown) =>
+      selector ? selector(localEmptyState) : localEmptyState) as unknown as typeof useAppStore);
+    (mockUseAppStore as unknown as { getState: () => typeof localEmptyState }).getState = () =>
+      localEmptyState;
+
+    render(<GistView />);
+
+    expect(screen.getByRole('button', { name: '新建本地片段' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '同步 Gist' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '配置 GitHub Token' })).not.toBeInTheDocument();
+  });
+
+  it('renders empty-folder creation CTA when selecting an empty named folder and returns to all folders on secondary click', async () => {
+    const user = userEvent.setup();
+    const folderState = {
+      ...createStoreState(),
+      githubToken: null,
+      gists: [],
+      starredGists: [],
+      localSnippets: [],
+      gistSearchResults: [],
+      selectedGistCategory: 'local' as const,
+      language: 'zh' as const,
+      gistFolders: [
+        {
+          id: 'f-shell',
+          name: 'Shell 脚本',
+          parentId: null,
+          sortOrder: 0,
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    };
+    mockUseAppStore.mockImplementation(((selector?: (state: typeof folderState) => unknown) =>
+      selector ? selector(folderState) : folderState) as unknown as typeof useAppStore);
+    (mockUseAppStore as unknown as { getState: () => typeof folderState }).getState = () =>
+      folderState;
+
+    render(<GistView />);
+
+    await user.click(screen.getByRole('button', { name: /Shell 脚本/ }));
+
+    expect(screen.getByText('文件夹「Shell 脚本」暂无代码片段')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '在此文件夹新建片段' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '返回全部目录' })).toBeInTheDocument();
+    expect(screen.queryByText('没有符合当前筛选条件的 Gist。')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '在此文件夹新建片段' }));
+    expect(screen.getByTestId('gist-editor-modal')).toBeInTheDocument();
+    expect(editorMocks.lastProps).toMatchObject({
+      isOpen: true,
+      initialFolderId: 'f-shell',
+      defaultStorageScope: 'local',
+    });
+
+    await user.click(screen.getByRole('button', { name: '返回全部目录' }));
+    expect(screen.getByRole('button', { name: '新建本地片段' })).toBeInTheDocument();
   });
 });

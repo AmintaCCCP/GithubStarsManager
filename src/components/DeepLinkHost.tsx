@@ -1,9 +1,12 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useT } from '../i18n/useT';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LazyOverlayFallback } from './ui/lazy-overlay-fallback';
 import { ClipboardLinkBanner } from './ClipboardLinkBanner';
 import { useDesktopDeepLink } from '../features/repositories/hooks/useDesktopDeepLink';
+
+const CLIPBOARD_BANNER_SLOT_ID = 'app-top-shell-clipboard-slot';
 
 const LazyBatchStarImportDialog = React.lazy(() =>
   import('./BatchStarImportDialog').then((module) => ({ default: module.BatchStarImportDialog })),
@@ -39,20 +42,46 @@ export function DeepLinkHost({ hasHydrated }: DeepLinkHostProps) {
     handleBannerSaveSnippet,
   } = useDesktopDeepLink({ hasHydrated });
 
+  const [bannerSlot, setBannerSlot] = useState<HTMLElement | null>(() =>
+    typeof document !== 'undefined' ? document.getElementById(CLIPBOARD_BANNER_SLOT_ID) : null,
+  );
+
+  useLayoutEffect(() => {
+    if (typeof document === 'undefined') return;
+    setBannerSlot(document.getElementById(CLIPBOARD_BANNER_SLOT_ID));
+  }, [activeBanner, hasHydrated]);
+
   if (!previewRequest && !snippetRequest && !activeBanner) {
     return null;
   }
 
+  const resolvedSlot =
+    bannerSlot && bannerSlot.isConnected
+      ? bannerSlot
+      : typeof document !== 'undefined'
+        ? document.getElementById(CLIPBOARD_BANNER_SLOT_ID)
+        : null;
+  const bannerNode = activeBanner ? (
+    <ClipboardLinkBanner
+      banner={activeBanner}
+      onStarRepo={handleBannerStarRepo}
+      onWatchRelease={handleBannerWatchRelease}
+      onOpenRepo={handleBannerOpenRepo}
+      onSaveSnippet={handleBannerSaveSnippet}
+      onDismiss={dismissBanner}
+    />
+  ) : null;
+
   return (
     <>
-      <ClipboardLinkBanner
-        banner={activeBanner}
-        onStarRepo={handleBannerStarRepo}
-        onWatchRelease={handleBannerWatchRelease}
-        onOpenRepo={handleBannerOpenRepo}
-        onSaveSnippet={handleBannerSaveSnippet}
-        onDismiss={dismissBanner}
-      />
+      {bannerNode &&
+        (resolvedSlot ? (
+          createPortal(bannerNode, resolvedSlot)
+        ) : (
+          <div className="fixed inset-x-0 top-0 z-header" data-testid="clipboard-banner-fallback">
+            {bannerNode}
+          </div>
+        ))}
 
       {previewRequest && (
         <ErrorBoundary>
@@ -82,7 +111,7 @@ export function DeepLinkHost({ hasHydrated }: DeepLinkHostProps) {
             fallback={
               <LazyOverlayFallback
                 variant="dialog"
-                title={t('overlayLoading.loading-batch-import')}
+                title={t('overlayLoading.loading-quick-snippet')}
                 onClose={closeSnippet}
               />
             }

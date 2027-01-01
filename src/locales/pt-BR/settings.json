@@ -352,5 +352,13 @@
     "error-pull-required": "O envio fica bloqueado até que a primeira restauração válida seja concluída neste dispositivo recém-vinculado.",
     "error-conflict": "O manifesto remoto possui atualizações mais recentes. Baixe e restaure primeiro para evitar sobrescrever alterações remotas.",
     "cancel": "Cancelar"
+  },
+  "updateNotification": {
+    "view-changelog": "Ver novidades"
+  },
+  "updateChecker": {
+    "new-version-badge": "Nova v{{version}}",
+    "view-update": "Ver atualização",
+    "recheck": "Verificar novamente"
   }
 }

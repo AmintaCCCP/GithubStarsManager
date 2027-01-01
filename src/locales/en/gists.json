@@ -115,7 +115,17 @@
     "clear-all-filters": "Clear all filters",
     "ai-search-active": "AI search applied",
     "cancel-ai-search": "Cancel search",
-    "category-local": "Local Snippets"
+    "category-local": "Local Snippets",
+    "empty-folder-title": "No snippets in folder “{{folder}}” yet",
+    "empty-folder-local-hint": "Creating one here saves it as an offline local snippet inside this folder.",
+    "empty-folder-cloud-hint": "New snippets created here will automatically be placed in this folder.",
+    "create-in-folder": "New snippet in folder",
+    "back-to-all-folders": "All folders",
+    "empty-local-title": "No local offline snippets yet",
+    "empty-local-description": "Local snippets are stored only on this device and work anytime without signing in or internet access.",
+    "empty-offline-description": "No GitHub Token is configured yet. Create an offline local snippet now, or connect GitHub in settings.",
+    "create-local-snippet": "New local snippet",
+    "configure-github-token": "Configure GitHub Token"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token not found. Please login again.",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "Moved {{count}} snippets to folder",
     "moved-to-uncategorized-toast_one": "Moved {{count}} snippet to Uncategorized",
     "moved-to-uncategorized-toast_other": "Moved {{count}} snippets to Uncategorized"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "Failed to fetch Gist content",
+    "retry-fetch": "Retry fetch",
+    "multi-file-notice_one": "This Gist contains {{count}} file; only the selected file will be saved",
+    "multi-file-notice_other": "This Gist contains {{count}} files; only the selected file will be saved",
+    "select-file-label": "File to save",
+    "overwrite-confirm-message": "You have edited the code content. Continuing will overwrite your current changes.",
+    "overwrite-confirm-action": "Overwrite",
+    "overwrite-cancel-action": "Keep edits"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "Not signed in or no GitHub Token configured to fetch this Gist. You can still paste code manually below.",
+    "token-permission-error": "GitHub rejected this token (403). Classic tokens require the gist scope; fine-grained tokens require Gists read and write permission.",
+    "unauthorized": "Your GitHub Token is invalid or expired (401). Update it in General Settings and try again.",
+    "not-found": "Gist not found (404). It may have been deleted, or it is secret and inaccessible to your token.",
+    "rate-limit": "GitHub API rate limit exceeded (429). Please try again later.",
+    "network": "Unable to reach GitHub. Check your network or proxy settings and try again."
   }
 }

@@ -352,5 +352,13 @@
     "error-pull-required": "新綁定裝置完成首次有效拉取還原前禁止推送。",
     "error-conflict": "遠端主清單已有更新，已攔截覆蓋，請先執行拉取還原。",
     "cancel": "中止"
+  },
+  "updateNotification": {
+    "view-changelog": "檢視更新內容"
+  },
+  "updateChecker": {
+    "new-version-badge": "可用更新 v{{version}}",
+    "view-update": "檢視更新",
+    "recheck": "重新檢查"
   }
 }
