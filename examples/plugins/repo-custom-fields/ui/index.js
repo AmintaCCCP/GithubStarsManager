@@ -158,7 +158,6 @@
   }
 
   const $ = (id) => document.getElementById(id);
-  const esc = (value) => M.escapeHtml(value);
 
   /* ── 状态 ─────────────────────────────────────────────────────────── */
 
