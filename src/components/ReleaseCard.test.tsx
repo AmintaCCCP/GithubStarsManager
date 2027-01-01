@@ -959,4 +959,121 @@ describe('ReleaseCard asset updated indicator', () => {
       );
     });
   });
+
+  describe('local updater card-header rollback and 3-tier asset action classification', () => {
+    it('renders card-header quick rollback button with previous version when backup exists and triggers onRollbackUpdate', () => {
+      const onRollbackUpdate = vi.fn();
+      renderCard({
+        release: makeRelease(8801),
+        isDesktopApp: true,
+        hasRollbackBackup: true,
+        latestRollbackVersion: 'v1.4.0',
+        onRollbackUpdate,
+      });
+
+      const rollbackBtn = screen.getByTestId('release-card-rollback-btn');
+      expect(rollbackBtn).toHaveTextContent('v1.4.0');
+      fireEvent.click(rollbackBtn);
+      expect(onRollbackUpdate).toHaveBeenCalledWith('owner/repo');
+    });
+
+    it('classifies completed assets into replace_local_app, open_installer, and open_file tiers', () => {
+      const makeCompletedTask = (id: string, fileName: string) => ({
+        id,
+        key: id,
+        url: `https://example.com/${fileName}`,
+        fileName,
+        filePath: `/tmp/${fileName}`,
+        repoFullName: 'owner/repo',
+        tagName: 'v2.0.0',
+        status: 'completed' as const,
+        receivedBytes: 100,
+        totalBytes: 100,
+        speedBytesPerSec: 0,
+        sha256: 'abc',
+        expectedSha256: null,
+        checksumStatus: 'unverified' as const,
+        error: null,
+        startedAt: 1,
+        updatedAt: 2,
+      });
+
+      const release = makeRelease(8802, {
+        assets: [
+          {
+            id: 1,
+            name: 'Demo-2.0.dmg',
+            browser_download_url: 'https://example.com/Demo-2.0.dmg',
+            size: 1024,
+            download_count: 1,
+            content_type: 'application/octet-stream',
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 2,
+            name: 'Demo-2.0.pkg',
+            browser_download_url: 'https://example.com/Demo-2.0.pkg',
+            size: 1024,
+            download_count: 1,
+            content_type: 'application/octet-stream',
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      });
+
+      const dmgLink = {
+        name: 'Demo-2.0.dmg',
+        url: 'https://example.com/Demo-2.0.dmg',
+        size: 1024,
+        downloadCount: 1,
+        source: 'asset' as const,
+      };
+      const pkgLink = {
+        name: 'Demo-2.0.pkg',
+        url: 'https://example.com/Demo-2.0.pkg',
+        size: 1024,
+        downloadCount: 1,
+        source: 'asset' as const,
+      };
+
+      const prevSupported = desktopDownloadMock.supported;
+      desktopDownloadMock.supported = true;
+      desktopDownloadMock.tasksByKey = new Map([
+        [computeRpcDownloadKey(dmgLink), makeCompletedTask('t-1', 'Demo-2.0.dmg')],
+        [computeRpcDownloadKey(pkgLink), makeCompletedTask('t-2', 'Demo-2.0.pkg')],
+      ]);
+      storeState.rpcDownloadConfig = { enabled: false, host: '', port: 6800 };
+
+      try {
+        renderCard({
+          release,
+          downloadLinks: [dmgLink, pkgLink],
+          isDesktopApp: true,
+          isAssetsExpanded: true,
+          repoRule: {
+            prerelease_mode: 'inherit',
+            version_include_regex: '',
+            version_exclude_regex: '',
+            installed_version: 'v1.0.0',
+            local_target: {
+              type: 'macos_app',
+              install_path: '/Applications/Demo.app',
+            },
+          },
+          onInstallAsset: vi.fn(),
+        });
+
+        const installButtons = screen.getAllByTestId('desktop-download-install-btn');
+        expect(installButtons).toHaveLength(2);
+        expect(installButtons[0]).toHaveTextContent(/更新本机应用|Update Local App/i);
+        expect(installButtons[1]).toHaveTextContent(/打开安装程序|Open Installer/i);
+      } finally {
+        desktopDownloadMock.supported = prevSupported;
+        desktopDownloadMock.tasksByKey = new Map();
+        storeState.rpcDownloadConfig = { enabled: true, host: '', port: 6800 };
+      }
+    });
+  });
 });

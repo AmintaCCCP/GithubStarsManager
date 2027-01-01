@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ElectronLocalAppInfo } from '../../../types/electron-desktop-extensions';
 import {
   LOCAL_APP_SCAN_CACHE_TTL_MS,
+  resetLocalAppBackupCacheForTests,
   resetLocalAppScanCacheForTests,
   useLocalAppUpdater,
 } from './useLocalAppUpdater';
@@ -55,6 +56,7 @@ describe('useLocalAppUpdater', () => {
   beforeEach(() => {
     localStorage.clear();
     resetLocalAppScanCacheForTests();
+    resetLocalAppBackupCacheForTests();
     vi.useRealTimers();
   });
 
@@ -65,6 +67,7 @@ describe('useLocalAppUpdater', () => {
       value: originalElectronAPI,
     });
     resetLocalAppScanCacheForTests();
+    resetLocalAppBackupCacheForTests();
     vi.useRealTimers();
   });
 
@@ -260,5 +263,154 @@ describe('useLocalAppUpdater', () => {
     } finally {
       consoleErrorSpy.mockRestore();
     }
+  });
+
+  it('auto-hydrates disk backups via listAllBackups on mount and deduplicates subsequent calls', async () => {
+    const listAllBackupsMock = vi.fn(async () => ({
+      ok: true,
+      backupsByRepo: {
+        'owner/demo': [
+          {
+            id: 'bk-1',
+            repoFullName: 'owner/demo',
+            type: 'macos_app' as const,
+            installPath: '/Applications/Demo.app',
+            backupPath: '/tmp/bk-1',
+            previousVersion: '1.0.0',
+            createdAt: '2026-07-01T10:00:00.000Z',
+          },
+        ],
+      },
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({ ok: true, apps: [] })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(async () => ({ ok: true, backups: [] })),
+          listAllBackups: listAllBackupsMock,
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    const { result, unmount } = renderHook(() => useLocalAppUpdater('acct-hydrate'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(listAllBackupsMock).toHaveBeenCalledTimes(1);
+    expect(result.current.backupsByRepo['owner/demo']?.[0]?.previousVersion).toBe('1.0.0');
+
+    // Remounting reuses module-level cache without calling listAllBackups again
+    unmount();
+    const { result: result2 } = renderHook(() => useLocalAppUpdater('acct-hydrate'));
+    await act(async () => {
+      await result2.current.hydrateAllBackups();
+    });
+    expect(listAllBackupsMock).toHaveBeenCalledTimes(1);
+    expect(result2.current.backupsByRepo['owner/demo']?.[0]?.previousVersion).toBe('1.0.0');
+  });
+
+  it('logs installer_launched and file_opened as warning notices and records rollback logs with quitRunningApp', async () => {
+    const applyUpdateMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, mode: 'installer_launched' })
+      .mockResolvedValueOnce({ ok: true, mode: 'file_opened' });
+    const rollbackMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        errorCode: 'APP_RUNNING',
+        appRunning: true,
+        error: 'App is running',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        restoredVersion: '1.0.0',
+      });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({ ok: true, apps: [] })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: applyUpdateMock,
+          rollback: rollbackMock,
+          listBackups: vi.fn(async () => ({ ok: true, backups: [] })),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    const { result } = renderHook(() => useLocalAppUpdater('acct-logs'));
+
+    await act(async () => {
+      await result.current.applyUpdate({
+        task: {
+          id: 'task-inst',
+          repoFullName: 'owner/demo',
+          tagName: 'v2.0.0',
+          finalPath: '/tmp/Demo.pkg',
+          assetName: 'Demo.pkg',
+          checksumStatus: 'verified',
+        },
+      });
+    });
+    expect(result.current.logsByTaskId['task-inst']?.status).toBe('warning');
+    expect(result.current.logsByTaskId['task-inst']?.kind).toBe('installer_launched');
+
+    await act(async () => {
+      await result.current.applyUpdate({
+        task: {
+          id: 'task-file',
+          repoFullName: 'owner/demo',
+          tagName: 'v2.0.0',
+          finalPath: '/tmp/source.tar.gz',
+          assetName: 'source.tar.gz',
+          checksumStatus: 'verified',
+        },
+      });
+    });
+    expect(result.current.logsByTaskId['task-file']?.status).toBe('warning');
+    expect(result.current.logsByTaskId['task-file']?.kind).toBe('file_opened');
+
+    // Rollback blocked by APP_RUNNING -> records warning log on both taskId and repo
+    await act(async () => {
+      const res = await result.current.rollbackUpdate('owner/demo', {
+        taskId: 'task-inst',
+      });
+      expect(res.ok).toBe(false);
+      expect(res.errorCode).toBe('APP_RUNNING');
+    });
+    expect(result.current.logsByTaskId['task-inst']?.status).toBe('warning');
+    expect(result.current.logsByTaskId['task-inst']?.errorCode).toBe('APP_RUNNING');
+    expect(result.current.rollbackLogsByRepo['owner/demo']?.errorCode).toBe('APP_RUNNING');
+
+    // Retry with quitRunningApp: true -> forwards flag and records rollback success
+    await act(async () => {
+      const res = await result.current.rollbackUpdate('owner/demo', {
+        taskId: 'task-inst',
+        quitRunningApp: true,
+      });
+      expect(res.ok).toBe(true);
+    });
+    expect(rollbackMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ repoFullName: 'owner/demo', quitRunningApp: true }),
+    );
+    expect(result.current.logsByTaskId['task-inst']?.status).toBe('success');
+    expect(result.current.logsByTaskId['task-inst']?.kind).toBe('rollback');
+    expect(result.current.logsByTaskId['task-inst']?.restoredVersion).toBe('1.0.0');
   });
 });

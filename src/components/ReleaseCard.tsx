@@ -20,6 +20,7 @@ import {
   CircleCheck,
   Sparkles,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   AlertTriangle,
 } from 'lucide-react';
@@ -60,6 +61,7 @@ import {
 import type { InstallablePlatform } from '../types/installableAsset';
 import type { RepoReleaseRule } from '../types/releaseMonitor';
 import type { LocalAppUpdateLog } from '../features/releases/hooks/useLocalAppUpdater';
+import { resolveAssetLocalUpdateCapability } from '../features/releases/application/localAppUpdaterErrors';
 
 interface DownloadLink {
   name: string;
@@ -121,6 +123,7 @@ interface ReleaseCardProps {
   isUpdatable?: boolean;
   isDesktopApp?: boolean;
   hasRollbackBackup?: boolean;
+  latestRollbackVersion?: string;
   applyingTaskId?: string | null;
   runningHookTaskId?: string | null;
   isRollingBack?: boolean;
@@ -129,7 +132,7 @@ interface ReleaseCardProps {
   onRefreshInstalledVersion?: (repoFullName: string, rule: RepoReleaseRule) => void;
   onInstallAsset?: (task: DesktopDownloadTask, rule?: RepoReleaseRule) => void;
   onRunHookForAsset?: (task: DesktopDownloadTask, rule: RepoReleaseRule) => void;
-  onRollbackUpdate?: (repoFullName: string) => void;
+  onRollbackUpdate?: (repoFullName: string, taskId?: string) => void;
 }
 
 const AssetCompatibilityBadge: React.FC<{
@@ -205,6 +208,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     isUpdatable = false,
     isDesktopApp = false,
     hasRollbackBackup = false,
+    latestRollbackVersion,
     applyingTaskId = null,
     runningHookTaskId = null,
     isRollingBack = false,
@@ -447,6 +451,27 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                       data-testid="release-refresh-local-version-btn"
                     >
                       {t('localUpdater.refresh-version')}
+                    </button>
+                  )}
+                  {isDesktopApp && hasRollbackBackup && onRollbackUpdate && (
+                    <button
+                      type="button"
+                      disabled={isRollingBack}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRollbackUpdate(release.repository.full_name);
+                      }}
+                      className="relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xs border border-subtle bg-paper px-1.5 py-0.5 text-caption font-medium text-secondary transition-colors hover:border-destructive/50 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      data-testid="release-card-rollback-btn"
+                    >
+                      <RotateCcw className="size-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {latestRollbackVersion
+                          ? t('localUpdater.rollback-previous-version', {
+                              version: latestRollbackVersion,
+                            })
+                          : t('localUpdater.rollback-previous')}
+                      </span>
                     </button>
                   )}
                   {riskSignals.hasSecurityFix && securityBadgeText && (
@@ -1019,11 +1044,25 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                   isInstallingUpdate={Boolean(
                                     desktopTask && applyingTaskId === desktopTask.id,
                                   )}
-                                  installButtonLabel={
-                                    /\.(pkg|exe|msi|deb|rpm)$/i.test(link.name)
-                                      ? t('localUpdater.open-installer')
-                                      : t('localUpdater.update-local-app')
-                                  }
+                                  installActionMode={resolveAssetLocalUpdateCapability({
+                                    fileName: link.name,
+                                    isSourceCode: link.isSourceCode,
+                                    repoRule,
+                                  })}
+                                  installButtonLabel={(() => {
+                                    const mode = resolveAssetLocalUpdateCapability({
+                                      fileName: link.name,
+                                      isSourceCode: link.isSourceCode,
+                                      repoRule,
+                                    });
+                                    if (mode === 'replace_local_app') {
+                                      return t('localUpdater.update-local-app');
+                                    }
+                                    if (mode === 'open_installer') {
+                                      return t('localUpdater.open-installer');
+                                    }
+                                    return t('localUpdater.open-file');
+                                  })()}
                                   onRunHook={
                                     isDesktopApp &&
                                     desktopTask &&
@@ -1038,10 +1077,15 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                   )}
                                   onRollback={
                                     isDesktopApp && hasRollbackBackup && onRollbackUpdate
-                                      ? () => onRollbackUpdate(release.repository.full_name)
+                                      ? () =>
+                                          onRollbackUpdate(
+                                            release.repository.full_name,
+                                            desktopTask?.id,
+                                          )
                                       : undefined
                                   }
                                   isRollingBack={isRollingBack}
+                                  latestRollbackVersion={latestRollbackVersion}
                                   onMarkInstalled={
                                     onMarkInstalled
                                       ? () =>

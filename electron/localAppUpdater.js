@@ -319,6 +319,50 @@ async function listBackups({ backupRoot, repoFullName }) {
   return items;
 }
 
+async function listAllBackups({ backupRoot }) {
+  if (!backupRoot) return {};
+  let repoDirs;
+  try {
+    repoDirs = await fsp.readdir(backupRoot, { withFileTypes: true });
+  } catch {
+    return {};
+  }
+  const grouped = {};
+  for (const repoDir of repoDirs) {
+    if (!repoDir.isDirectory()) continue;
+    const repoPath = path.join(backupRoot, repoDir.name);
+    let snapshots;
+    try {
+      snapshots = await fsp.readdir(repoPath, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of snapshots) {
+      if (!entry.isDirectory()) continue;
+      const metaPath = path.join(repoPath, entry.name, 'backup-meta.json');
+      try {
+        const meta = JSON.parse(await fsp.readFile(metaPath, 'utf8'));
+        const repoFullName = typeof meta.repoFullName === 'string' ? meta.repoFullName.trim() : '';
+        if (!repoFullName) continue;
+        const expectedDir = sanitizeRepoDirName(repoFullName);
+        if (repoDir.name !== expectedDir) continue;
+        const repoKey = repoFullName.toLowerCase();
+        if (!grouped[repoKey]) grouped[repoKey] = [];
+        grouped[repoKey].push({
+          id: entry.name,
+          ...meta,
+        });
+      } catch {
+        // Skip incomplete or invalid backup folders
+      }
+    }
+  }
+  for (const key of Object.keys(grouped)) {
+    grouped[key].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  }
+  return grouped;
+}
+
 async function createTargetBackup({ backupRoot, repoFullName, targetPath, previousVersion }) {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const repoBackupDir = path.join(backupRoot, sanitizeRepoDirName(repoFullName));
@@ -476,7 +520,6 @@ async function applyDownloadedUpdate({
         ok: true,
         mode: 'installer_launched',
         launchedPath: task.finalPath,
-        installedVersion: task.tagName || '',
       };
     }
     return {
@@ -696,9 +739,8 @@ async function applyDownloadedUpdate({
     }
     return {
       ok: true,
-      mode: 'installer_launched',
+      mode: 'file_opened',
       launchedPath: task.finalPath,
-      installedVersion: task.tagName || '',
     };
   }
 
@@ -709,7 +751,16 @@ async function applyDownloadedUpdate({
   };
 }
 
-async function rollbackLastUpdate({ backupRoot, repoFullName, backupId, execFn = execFileAsync }) {
+async function rollbackLastUpdate({
+  backupRoot,
+  repoFullName,
+  backupId,
+  quitRunningApp = false,
+  quitPollIntervalMs = 500,
+  quitPollTimeoutMs = 10000,
+  execFn = execFileAsync,
+  platform = process.platform,
+}) {
   const backups = await listBackups({ backupRoot, repoFullName });
   const chosen = backupId ? backups.find((item) => item.id === backupId) : backups[0];
   if (!chosen || !chosen.payloadPath || !chosen.targetPath) {
@@ -723,14 +774,50 @@ async function rollbackLastUpdate({ backupRoot, repoFullName, backupId, execFn =
     };
   }
   if (isMacAppTarget(chosen.targetPath, chosen)) {
-    const running = await isMacAppRunning(chosen.targetPath, execFn);
-    if (running) {
+    const currentInfo = await readMacOsAppInfo(chosen.targetPath, {
+      platform,
+      execFileAsync: execFn,
+      skipCodesign: true,
+    }).catch(() => null);
+    const running = await isMacAppRunning(chosen.targetPath, execFn, currentInfo);
+    if (running && !quitRunningApp) {
       return {
         ok: false,
         errorCode: 'APP_RUNNING',
         appRunning: true,
-        error: `${path.basename(chosen.targetPath)} is currently running`,
+        error: `${currentInfo?.display_name || path.basename(chosen.targetPath)} is currently running`,
       };
+    }
+    if (running) {
+      const quitArgs = buildMacQuitAppArgs(
+        currentInfo || { display_name: path.basename(chosen.targetPath, '.app') },
+      );
+      if (!quitArgs) {
+        return {
+          ok: false,
+          errorCode: 'APP_RUNNING',
+          appRunning: true,
+          error: `${currentInfo?.display_name || path.basename(chosen.targetPath)} is currently running`,
+        };
+      }
+      try {
+        await execFn('osascript', quitArgs, { timeout: 5000 });
+      } catch {
+        // Best-effort graceful quit
+      }
+      const exited = await waitForMacAppExit(chosen.targetPath, execFn, {
+        appInfo: currentInfo,
+        intervalMs: quitPollIntervalMs,
+        timeoutMs: quitPollTimeoutMs,
+      });
+      if (!exited) {
+        return {
+          ok: false,
+          errorCode: 'APP_RUNNING',
+          appRunning: true,
+          error: `${currentInfo?.display_name || path.basename(chosen.targetPath)} did not quit`,
+        };
+      }
     }
   }
   if (!fs.existsSync(chosen.payloadPath)) {
@@ -884,6 +971,7 @@ module.exports = {
   buildMacQuitAppArgs,
   extractVersionFromOutput,
   isMacAppRunning,
+  listAllBackups,
   listBackups,
   parseXmlPlistFields,
   probeLocalTargetVersion,

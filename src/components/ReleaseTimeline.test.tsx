@@ -7,7 +7,10 @@ import { ReleaseTimeline } from './ReleaseTimeline';
 import { KeepAliveViewActiveContext } from '../hooks/useKeepAliveViewActive';
 import { expectLabelInAccessibleName } from '../test/accessibleNameHelpers';
 import { updateRepoMonitorHealthBatch } from '../services/releaseMonitorStorage';
-import { resetLocalAppScanCacheForTests } from '../features/releases/hooks/useLocalAppUpdater';
+import {
+  resetLocalAppBackupCacheForTests,
+  resetLocalAppScanCacheForTests,
+} from '../features/releases/hooks/useLocalAppUpdater';
 import { useAppStore } from '../store/useAppStore';
 import { forceSyncToBackend } from '../services/autoSync';
 import { GitHubApiService } from '../services/githubApi';
@@ -2967,6 +2970,161 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
         value: originalElectronAPI,
       });
       resetLocalAppScanCacheForTests();
+      resetLocalAppBackupCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('includes risk-signal filters in unified active filter state and provides one-click reset and empty-state recovery', () => {
+    const repoA: Repository = {
+      ...repository,
+      id: 7,
+      name: 'alpha',
+      full_name: 'owner/alpha',
+    };
+    const safeRelease: Release = {
+      ...createRelease(),
+      id: 501,
+      tag_name: 'v1.0.0',
+      name: 'Routine Update',
+      body: 'Routine maintenance improvements.',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+    };
+    const securityRelease: Release = {
+      ...createRelease(),
+      id: 502,
+      tag_name: 'v1.0.1',
+      name: 'Security Patch',
+      body: 'Fixed CVE-2026-99999 vulnerability.',
+      repository: { id: 7, full_name: 'owner/alpha', name: 'alpha' },
+      is_read: false,
+    };
+
+    storeState.repositories = [repoA];
+    storeState.releaseSubscriptions = new Set([7]);
+    storeState.releases = [safeRelease, securityRelease];
+    storeState.releaseShowMode = 'all';
+    storeState.releaseSearchQuery = '';
+
+    render(<ReleaseTimeline />);
+
+    // Activate Security Fix filter -> results bar shows (已筛选) and Reset Filters button
+    const sidebar = screen.getByRole('complementary');
+    const securityFilterBtn = within(sidebar).getByRole('button', {
+      name: /安全修复|Security Fix/i,
+    });
+    fireEvent.click(securityFilterBtn);
+
+    expect(screen.getByText(/已筛选|filtered/i)).toBeInTheDocument();
+    const resetBtn = screen.getByTestId('release-results-reset-filters-btn');
+    expect(resetBtn).toBeInTheDocument();
+    expect(screen.getByText('v1.0.1')).toBeInTheDocument();
+    expect(screen.queryByText('v1.0.0')).not.toBeInTheDocument();
+
+    // Switch to Breaking Change filter -> 0 matches -> risk-only empty state with recovery button
+    fireEvent.click(securityFilterBtn);
+    const breakingFilterBtn = within(sidebar).getByRole('button', {
+      name: /破坏性变更|Breaking Change/i,
+    });
+    fireEvent.click(breakingFilterBtn);
+
+    expect(
+      screen.getByText(
+        /当前风险筛选条件下暂无匹配的 Release|No releases match the active risk filters/i,
+      ),
+    ).toBeInTheDocument();
+    const clearRiskBtn = screen.getByTestId('empty-clear-risk-filters-btn');
+    fireEvent.click(clearRiskBtn);
+
+    // Both releases restored
+    expect(screen.getByText('v1.0.0')).toBeInTheDocument();
+    expect(screen.getByText('v1.0.1')).toBeInTheDocument();
+    expect(screen.queryByTestId('release-results-reset-filters-btn')).not.toBeInTheDocument();
+  });
+
+  it('auto-hydrates desktop backups for card-header quick rollback and retries rollback with quitRunningApp on confirm', async () => {
+    const originalElectronAPI = window.electronAPI;
+    confirmMock.mockResolvedValue(true);
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+    resetLocalAppBackupCacheForTests();
+
+    const listAllBackupsMock = vi.fn(async () => ({
+      ok: true,
+      backupsByRepo: {
+        'owner/alpha': [
+          {
+            id: 'bk-alpha-1',
+            repoFullName: 'owner/alpha',
+            type: 'macos_app' as const,
+            installPath: '/Applications/Alpha.app',
+            backupPath: '/tmp/bk-alpha-1.app',
+            previousVersion: 'v0.9.5',
+            createdAt: '2026-07-01T10:00:00.000Z',
+          },
+        ],
+      },
+    }));
+    const rollbackMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        errorCode: 'APP_RUNNING',
+        appRunning: true,
+        error: 'Alpha is running',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        restoredVersion: 'v0.9.5',
+      });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({ ok: true, apps: [] })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: rollbackMock,
+          listBackups: vi.fn(async () => ({ ok: true, backups: [] })),
+          listAllBackups: listAllBackupsMock,
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      render(<ReleaseTimeline />);
+
+      const rollbackBtn = await screen.findByTestId('release-card-rollback-btn');
+      expect(rollbackBtn).toHaveTextContent('v0.9.5');
+
+      fireEvent.click(rollbackBtn);
+
+      await waitFor(() => {
+        expect(rollbackMock).toHaveBeenCalledTimes(2);
+      });
+      expect(confirmMock).toHaveBeenCalledTimes(2);
+      expect(rollbackMock).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ repoFullName: 'owner/alpha' }),
+      );
+      expect(rollbackMock).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ repoFullName: 'owner/alpha', quitRunningApp: true }),
+      );
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      resetLocalAppBackupCacheForTests();
       localStorage.clear();
     }
   });
