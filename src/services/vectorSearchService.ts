@@ -128,6 +128,28 @@ export function isRateLimitError(err: unknown): boolean {
   return /\b429\b/.test(msg) || /rate[_ ]?limit/i.test(msg) || /too many requests/i.test(msg);
 }
 
+/**
+ * 判断 embedding 错误是否属于不可恢复的环境/运行时/模型初始化故障。
+ * 这类错误在后续批次上必然重复失败（例如本地 ONNX 模型未下载、原生模块加载失败、
+ * 桌面端运行时不可用、Worker 崩溃退出等），应立即熔断而不是对上千个仓库重复触发。
+ */
+export function isFatalEmbeddingEnvironmentError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    /Could not load the "sharp" module/i.test(msg) ||
+    /Unable to load image processing library/i.test(msg) ||
+    /Built-in ONNX runtime is only available in the desktop app/i.test(msg) ||
+    /ONNX (?:rerank )?model .* is not downloaded/i.test(msg) ||
+    /ONNX worker (?:error|exited unexpectedly|has no message transport)/i.test(msg) ||
+    /ONNX runtime disposed/i.test(msg) ||
+    /Failed to send ONNX request/i.test(msg) ||
+    /onnxruntime_binding\.node/i.test(msg) ||
+    /\bERR_DLOPEN_FAILED\b/.test(msg) ||
+    /Cannot find module\b/i.test(msg) ||
+    /\bERR_MODULE_NOT_FOUND\b/.test(msg)
+  );
+}
+
 export type VectorStoreStatus = VectorizeStatus;
 
 export interface EmbeddingProvider {
@@ -1167,8 +1189,9 @@ export async function indexAllRepos(
   const shouldFetchReadme = indexMode === 'readme' && Boolean(readmeBatchFetcher || readmeFetcher);
   let fetchedReadmes = 0;
   let uploadStarted = false;
-  // 限流熔断：退避重试耗尽后停止发送剩余批次，避免 429 雪崩。
+  // 限流或致命初始化错误熔断：立即停止发送剩余批次，避免 429 雪崩或对上千个仓库重复触发相同初始化故障。
   let stopRequested = false;
+  let stopReason: 'rate-limit' | 'fatal' | null = null;
   // 有界 README 并发信号量：最多允许 Math.min(2, embedConcurrency) 个批次同时拉取 GraphQL README
   const readmeBatchSemaphore = createSemaphore(
     Math.min(MAX_README_BATCH_CONCURRENCY, embedConcurrency),
@@ -1344,9 +1367,12 @@ export async function indexAllRepos(
       lastError = err instanceof Error ? err.message : String(err);
       console.error(`Batch ${start}-${start + batch.length} failed:`, err);
       errors += batch.length;
-      if (isRateLimitError(err)) {
-        // 退避重试仍被限流：暂停队列并唤醒正在等待 README 信号量的批次，不再向后续批次发请求
+      if (isRateLimitError(err) || isFatalEmbeddingEnvironmentError(err)) {
+        // 限流重试耗尽或遇到不可恢复的环境/模型初始化故障：暂停队列并唤醒正在等待 README 信号量的批次
         stopRequested = true;
+        if (!stopReason) {
+          stopReason = isRateLimitError(err) ? 'rate-limit' : 'fatal';
+        }
         const stopErr = new Error('Stopped');
         readmeBatchSemaphore.rejectWaiting(stopErr);
         restReadmeSemaphore.rejectWaiting(stopErr);
@@ -1397,9 +1423,11 @@ export async function indexAllRepos(
     // 未发送的批次也计为失败，让 UI 最终（增量模式）重新尝试这些仓库
     const unattempted = indexable.length - attemptedRepos;
     errors += unattempted;
-    lastError = lastError
-      ? `${lastError} — indexing paused by rate limit; ${unattempted} repo(s) not sent`
-      : `Indexing paused by rate limit; ${unattempted} repo(s) not sent`;
+    const reasonText =
+      stopReason === 'fatal'
+        ? `indexing stopped due to initialization error; ${unattempted} repo(s) not sent`
+        : `indexing paused by rate limit; ${unattempted} repo(s) not sent`;
+    lastError = lastError ? `${lastError} — ${reasonText}` : reasonText;
   }
 
   return {
