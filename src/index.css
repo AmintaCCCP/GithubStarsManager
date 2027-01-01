@@ -3422,11 +3422,43 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 }
 
 .release-card .app-row-actions {
-  min-width: 18.5rem;
+  gap: 0.25rem;
 }
 
 .release-card .app-row-action--label {
   color: var(--text-secondary);
+}
+
+.release-card .release-action-placeholder {
+  display: none;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.release-card .release-action-placeholder-icon {
+  width: var(--app-row-action-icon-size);
+  height: var(--app-row-action-icon-size);
+  flex-shrink: 0;
+}
+
+.release-card .release-action-trailing-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--app-row-action-icon-size);
+  height: var(--app-row-action-icon-size);
+  flex-shrink: 0;
+}
+
+.release-card .release-action-placeholder-text::before {
+  content: attr(data-placeholder-label);
+}
+
+@media (min-width: 1280px) {
+  .release-card .release-action-placeholder {
+    display: inline-flex;
+  }
 }
 
 .release-card.is-expanded {
@@ -4083,9 +4115,5 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
 
   .app-dialog-actions > * {
     flex: 1 1 0;
-  }
-
-  .release-card .app-row-actions {
-    min-width: 0;
   }
 }

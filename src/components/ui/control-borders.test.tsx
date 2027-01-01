@@ -80,13 +80,17 @@ describe('UI control soft borders and sticky header layering', () => {
     expect(header).toBeLessThan(modal);
   });
 
-  it('keeps ForkCard and ReleaseCard action grids constrained at desktop widths', () => {
+  it('keeps ForkCard action grid constrained and ReleaseCard actions language-adaptive at desktop widths', () => {
     expect(forkCardTsx).toContain('xl:grid-cols-[2rem_7.75rem_9.5rem_8.75rem_2rem]');
     expect(forkCardTsx).toContain('data-fork-action-label');
     expect(forkCardTsx).toContain('min-w-0 truncate text-label-sm font-medium');
 
-    expect(releaseCardTsx).toContain('xl:grid-cols-[6.5rem_6.25rem_7.25rem_2rem_2rem]');
+    expect(releaseCardTsx).not.toContain('xl:grid-cols-[6.5rem_6.25rem_7.25rem_2rem_2rem]');
+    expect(releaseCardTsx).toContain('data-release-actions');
     expect(releaseCardTsx).toContain('data-release-action-label');
-    expect(releaseCardTsx).toContain('min-w-0 truncate text-label-sm font-medium');
+    expect(releaseCardTsx).toContain('data-release-action-placeholder');
+    expect(indexCss).not.toMatch(
+      /\.release-card\s+\.app-row-actions\s*\{[^}]*min-width:\s*18\.5rem/,
+    );
   });
 });

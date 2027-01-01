@@ -1385,11 +1385,6 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
-            <div className="app-side-foot-meta min-w-0">
-              <span className="truncate">
-                {t('categorySidebar.repository-count', { count: activeRepositories.length })}
-              </span>
-            </div>
           </div>
         </div>
       </div>

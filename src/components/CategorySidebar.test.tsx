@@ -664,7 +664,7 @@ describe('CategorySidebar adoption mutual exclusion and active repository counts
     expect(pressedButtons).toHaveLength(1);
   });
 
-  it('excludes tombstoned and unstarred repositories from top All Repositories badge and footer count', () => {
+  it('excludes tombstoned and unstarred repositories from top All Repositories badge and omits footer repo count', () => {
     stubViewport(1440);
 
     const repositories = [
@@ -689,18 +689,26 @@ describe('CategorySidebar adoption mutual exclusion and active repository counts
     const allButton = screen.getByRole('button', { name: /全部仓库/ });
     expect(within(allButton).getByText('2')).toBeInTheDocument();
     expect(within(allButton).queryByText('3')).not.toBeInTheDocument();
+    expect(within(allButton).queryByText('4')).not.toBeInTheDocument();
 
-    expect(screen.getByText('2 个仓库')).toBeInTheDocument();
-    expect(screen.queryByText('3 个仓库')).not.toBeInTheDocument();
+    const sidebar = screen.getByLabelText('仓库分类');
+    const footer = sidebar.querySelector('.context-sidebar-foot') as HTMLElement;
+    expect(footer).not.toBeNull();
+    expect(within(footer).queryByText(/个仓库/)).not.toBeInTheDocument();
+    expect(screen.queryByText('2 个仓库')).not.toBeInTheDocument();
   });
 });
 
 describe('CategorySidebar footer last-synced display', () => {
-  it('renders synced status and formatted last-synced time inside the desktop sidebar footer', () => {
+  it('renders synced status and formatted last-synced time without duplicate repo count inside the desktop sidebar footer', () => {
     stubViewport(1440);
     storeState.lastSync = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const repositories = [
+      { id: 1, full_name: 'owner/active-1' },
+      { id: 2, full_name: 'owner/active-2' },
+    ] as Repository[];
 
-    renderSidebar();
+    renderSidebar(repositories);
 
     const sidebar = screen.getByLabelText('仓库分类');
     const footer = sidebar.querySelector('.context-sidebar-foot') as HTMLElement;
@@ -711,25 +719,35 @@ describe('CategorySidebar footer last-synced display', () => {
     expect(within(lastSyncRow).getByText('最近更新时间')).toBeInTheDocument();
     expect(within(lastSyncRow).getByText('2小时前')).toBeInTheDocument();
     expect(lastSyncRow.getAttribute('title')).toContain('最近更新时间:');
+
+    expect(footer.querySelectorAll('.app-side-foot-meta')).toHaveLength(1);
+    expect(within(footer).queryByText(/个仓库/)).not.toBeInTheDocument();
   });
 
-  it('shows just-now for recent syncs and never when lastSync is null', () => {
+  it('shows just-now for recent syncs and never when lastSync is null without rendering repo count', () => {
     stubViewport(1440);
     storeState.lastSync = new Date().toISOString();
+    const repositories = [{ id: 1, full_name: 'owner/active-1' }] as Repository[];
 
-    const { unmount } = renderSidebar();
-    const recentRow = screen.getByTestId('sidebar-last-sync');
+    const { unmount } = renderSidebar(repositories);
+    const recentSidebar = screen.getByLabelText('仓库分类');
+    const recentFooter = recentSidebar.querySelector('.context-sidebar-foot') as HTMLElement;
+    const recentRow = within(recentFooter).getByTestId('sidebar-last-sync');
     expect(within(recentRow).getByText('刚刚')).toBeInTheDocument();
-    expect(screen.getByText('星标已同步')).toBeInTheDocument();
+    expect(within(recentFooter).getByText('星标已同步')).toBeInTheDocument();
+    expect(within(recentFooter).queryByText(/个仓库/)).not.toBeInTheDocument();
 
     unmount();
     storeState.lastSync = null;
-    renderSidebar();
+    renderSidebar(repositories);
 
-    const neverRow = screen.getByTestId('sidebar-last-sync');
+    const neverSidebar = screen.getByLabelText('仓库分类');
+    const neverFooter = neverSidebar.querySelector('.context-sidebar-foot') as HTMLElement;
+    const neverRow = within(neverFooter).getByTestId('sidebar-last-sync');
     expect(within(neverRow).getByText('从未同步')).toBeInTheDocument();
     expect(neverRow).toHaveAttribute('title', '最近更新时间: 从未同步');
-    expect(screen.queryByText('星标已同步')).not.toBeInTheDocument();
+    expect(within(neverFooter).queryByText('星标已同步')).not.toBeInTheDocument();
+    expect(within(neverFooter).queryByText(/个仓库/)).not.toBeInTheDocument();
   });
 
   it('preserves footer last-synced display, truncation classes, and tooltip when isSidebarCollapsed is true', () => {
@@ -739,10 +757,13 @@ describe('CategorySidebar footer last-synced display', () => {
 
     renderSidebar();
 
-    const lastSyncRow = screen.getByTestId('sidebar-last-sync');
+    const sidebar = screen.getByLabelText('仓库分类');
+    const footer = sidebar.querySelector('.context-sidebar-foot') as HTMLElement;
+    const lastSyncRow = within(footer).getByTestId('sidebar-last-sync');
     expect(lastSyncRow).toHaveClass('min-w-0');
     expect(within(lastSyncRow).getByText('最近更新时间')).toHaveClass('truncate');
     expect(lastSyncRow.getAttribute('title')).toContain('最近更新时间:');
-    expect(screen.getByText('星标已同步')).toBeInTheDocument();
+    expect(within(footer).getByText('星标已同步')).toBeInTheDocument();
+    expect(within(footer).queryByText(/个仓库/)).not.toBeInTheDocument();
   });
 });

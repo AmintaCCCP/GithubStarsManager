@@ -1184,4 +1184,155 @@ describe('ReleaseCard asset updated indicator', () => {
       }
     });
   });
+
+  describe('adaptive action button spacing and vertical alignment', () => {
+    it('renders Assets, Notes, and Summary in a content-adaptive flex row without fixed grid columns', () => {
+      const { container } = renderCard({
+        release: makeRelease(9101, { body: '## Notes\n- Improved performance' }),
+        downloadLinks: [
+          {
+            name: 'demo-v2.0.0.dmg',
+            url: 'https://example.com/demo-v2.0.0.dmg',
+            size: 1024,
+            downloadCount: 1,
+          },
+        ],
+      });
+
+      const actionsRow = container.querySelector('[data-release-actions]');
+      expect(actionsRow).not.toBeNull();
+      expect(actionsRow?.className).toContain('flex');
+      expect(actionsRow?.className).toContain('items-center');
+      expect(actionsRow?.className).toContain('justify-end');
+      expect(actionsRow?.className).not.toContain('xl:grid-cols-');
+
+      const labelButtons = actionsRow?.querySelectorAll('[data-release-action-label]');
+      expect(labelButtons).toHaveLength(3);
+      for (const btn of Array.from(labelButtons ?? [])) {
+        expect(btn.className).toContain('app-row-action--label');
+        expect(btn.className).toContain('whitespace-nowrap');
+      }
+      expect(actionsRow?.querySelectorAll('[data-release-action-placeholder]')).toHaveLength(0);
+    });
+
+    it('renders inert language-matched placeholders without text nodes when optional actions are absent', () => {
+      const { container } = renderCard({
+        release: makeRelease(9102, { body: '' }),
+        downloadLinks: [],
+      });
+
+      const actionsRow = container.querySelector('[data-release-actions]');
+      expect(actionsRow).not.toBeNull();
+      expect(actionsRow?.querySelectorAll('[data-release-action-label]')).toHaveLength(0);
+
+      const placeholders = actionsRow?.querySelectorAll('[data-release-action-placeholder]');
+      expect(placeholders).toHaveLength(3);
+      expect(
+        actionsRow
+          ?.querySelector('[data-release-action-placeholder="assets"]')
+          ?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      expect(
+        actionsRow
+          ?.querySelector('[data-release-action-placeholder="notes"]')
+          ?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      expect(
+        actionsRow
+          ?.querySelector('[data-release-action-placeholder="summary"]')
+          ?.getAttribute('aria-hidden'),
+      ).toBe('true');
+
+      // Placeholders use CSS attr(data-placeholder-label) so they do not pollute DOM text or screen queries.
+      expect(
+        actionsRow?.querySelector('[data-release-action-placeholder="assets"]')?.textContent,
+      ).toBe('');
+      expect(
+        actionsRow
+          ?.querySelector(
+            '[data-release-action-placeholder="assets"] .release-action-placeholder-text',
+          )
+          ?.getAttribute('data-placeholder-label'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /资产|Assets/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /日志|Notes/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /总结|Summary/i })).toBeNull();
+    });
+
+    it('wraps AISetupIndicatorDot in a fixed-size trailing slot when AI is unconfigured', () => {
+      const prevConfigs = storeState.aiConfigs;
+      const prevActive = storeState.activeAIConfig;
+      storeState.aiConfigs = [];
+      storeState.activeAIConfig = null;
+
+      try {
+        renderCard({
+          release: makeRelease(9103, { body: '## Notes\n- Added feature' }),
+        });
+
+        const summaryBtn = screen.getByRole('button', { name: '总结 (AI 总结本次更新)' });
+        const trailingSlot = summaryBtn.querySelector('.release-action-trailing-slot');
+        expect(trailingSlot).not.toBeNull();
+        expect(trailingSlot).toHaveAttribute('aria-hidden', 'true');
+
+        const indicator = within(summaryBtn).getByTestId('ai-setup-indicator');
+        expect(trailingSlot).toContainElement(indicator);
+      } finally {
+        storeState.aiConfigs = prevConfigs;
+        storeState.activeAIConfig = prevActive;
+      }
+    });
+
+    it('preserves a fixed-size trailing slot while summary is loading to prevent horizontal shift', async () => {
+      const prevConfigs = storeState.aiConfigs;
+      const prevActive = storeState.activeAIConfig;
+      storeState.aiConfigs = [
+        {
+          id: 'ai-config',
+          name: 'Test AI',
+          baseUrl: 'https://example.com/v1',
+          apiKey: 'ai-key',
+          model: 'ai-model',
+        },
+      ];
+      storeState.activeAIConfig = 'ai-config';
+
+      let resolveSummary: ((value: string) => void) | undefined;
+      const analyzeMock = vi.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            resolveSummary = resolve;
+          }),
+      );
+      const { AIService } = await import('../services/aiService');
+      vi.mocked(AIService).mockImplementation(function () {
+        return { analyzeReleaseSummary: analyzeMock } as unknown as InstanceType<typeof AIService>;
+      });
+
+      try {
+        renderCard({
+          release: makeRelease(9104, { body: '## Notes\n- Performance fix' }),
+        });
+
+        const summaryBtn = screen.getByRole('button', { name: '总结 (AI 总结本次更新)' });
+        expect(summaryBtn.querySelector('.release-action-trailing-slot')).toBeNull();
+
+        fireEvent.click(summaryBtn);
+
+        await waitFor(() => expect(summaryBtn).toBeDisabled());
+        const trailingSlot = summaryBtn.querySelector('.release-action-trailing-slot');
+        expect(trailingSlot).not.toBeNull();
+        expect(trailingSlot).toHaveAttribute('aria-hidden', 'true');
+
+        await act(async () => {
+          resolveSummary?.('总结结果');
+        });
+        await waitFor(() => expect(summaryBtn).not.toBeDisabled());
+        expect(summaryBtn.querySelector('.release-action-trailing-slot')).toBeNull();
+      } finally {
+        storeState.aiConfigs = prevConfigs;
+        storeState.activeAIConfig = prevActive;
+      }
+    });
+  });
 });
