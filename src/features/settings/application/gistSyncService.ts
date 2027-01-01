@@ -35,11 +35,17 @@ export interface GistSyncFileWriteInput {
   deleted?: boolean;
 }
 
+export interface GistSyncScopeCheckResult {
+  status: 'granted' | 'missing' | 'unknown';
+  scopes: string[] | null;
+}
+
 /**
  * Dependency-inverted subset of GitHubApiService used by Secret Gist sync.
  * Keeps the application layer decoupled from `src/services/githubApi.ts`.
  */
 export interface GistSyncApiClient {
+  checkGistScope?(signal?: AbortSignal): Promise<GistSyncScopeCheckResult>;
   getGist(gistId: string, existing?: Gist, signal?: AbortSignal): Promise<Gist>;
   getGistFileRaw(rawUrl: string, signal?: AbortSignal): Promise<string>;
   createGist(input: {
@@ -129,7 +135,54 @@ export function normalizeGistIdInput(rawInput: string): string | null {
   return null;
 }
 
-export function classifyGistApiError(error: unknown): GistSyncError {
+export type GistSyncApiOperation = 'create' | 'list' | 'read' | 'update' | 'check';
+
+export interface ClassifyGistApiErrorContext {
+  operation?: GistSyncApiOperation;
+}
+
+interface GitHubLikeApiError {
+  name?: unknown;
+  message?: unknown;
+  status?: unknown;
+  statusCode?: unknown;
+  githubMessage?: unknown;
+  oauthScopes?: unknown;
+  acceptedOAuthScopes?: unknown;
+  endpoint?: unknown;
+  method?: unknown;
+}
+
+function normalizeScopeList(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  return raw
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function extractStatusCode(err: GitHubLikeApiError | null, message: string): number | null {
+  if (typeof err?.status === 'number' && Number.isFinite(err.status)) {
+    return err.status;
+  }
+  if (typeof err?.statusCode === 'number' && Number.isFinite(err.statusCode)) {
+    return err.statusCode;
+  }
+  const match = message.match(/\b(401|403|404|429)\b/);
+  return match ? Number(match[1]) : null;
+}
+
+function normalizeEndpointPath(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  return trimmed.split('?')[0];
+}
+
+export function classifyGistApiError(
+  error: unknown,
+  context?: ClassifyGistApiErrorContext,
+): GistSyncError {
   if (error instanceof GistSyncError) return error;
   if (error instanceof GistSyncCodecError) {
     switch (error.code) {
@@ -146,25 +199,92 @@ export function classifyGistApiError(error: unknown): GistSyncError {
     }
   }
 
+  const errObj = typeof error === 'object' && error !== null ? (error as GitHubLikeApiError) : null;
+  const name = typeof errObj?.name === 'string' ? errObj.name : '';
   const message = error instanceof Error ? error.message : String(error ?? '');
-  const lower = message.toLowerCase();
+  const githubMessage = typeof errObj?.githubMessage === 'string' ? errObj.githubMessage : '';
+  const combinedLower = `${message} ${githubMessage}`.toLowerCase();
 
-  if (lower.includes('404') || lower.includes('not found') || message.includes('未找到')) {
-    return new GistSyncError('not_found', message);
+  const status = extractStatusCode(errObj, message);
+  // Preserve rate-limit errors instead of misclassifying HTTP 403 quota exhaustion as missing gist scope.
+  const isRateLimit =
+    status === 429 ||
+    /rate[\s_-]*limit|secondary rate limit|abuse detection|too many requests/i.test(combinedLower);
+  if (isRateLimit) {
+    return new GistSyncError(
+      'unknown',
+      githubMessage || message || 'GitHub API rate limit exceeded',
+    );
   }
 
+  const oauthScopes = normalizeScopeList(errObj?.oauthScopes);
+  const acceptedOAuthScopes = normalizeScopeList(errObj?.acceptedOAuthScopes);
+  const method = typeof errObj?.method === 'string' ? errObj.method.trim().toUpperCase() : null;
+  const endpoint = normalizeEndpointPath(errObj?.endpoint);
+  const operation = context?.operation;
+
+  const explicitlyMissingGistScope = oauthScopes !== null && !oauthScopes.includes('gist');
+
   if (
-    lower.includes('401') ||
-    lower.includes('403') ||
-    lower.includes('scope') ||
-    lower.includes('resource not accessible') ||
-    lower.includes('forbidden') ||
-    lower.includes('bad credentials')
+    name === 'GitHubTokenPermissionError' ||
+    status === 403 ||
+    combinedLower.includes('resource not accessible') ||
+    combinedLower.includes('forbidden') ||
+    combinedLower.includes('missing gist') ||
+    combinedLower.includes('gist scope') ||
+    (explicitlyMissingGistScope &&
+      (status === 404 ||
+        combinedLower.includes('not found') ||
+        (status === null && Boolean(acceptedOAuthScopes?.includes('gist')))))
   ) {
-    return new GistSyncError('missing_gist_scope', message);
+    return new GistSyncError('missing_gist_scope', message || githubMessage);
+  }
+
+  const isNotFound =
+    status === 404 || combinedLower.includes('not found') || message.includes('未找到');
+
+  if (isNotFound) {
+    const isGistEndpoint =
+      endpoint === null || endpoint === '/gists' || endpoint.startsWith('/gists/');
+    if (!isGistEndpoint) {
+      return new GistSyncError('unknown', githubMessage || message);
+    }
+
+    // Classic PATs without the `gist` scope (and some Fine-grained PATs) receive 404 on
+    // collection-level endpoints like `POST /gists` or `GET /gists`, which can never mean
+    // a specific Secret Gist ID does not exist.
+    const isGistCollectionEndpoint = endpoint === '/gists' || endpoint === '/gists/starred';
+    const isCreateOperation =
+      operation === 'create' && (endpoint === null || endpoint === '/gists');
+    const isListOperation =
+      (operation === 'list' || operation === 'check') &&
+      (endpoint === null || isGistCollectionEndpoint);
+    const isCollectionRequest =
+      isGistCollectionEndpoint && (method === 'POST' || method === 'GET' || !method);
+
+    if (isCreateOperation || isListOperation || isCollectionRequest) {
+      return new GistSyncError('missing_gist_scope', message || githubMessage);
+    }
+
+    return new GistSyncError('not_found', message || githubMessage);
+  }
+
+  if (combinedLower.includes('scope')) {
+    return new GistSyncError('missing_gist_scope', message || githubMessage);
   }
 
   return new GistSyncError('unknown', message || 'Unknown Gist sync error');
+}
+
+async function ensureGistScope(client: GistSyncApiClient, signal?: AbortSignal): Promise<void> {
+  if (!client.checkGistScope) return;
+  const result = await client.checkGistScope(signal);
+  if (result.status === 'missing') {
+    throw new GistSyncError(
+      'missing_gist_scope',
+      'GitHub Personal Access Token is missing the required gist scope',
+    );
+  }
 }
 
 function assertSecretOwnedGist(gist: Gist, expectedOwnerLogin: string, label: string): void {
@@ -328,6 +448,8 @@ export async function bootstrapGistSync(
   const manifestModules = {} as Record<GistSyncModuleKey, GistSyncManifestModuleEntry>;
 
   try {
+    await ensureGistScope(client);
+
     for (const key of GIST_SYNC_MODULE_KEYS) {
       const payload = bundle[key];
       const hash = await computeModuleContentHash(payload);
@@ -378,7 +500,7 @@ export async function bootstrapGistSync(
       lastSyncedAt: nowIso,
     });
   } catch (error) {
-    throw classifyGistApiError(error);
+    throw classifyGistApiError(error, { operation: 'create' });
   }
 }
 
@@ -399,6 +521,8 @@ export async function bindExistingManifestGist(
   }
 
   try {
+    await ensureGistScope(client, signal);
+
     const manifestGist = await client.getGist(manifestGistId, undefined, signal);
     const manifest = await readAndValidateManifest(client, manifestGist, ownerLogin, signal);
 
@@ -421,7 +545,7 @@ export async function bindExistingManifestGist(
       },
     );
   } catch (error) {
-    throw classifyGistApiError(error);
+    throw classifyGistApiError(error, { operation: 'read' });
   }
 }
 
@@ -450,6 +574,7 @@ export async function pushGistSync(
   const passphrase = options.passphrase?.trim() ?? '';
   const wantEncrypted = Boolean(passphrase);
 
+  let currentOperation: GistSyncApiOperation = 'read';
   try {
     const remoteManifestGist = await client.getGist(config.manifestGistId);
     const remoteManifest = await readAndValidateManifest(client, remoteManifestGist, ownerLogin);
@@ -522,6 +647,7 @@ export async function pushGistSync(
 
       const encoded = await encodeModuleFiles(key, payload, options);
       const fileOps = buildUpdateFileOperations(existingModuleGist, encoded.files);
+      currentOperation = 'update';
       const updatedGist = await client.updateGist(
         remoteEntry.gistId,
         {
@@ -530,6 +656,7 @@ export async function pushGistSync(
         },
         existingModuleGist,
       );
+      currentOperation = 'read';
 
       nextManifestModules[key] = {
         gistId: remoteEntry.gistId,
@@ -561,6 +688,7 @@ export async function pushGistSync(
         [GIST_SYNC_MANIFEST_FILE]: JSON.stringify(nextManifest, null, 2),
       };
       const manifestOps = buildUpdateFileOperations(remoteManifestGist, nextManifestFiles);
+      currentOperation = 'update';
       const updatedManifestGist = await client.updateGist(
         config.manifestGistId,
         {
@@ -569,6 +697,7 @@ export async function pushGistSync(
         },
         remoteManifestGist,
       );
+      currentOperation = 'read';
       finalManifestUpdatedAt = updatedManifestGist.updated_at || nowIso;
       manifestUpdated = true;
     }
@@ -591,7 +720,7 @@ export async function pushGistSync(
       manifestUpdated,
     };
   } catch (error) {
-    throw classifyGistApiError(error);
+    throw classifyGistApiError(error, { operation: currentOperation });
   }
 }
 
@@ -620,7 +749,7 @@ export async function inspectRemoteGistManifest(
       anyEncrypted,
     };
   } catch (error) {
-    throw classifyGistApiError(error);
+    throw classifyGistApiError(error, { operation: 'read' });
   }
 }
 
@@ -716,6 +845,6 @@ export async function inspectRemoteGistSync(
       nextConfig,
     };
   } catch (error) {
-    throw classifyGistApiError(error);
+    throw classifyGistApiError(error, { operation: 'read' });
   }
 }

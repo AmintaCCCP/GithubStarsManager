@@ -167,7 +167,21 @@ export function hasWorkflowScope(scopes: string[] | null | undefined): boolean |
   return scopes.includes('workflow');
 }
 
+/**
+ * 判断 `X-OAuth-Scopes` 是否具备创建/读写 Secret Gist 所需的 `gist` 权限。
+ * 响应头缺失（如 Fine-grained PAT 或被代理剥离）时返回 `null` 表示无法仅凭响应头判定。
+ */
+export function hasGistScope(scopes: string[] | null | undefined): boolean | null {
+  if (scopes == null) return null;
+  return scopes.includes('gist');
+}
+
 export interface WorkflowScopeCheckResult {
+  status: 'granted' | 'missing' | 'unknown';
+  scopes: string[] | null;
+}
+
+export interface GistScopeCheckResult {
   status: 'granted' | 'missing' | 'unknown';
   scopes: string[] | null;
 }
@@ -1559,11 +1573,33 @@ export class GitHubApiService {
         }
         const apiError = new Error(
           `GitHub API error: ${response.status} ${response.statusText}`,
-        ) as Error & { status?: number; githubMessage?: string };
+        ) as Error & {
+          status?: number;
+          githubMessage?: string;
+          oauthScopes?: string[] | null;
+          acceptedOAuthScopes?: string[] | null;
+          endpoint?: string;
+          method?: string;
+        };
         apiError.status = response.status;
         if (githubMessage) {
           apiError.githubMessage = githubMessage;
         }
+        const errorOAuthScopes = parseOAuthScopes(
+          response.headers.get('X-OAuth-Scopes') ?? response.headers.get('x-oauth-scopes'),
+        );
+        const errorAcceptedOAuthScopes = parseOAuthScopes(
+          response.headers.get('X-Accepted-OAuth-Scopes') ??
+            response.headers.get('x-accepted-oauth-scopes'),
+        );
+        if (errorOAuthScopes !== null) {
+          apiError.oauthScopes = errorOAuthScopes;
+        }
+        if (errorAcceptedOAuthScopes !== null) {
+          apiError.acceptedOAuthScopes = errorAcceptedOAuthScopes;
+        }
+        apiError.endpoint = endpoint;
+        apiError.method = method;
         throw apiError;
       }
 
@@ -4546,6 +4582,32 @@ export class GitHubApiService {
         operationTag: 'workflow',
       },
     );
+  }
+
+  /**
+   * Checks whether the active PAT includes the `gist` OAuth scope required
+   * to create, read, and update Secret Gists.
+   * Fine-grained PATs omit `X-OAuth-Scopes`, returning `status: 'unknown'`.
+   */
+  async checkGistScope(signal?: AbortSignal): Promise<GistScopeCheckResult> {
+    const { headers } = await this.makeRequestWithHeaders<unknown>(
+      '/user',
+      {
+        method: 'GET',
+        operationTag: 'gists',
+        maxRetries: 0,
+      },
+      signal,
+    );
+    const scopes = headers.oauthScopes ?? null;
+    const granted = hasGistScope(scopes);
+    if (granted === true) {
+      return { status: 'granted', scopes };
+    }
+    if (granted === false) {
+      return { status: 'missing', scopes };
+    }
+    return { status: 'unknown', scopes: null };
   }
 
   /**

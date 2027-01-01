@@ -320,7 +320,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       toast(t('gistSync.toast-create-success'), 'success');
       return true;
     } catch (err) {
-      const syncErr = classifyGistApiError(err);
+      const syncErr = classifyGistApiError(err, { operation: 'create' });
       const message = formatGistSyncError(syncErr, t, resolveError);
       setLastError(message);
       toast(message, 'error');
@@ -347,7 +347,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         toast(t('gistSync.toast-bind-success'), 'success');
         return true;
       } catch (err) {
-        const syncErr = classifyGistApiError(err);
+        const syncErr = classifyGistApiError(err, { operation: 'read' });
         const message = formatGistSyncError(syncErr, t, resolveError);
         setLastError(message);
         toast(message, 'error');
@@ -397,7 +397,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
           ...(pushOptions.forceOverwrite ? { forceOverwrite: true } : {}),
         });
       } catch (err) {
-        const syncErr = classifyGistApiError(err);
+        const syncErr = classifyGistApiError(err, { operation: 'update' });
         if (syncErr.isEncryptionDowngrade && !currentConfig.encryptionEnabled) {
           const confirmed = await confirm(
             t('gistSync.downgrade-confirm-title'),
@@ -442,7 +442,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
           });
           diff = computeGistSyncRestoreDiff(useAppStore.getState(), inspection.bundle);
         } catch (inspectErr) {
-          const classified = classifyGistApiError(inspectErr);
+          const classified = classifyGistApiError(inspectErr, { operation: 'read' });
           if (
             classified.code === 'passphrase_required' ||
             classified.code === 'decryption_failed'
@@ -521,7 +521,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       }
       return true;
     } catch (err) {
-      const syncErr = classifyGistApiError(err);
+      const syncErr = classifyGistApiError(err, { operation: 'update' });
       if (syncErr.code === 'conflict') {
         try {
           const conflictResult = await inspectPendingConflict(
@@ -537,7 +537,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
           return false;
         } catch (metaErr) {
           if (!isAuthSessionCurrent(session)) return false;
-          const classified = classifyGistApiError(metaErr);
+          const classified = classifyGistApiError(metaErr, { operation: 'read' });
           const message = formatGistSyncError(classified, t, resolveError);
           setLastError(message);
           toast(message, 'error');
@@ -603,7 +603,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
           return null;
         }
-        const syncErr = classifyGistApiError(err);
+        const syncErr = classifyGistApiError(err, { operation: 'read' });
         if (syncErr.code === 'passphrase_required' || syncErr.code === 'decryption_failed') {
           setDecryptionRequested(true);
         }
@@ -766,7 +766,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         );
         return true;
       } catch (err) {
-        const syncErr = classifyGistApiError(err);
+        const syncErr = classifyGistApiError(err, { operation: 'read' });
         if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
           return false;
         }
@@ -789,7 +789,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
             if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
               return false;
             }
-            const classified = classifyGistApiError(metaErr);
+            const classified = classifyGistApiError(metaErr, { operation: 'read' });
             const message = formatGistSyncError(classified, t, resolveError);
             setLastError(message);
             toast(message, 'error');
@@ -893,7 +893,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
         return false;
       }
-      const syncErr = classifyGistApiError(err);
+      const syncErr = classifyGistApiError(err, { operation: 'update' });
       const message = formatGistSyncError(syncErr, t, resolveError);
       setLastError(message);
       toast(message, 'error');
