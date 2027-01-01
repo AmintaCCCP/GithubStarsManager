@@ -165,6 +165,7 @@ export const useMcpActions = (): McpActions => {
     getMcpRuntimeState,
   );
   const mountedRef = useRef(true);
+  const syncInFlightRef = useRef(false);
   const detectRequestSeqRef = useRef(0);
   const detectDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tRef = useRef(t);
@@ -529,48 +530,56 @@ export const useMcpActions = (): McpActions => {
   const syncOutdatedClients = useCallback(async () => {
     const outdated = clients.filter((c) => c.status === 'token_outdated');
     if (outdated.length === 0) return;
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    setLastSyncFailedClients([]);
 
     let succeededCount = 0;
     const failedNames: string[] = [];
 
-    for (const client of outdated) {
-      const res = await applyClientInternal(client.id, { silent: true, skipDetect: true });
-      if (res.ok) {
-        succeededCount += 1;
-      } else {
-        failedNames.push(client.name);
+    try {
+      for (const client of outdated) {
+        if (!mountedRef.current) return;
+        const res = await applyClientInternal(client.id, { silent: true, skipDetect: true });
+        if (res.ok) {
+          succeededCount += 1;
+        } else {
+          failedNames.push(client.name);
+        }
       }
-    }
 
-    if (!mountedRef.current) return;
-    await detectClients();
-    if (!mountedRef.current) return;
+      if (!mountedRef.current) return;
+      await detectClients();
+      if (!mountedRef.current) return;
 
-    if (failedNames.length === 0) {
-      setTokenJustReset(false);
-      setLastSyncFailedClients([]);
-      toast(t('mcpSettingsPanel.batch-sync-success', { count: succeededCount }), 'success');
-    } else {
-      setLastSyncFailedClients(failedNames);
-      const names = failedNames.join(', ');
-      if (succeededCount > 0) {
-        toast(
-          t('mcpSettingsPanel.batch-sync-partial', {
-            succeeded: succeededCount,
-            failed: failedNames.length,
-            names,
-          }),
-          'error',
-        );
+      if (failedNames.length === 0) {
+        setTokenJustReset(false);
+        setLastSyncFailedClients([]);
+        toast(t('mcpSettingsPanel.batch-sync-success', { count: succeededCount }), 'success');
       } else {
-        toast(
-          t('mcpSettingsPanel.batch-sync-failed', {
-            count: failedNames.length,
-            names,
-          }),
-          'error',
-        );
+        setLastSyncFailedClients(failedNames);
+        const names = failedNames.join(', ');
+        if (succeededCount > 0) {
+          toast(
+            t('mcpSettingsPanel.batch-sync-partial', {
+              succeeded: succeededCount,
+              failed: failedNames.length,
+              names,
+            }),
+            'error',
+          );
+        } else {
+          toast(
+            t('mcpSettingsPanel.batch-sync-failed', {
+              count: failedNames.length,
+              names,
+            }),
+            'error',
+          );
+        }
       }
+    } finally {
+      syncInFlightRef.current = false;
     }
   }, [applyClientInternal, clients, detectClients, t, toast]);
 

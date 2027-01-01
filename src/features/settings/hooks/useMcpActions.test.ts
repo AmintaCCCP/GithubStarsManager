@@ -361,4 +361,39 @@ describe('useMcpActions', () => {
 
     expect(mocks.toast).toHaveBeenCalledWith('mcpSettingsPanel.open-config-dir-not-found', 'error');
   });
+
+  it('ignores overlapping syncOutdatedClients calls and stops the loop after unmount', async () => {
+    const first = createDeferred<{ ok: boolean }>();
+    const second = createDeferred<{ ok: boolean }>();
+    const outdatedClients = [
+      {
+        ...createClient('claude-desktop'),
+        name: 'Claude Desktop',
+        status: 'token_outdated' as const,
+      },
+      { ...createClient('cursor'), name: 'Cursor', status: 'token_outdated' as const },
+    ];
+    mocks.detectClients.mockResolvedValue({ ok: true, clients: outdatedClients });
+    mocks.applyClientConfig
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+
+    const { result, unmount } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(result.current.clients).toHaveLength(2));
+
+    let firstRun!: Promise<void>;
+    let secondRun!: Promise<void>;
+    act(() => {
+      firstRun = result.current.syncOutdatedClients!();
+      secondRun = result.current.syncOutdatedClients!();
+    });
+
+    expect(mocks.applyClientConfig).toHaveBeenCalledTimes(1);
+    unmount();
+    await act(async () => {
+      first.resolve({ ok: true });
+      await Promise.all([firstRun, secondRun]);
+    });
+    expect(mocks.applyClientConfig).toHaveBeenCalledTimes(1);
+  });
 });
