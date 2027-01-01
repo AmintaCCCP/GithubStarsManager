@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   runExporter: vi.fn(),
   deliverPluginExporterResult: vi.fn(),
   canWriteDirectory: vi.fn(() => true),
+  getRememberedExportDirectory: vi.fn(async () => null as string | null),
+  selectExportDirectory: vi.fn(async () => ({ success: false, canceled: true })),
   openExportDirectory: vi.fn(),
   toast: vi.fn(),
   setCurrentView: vi.fn(),
@@ -55,6 +57,8 @@ vi.mock('../../../services/electronProxy', () => ({
   deliverPluginExporterResult: mocks.deliverPluginExporterResult,
   pluginExporterBridge: {
     canWriteDirectory: mocks.canWriteDirectory,
+    getRememberedExportDirectory: mocks.getRememberedExportDirectory,
+    selectExportDirectory: mocks.selectExportDirectory,
     openExportDirectory: mocks.openExportDirectory,
   },
   resolvePluginExportErrorKey: (code?: string) => {
@@ -267,6 +271,58 @@ describe('DataBackupSubPanel knowledge-base plugin export', () => {
       expect(mocks.toast).toHaveBeenCalledWith(
         t('plugins:knowledgeBaseExport.error-open-directory'),
         'error',
+      );
+    });
+  });
+
+  it('renders dedicated Obsidian incremental sync card with remembered Vault path when official plugin is active', async () => {
+    mocks.exporters = [
+      {
+        pluginId: 'com.githubstarsmanager.obsidian-exporter',
+        pluginName: 'Obsidian 知识库导出器',
+        id: 'obsidian-vault',
+        title: 'Obsidian Vault Markdown 知识库',
+        format: 'multi-file',
+        permissions: ['repositories:read', 'repositories:personal-read'],
+      },
+    ];
+    mocks.getRememberedExportDirectory.mockResolvedValue('/Users/dev/ObsidianVault');
+    mocks.runExporter.mockResolvedValue({
+      success: true,
+      result: {
+        content: '# Index',
+        fileName: 'obsidian-vault.zip',
+        mimeType: 'application/zip',
+        files: [{ relativePath: 'README.md', content: '# Index' }],
+      },
+    });
+    mocks.deliverPluginExporterResult.mockResolvedValue({
+      status: 'saved-directory',
+      targetDir: '/Users/dev/ObsidianVault',
+      fileCount: 1,
+      createdCount: 1,
+      updatedCount: 0,
+      skippedCount: 0,
+      archivedCount: 0,
+      totalBytes: 120,
+    });
+
+    render(<DataBackupSubPanel {...makeProps()} />);
+
+    expect(screen.getByTestId('obsidian-exporter-card')).toBeTruthy();
+    expect(await screen.findByText('/Users/dev/ObsidianVault')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('obsidian-sync-now-btn'));
+
+    await waitFor(() => {
+      expect(mocks.deliverPluginExporterResult).toHaveBeenCalledWith(
+        expect.objectContaining({ files: [{ relativePath: 'README.md', content: '# Index' }] }),
+        'directory',
+        expect.objectContaining({
+          exporterKey: 'com.githubstarsmanager.obsidian-exporter:obsidian-vault',
+          targetDir: '/Users/dev/ObsidianVault',
+          promptForDirectory: false,
+        }),
       );
     });
   });

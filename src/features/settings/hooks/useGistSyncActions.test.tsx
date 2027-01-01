@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   bindExistingManifestGist: vi.fn(),
   pushGistSync: vi.fn(),
   inspectRemoteGistSync: vi.fn(),
+  inspectRemoteGistManifest: vi.fn(),
 }));
 
 vi.mock('../../../hooks/useDialog', () => ({
@@ -38,6 +39,7 @@ vi.mock('../application/gistSyncService', async (importOriginal) => {
     bindExistingManifestGist: mocks.bindExistingManifestGist,
     pushGistSync: mocks.pushGistSync,
     inspectRemoteGistSync: mocks.inspectRemoteGistSync,
+    inspectRemoteGistManifest: mocks.inspectRemoteGistManifest,
   };
 });
 
@@ -186,5 +188,91 @@ describe('useGistSyncActions', () => {
 
     expect(result.current.lastError).toContain('gist');
     expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining('gist'), 'error');
+  });
+
+  it('captures push conflict error, opens pendingConflict, and resolves via merge-and-push', async () => {
+    const bound = makeBoundConfig();
+    useAppStore.setState({ gistSyncConfig: bound });
+    mocks.pushGistSync
+      .mockRejectedValueOnce(new GistSyncError('conflict', 'Remote updated'))
+      .mockResolvedValueOnce({
+        config: makeBoundConfig({ lastManifestUpdatedAt: '2026-12-30T12:00:00Z' }),
+        updatedModules: ['annotations'],
+        skippedModules: ['settings', 'aiAnalysis'],
+        manifestUpdated: true,
+      });
+
+    const bundle = buildGistSyncBundle(useAppStore.getState(), '2026-12-30T10:00:00Z');
+    const manifest = {
+      schemaVersion: '1.0' as const,
+      app: 'github-stars-manager' as const,
+      ownerLogin: 'AmintaCCCP',
+      updatedAt: '2026-12-30T10:00:00Z',
+      modules: {
+        settings: {
+          gistId: 'g1',
+          hash: 'h1',
+          updatedAt: '2026-12-30T10:00:00Z',
+          encoding: 'plain' as const,
+          compressed: false,
+          encrypted: false,
+          files: ['gsm-sync.settings.json'],
+          itemCount: 1,
+          byteLength: 100,
+        },
+        annotations: {
+          gistId: 'g2',
+          hash: 'h2',
+          updatedAt: '2026-12-30T10:00:00Z',
+          encoding: 'plain' as const,
+          compressed: false,
+          encrypted: false,
+          files: ['gsm-sync.annotations.json'],
+          itemCount: 2,
+          byteLength: 100,
+        },
+        aiAnalysis: {
+          gistId: 'g3',
+          hash: 'h3',
+          updatedAt: '2026-12-30T10:00:00Z',
+          encoding: 'plain' as const,
+          compressed: false,
+          encrypted: false,
+          files: ['gsm-sync.ai-analysis.json'],
+          itemCount: 1,
+          byteLength: 100,
+        },
+      },
+    };
+    mocks.inspectRemoteGistManifest.mockResolvedValue({
+      manifest,
+      manifestUpdatedAt: '2026-12-30T10:00:00Z',
+      hasEncryptedModules: false,
+    });
+    mocks.inspectRemoteGistSync.mockResolvedValue({
+      manifest,
+      manifestUpdatedAt: '2026-12-30T10:00:00Z',
+      bundle,
+      summary: summarizeGistSyncBundle(bundle),
+      nextConfig: makeBoundConfig({ lastManifestUpdatedAt: '2026-12-30T10:00:00Z' }),
+    });
+
+    const { result } = renderHook(() => useGistSyncActions());
+    await act(async () => {
+      await result.current.push();
+    });
+
+    expect(result.current.pendingConflict).not.toBeNull();
+    expect(result.current.pendingConflict?.remoteUpdatedAt).toBe('2026-12-30T10:00:00Z');
+    expect(result.current.pendingConflict?.inspection).not.toBeNull();
+
+    let resolved = false;
+    await act(async () => {
+      resolved = await result.current.resolveConflictMergeAndPush();
+    });
+
+    expect(resolved).toBe(true);
+    expect(result.current.pendingConflict).toBeNull();
+    expect(mocks.pushGistSync).toHaveBeenCalledTimes(2);
   });
 });

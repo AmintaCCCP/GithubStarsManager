@@ -59,7 +59,7 @@ function collectTags(repo) {
   return result;
 }
 
-function buildRepositoryNote(repo) {
+function buildRepositoryNote(repo, { useWikilinks = true } = {}) {
   const tags = collectTags(repo);
   const category = typeof repo.custom_category === 'string' ? repo.custom_category.trim() : '';
   const summary = typeof repo.ai_summary === 'string' ? repo.ai_summary.trim() : '';
@@ -80,11 +80,15 @@ function buildRepositoryNote(repo) {
     `forks: ${Number(repo.forks_count || 0)}`,
     `category: ${yamlEscape(category)}`,
     `archived: ${repo.archived === true ? 'true' : 'false'}`,
+    'status: starred',
     'gsm_managed: true',
   ];
 
   if (typeof repo.starred_at === 'string' && repo.starred_at.trim()) {
     frontmatterLines.push(`starred_at: ${yamlEscape(repo.starred_at)}`);
+  }
+  if (typeof repo.pushed_at === 'string' && repo.pushed_at.trim()) {
+    frontmatterLines.push(`pushed_at: ${yamlEscape(repo.pushed_at)}`);
   }
 
   if (tags.length > 0) {
@@ -110,10 +114,16 @@ function buildRepositoryNote(repo) {
     bodyLines.push(`- **Language**: ${repo.language}`);
   }
   if (category) {
-    bodyLines.push(`- **Category**: [[${sanitizeSegment(category, 'Uncategorized')}]]`);
+    const formattedCategory = useWikilinks
+      ? `[[${sanitizeSegment(category, 'Uncategorized')}]]`
+      : category;
+    bodyLines.push(`- **Category**: ${formattedCategory}`);
   }
   if (tags.length > 0) {
-    bodyLines.push(`- **Tags**: ${tags.map((tag) => `#${tag.replace(/\s+/g, '-')}`).join(' ')}`);
+    const formattedTags = useWikilinks
+      ? tags.map((tag) => `[[${sanitizeSegment(tag, 'tag')}]]`).join(' ')
+      : tags.map((tag) => `#${tag.replace(/\s+/g, '-')}`).join(' ');
+    bodyLines.push(`- **Tags**: ${formattedTags}`);
   }
 
   if (description) {
@@ -131,7 +141,10 @@ function buildRepositoryNote(repo) {
   return `${frontmatterLines.join('\n')}\n\n${bodyLines.join('\n')}`;
 }
 
-function buildObsidianVaultBundle(repositories, { groupByCategory = false } = {}) {
+function buildObsidianVaultBundle(
+  repositories,
+  { groupByCategory = false, useWikilinks = true } = {},
+) {
   const files = [];
   const grouped = new Map();
   const usedSlugs = new Set();
@@ -160,7 +173,7 @@ function buildObsidianVaultBundle(repositories, { groupByCategory = false } = {}
 
     files.push({
       relativePath,
-      content: buildRepositoryNote(repo),
+      content: buildRepositoryNote(repo, { useWikilinks }),
     });
 
     const groupKey = category || repo.language || 'Uncategorized';
@@ -192,7 +205,10 @@ function buildObsidianVaultBundle(repositories, { groupByCategory = false } = {}
         .replace(/\r?\n/g, ' ')
         .trim();
       const suffix = snippet ? ` — ${snippet.slice(0, 120)}` : '';
-      indexLines.push(`- [[${wikilinkTarget}|${repo.full_name || repo.name}]]${suffix}`);
+      const linkText = useWikilinks
+        ? `[[${wikilinkTarget}|${repo.full_name || repo.name}]]`
+        : `[${repo.full_name || repo.name}](${relativePath})`;
+      indexLines.push(`- ${linkText}${suffix}`);
     }
     indexLines.push('');
   }
@@ -229,9 +245,16 @@ module.exports = {
     };
   },
 
-  runExporter({ exporterId, repositories }) {
-    const groupByCategory = exporterId === 'obsidian-by-category';
-    const { files, content } = buildObsidianVaultBundle(repositories, { groupByCategory });
+  runExporter({ exporterId, repositories, options }) {
+    const groupByCategory =
+      typeof options?.groupByCategory === 'boolean'
+        ? options.groupByCategory
+        : exporterId === 'obsidian-by-category';
+    const useWikilinks = typeof options?.useWikilinks === 'boolean' ? options.useWikilinks : true;
+    const { files, content } = buildObsidianVaultBundle(repositories, {
+      groupByCategory,
+      useWikilinks,
+    });
     return {
       content,
       files,

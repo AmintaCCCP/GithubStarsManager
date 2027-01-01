@@ -354,3 +354,134 @@ test('writes hundreds of files in shared directories concurrently without EEXIST
     }
   });
 });
+
+test('skips unchanged files via SHA-256 hash without touching disk or mtime, while preserving manual notes', async () => {
+  await withTempDir(async (targetDir) => {
+    const baseNote = [
+      '---',
+      'gsm_managed: true',
+      'status: starred',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# owner/repo',
+      '<!-- GSM:AUTO-END -->',
+      '',
+    ].join('\n');
+
+    const first = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'repos/owner-repo.md', content: baseNote }],
+    });
+    assert.equal(first.createdCount, 1);
+    assert.equal(first.updatedCount, 0);
+    assert.equal(first.skippedCount, 0);
+
+    const notePath = path.join(targetDir, 'repos', 'owner-repo.md');
+    // Append user manual notes after GSM:AUTO-END and pin an older mtime
+    const withManualNotes = `${baseNote}\n## My Notes\nImportant personal context\n`;
+    fs.writeFileSync(notePath, withManualNotes, 'utf8');
+    const pinnedTime = new Date('2025-01-01T00:00:00.000Z');
+    fs.utimesSync(notePath, pinnedTime, pinnedTime);
+    const statBefore = fs.statSync(notePath);
+
+    let writeFileCalls = 0;
+    const trackingFs = {
+      promises: {
+        ...fs.promises,
+        writeFile: async (...args) => {
+          writeFileCalls += 1;
+          return fs.promises.writeFile(...args);
+        },
+      },
+    };
+
+    const second = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'repos/owner-repo.md', content: baseNote }],
+      fsModule: trackingFs,
+    });
+    assert.equal(second.createdCount, 0);
+    assert.equal(second.updatedCount, 0);
+    assert.equal(second.skippedCount, 1);
+    assert.equal(writeFileCalls, 0);
+    const statAfter = fs.statSync(notePath);
+    assert.equal(statAfter.mtimeMs, statBefore.mtimeMs);
+    assert.match(fs.readFileSync(notePath, 'utf8'), /Important personal context/);
+  });
+});
+
+test('ignores cloud/OS placeholder files and safely archives unstarred managed notes without touching unmanaged files', async () => {
+  await withTempDir(async (targetDir) => {
+    const activeNote = [
+      '---',
+      'gsm_managed: true',
+      'full_name: "owner/active"',
+      'status: starred',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# owner/active',
+      '<!-- GSM:AUTO-END -->',
+      '',
+    ].join('\n');
+    const oldNote = [
+      '---',
+      'gsm_managed: true',
+      'full_name: "owner/removed"',
+      'status: starred',
+      '---',
+      '<!-- GSM:AUTO-START -->',
+      '# owner/removed',
+      '<!-- GSM:AUTO-END -->',
+      '',
+      '## User note preserved',
+      '',
+    ].join('\n');
+
+    await writeExporterBundleToDirectory({
+      targetDir,
+      files: [
+        { relativePath: 'repos/owner-active.md', content: activeNote },
+        { relativePath: 'repos/owner-removed.md', content: oldNote },
+      ],
+    });
+    // Add OS/cloud placeholders and an unmanaged personal note
+    fs.writeFileSync(path.join(targetDir, '.DS_Store'), 'junk', 'utf8');
+    fs.writeFileSync(path.join(targetDir, 'repos', '.removed.md.icloud'), 'placeholder', 'utf8');
+    fs.writeFileSync(path.join(targetDir, 'repos', 'personal.md'), '# My private note\n', 'utf8');
+
+    // Policy 1: mark-unstarred
+    const marked = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'repos/owner-active.md', content: activeNote }],
+      unstarredPolicy: 'mark-unstarred',
+    });
+    assert.equal(marked.archivedCount, 1);
+    assert.equal(marked.skippedCount, 1);
+    const removedContent = fs.readFileSync(
+      path.join(targetDir, 'repos', 'owner-removed.md'),
+      'utf8',
+    );
+    assert.match(removedContent, /^status: unstarred$/m);
+    assert.match(removedContent, /## User note preserved/);
+    // Unmanaged note and placeholders untouched
+    assert.equal(
+      fs.readFileSync(path.join(targetDir, 'repos', 'personal.md'), 'utf8'),
+      '# My private note\n',
+    );
+    assert.equal(fs.existsSync(path.join(targetDir, 'repos', '.removed.md.icloud')), true);
+
+    // Policy 2: move-archived
+    const moved = await writeExporterBundleToDirectory({
+      targetDir,
+      files: [{ relativePath: 'repos/owner-active.md', content: activeNote }],
+      unstarredPolicy: 'move-archived',
+    });
+    assert.equal(moved.archivedCount, 1);
+    assert.equal(fs.existsSync(path.join(targetDir, 'repos', 'owner-removed.md')), false);
+    const archivedPath = path.join(targetDir, '_archived', 'repos', 'owner-removed.md');
+    assert.equal(fs.existsSync(archivedPath), true);
+    assert.match(fs.readFileSync(archivedPath, 'utf8'), /^status: unstarred$/m);
+    // Unmanaged personal note still stays in place
+    assert.equal(fs.existsSync(path.join(targetDir, 'repos', 'personal.md')), true);
+  });
+});

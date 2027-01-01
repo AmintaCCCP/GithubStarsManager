@@ -4,6 +4,7 @@ import {
   buildGistSyncBundle,
   buildGistSyncRestorePatch,
   buildManifestReadme,
+  computeGistSyncRestoreDiff,
   computeModuleContentHash,
   decodeModuleFiles,
   encodeModuleFiles,
@@ -473,5 +474,95 @@ describe('gistSyncSchema', () => {
 
     // extractAnnotationsModulePayload returns empty items for repos with no custom fields
     expect(extractAnnotationsModulePayload([makeRepo()]).items).toEqual([]);
+  });
+
+  it('computes local vs remote diff and preserves 100% of local-only data in merge restore mode', () => {
+    const localState = makeTestState({
+      repositories: [
+        makeRepo({
+          id: 1,
+          full_name: 'octocat/shared',
+          custom_notes: 'Local note on shared repo',
+          custom_tags: ['local-tag'],
+          ai_summary: 'Local AI summary',
+          analyzed_at: '2026-12-28T00:00:00Z',
+        }),
+        makeRepo({
+          id: 2,
+          full_name: 'octocat/local-only',
+          custom_category: 'local-cat',
+          custom_notes: 'Must never be lost',
+          ai_summary: 'Local only AI analysis',
+          analyzed_at: '2026-12-29T00:00:00Z',
+        }),
+      ],
+      customCategories: [
+        { id: 'cat-local', name: 'Local Cat', icon: '📌', keywords: ['local'], isCustom: true },
+      ],
+      releaseSubscriptions: new Set([2]),
+    });
+
+    const remoteState = makeTestState({
+      repositories: [
+        makeRepo({
+          id: 1,
+          full_name: 'octocat/shared',
+          custom_category: 'remote-cat',
+          custom_tags: ['remote-tag'],
+          ai_summary: 'Newer remote AI summary',
+          analyzed_at: '2026-12-30T00:00:00Z',
+        }),
+        makeRepo({
+          id: 3,
+          full_name: 'octocat/remote-only',
+          custom_notes: 'From another machine',
+        }),
+      ],
+      customCategories: [
+        { id: 'cat-remote', name: 'Remote Cat', icon: '☁️', keywords: ['remote'], isCustom: true },
+      ],
+      releaseSubscriptions: new Set([3]),
+    });
+
+    const remoteBundle = buildGistSyncBundle(remoteState, '2026-12-30T00:00:00Z');
+    const diff = computeGistSyncRestoreDiff(localState, remoteBundle);
+    expect(diff).toEqual({
+      localCustomCategoryCount: 1,
+      remoteCustomCategoryCount: 1,
+      localOnlyCustomCategoryCount: 1,
+      localReleaseSubscriptionCount: 1,
+      remoteReleaseSubscriptionCount: 1,
+      localOnlyReleaseSubscriptionCount: 1,
+      localAnnotatedRepoCount: 2,
+      remoteAnnotatedRepoCount: 2,
+      localOnlyAnnotatedRepoCount: 1,
+      localAiAnalyzedRepoCount: 2,
+      remoteAiAnalyzedRepoCount: 1,
+      localOnlyAiAnalyzedRepoCount: 1,
+    });
+
+    // Merge mode keeps all local-only records and merges overlapping repo
+    const mergedPatch = buildGistSyncRestorePatch(localState, remoteBundle, { mode: 'merge' });
+    expect(mergedPatch.customCategories?.map((c) => c.id).sort()).toEqual([
+      'cat-local',
+      'cat-remote',
+    ]);
+    expect(Array.from(mergedPatch.releaseSubscriptions ?? []).sort()).toEqual([2, 3]);
+    const localOnlyRepo = mergedPatch.repositories?.find((r) => r.id === 2);
+    expect(localOnlyRepo?.custom_notes).toBe('Must never be lost');
+    expect(localOnlyRepo?.ai_summary).toBe('Local only AI analysis');
+
+    const sharedRepo = mergedPatch.repositories?.find((r) => r.id === 1);
+    expect(sharedRepo?.custom_notes).toBe('Local note on shared repo');
+    expect(sharedRepo?.custom_category).toBe('remote-cat');
+    expect(sharedRepo?.custom_tags).toEqual(expect.arrayContaining(['local-tag', 'remote-tag']));
+    expect(sharedRepo?.ai_summary).toBe('Newer remote AI summary');
+
+    // Replace mode overwrites local-only records
+    const replacePatch = buildGistSyncRestorePatch(localState, remoteBundle, { mode: 'replace' });
+    expect(replacePatch.customCategories?.map((c) => c.id)).toEqual(['cat-remote']);
+    const replacedLocalOnly = replacePatch.repositories?.find((r) => r.id === 2);
+    expect(replacedLocalOnly?.custom_notes).toBeUndefined();
+    expect(replacedLocalOnly?.ai_summary).toBeUndefined();
   });
 });

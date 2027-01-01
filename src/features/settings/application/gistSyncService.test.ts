@@ -354,6 +354,33 @@ describe('gistSyncService', () => {
     ).resolves.toMatchObject({ config: { encryptionEnabled: false } });
   });
 
+  it('blocks silent encryption downgrade based on actual remote manifest even when local config.encryptionEnabled is false', async () => {
+    const { client } = createInMemoryGistClient('AmintaCCCP');
+    const state = makeState({ repositories: [makeRepo(1, { custom_category: 'ai' })] });
+    const encryptedConfig = await bootstrapGistSync(client, state, 'AmintaCCCP', {
+      passphrase: 'secret-passphrase',
+    });
+
+    // Simulate user toggling local encryption off before pushing
+    const locallyDisabledConfig = {
+      ...encryptedConfig,
+      encryptionEnabled: false,
+    };
+
+    await expect(
+      pushGistSync(client, state, locallyDisabledConfig, 'AmintaCCCP'),
+    ).rejects.toMatchObject({
+      code: 'passphrase_required',
+      isEncryptionDowngrade: true,
+    });
+
+    await expect(
+      pushGistSync(client, state, locallyDisabledConfig, 'AmintaCCCP', {
+        allowEncryptionDowngrade: true,
+      }),
+    ).resolves.toMatchObject({ config: { encryptionEnabled: false } });
+  });
+
   it('falls back to getGistFileRaw when remote Gist file is truncated (>1MB)', async () => {
     const { client, store } = createInMemoryGistClient('AmintaCCCP');
     const state = makeState({

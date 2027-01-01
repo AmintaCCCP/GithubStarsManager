@@ -42,11 +42,16 @@ export function usePluginExporters() {
   return {
     supported,
     exporters,
-    runExporter(exporter: RegisteredPluginExporter, repositories: Repository[]) {
+    runExporter(
+      exporter: RegisteredPluginExporter,
+      repositories: Repository[],
+      options?: Record<string, boolean | number | string>,
+    ) {
       return pluginClient.runExporter({
         pluginId: exporter.pluginId,
         exporterId: exporter.id,
         repositories,
+        ...(options ? { options } : {}),
       });
     },
   };

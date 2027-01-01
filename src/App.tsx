@@ -58,6 +58,7 @@ import { AheadForkExplorerHost } from './components/AheadForkExplorerHost';
 import { GlobalCommandPalette } from './components/GlobalCommandPalette';
 import { useBackendLifecycle } from './features/lifecycle/hooks/useBackendLifecycle';
 import { useAICacheMaintenance } from './hooks/useAICacheMaintenance';
+import { useKnowledgeBaseAutoSync } from './features/settings/hooks/useKnowledgeBaseSync';
 import { useAppHeaderOffset } from './hooks/useToastViewportOffset';
 import { useForkMonitorRootBridge } from './features/forks/hooks/useForkMonitorBridge';
 import { hasActiveSearchFilters } from './utils/repoSearch';
@@ -510,6 +511,7 @@ function App() {
   useAutoUpdateCheck();
   useBackendLifecycle(hasHydrated);
   useAICacheMaintenance(hasHydrated);
+  useKnowledgeBaseAutoSync();
   useForkMonitorRootBridge();
   const topShellRef = useRef<HTMLDivElement | null>(null);
   useAppHeaderOffset(topShellRef);

@@ -173,8 +173,26 @@ export interface GistSyncBundleSummary {
   aiAnalyzedRepoCount: number;
 }
 
+export type GistSyncRestoreMode = 'merge' | 'replace';
+
 export interface GistSyncRestoreOptions {
   keepCurrentWebDAV?: boolean;
+  mode?: GistSyncRestoreMode;
+}
+
+export interface GistSyncRestoreDiff {
+  localCustomCategoryCount: number;
+  remoteCustomCategoryCount: number;
+  localOnlyCustomCategoryCount: number;
+  localReleaseSubscriptionCount: number;
+  remoteReleaseSubscriptionCount: number;
+  localOnlyReleaseSubscriptionCount: number;
+  localAnnotatedRepoCount: number;
+  remoteAnnotatedRepoCount: number;
+  localOnlyAnnotatedRepoCount: number;
+  localAiAnalyzedRepoCount: number;
+  remoteAiAnalyzedRepoCount: number;
+  localOnlyAiAnalyzedRepoCount: number;
 }
 
 export interface EncodedGistModuleFiles {
@@ -1198,11 +1216,232 @@ function applyAiAnalysisToRepo(repo: Repository, item: RepoAiAnalysisRecord): Re
   return next;
 }
 
+function deduplicateStringArray(values: readonly (string | undefined)[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of values) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
+
+function isIsoNewer(candidate?: string, baseline?: string): boolean {
+  if (!candidate) return false;
+  if (!baseline) return true;
+  const candidateMs = Date.parse(candidate);
+  const baselineMs = Date.parse(baseline);
+  if (Number.isNaN(candidateMs)) return false;
+  if (Number.isNaN(baselineMs)) return true;
+  return candidateMs > baselineMs;
+}
+
+function mergeAnnotationIntoRepo(repo: Repository, item: RepoAnnotationRecord): Repository {
+  const next: Repository = { ...repo };
+  const localNewer = isIsoNewer(repo.last_edited, item.last_edited);
+
+  if (item.custom_category !== undefined) {
+    if (!next.custom_category || !localNewer) {
+      next.custom_category = item.custom_category;
+    }
+  }
+  if (item.category_locked !== undefined) {
+    if (next.category_locked === undefined || !localNewer) {
+      next.category_locked = item.category_locked;
+    }
+  }
+  if (item.custom_notes !== undefined) {
+    const localNotes = next.custom_notes?.trim() ?? '';
+    const remoteNotes = item.custom_notes.trim();
+    if (!localNotes) {
+      next.custom_notes = item.custom_notes;
+    } else if (remoteNotes && !localNewer) {
+      next.custom_notes = item.custom_notes;
+    }
+  }
+  if (item.custom_alias !== undefined) {
+    if (!next.custom_alias?.trim() || (item.custom_alias.trim() && !localNewer)) {
+      next.custom_alias = item.custom_alias;
+    }
+  }
+  if (item.custom_description !== undefined) {
+    if (!next.custom_description?.trim() || (item.custom_description.trim() && !localNewer)) {
+      next.custom_description = item.custom_description;
+    }
+  }
+  if (item.custom_tags !== undefined) {
+    const mergedTags = deduplicateStringArray([...(next.custom_tags ?? []), ...item.custom_tags]);
+    next.custom_tags = mergedTags;
+  }
+  if (item.description_display !== undefined && (!next.description_display || !localNewer)) {
+    next.description_display = item.description_display;
+  }
+  if (item.tags_display !== undefined && (!next.tags_display || !localNewer)) {
+    next.tags_display = item.tags_display;
+  }
+  if (item.subscribed_to_releases !== undefined) {
+    next.subscribed_to_releases = Boolean(
+      next.subscribed_to_releases || item.subscribed_to_releases,
+    );
+  }
+  if (item.adoption_status !== undefined) {
+    const localAdoptionNewer = isIsoNewer(repo.adoption_updated_at, item.adoption_updated_at);
+    if (!next.adoption_status || !localAdoptionNewer) {
+      next.adoption_status = item.adoption_status;
+      if (item.adoption_updated_at !== undefined) {
+        next.adoption_updated_at = item.adoption_updated_at;
+      }
+      if (item.starred_version !== undefined) {
+        next.starred_version = item.starred_version;
+      }
+      if (item.adoption_note_version !== undefined) {
+        next.adoption_note_version = item.adoption_note_version;
+      }
+    }
+  } else {
+    if (item.adoption_updated_at !== undefined && !next.adoption_updated_at) {
+      next.adoption_updated_at = item.adoption_updated_at;
+    }
+    if (item.starred_version !== undefined && next.starred_version === undefined) {
+      next.starred_version = item.starred_version;
+    }
+    if (item.adoption_note_version !== undefined && next.adoption_note_version === undefined) {
+      next.adoption_note_version = item.adoption_note_version;
+    }
+  }
+  if (item.star_status !== undefined && (!next.star_status || !localNewer)) {
+    next.star_status = item.star_status;
+  }
+  if (item.tombstoned_at !== undefined && (!next.tombstoned_at || !localNewer)) {
+    next.tombstoned_at = item.tombstoned_at;
+  }
+  if (item.tombstone_reason !== undefined && (!next.tombstone_reason || !localNewer)) {
+    next.tombstone_reason = item.tombstone_reason;
+  }
+  if (
+    item.last_edited !== undefined &&
+    (!next.last_edited || isIsoNewer(item.last_edited, next.last_edited))
+  ) {
+    next.last_edited = item.last_edited;
+  }
+  return next;
+}
+
+function mergeAiAnalysisIntoRepo(repo: Repository, item: RepoAiAnalysisRecord): Repository {
+  const next: Repository = { ...repo };
+  const localHasSummary = Boolean(repo.ai_summary?.trim());
+  const remoteHasSummary = Boolean(item.ai_summary?.trim());
+  const localNewer =
+    localHasSummary && !repo.analysis_failed && isIsoNewer(repo.analyzed_at, item.analyzed_at);
+
+  if (remoteHasSummary && (!localHasSummary || !localNewer)) {
+    next.ai_summary = item.ai_summary;
+  }
+  if (item.ai_tags !== undefined) {
+    next.ai_tags = deduplicateStringArray([...(next.ai_tags ?? []), ...item.ai_tags]);
+  }
+  if (item.ai_platforms !== undefined) {
+    next.ai_platforms = deduplicateStringArray([
+      ...(next.ai_platforms ?? []),
+      ...item.ai_platforms,
+    ]);
+  }
+  if (
+    item.analyzed_at !== undefined &&
+    (!next.analyzed_at || isIsoNewer(item.analyzed_at, next.analyzed_at))
+  ) {
+    next.analyzed_at = item.analyzed_at;
+  }
+  if (!localHasSummary && item.analysis_failed !== undefined) {
+    next.analysis_failed = item.analysis_failed;
+    if (item.analysis_error !== undefined) {
+      next.analysis_error = item.analysis_error;
+    }
+  } else if (remoteHasSummary && !item.analysis_failed) {
+    delete next.analysis_failed;
+    delete next.analysis_error;
+  }
+  return next;
+}
+
+/**
+ * Computes side-by-side counts between the current local workspace and a remote
+ * Secret Gist bundle, including how many local-only non-reproducible items would
+ * be cleared if the user chooses full replacement.
+ */
+export function computeGistSyncRestoreDiff(
+  currentState: AppState,
+  bundle: GistSyncBundle,
+): GistSyncRestoreDiff {
+  const localCategories = currentState.customCategories ?? [];
+  const remoteCategoryIds = new Set(bundle.settings.customCategories.map((c) => c.id));
+  const localOnlyCustomCategoryCount = localCategories.filter(
+    (c) => !remoteCategoryIds.has(c.id),
+  ).length;
+
+  const localSubSet =
+    currentState.releaseSubscriptions instanceof Set
+      ? currentState.releaseSubscriptions
+      : new Set<number>();
+  const remoteSubSet = new Set(
+    bundle.settings.releaseSubscriptions.filter((id): id is number => typeof id === 'number'),
+  );
+  let localOnlyReleaseSubscriptionCount = 0;
+  for (const id of localSubSet) {
+    if (!remoteSubSet.has(id)) localOnlyReleaseSubscriptionCount += 1;
+  }
+
+  const localAnnotations = extractAnnotationsModulePayload(currentState.repositories ?? []).items;
+  const remoteAnnotationKeys = new Set(
+    bundle.annotations.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+  );
+  const remoteAnnotationIds = new Set(bundle.annotations.items.map((item) => item.id));
+  const localOnlyAnnotatedRepoCount = localAnnotations.filter(
+    (item) =>
+      !remoteAnnotationKeys.has(`${item.id}:${item.full_name.toLowerCase()}`) &&
+      !remoteAnnotationIds.has(item.id),
+  ).length;
+
+  const localAi = extractAiAnalysisModulePayload(currentState.repositories ?? []).items;
+  const remoteAiKeys = new Set(
+    bundle.aiAnalysis.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+  );
+  const remoteAiIds = new Set(bundle.aiAnalysis.items.map((item) => item.id));
+  const localOnlyAiAnalyzedRepoCount = localAi.filter(
+    (item) =>
+      !remoteAiKeys.has(`${item.id}:${item.full_name.toLowerCase()}`) && !remoteAiIds.has(item.id),
+  ).length;
+
+  return {
+    localCustomCategoryCount: localCategories.length,
+    remoteCustomCategoryCount: bundle.settings.customCategories.length,
+    localOnlyCustomCategoryCount,
+    localReleaseSubscriptionCount: localSubSet.size,
+    remoteReleaseSubscriptionCount: remoteSubSet.size,
+    localOnlyReleaseSubscriptionCount,
+    localAnnotatedRepoCount: localAnnotations.length,
+    remoteAnnotatedRepoCount: bundle.annotations.items.length,
+    localOnlyAnnotatedRepoCount,
+    localAiAnalyzedRepoCount: localAi.length,
+    remoteAiAnalyzedRepoCount: bundle.aiAnalysis.items.length,
+    localOnlyAiAnalyzedRepoCount,
+  };
+}
+
 /**
  * Merges a validated 3-module Secret Gist sync bundle into a single atomic Zustand state patch.
  * Preserves native GitHub metadata of existing local repositories and never wipes `releases`.
  * For repositories not yet synced locally, creates minimal placeholder entries to be hydrated
  * on the next GitHub stars sync.
+ *
+ * - `mode: 'merge'`: preserves 100% of local-only annotations, AI analyses, custom categories,
+ *   release subscriptions, and configs while deterministically merging overlapping items.
+ * - `mode: 'replace'` (default): full replacement of non-reproducible data with remote snapshot.
  */
 export function buildGistSyncRestorePatch(
   currentState: AppState,
@@ -1211,25 +1450,68 @@ export function buildGistSyncRestorePatch(
 ): Partial<AppState> {
   const settings = bundle.settings;
   const keepCurrentWebDAV = options.keepCurrentWebDAV ?? true;
+  const mode: GistSyncRestoreMode = options.mode ?? 'replace';
+  const isMergeMode = mode === 'merge';
   const backupIncludedKeys = settings.includeKeysInBackup === true;
   const patch: Partial<AppState> = {};
 
   // 1. Settings & Subscriptions
-  patch.releaseSubscriptions = new Set(
-    settings.releaseSubscriptions.filter((id): id is number => typeof id === 'number'),
+  const remoteReleaseSubscriptions = settings.releaseSubscriptions.filter(
+    (id): id is number => typeof id === 'number',
   );
+  patch.releaseSubscriptions = isMergeMode
+    ? new Set([
+        ...(currentState.releaseSubscriptions instanceof Set
+          ? currentState.releaseSubscriptions
+          : []),
+        ...remoteReleaseSubscriptions,
+      ])
+    : new Set(remoteReleaseSubscriptions);
+
   if (isRecord(settings.releaseSourceSettings)) {
     patch.releaseSourceSettings = settings.releaseSourceSettings;
   }
-  patch.readReleases = new Set(
-    settings.readReleases.filter((id): id is number => typeof id === 'number'),
-  );
 
-  patch.customCategories = settings.customCategories
+  const remoteReadReleases = settings.readReleases.filter(
+    (id): id is number => typeof id === 'number',
+  );
+  patch.readReleases = isMergeMode
+    ? new Set([
+        ...(currentState.readReleases instanceof Set ? currentState.readReleases : []),
+        ...remoteReadReleases,
+      ])
+    : new Set(remoteReadReleases);
+
+  const remoteCustomCategories = settings.customCategories
     .filter(
       (item) => isRecord(item) && typeof item.id === 'string' && typeof item.name === 'string',
     )
     .map((item) => ({ ...item, isCustom: true }));
+  if (isMergeMode) {
+    const mergedCategories = new Map<string, Category>();
+    for (const localCat of currentState.customCategories ?? []) {
+      mergedCategories.set(localCat.id, { ...localCat, isCustom: true });
+    }
+    for (const remoteCat of remoteCustomCategories) {
+      const existing = mergedCategories.get(remoteCat.id);
+      if (existing) {
+        mergedCategories.set(remoteCat.id, {
+          ...existing,
+          ...remoteCat,
+          keywords: deduplicateStringArray([
+            ...(existing.keywords ?? []),
+            ...(remoteCat.keywords ?? []),
+          ]),
+          isCustom: true,
+        });
+      } else {
+        mergedCategories.set(remoteCat.id, remoteCat);
+      }
+    }
+    patch.customCategories = Array.from(mergedCategories.values());
+  } else {
+    patch.customCategories = remoteCustomCategories;
+  }
 
   if (Array.isArray(settings.hiddenDefaultCategoryIds)) {
     patch.hiddenDefaultCategoryIds = settings.hiddenDefaultCategoryIds.filter(
@@ -1238,9 +1520,10 @@ export function buildGistSyncRestorePatch(
   }
   patch.defaultCategoryOverrides = settings.defaultCategoryOverrides;
   if (Array.isArray(settings.categoryOrder)) {
-    patch.categoryOrder = settings.categoryOrder.filter(
-      (id): id is string => typeof id === 'string',
-    );
+    const remoteOrder = settings.categoryOrder.filter((id): id is string => typeof id === 'string');
+    patch.categoryOrder = isMergeMode
+      ? Array.from(new Set([...remoteOrder, ...(currentState.categoryOrder ?? [])]))
+      : remoteOrder;
   }
   if (Array.isArray(settings.assetFilters)) {
     patch.assetFilters = settings.assetFilters;
@@ -1259,14 +1542,23 @@ export function buildGistSyncRestorePatch(
   if (Array.isArray(settings.aiConfigs)) {
     const currentAiMap = new Map(currentState.aiConfigs.map((c) => [c.id, c]));
     const restoredAiConfigs: AIConfig[] = [];
+    const seenAiIds = new Set<string>();
     for (const incoming of settings.aiConfigs) {
       if (!isRecord(incoming) || typeof incoming.id !== 'string' || !incoming.id) continue;
+      seenAiIds.add(incoming.id);
       const existing = currentAiMap.get(incoming.id);
       const apiKey =
         backupIncludedKeys && isRealSecret(incoming.apiKey)
           ? incoming.apiKey
           : (existing?.apiKey ?? '');
       restoredAiConfigs.push({ ...incoming, apiKey });
+    }
+    if (isMergeMode) {
+      for (const localConfig of currentState.aiConfigs) {
+        if (!seenAiIds.has(localConfig.id)) {
+          restoredAiConfigs.push({ ...localConfig });
+        }
+      }
     }
     const desiredActiveAiId =
       typeof settings.activeAIConfig === 'string' &&
@@ -1309,7 +1601,15 @@ export function buildGistSyncRestorePatch(
     }
 
     if (keepCurrentWebDAV && currentActiveConfig && !seenIds.has(currentActiveConfig.id)) {
+      seenIds.add(currentActiveConfig.id);
       restoredWebdavConfigs.unshift({ ...currentActiveConfig, isActive: true });
+    }
+    if (isMergeMode) {
+      for (const localConfig of currentState.webdavConfigs) {
+        if (!seenIds.has(localConfig.id)) {
+          restoredWebdavConfigs.push({ ...localConfig, isActive: false });
+        }
+      }
     }
 
     let nextActiveWebdavId: string | null = null;
@@ -1420,35 +1720,43 @@ export function buildGistSyncRestorePatch(
 
   for (const annotation of bundle.annotations.items) {
     const idx = resolveOrCreateIndex(annotation.id, annotation.full_name);
-    mergedRepos[idx] = applyAnnotationToRepo(mergedRepos[idx], annotation);
+    mergedRepos[idx] = isMergeMode
+      ? mergeAnnotationIntoRepo(mergedRepos[idx], annotation)
+      : applyAnnotationToRepo(mergedRepos[idx], annotation);
   }
-  const annotationIds = new Set(
-    bundle.annotations.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
-  );
-  for (let idx = 0; idx < mergedRepos.length; idx++) {
-    const repo = mergedRepos[idx];
-    if (!annotationIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
-      mergedRepos[idx] = applyAnnotationToRepo(repo, {
-        id: repo.id,
-        full_name: repo.full_name,
-      });
+  if (!isMergeMode) {
+    const annotationIds = new Set(
+      bundle.annotations.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+    );
+    for (let idx = 0; idx < mergedRepos.length; idx++) {
+      const repo = mergedRepos[idx];
+      if (!annotationIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
+        mergedRepos[idx] = applyAnnotationToRepo(repo, {
+          id: repo.id,
+          full_name: repo.full_name,
+        });
+      }
     }
   }
 
   for (const aiItem of bundle.aiAnalysis.items) {
     const idx = resolveOrCreateIndex(aiItem.id, aiItem.full_name);
-    mergedRepos[idx] = applyAiAnalysisToRepo(mergedRepos[idx], aiItem);
+    mergedRepos[idx] = isMergeMode
+      ? mergeAiAnalysisIntoRepo(mergedRepos[idx], aiItem)
+      : applyAiAnalysisToRepo(mergedRepos[idx], aiItem);
   }
-  const aiIds = new Set(
-    bundle.aiAnalysis.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
-  );
-  for (let idx = 0; idx < mergedRepos.length; idx++) {
-    const repo = mergedRepos[idx];
-    if (!aiIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
-      mergedRepos[idx] = applyAiAnalysisToRepo(repo, {
-        id: repo.id,
-        full_name: repo.full_name,
-      });
+  if (!isMergeMode) {
+    const aiIds = new Set(
+      bundle.aiAnalysis.items.map((item) => `${item.id}:${item.full_name.toLowerCase()}`),
+    );
+    for (let idx = 0; idx < mergedRepos.length; idx++) {
+      const repo = mergedRepos[idx];
+      if (!aiIds.has(`${repo.id}:${repo.full_name.toLowerCase()}`)) {
+        mergedRepos[idx] = applyAiAnalysisToRepo(repo, {
+          id: repo.id,
+          full_name: repo.full_name,
+        });
+      }
     }
   }
 
