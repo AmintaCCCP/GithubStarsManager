@@ -11,6 +11,7 @@ import {
   partitionForksForCloudSync,
   resolveCronExpression,
   validateCronExpression,
+  type CloudSyncConflictStrategy,
 } from './forkCloudSyncWorkflow';
 
 function makeFork(overrides: Partial<ForkRepo> = {}): ForkRepo {
@@ -175,6 +176,51 @@ describe('forkCloudSyncWorkflow', () => {
       const parsed = parseCloudSyncWorkflowYaml(yaml);
       expect(parsed.upstreamRepository).toBe('vitejs/vite FAKE_KEY: evil');
       expect(parsed.targetBranch).toBe('main   - run: echo pwned');
+    });
+
+    it('quotes shell-hostile branch names and never interpolates them into the run block', () => {
+      const hostileBranch = "feat/it's;$(touch pwned)`id`";
+      const yaml = generateCloudSyncWorkflowYaml({
+        upstreamRepository: 'vitejs/vite',
+        targetBranch: hostileBranch,
+        cron: '0 0 * * *',
+        conflictStrategy: 'create_pr',
+      });
+
+      expect(yaml).toContain(`TARGET_BRANCH: 'feat/it''s;$(touch pwned)\`id\`'`);
+      const runBlock = yaml.slice(yaml.indexOf('run: |'));
+      expect(runBlock).not.toContain('feat/it');
+      expect(runBlock).not.toContain('${{');
+      expect(parseCloudSyncWorkflowYaml(yaml).targetBranch).toBe(hostileBranch);
+    });
+
+    it('quotes branch names that YAML would resolve to non-string scalars', () => {
+      for (const branch of ['true', 'null', '123', 'on', '-dash']) {
+        const yaml = generateCloudSyncWorkflowYaml({
+          upstreamRepository: 'vitejs/vite',
+          targetBranch: branch,
+          cron: '0 0 * * *',
+          conflictStrategy: 'create_pr',
+        });
+        expect(yaml).toContain(`TARGET_BRANCH: '${branch}'`);
+        expect(parseCloudSyncWorkflowYaml(yaml).targetBranch).toBe(branch);
+      }
+    });
+
+    it('single-quotes cron values and rejects structural injection from an invalid cron or strategy', () => {
+      const yaml = generateCloudSyncWorkflowYaml({
+        upstreamRepository: 'vitejs/vite',
+        targetBranch: 'main',
+        cron: "0 0 * * *'\nEVIL: true",
+        conflictStrategy:
+          'create_pr\n  permissions: write-all' as unknown as CloudSyncConflictStrategy,
+      });
+
+      expect(yaml).not.toMatch(/^EVIL:/m);
+      expect(yaml).not.toContain('write-all');
+      expect(yaml).toContain('CONFLICT_STRATEGY: skip_on_conflict');
+      expect(yaml).not.toContain('pull-requests: write');
+      expect(yaml).toContain("- cron: '0 0 * * *'' EVIL: true'");
     });
   });
 

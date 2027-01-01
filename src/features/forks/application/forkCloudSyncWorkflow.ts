@@ -162,9 +162,20 @@ export function detectCronPreset(cron: string): CloudSyncCronPreset {
   return found ? found.id : 'custom';
 }
 
+const YAML_PLAIN_SAFE_RE = /^[A-Za-z0-9._/-]+$/;
+// Values that YAML 1.1/1.2 parsers resolve to booleans, null, or numbers must be
+// quoted so a branch named `true`, `null`, or `123` stays a string env value.
+const YAML_IMPLICIT_NON_STRING_RE =
+  /^(?:~|null|true|false|yes|no|on|off|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?|\.inf|\.nan)$/i;
+
 function formatYamlScalar(value: string): string {
   const sanitized = value.replace(/[\r\n]+/g, ' ').trim();
-  if (/^[A-Za-z0-9._/-]+$/.test(sanitized)) {
+  if (
+    YAML_PLAIN_SAFE_RE.test(sanitized) &&
+    !YAML_IMPLICIT_NON_STRING_RE.test(sanitized) &&
+    !sanitized.startsWith('-') &&
+    !sanitized.startsWith('.')
+  ) {
     return sanitized;
   }
   return `'${sanitized.replace(/'/g, "''")}'`;
@@ -178,7 +189,9 @@ export function generateCloudSyncWorkflowYaml(config: CloudSyncWorkflowConfig): 
   const cron = config.cron.trim().replace(/\s+/g, ' ') || '0 0 * * *';
   const targetBranch = config.targetBranch.replace(/[\r\n]+/g, ' ').trim() || 'main';
   const upstreamRepository = config.upstreamRepository.replace(/[\r\n]+/g, ' ').trim();
-  const strategy = config.conflictStrategy;
+  // Runtime-whitelist the strategy so an unexpected caller value can never inject YAML lines.
+  const strategy: CloudSyncConflictStrategy =
+    config.conflictStrategy === 'create_pr' ? 'create_pr' : 'skip_on_conflict';
 
   const lines: string[] = [
     `name: ${MANAGED_CLOUD_SYNC_WORKFLOW_NAME}`,
