@@ -352,5 +352,13 @@
     "error-pull-required": "新しくバインドした端末では、初回の有効なプルと復元が完了するまでプッシュがロックされます。",
     "error-conflict": "リモートのマニフェストに新しい更新があります。リモート変更の上書きを防ぐため、先にプルと復元を実行してください。",
     "cancel": "キャンセル"
+  },
+  "updateNotification": {
+    "view-changelog": "更新内容を見る"
+  },
+  "updateChecker": {
+    "new-version-badge": "新バージョン v{{version}}",
+    "view-update": "更新を見る",
+    "recheck": "再確認"
   }
 }

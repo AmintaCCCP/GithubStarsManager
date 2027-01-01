@@ -10,6 +10,7 @@ import {
   inferGistCodeLanguage,
   isLocalGist,
   resolveGistAiSearchResults,
+  resolveGistEmptyState,
 } from './gistUtils';
 
 describe('inferGistCodeLanguage', () => {
@@ -217,5 +218,65 @@ describe('Local snippets and nested folder filtering', () => {
       { folders, snippetFolderMap },
     );
     expect(queryByFolder.map((g) => g.id)).toEqual(['local-1']);
+  });
+});
+
+describe('resolveGistEmptyState', () => {
+  it('returns filtered whenever non-folder filters are active, even inside an empty named folder', () => {
+    expect(
+      resolveGistEmptyState({
+        selectedCategory: 'local',
+        hasGitHubToken: false,
+        selectedFolderId: 'folder-shell',
+        hasNonFolderFilters: true,
+        categoryItemCount: 0,
+      }),
+    ).toBe('filtered');
+  });
+
+  it('returns empty-folder when a named folder is selected without non-folder filters', () => {
+    expect(
+      resolveGistEmptyState({
+        selectedCategory: 'all',
+        hasGitHubToken: true,
+        selectedFolderId: 'folder-shell',
+        hasNonFolderFilters: false,
+        categoryItemCount: 3,
+      }),
+    ).toBe('empty-folder');
+  });
+
+  it('returns local-or-offline for local category or missing GitHub token', () => {
+    expect(
+      resolveGistEmptyState({
+        selectedCategory: 'local',
+        hasGitHubToken: true,
+        selectedFolderId: null,
+        hasNonFolderFilters: false,
+        categoryItemCount: 0,
+      }),
+    ).toBe('local-or-offline');
+
+    expect(
+      resolveGistEmptyState({
+        selectedCategory: 'all',
+        hasGitHubToken: false,
+        selectedFolderId: null,
+        hasNonFolderFilters: false,
+        categoryItemCount: 0,
+      }),
+    ).toBe('local-or-offline');
+  });
+
+  it('returns cloud-empty when authenticated and viewing an empty cloud category', () => {
+    expect(
+      resolveGistEmptyState({
+        selectedCategory: 'all',
+        hasGitHubToken: true,
+        selectedFolderId: null,
+        hasNonFolderFilters: false,
+        categoryItemCount: 0,
+      }),
+    ).toBe('cloud-empty');
   });
 });

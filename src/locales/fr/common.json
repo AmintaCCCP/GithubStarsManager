@@ -36,7 +36,8 @@
     "loading-bulk-actions": "Chargement des actions groupées…",
     "loading-bulk-categorize": "Chargement de la catégorisation groupée…",
     "loading-bulk-restore": "Chargement de la restauration groupée…",
-    "loading-plugin-page": "Chargement de la page du plugin…"
+    "loading-plugin-page": "Chargement de la page du plugin…",
+    "loading-quick-snippet": "Chargement de l’enregistrement rapide d’extrait…"
   },
   "aiSetupPopover": {
     "title": "Fournisseur IA non configuré",

@@ -115,7 +115,17 @@
     "clear-all-filters": "مسح جميع عوامل التصفية",
     "ai-search-active": "تم تطبيق بحث الذكاء الاصطناعي",
     "cancel-ai-search": "إلغاء البحث",
-    "category-local": "مقتطفات محلية"
+    "category-local": "مقتطفات محلية",
+    "empty-folder-title": "لا توجد مقتطفات في المجلد «{{folder}}» بعد",
+    "empty-folder-local-hint": "سيتم حفظ المقتطف المنشأ هنا محلياً دون اتصال ووضعه تلقائياً في هذا المجلد.",
+    "empty-folder-cloud-hint": "سيتم وضع المقتطفات المنشأة هنا تلقائياً داخل هذا المجلد.",
+    "create-in-folder": "مقتطف جديد في هذا المجلد",
+    "back-to-all-folders": "كل المجلدات",
+    "empty-local-title": "لا توجد مقتطفات محلية دون اتصال بعد",
+    "empty-local-description": "تُحفظ المقتطفات المحلية على هذا الجهاز فقط وتعمل في أي وقت دون تسجيل دخول أو إنترنت.",
+    "empty-offline-description": "لم يتم إعداد رمز GitHub بعد. يمكنك إنشاء مقتطف محلي دون اتصال الآن أو ربط GitHub من الإعدادات.",
+    "create-local-snippet": "مقتطف محلي جديد",
+    "configure-github-token": "إعداد رمز GitHub"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "رمز الوصول GitHub غير موجود. يرجى تسجيل الدخول مرة أخرى.",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "تم نقل {{count}} مقتطفات إلى المجلد",
     "moved-to-uncategorized-toast_one": "تم نقل مقتطف واحد ({{count}}) إلى غير مصنّف",
     "moved-to-uncategorized-toast_other": "تم نقل {{count}} مقتطفات إلى غير مصنّف"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "فشل جلب محتوى Gist",
+    "retry-fetch": "إعادة المحاولة",
+    "multi-file-notice_one": "يحتوي هذا Gist على ملف واحد ({{count}})؛ سيتم حفظ الملف المحدد فقط",
+    "multi-file-notice_other": "يحتوي هذا Gist على {{count}} ملفات؛ سيتم حفظ الملف المحدد فقط",
+    "select-file-label": "الملف المراد حفظه",
+    "overwrite-confirm-message": "لقد عدّلت محتوى الشيفرة يدوياً. المتابعة ستستبدل تعديلاتك الحالية.",
+    "overwrite-confirm-action": "استبدال",
+    "overwrite-cancel-action": "الإبقاء على التعديلات"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "لم يتم تسجيل الدخول أو لم يُضبط رمز GitHub لجلب هذا Gist. لا يزال بإمكانك لصق الشيفرة يدوياً أدناه.",
+    "token-permission-error": "رفض GitHub هذا الرمز (403). تتطلب الرموز التقليدية صلاحية gist، وتتطلب الرموز الدقيقة صلاحية القراءة والكتابة لـ Gists.",
+    "unauthorized": "رمز GitHub غير صالح أو منتهي الصلاحية (401). حدّثه في الإعدادات العامة ثم أعد المحاولة.",
+    "not-found": "لم يتم العثور على Gist (404). ربما حُذف أو أنه سري ولا يملك الرمز صلاحية قراءته.",
+    "rate-limit": "تم تجاوز حد طلبات واجهة GitHub (429). يرجى المحاولة لاحقاً.",
+    "network": "تعذّر الاتصال بـ GitHub. تحقق من الشبكة أو إعدادات الوكيل ثم أعد المحاولة."
   }
 }

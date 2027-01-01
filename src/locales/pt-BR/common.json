@@ -36,7 +36,8 @@
     "loading-bulk-actions": "Carregando ações em lote…",
     "loading-bulk-categorize": "Carregando categorização em lote…",
     "loading-bulk-restore": "Carregando restauração em lote…",
-    "loading-plugin-page": "Carregando página do plugin…"
+    "loading-plugin-page": "Carregando página do plugin…",
+    "loading-quick-snippet": "Carregando salvamento rápido de snippet…"
   },
   "aiSetupPopover": {
     "title": "Provedor de IA não configurado",

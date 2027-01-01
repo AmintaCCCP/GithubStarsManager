@@ -115,7 +115,17 @@
     "clear-all-filters": "Limpar todos os filtros",
     "ai-search-active": "Busca com IA aplicada",
     "cancel-ai-search": "Cancelar busca",
-    "category-local": "Snippets locais"
+    "category-local": "Snippets locais",
+    "empty-folder-title": "Nenhum snippet na pasta “{{folder}}” ainda",
+    "empty-folder-local-hint": "Criar aqui salvará como snippet local offline automaticamente nesta pasta.",
+    "empty-folder-cloud-hint": "Novos snippets criados aqui serão colocados automaticamente nesta pasta.",
+    "create-in-folder": "Novo snippet nesta pasta",
+    "back-to-all-folders": "Todas as pastas",
+    "empty-local-title": "Nenhum snippet local offline ainda",
+    "empty-local-description": "Snippets locais ficam salvos apenas neste dispositivo e funcionam sem login ou internet.",
+    "empty-offline-description": "Nenhum token do GitHub configurado. Crie um snippet local offline agora ou conecte o GitHub nas configurações.",
+    "create-local-snippet": "Novo snippet local",
+    "configure-github-token": "Configurar token do GitHub"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "Token GitHub não encontrado, faça login novamente.",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "{{count}} snippets movidos para a pasta",
     "moved-to-uncategorized-toast_one": "{{count}} snippet movido para Sem pasta",
     "moved-to-uncategorized-toast_other": "{{count}} snippets movidos para Sem pasta"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "Falha ao carregar o conteúdo do Gist",
+    "retry-fetch": "Tentar novamente",
+    "multi-file-notice_one": "Este Gist contém {{count}} arquivo; apenas o arquivo selecionado será salvo",
+    "multi-file-notice_other": "Este Gist contém {{count}} arquivos; apenas o arquivo selecionado será salvo",
+    "select-file-label": "Arquivo para salvar",
+    "overwrite-confirm-message": "Você editou o código manualmente. Continuar substituirá suas alterações atuais.",
+    "overwrite-confirm-action": "Substituir",
+    "overwrite-cancel-action": "Manter edições"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "Sem login ou token do GitHub configurado para buscar este Gist. Você ainda pode colar o código manualmente abaixo.",
+    "token-permission-error": "O GitHub recusou este token (403). Tokens clássicos precisam do escopo gist; tokens granulares precisam de permissão de leitura e gravação em Gists.",
+    "unauthorized": "Token do GitHub inválido ou expirado (401). Atualize-o em Configurações Gerais e tente novamente.",
+    "not-found": "Gist não encontrado (404). Pode ter sido excluído ou ser secreto sem permissão de leitura.",
+    "rate-limit": "Limite de requisições da API do GitHub atingido (429). Tente novamente mais tarde.",
+    "network": "Não foi possível conectar ao GitHub. Verifique sua rede ou proxy e tente novamente."
   }
 }

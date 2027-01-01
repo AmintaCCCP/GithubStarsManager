@@ -36,7 +36,8 @@
     "loading-bulk-actions": "Stapelaktionen werden geladen…",
     "loading-bulk-categorize": "Stapelkategorisierung wird geladen…",
     "loading-bulk-restore": "Stapelwiederherstellung wird geladen…",
-    "loading-plugin-page": "Plugin-Seite wird geladen…"
+    "loading-plugin-page": "Plugin-Seite wird geladen…",
+    "loading-quick-snippet": "Schnellspeicherung für Snippets wird geladen…"
   },
   "aiSetupPopover": {
     "title": "KI-Anbieter nicht konfiguriert",

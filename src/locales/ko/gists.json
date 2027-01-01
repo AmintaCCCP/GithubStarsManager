@@ -115,7 +115,17 @@
     "clear-all-filters": "모든 필터 지우기",
     "ai-search-active": "AI 검색 적용됨",
     "cancel-ai-search": "검색 취소",
-    "category-local": "로컬 스니펫"
+    "category-local": "로컬 스니펫",
+    "empty-folder-title": "폴더 ‘{{folder}}’에 스니펫이 없습니다",
+    "empty-folder-local-hint": "여기서 새로 만들면 로컬 오프라인 스니펫으로 저장되어 현재 폴더에 자동 분류됩니다.",
+    "empty-folder-cloud-hint": "여기서 새로 만든 스니펫은 현재 폴더에 자동으로 분류됩니다.",
+    "create-in-folder": "이 폴더에 스니펫 만들기",
+    "back-to-all-folders": "전체 폴더로 돌아가기",
+    "empty-local-title": "로컬 오프라인 스니펫이 없습니다",
+    "empty-local-description": "로컬 스니펫은 이 기기에만 저장되며 로그인이나 인터넷 없이 언제든 만들고 검색할 수 있습니다.",
+    "empty-offline-description": "GitHub 토큰이 아직 설정되지 않았습니다. 로컬 오프라인 스니펫을 만들거나 설정에서 GitHub를 연결하세요.",
+    "create-local-snippet": "로컬 스니펫 만들기",
+    "configure-github-token": "GitHub 토큰 설정"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub 토큰을 찾을 수 없습니다. 다시 로그인하세요.",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "스니펫 {{count}}개를 폴더로 이동했습니다",
     "moved-to-uncategorized-toast_one": "스니펫 {{count}}개를 미분류로 이동했습니다",
     "moved-to-uncategorized-toast_other": "스니펫 {{count}}개를 미분류로 이동했습니다"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "Gist 내용을 불러오지 못했습니다",
+    "retry-fetch": "다시 불러오기",
+    "multi-file-notice_one": "이 Gist에는 {{count}}개의 파일이 있으며 선택한 파일만 저장됩니다",
+    "multi-file-notice_other": "이 Gist에는 {{count}}개의 파일이 있으며 선택한 파일만 저장됩니다",
+    "select-file-label": "저장할 파일 선택",
+    "overwrite-confirm-message": "코드 내용을 직접 수정했습니다. 계속하면 현재 내용이 덮어씌워집니다.",
+    "overwrite-confirm-action": "덮어쓰기",
+    "overwrite-cancel-action": "수정 유지"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "로그인되어 있지 않거나 GitHub 토큰이 없어 Gist를 불러올 수 없습니다. 아래에 코드를 직접 붙여넣어 저장할 수 있습니다.",
+    "token-permission-error": "GitHub에서 토큰을 거부했습니다(403). Classic 토큰은 gist 권한이 필요하며, Fine-grained 토큰은 Gists 읽기/쓰기 권한이 필요합니다.",
+    "unauthorized": "GitHub 토큰이 잘못되었거나 만료되었습니다(401). 일반 설정에서 토큰을 갱신한 뒤 다시 시도하세요.",
+    "not-found": "Gist를 찾을 수 없습니다(404). 삭제되었거나 비공개 Gist에 대한 읽기 권한이 없을 수 있습니다.",
+    "rate-limit": "GitHub API 요청 한도를 초과했습니다(429). 잠시 후 다시 시도하세요.",
+    "network": "GitHub에 연결할 수 없습니다. 네트워크 또는 프록시 설정을 확인하고 다시 시도하세요."
   }
 }

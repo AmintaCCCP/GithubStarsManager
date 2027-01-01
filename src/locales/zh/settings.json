@@ -352,5 +352,13 @@
     "error-pull-required": "新绑定设备在完成首次有效拉取恢复前禁止推送，防止覆盖远端备份。",
     "error-conflict": "检测到远端主清单已有更新，已拦截覆盖。请先执行“从云端拉取恢复”后再推送。",
     "cancel": "取消"
+  },
+  "updateNotification": {
+    "view-changelog": "查看更新内容"
+  },
+  "updateChecker": {
+    "new-version-badge": "新版本 v{{version}}",
+    "view-update": "查看更新",
+    "recheck": "重新检查"
   }
 }

@@ -363,3 +363,41 @@ export const resolveGistAiSearchResults = (
     extraFilters,
   );
 };
+
+export type GistEmptyStateKind = 'filtered' | 'empty-folder' | 'local-or-offline' | 'cloud-empty';
+
+export interface ResolveGistEmptyStateInput {
+  selectedCategory: GistCategoryId;
+  hasGitHubToken: boolean;
+  selectedFolderId: string | null;
+  hasNonFolderFilters: boolean;
+  categoryItemCount: number;
+}
+
+/**
+ * Resolves the mutually exclusive empty-state variant for the Gist list so
+ * local/offline views and empty named folders never fall back to a broken
+ * cloud-sync CTA or a filter-mismatch dead end.
+ */
+export const resolveGistEmptyState = ({
+  selectedCategory,
+  hasGitHubToken,
+  selectedFolderId,
+  hasNonFolderFilters,
+  categoryItemCount,
+}: ResolveGistEmptyStateInput): GistEmptyStateKind => {
+  if (hasNonFolderFilters) {
+    return 'filtered';
+  }
+  const isNamedFolder = selectedFolderId !== null && selectedFolderId !== UNCATEGORIZED_FOLDER_ID;
+  if (isNamedFolder) {
+    return 'empty-folder';
+  }
+  if (categoryItemCount > 0 || selectedFolderId === UNCATEGORIZED_FOLDER_ID) {
+    return 'filtered';
+  }
+  if (selectedCategory === 'local' || !hasGitHubToken) {
+    return 'local-or-offline';
+  }
+  return 'cloud-empty';
+};

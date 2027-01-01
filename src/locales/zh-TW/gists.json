@@ -115,7 +115,17 @@
     "clear-all-filters": "清除所有篩選",
     "ai-search-active": "已套用 AI 搜尋",
     "cancel-ai-search": "取消搜尋",
-    "category-local": "本機片段"
+    "category-local": "本機片段",
+    "empty-folder-title": "資料夾「{{folder}}」暫無程式碼片段",
+    "empty-folder-local-hint": "在此直接建立將自動儲存為本機離線片段並歸類至目前資料夾。",
+    "empty-folder-cloud-hint": "在此直接建立的程式碼片段將自動歸類至目前資料夾。",
+    "create-in-folder": "在此資料夾新增片段",
+    "back-to-all-folders": "返回全部目錄",
+    "empty-local-title": "暫無本機離線程式碼片段",
+    "empty-local-description": "純本機片段僅儲存在本裝置，無須登入或連線即可隨時建立與搜尋。",
+    "empty-offline-description": "目前尚未設定 GitHub Token，可直接建立純本機離線程式碼片段，或前往設定連結 GitHub。",
+    "create-local-snippet": "新增本機片段",
+    "configure-github-token": "設定 GitHub Token"
   },
   "useGistActions": {
     "github-token-not-found-please-login-again": "GitHub token 找不到，請重新登入。",
@@ -282,5 +292,23 @@
     "moved-to-folder-toast_other": "已移動 {{count}} 個片段至目標資料夾",
     "moved-to-uncategorized-toast_one": "已將 {{count}} 個片段移至未分類",
     "moved-to-uncategorized-toast_other": "已將 {{count}} 個片段移至未分類"
+  },
+  "quickSnippetDialog": {
+    "fetch-failed-title": "擷取 Gist 內容失敗",
+    "retry-fetch": "重試擷取",
+    "multi-file-notice_one": "此 Gist 包含 {{count}} 個檔案，目前僅儲存所選檔案",
+    "multi-file-notice_other": "此 Gist 包含 {{count}} 個檔案，目前僅儲存所選檔案",
+    "select-file-label": "選擇要儲存的檔案",
+    "overwrite-confirm-message": "您已手動編輯程式碼內容，繼續操作將覆寫目前內容。",
+    "overwrite-confirm-action": "確認覆寫",
+    "overwrite-cancel-action": "保留目前內容"
+  },
+  "quickSnippetError": {
+    "sign-in-required": "尚未登入或未設定 GitHub Token，無法擷取此 Gist。您仍可在下方手動貼上程式碼後儲存。",
+    "token-permission-error": "GitHub 拒絕了此 Token（403）。存取或建立 Gist 時，傳統 Token 需勾選 gist 權限；細粒度 Token 需開啟 Gists 讀寫權限。",
+    "unauthorized": "GitHub Token 無效或已過期（401），請前往一般設定更新 Token 後重試。",
+    "not-found": "找不到此 Gist（404），可能已被刪除，或屬於私密 Gist 且目前 Token 無讀取權限。",
+    "rate-limit": "GitHub API 請求頻率已達上限（429），請稍後再試。",
+    "network": "無法連線至 GitHub，請檢查網路連線或代理設定後重試。"
   }
 }
