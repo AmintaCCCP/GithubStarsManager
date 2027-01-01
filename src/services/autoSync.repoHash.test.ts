@@ -768,6 +768,13 @@ describe('streaming sync digests (compact fixed-length fingerprints)', () => {
       tombstoned_at: '2026-08-01T00:00:00.000Z',
       tombstone_reason: 'remote_missing',
       vector_indexed_identity: 'local|model-a',
+      vector_index_states: {
+        'local|model-a': {
+          indexedAt: '2026-08-01T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: 3,
+        },
+      },
     };
 
     expect(Object.keys(clientOnlyOverrides).sort()).toEqual(

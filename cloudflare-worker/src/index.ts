@@ -22,6 +22,10 @@ interface DeleteRequest {
   ids: string[];
 }
 
+interface GetByIdsRequest {
+  ids: string[];
+}
+
 interface UpsertRequest {
   vectors: VectorizeVector[];
 }
@@ -30,6 +34,10 @@ interface UpsertRequest {
 // to avoid passing an out-of-range topK and being silently truncated.
 const QUERY_TOPK_LIMIT = 50;
 const QUERY_DEFAULT_TOPK = 20;
+// Vectorize getByIds accepts at most 20 IDs per binding call; cap per-HTTP
+// request at 200 IDs (10 binding calls) to stay well within Worker subrequest limits.
+const GET_BY_IDS_VECTORIZE_BATCH_SIZE = 20;
+const GET_BY_IDS_MAX_REQUEST_IDS = 200;
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -170,6 +178,56 @@ export default {
           totalDeleted += staleIds.length;
         }
         return jsonResponse({ success: true, deleted: totalDeleted });
+      }
+
+      // POST /get-by-ids — 按 ID 批量查询已存在的向量元数据（不返回 values，用于增量状态恢复与对账）
+      if (request.method === 'POST' && url.pathname === '/get-by-ids') {
+        const { ids } = (await request.json()) as GetByIdsRequest;
+        if (!Array.isArray(ids)) {
+          return jsonResponse({ success: false, error: 'ids array required' }, 400);
+        }
+        const uniqueIds = Array.from(
+          new Set(
+            ids
+              .filter((id): id is string => typeof id === 'string')
+              .map((id) => id.trim())
+              .filter(Boolean),
+          ),
+        );
+        if (uniqueIds.length === 0) {
+          return jsonResponse({ success: true, records: [] });
+        }
+        if (uniqueIds.length > GET_BY_IDS_MAX_REQUEST_IDS) {
+          return jsonResponse(
+            {
+              success: false,
+              error: `Maximum ${GET_BY_IDS_MAX_REQUEST_IDS} ids per request`,
+            },
+            400,
+          );
+        }
+        if (typeof env.VECTORIZE.getByIds !== 'function') {
+          return jsonResponse(
+            { success: false, error: 'Vectorize getByIds is not supported' },
+            501,
+          );
+        }
+        const records: Array<{ id: string; metadata: VectorizeVector['metadata'] | null }> = [];
+        for (let i = 0; i < uniqueIds.length; i += GET_BY_IDS_VECTORIZE_BATCH_SIZE) {
+          const chunk = uniqueIds.slice(i, i + GET_BY_IDS_VECTORIZE_BATCH_SIZE);
+          const found = await env.VECTORIZE.getByIds(chunk);
+          if (Array.isArray(found)) {
+            for (const item of found) {
+              if (item && typeof item.id === 'string') {
+                records.push({
+                  id: item.id,
+                  metadata: item.metadata ?? null,
+                });
+              }
+            }
+          }
+        }
+        return jsonResponse({ success: true, records });
       }
 
       // GET /status — 返回索引信息

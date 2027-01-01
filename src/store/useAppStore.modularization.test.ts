@@ -67,6 +67,7 @@ const currentPersistedKeys = [
   'activeEmbeddingConfig',
   'vectorSearchConfig',
   'vectorSearchStatus',
+  'vectorSearchStatusByIdentity',
   'mcpConfig',
   'webdavConfigs',
   'activeWebDAVConfig',

@@ -105,6 +105,8 @@ export interface Repository {
   vector_indexed_identity?: string;
   /** 上次向量索引时采用的 license（SPDX id / null）。增量谓词据此判断 license 是否变化以触发重索引。 */
   vector_indexed_license?: string | null;
+  /** 按向量索引身份（存储后端 + 端点 + 模型/维度）隔离的增量索引记录，避免切换配置或重建失败时互相覆盖。 */
+  vector_index_states?: Record<string, RepositoryVectorIndexState>;
   last_release_fetch_time?: string; // ISO timestamp, for incremental sync
   has_fetched_releases?: boolean; // whether this repo has been synced for releases
   /** SPDX id（如 'MIT'、'Apache-2.0'）；无许可证/未识别为 null。AI/搜索/过滤均以此为准。 */
@@ -522,6 +524,12 @@ export interface VectorSearchConfig {
   embeddingFormatVersion?: number;
 }
 
+export interface RepositoryVectorIndexState {
+  indexedAt: string;
+  license?: string | null;
+  formatVersion?: number;
+}
+
 export interface VectorSearchStatus {
   connected: boolean;
   vectorCount: number;
@@ -829,6 +837,8 @@ export interface AppState {
   // Vector Search
   vectorSearchConfig: VectorSearchConfig;
   vectorSearchStatus?: VectorSearchStatus;
+  /** 按向量索引身份缓存的状态快照，切换存储后端/模型后再切回时可准确恢复。 */
+  vectorSearchStatusByIdentity?: Record<string, VectorSearchStatus>;
   vectorIndexingState: VectorIndexingState;
 
   // Similar repositories view (triggered by "查找相似仓库")

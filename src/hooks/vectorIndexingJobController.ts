@@ -22,6 +22,7 @@ import {
   createEmbeddingClient,
   createVectorStore,
   indexAllRepos,
+  reconcileRemoteVectorIndexState,
   selectIndexableRepos,
 } from '../services/vectorSearchService';
 import { createGitHubApiService } from '../services/githubApiFactory';
@@ -32,6 +33,11 @@ import {
   useAppStore,
 } from '../store/useAppStore';
 import { normalizeLicense } from '../utils/licenseFilter';
+import {
+  buildRemoveVectorIndexPatch,
+  buildUpsertVectorIndexPatch,
+  isRepoIndexedForIdentity,
+} from '../utils/vectorIndexState';
 import { retainForegroundGuard } from './useForegroundTaskGuard';
 import type { TranslateFn } from '../i18n/useT';
 
@@ -303,8 +309,10 @@ async function startIndex(params: {
     }
   }
 
+  const effectiveEmbeddingConfigId =
+    initialStore.vectorSearchConfig.embeddingConfigId || initialStore.activeEmbeddingConfig || '';
   const activeConfig = initialStore.embeddingConfigs.find(
-    (config) => config.id === initialStore.activeEmbeddingConfig,
+    (config) => config.id === effectiveEmbeddingConfigId,
   );
   if (embeddingProvider === 'external-api' && !activeConfig) return;
 
@@ -380,11 +388,117 @@ async function startIndex(params: {
           githubApi.graphqlFetchRepositoryReadmes(fullNames, { signal })
       : undefined;
 
-    const repositories = currentState.repositories;
+    let repositories = currentState.repositories;
+
+    // 增量索引前对 Cloudflare 远端向量库做自动对账：
+    // 若本地状态因历史 bug 被清空/污染而远端已有向量，先通过 /get-by-ids 恢复本地索引状态，
+    // 避免对已建好向量的仓库重复调用外部 Embedding API。
+    if (
+      incremental &&
+      storageBackend === 'cloudflare' &&
+      currentIdentity &&
+      typeof vectorService.getByIds === 'function'
+    ) {
+      const seenAnalyzed = new Set<number>();
+      let localIndexedCount = 0;
+      let missingLocalStateCount = 0;
+      for (const repository of repositories) {
+        if (!repository.analyzed_at || repository.analysis_failed) continue;
+        if (seenAnalyzed.has(repository.id)) continue;
+        seenAnalyzed.add(repository.id);
+        if (isRepoIndexedForIdentity(repository, currentIdentity)) {
+          localIndexedCount += 1;
+        } else {
+          missingLocalStateCount += 1;
+        }
+      }
+
+      if (missingLocalStateCount > 0) {
+        const remoteStatus = await vectorService.getStatus().catch(() => null);
+        if (!isCurrentRun(runToken)) return;
+        if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+        if (remoteStatus && remoteStatus.vectorCount > 0) {
+          const reconciled = await reconcileRemoteVectorIndexState(repositories, vectorService, {
+            currentIdentity,
+            expectedDimensions: draft.dimensions,
+            currentFormatVersion,
+            remoteStatus,
+            signal: controller.signal,
+          }).catch((error) => {
+            if (
+              controller.signal.aborted ||
+              (error instanceof Error &&
+                (error.name === 'AbortError' || error.message === 'Aborted'))
+            ) {
+              throw error;
+            }
+            return null;
+          });
+
+          if (!isCurrentRun(runToken)) return;
+          if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+          if (reconciled?.status === 'recovered' && reconciled.patches.length > 0) {
+            const syncStore = useAppStore.getState();
+            syncStore.updateRepositoriesMetadata(reconciled.patches);
+            syncStore.setVectorSearchStatus(
+              {
+                connected: true,
+                vectorCount: reconciled.remoteVectorCount,
+                dimensions: reconciled.remoteDimensions || draft.dimensions,
+                lastSyncAt: new Date().toISOString(),
+                backend: 'cloudflare',
+                engine: 'cloudflare',
+                modelId: embeddingModelId,
+              },
+              currentIdentity,
+            );
+            repositories = useAppStore.getState().repositories;
+          } else if (
+            reconciled?.status === 'worker-outdated' &&
+            localIndexedCount === 0 &&
+            reconciled.remoteVectorCount > 0
+          ) {
+            // 远端已有向量但本地状态全空，且旧版 Worker 尚未部署 /get-by-ids：
+            // 主动拦截，防止用户误触发全量付费 Embedding API 调用。
+            const blockedStore = useAppStore.getState();
+            blockedStore.setVectorSearchStatus(
+              {
+                connected: true,
+                vectorCount: reconciled.remoteVectorCount,
+                dimensions: reconciled.remoteDimensions || draft.dimensions,
+                backend: 'cloudflare',
+                engine: 'cloudflare',
+                modelId: embeddingModelId,
+              },
+              currentIdentity,
+            );
+            blockedStore.setVectorIndexingState({
+              isIndexing: false,
+              phase: null,
+              phaseDone: 0,
+              phaseTotal: 0,
+              pausedForQuery: false,
+              result: {
+                indexed: 0,
+                skipped: repositories.length,
+                errors: 1,
+                error: t('vectorSearchSettings.remote-sync-worker-outdated', {
+                  count: reconciled.remoteVectorCount,
+                }),
+              },
+            });
+            return;
+          }
+        }
+      }
+    }
+
     const excludedVectorIds = repositories
       .filter(
         (repository) =>
-          Boolean(repository.vector_indexed_at) &&
+          isRepoIndexedForIdentity(repository, currentIdentity) &&
           (!repository.analyzed_at || repository.analysis_failed),
       )
       .map((repository) => String(repository.id));
@@ -404,41 +518,33 @@ async function startIndex(params: {
         licenseById.set(repository.id, repository.license ?? null);
       }
     }
-    const stamp = (id: number) => ({
-      id,
-      patch: {
-        vector_indexed_at: now,
-        vector_indexed_license: normalizeLicense(licenseById.get(id) ?? null),
-        vector_indexed_identity: currentIdentity,
-      },
-    });
     const newlyIndexed = new Set(
       repositories
-        .filter((repository) => !repository.vector_indexed_at)
+        .filter((repository) => !isRepoIndexedForIdentity(repository, currentIdentity))
         .map((repository) => repository.id),
     );
-    if (!incremental) {
-      currentState.updateRepositoriesMetadata(
-        repositories
-          .filter(
-            (repository) =>
-              repository.vector_indexed_at && !excludedVectorIdSet.has(String(repository.id)),
-          )
-          .map((repository) => ({
-            id: repository.id,
-            patch: {
-              vector_indexed_at: undefined,
-              vector_indexed_license: undefined,
-              vector_indexed_identity: undefined,
-            },
-          })),
-      );
-    }
+    // 重建索引前绝不预清空仓库索引状态：
+    // 1. 其他配置（如 Cloudflare vs 本地模型）的索引记录必须完全隔离；
+    // 2. 重建初始化失败或全部失败（0 成功）时，不能破坏原有已索引状态；
+    // 3. 仅在每个仓库确认写入成功时按 currentIdentity 落盘，并在全量重建且
+    //    errors === 0、cleanup 完成后，才移除不在保留集内的 currentIdentity 旧记录。
 
     const stamped: number[] = [];
     const flushStamped = () => {
-      if (!stamped.length || !isCurrentRun(runToken)) return;
-      useAppStore.getState().updateRepositoriesMetadata(stamped.splice(0).map(stamp));
+      if (!stamped.length || !isCurrentRun(runToken) || !currentIdentity) return;
+      const latestState = useAppStore.getState();
+      const repoById = new Map(latestState.repositories.map((repo) => [repo.id, repo]));
+      const ids = stamped.splice(0);
+      latestState.updateRepositoriesMetadata(
+        ids.map((id) => ({
+          id,
+          patch: buildUpsertVectorIndexPatch(repoById.get(id), currentIdentity!, {
+            indexedAt: now,
+            license: normalizeLicense(licenseById.get(id) ?? null),
+            formatVersion: EMBEDDING_FORMAT_VERSION,
+          }),
+        })),
+      );
     };
 
     let result: Awaited<ReturnType<typeof indexAllRepos>>;
@@ -489,6 +595,26 @@ async function startIndex(params: {
         ...new Set([...result.indexedRepoIds.map(String), ...excludedVectorIds]),
       ];
       await vectorService.cleanup(cleanupKeepIds, controller.signal);
+      if (isCurrentRun(runToken) && !controller.signal.aborted && currentIdentity) {
+        const keepSet = new Set(cleanupKeepIds);
+        const postCleanupState = useAppStore.getState();
+        const staleRemovals: Array<{ id: number; patch: Partial<import('../types').Repository> }> =
+          [];
+        for (const repository of postCleanupState.repositories) {
+          if (keepSet.has(String(repository.id))) continue;
+          const patch = buildRemoveVectorIndexPatch(
+            repository,
+            (identity) => identity === currentIdentity,
+            false,
+          );
+          if (patch) {
+            staleRemovals.push({ id: repository.id, patch });
+          }
+        }
+        if (staleRemovals.length > 0) {
+          postCleanupState.updateRepositoriesMetadata(staleRemovals);
+        }
+      }
     }
 
     if (!isCurrentRun(runToken)) return;
@@ -501,44 +627,59 @@ async function startIndex(params: {
       phase: null,
       pausedForQuery: false,
     });
-    const previousCount = latestStore.vectorSearchStatus?.vectorCount ?? 0;
-    const computedCount = incremental
-      ? previousCount + result.indexedRepoIds.filter((id) => newlyIndexed.has(id)).length
-      : result.indexed + excludedVectorIdSet.size;
-    let statusExtras: {
-      vectorCount?: number;
-      dimensions?: number;
-      storageBytes?: number;
-      dbPath?: string;
-      engine?: 'sqlite' | 'indexeddb' | 'cloudflare';
-      modelId?: string;
-    } = {};
-    if (storageBackend === 'local') {
-      try {
-        const localStatus = await vectorService.getStatus();
-        statusExtras = {
-          vectorCount: localStatus.vectorCount,
-          dimensions: localStatus.dimensions || draft.dimensions,
-          storageBytes: localStatus.storageBytes,
-          dbPath: localStatus.dbPath,
-          engine: localStatus.engine,
-          modelId: localStatus.modelId || embeddingModelId,
-        };
-      } catch {
-        // Fallback to computed counts if status query fails
+    const totalFailureWithoutWrites = result.indexed === 0 && result.errors > 0;
+    if (!totalFailureWithoutWrites) {
+      const previousScopedStatus = currentIdentity
+        ? latestStore.vectorSearchStatusByIdentity?.[currentIdentity]
+        : undefined;
+      const previousCount =
+        previousScopedStatus?.vectorCount ??
+        (!latestStore.vectorSearchStatus?.backend ||
+        latestStore.vectorSearchStatus.backend === storageBackend
+          ? (latestStore.vectorSearchStatus?.vectorCount ?? 0)
+          : 0);
+      const computedCount = incremental
+        ? previousCount + result.indexedRepoIds.filter((id) => newlyIndexed.has(id)).length
+        : result.indexed + excludedVectorIdSet.size;
+      let statusExtras: {
+        vectorCount?: number;
+        dimensions?: number;
+        storageBytes?: number;
+        dbPath?: string;
+        engine?: 'sqlite' | 'indexeddb' | 'cloudflare';
+        modelId?: string;
+      } = {};
+      if (storageBackend === 'local') {
+        try {
+          const localStatus = await vectorService.getStatus();
+          statusExtras = {
+            vectorCount: localStatus.vectorCount,
+            dimensions: localStatus.dimensions || draft.dimensions,
+            storageBytes: localStatus.storageBytes,
+            dbPath: localStatus.dbPath,
+            engine: localStatus.engine,
+            modelId: localStatus.modelId || embeddingModelId,
+          };
+        } catch {
+          // Fallback to computed counts if status query fails
+        }
       }
+      latestStore.setVectorSearchStatus(
+        {
+          connected: true,
+          vectorCount: statusExtras.vectorCount ?? computedCount,
+          dimensions: statusExtras.dimensions ?? draft.dimensions,
+          lastSyncAt: new Date().toISOString(),
+          backend: storageBackend,
+          engine:
+            statusExtras.engine ?? (storageBackend === 'cloudflare' ? 'cloudflare' : undefined),
+          storageBytes: statusExtras.storageBytes,
+          dbPath: statusExtras.dbPath,
+          modelId: statusExtras.modelId ?? embeddingModelId,
+        },
+        currentIdentity,
+      );
     }
-    latestStore.setVectorSearchStatus({
-      connected: true,
-      vectorCount: statusExtras.vectorCount ?? computedCount,
-      dimensions: statusExtras.dimensions ?? draft.dimensions,
-      lastSyncAt: new Date().toISOString(),
-      backend: storageBackend,
-      engine: statusExtras.engine ?? (storageBackend === 'cloudflare' ? 'cloudflare' : undefined),
-      storageBytes: statusExtras.storageBytes,
-      dbPath: statusExtras.dbPath,
-      modelId: statusExtras.modelId ?? embeddingModelId,
-    });
     const hasExcludedLegacyVector =
       currentFormatVersion < EMBEDDING_FORMAT_VERSION && excludedVectorIds.length > 0;
     if (result.errors === 0 && !hasExcludedLegacyVector) {

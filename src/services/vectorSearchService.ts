@@ -7,6 +7,10 @@
 
 import type { EmbeddingConfig, VectorSearchConfig, Repository } from '../types';
 import { NO_LICENSE_SENTINEL, normalizeLicense } from '../utils/licenseFilter';
+import {
+  buildUpsertVectorIndexPatch,
+  resolveRepoVectorIndexState,
+} from '../utils/vectorIndexState';
 import { getExcludePersonalNotesFromRemoteAI } from './aiPrivacySettings';
 import {
   DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
@@ -126,6 +130,28 @@ export function isRateLimitError(err: unknown): boolean {
   if (err instanceof EmbeddingApiError) return err.status === 429;
   const msg = err instanceof Error ? err.message : String(err);
   return /\b429\b/.test(msg) || /rate[_ ]?limit/i.test(msg) || /too many requests/i.test(msg);
+}
+
+/**
+ * 判断 embedding 错误是否属于不可恢复的环境/运行时/模型初始化故障。
+ * 这类错误在后续批次上必然重复失败（例如本地 ONNX 模型未下载、原生模块加载失败、
+ * 桌面端运行时不可用、Worker 崩溃退出等），应立即熔断而不是对上千个仓库重复触发。
+ */
+export function isFatalEmbeddingEnvironmentError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    /Could not load the "sharp" module/i.test(msg) ||
+    /Unable to load image processing library/i.test(msg) ||
+    /Built-in ONNX runtime is only available in the desktop app/i.test(msg) ||
+    /ONNX (?:rerank )?model .* is not downloaded/i.test(msg) ||
+    /ONNX worker (?:error|exited unexpectedly|has no message transport)/i.test(msg) ||
+    /ONNX runtime disposed/i.test(msg) ||
+    /Failed to send ONNX request/i.test(msg) ||
+    /onnxruntime_binding\.node/i.test(msg) ||
+    /\bERR_DLOPEN_FAILED\b/.test(msg) ||
+    /Cannot find module\b/i.test(msg) ||
+    /\bERR_MODULE_NOT_FOUND\b/.test(msg)
+  );
 }
 
 export type VectorStoreStatus = VectorizeStatus;
@@ -479,7 +505,33 @@ export interface VectorizeVector {
     // 可选：此 PR 之前（embedding v2）索引的向量不含 license 键，重索引前以 undefined 出现。
     // indexAllRepos 写入时会填入字符串；消费方请按可选处理。
     license?: string;
+    // 可选：用于远端状态恢复与跨设备对账（旧向量不含这些键，按可选处理）。
+    indexed_at?: string;
+    format_version?: number;
+    index_identity?: string;
   };
+}
+
+export interface VectorRecordSummary {
+  id: string;
+  metadata?: VectorizeVector['metadata'] | null;
+}
+
+export class WorkerApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'WorkerApiError';
+  }
+}
+
+export function isWorkerEndpointUnsupportedError(error: unknown): boolean {
+  return (
+    error instanceof WorkerApiError &&
+    (error.status === 404 || error.status === 405 || error.status === 501)
+  );
 }
 
 export interface VectorQueryResult {
@@ -516,6 +568,7 @@ export interface VectorStore {
   delete(ids: string[], signal?: AbortSignal): Promise<{ deleted: number }>;
   cleanup(keepIds: string[], signal?: AbortSignal): Promise<{ deleted: number }>;
   getStatus(): Promise<VectorizeStatus>;
+  getByIds?(ids: string[], signal?: AbortSignal): Promise<VectorRecordSummary[]>;
   clear?(signal?: AbortSignal): Promise<{ deleted: number }>;
 }
 
@@ -546,7 +599,7 @@ export class VectorSearchService implements VectorStore {
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      throw new Error(`Worker error ${response.status}: ${errText}`);
+      throw new WorkerApiError(`Worker error ${response.status}: ${errText}`, response.status);
     }
 
     const data = await response.json();
@@ -616,6 +669,22 @@ export class VectorSearchService implements VectorStore {
       },
       signal,
     );
+  }
+
+  /**
+   * 按 ID 批量查询远端已存在的向量元数据（不返回向量值），用于脏数据恢复与对账
+   */
+  async getByIds(ids: string[], signal?: AbortSignal): Promise<VectorRecordSummary[]> {
+    if (!ids.length) return [];
+    const result = await this.request<{ records?: VectorRecordSummary[] }>(
+      '/get-by-ids',
+      {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      },
+      signal,
+    );
+    return Array.isArray(result.records) ? result.records : [];
   }
 
   /**
@@ -798,18 +867,17 @@ export function needsReindex(
     | 'vector_indexed_at'
     | 'vector_indexed_license'
     | 'vector_indexed_identity'
+    | 'vector_index_states'
   >,
   formatVersionChanged: boolean,
   currentIdentity?: string,
 ): boolean {
-  if (!repo.vector_indexed_at) return true; // 从未索引
-  if (formatVersionChanged) return true; // 格式版本升级，需要重新索引
-  if (
-    currentIdentity &&
-    repo.vector_indexed_identity &&
-    repo.vector_indexed_identity !== currentIdentity
-  ) {
-    return true;
+  const record = resolveRepoVectorIndexState(repo, currentIdentity);
+  if (!record) return true; // 从未在当前向量索引目标下索引
+  if (record.formatVersion !== undefined) {
+    if (record.formatVersion < EMBEDDING_FORMAT_VERSION) return true;
+  } else if (formatVersionChanged) {
+    return true; // 格式版本升级，需要重新索引
   }
   // 取 last_edited 与 analyzed_at 中较新者作为内容时间，更新后需要重新索引
   const contentTime =
@@ -817,12 +885,10 @@ export function needsReindex(
       .filter((t): t is string => !!t)
       .sort()
       .pop() || '';
-  if (contentTime > repo.vector_indexed_at) return true;
+  if (contentTime > record.indexedAt) return true;
   // license 变化（归一化后比对）：GitHub 同步可能仅更新 license 而 last_edited 不变，
   // 此时向量元数据与嵌入文本中的 License 字段会过时，故需重新索引。
-  return (
-    normalizeLicense(repo.vector_indexed_license ?? null) !== normalizeLicense(repo.license ?? null)
-  );
+  return normalizeLicense(record.license ?? null) !== normalizeLicense(repo.license ?? null);
 }
 
 /**
@@ -855,6 +921,226 @@ export function selectIndexableRepos(
     seenRepoIds.add(r.id);
     return true;
   });
+}
+
+export const REMOTE_RECONCILE_BATCH_SIZE = 100;
+
+export interface RemoteVectorReconciliationResult {
+  status:
+    | 'recovered'
+    | 'already-synced'
+    | 'remote-empty'
+    | 'dimension-mismatch'
+    | 'worker-outdated'
+    | 'unsupported';
+  recoveredCount: number;
+  checkedCount: number;
+  localIndexedCount: number;
+  remoteVectorCount: number;
+  remoteDimensions: number;
+  patches: Array<{ id: number; patch: Partial<Repository> }>;
+}
+
+/**
+ * 从远端向量库（Cloudflare Worker /get-by-ids）对账并恢复缺失的本地仓库索引状态。
+ *
+ * 仅补回在当前 `currentIdentity` 下缺少本地记录、但远端已存在的仓库；
+ * 已经拥有本地记录（例如编辑后待增量更新）的仓库保持不动，避免吞掉真实变更。
+ * 若远端 Worker 尚未部署 `/get-by-ids`（404/405/501），返回 `worker-outdated`
+ * 由调用方决定是否拦截付费重索引并提示用户升级 Worker。
+ */
+export async function reconcileRemoteVectorIndexState(
+  repos: Repository[],
+  vectorService: Pick<VectorStore, 'getStatus' | 'getByIds'>,
+  options: {
+    currentIdentity: string;
+    expectedDimensions?: number;
+    currentFormatVersion?: number;
+    remoteStatus?: VectorizeStatus;
+    batchSize?: number;
+    signal?: AbortSignal;
+    now?: string;
+  },
+): Promise<RemoteVectorReconciliationResult> {
+  const {
+    currentIdentity,
+    expectedDimensions = 0,
+    currentFormatVersion = EMBEDDING_FORMAT_VERSION,
+    batchSize = REMOTE_RECONCILE_BATCH_SIZE,
+    signal,
+  } = options;
+  const fallbackFormatVersion =
+    Number.isInteger(currentFormatVersion) && currentFormatVersion >= 1
+      ? currentFormatVersion
+      : EMBEDDING_FORMAT_VERSION;
+
+  const uniqueAnalyzedRepos: Repository[] = [];
+  const seenIds = new Set<number>();
+  for (const repo of repos) {
+    if (!repo.analyzed_at || repo.analysis_failed) continue;
+    if (seenIds.has(repo.id)) continue;
+    seenIds.add(repo.id);
+    uniqueAnalyzedRepos.push(repo);
+  }
+
+  let localIndexedCount = 0;
+  const missingStateRepos: Repository[] = [];
+  for (const repo of uniqueAnalyzedRepos) {
+    if (resolveRepoVectorIndexState(repo, currentIdentity) !== null) {
+      localIndexedCount += 1;
+    } else {
+      missingStateRepos.push(repo);
+    }
+  }
+
+  if (signal?.aborted) throw new Error('Aborted');
+  const remoteStatus = options.remoteStatus ?? (await vectorService.getStatus());
+  const remoteVectorCount = remoteStatus.vectorCount ?? 0;
+  const remoteDimensions = remoteStatus.dimensions ?? 0;
+
+  if (remoteVectorCount <= 0) {
+    return {
+      status: 'remote-empty',
+      recoveredCount: 0,
+      checkedCount: 0,
+      localIndexedCount,
+      remoteVectorCount: 0,
+      remoteDimensions,
+      patches: [],
+    };
+  }
+
+  if (expectedDimensions > 0 && remoteDimensions > 0 && remoteDimensions !== expectedDimensions) {
+    return {
+      status: 'dimension-mismatch',
+      recoveredCount: 0,
+      checkedCount: 0,
+      localIndexedCount,
+      remoteVectorCount,
+      remoteDimensions,
+      patches: [],
+    };
+  }
+
+  if (missingStateRepos.length === 0) {
+    return {
+      status: 'already-synced',
+      recoveredCount: 0,
+      checkedCount: 0,
+      localIndexedCount,
+      remoteVectorCount,
+      remoteDimensions,
+      patches: [],
+    };
+  }
+
+  if (typeof vectorService.getByIds !== 'function') {
+    return {
+      status: 'unsupported',
+      recoveredCount: 0,
+      checkedCount: 0,
+      localIndexedCount,
+      remoteVectorCount,
+      remoteDimensions,
+      patches: [],
+    };
+  }
+
+  const chunkSize = Math.max(1, Math.min(200, Math.floor(batchSize)));
+  const foundById = new Map<string, VectorRecordSummary>();
+  let checkedCount = 0;
+
+  for (let i = 0; i < missingStateRepos.length; i += chunkSize) {
+    if (signal?.aborted) throw new Error('Aborted');
+    const chunk = missingStateRepos.slice(i, i + chunkSize);
+    const ids = chunk.map((repo) => String(repo.id));
+    try {
+      const records = await vectorService.getByIds(ids, signal);
+      checkedCount += chunk.length;
+      for (const record of records) {
+        if (record && typeof record.id === 'string' && record.id) {
+          foundById.set(record.id, record);
+        }
+      }
+    } catch (error) {
+      if (signal?.aborted || (error instanceof Error && error.message === 'Aborted')) {
+        throw new Error('Aborted');
+      }
+      if (isWorkerEndpointUnsupportedError(error)) {
+        return {
+          status: 'worker-outdated',
+          recoveredCount: 0,
+          checkedCount,
+          localIndexedCount,
+          remoteVectorCount,
+          remoteDimensions,
+          patches: [],
+        };
+      }
+      throw error;
+    }
+  }
+
+  const now = options.now ?? new Date().toISOString();
+  const patches: Array<{ id: number; patch: Partial<Repository> }> = [];
+  for (const repo of missingStateRepos) {
+    const remoteRecord = foundById.get(String(repo.id));
+    if (!remoteRecord) continue;
+    const remoteIdentity = remoteRecord.metadata?.index_identity;
+    if (
+      remoteIdentity !== undefined &&
+      remoteIdentity !== null &&
+      remoteIdentity !== currentIdentity
+    ) {
+      continue;
+    }
+
+    const rawRemoteIndexedAt = remoteRecord.metadata?.indexed_at;
+    const remoteIndexedAt =
+      typeof rawRemoteIndexedAt === 'string' &&
+      rawRemoteIndexedAt.trim() &&
+      Number.isFinite(Date.parse(rawRemoteIndexedAt))
+        ? rawRemoteIndexedAt.trim()
+        : null;
+    const contentTime =
+      [repo.last_edited, repo.analyzed_at]
+        .filter((timestamp): timestamp is string => Boolean(timestamp))
+        .sort()
+        .pop() || '';
+    const indexedAt = remoteIndexedAt ?? (contentTime && contentTime > now ? contentTime : now);
+
+    const license =
+      typeof remoteRecord.metadata?.license === 'string'
+        ? normalizeLicense(remoteRecord.metadata.license)
+        : normalizeLicense(repo.license ?? null);
+
+    const remoteFormatVersion = remoteRecord.metadata?.format_version;
+    const formatVersion =
+      typeof remoteFormatVersion === 'number' &&
+      Number.isInteger(remoteFormatVersion) &&
+      remoteFormatVersion >= 1
+        ? remoteFormatVersion
+        : fallbackFormatVersion;
+
+    patches.push({
+      id: repo.id,
+      patch: buildUpsertVectorIndexPatch(repo, currentIdentity, {
+        indexedAt,
+        license,
+        formatVersion,
+      }),
+    });
+  }
+
+  return {
+    status: patches.length > 0 ? 'recovered' : 'remote-empty',
+    recoveredCount: patches.length,
+    checkedCount,
+    localIndexedCount,
+    remoteVectorCount,
+    remoteDimensions,
+    patches,
+  };
 }
 
 /**
@@ -1167,8 +1453,9 @@ export async function indexAllRepos(
   const shouldFetchReadme = indexMode === 'readme' && Boolean(readmeBatchFetcher || readmeFetcher);
   let fetchedReadmes = 0;
   let uploadStarted = false;
-  // 限流熔断：退避重试耗尽后停止发送剩余批次，避免 429 雪崩。
+  // 限流或致命初始化错误熔断：立即停止发送剩余批次，避免 429 雪崩或对上千个仓库重复触发相同初始化故障。
   let stopRequested = false;
+  let stopReason: 'rate-limit' | 'fatal' | null = null;
   // 有界 README 并发信号量：最多允许 Math.min(2, embedConcurrency) 个批次同时拉取 GraphQL README
   const readmeBatchSemaphore = createSemaphore(
     Math.min(MAX_README_BATCH_CONCURRENCY, embedConcurrency),
@@ -1303,6 +1590,9 @@ export async function indexAllRepos(
               // 历史/导入数据 license 可能是 GitHub 对象或数字；统一经 normalizeLicense
               // 降为 SPDX id / 哨兵，避免把 "[object Object]" 写入向量元数据。
               license: normalizeLicense(batch[j].license),
+              indexed_at: new Date().toISOString(),
+              format_version: EMBEDDING_FORMAT_VERSION,
+              ...(options.currentIdentity ? { index_identity: options.currentIdentity } : {}),
             },
           });
         } else {
@@ -1344,9 +1634,12 @@ export async function indexAllRepos(
       lastError = err instanceof Error ? err.message : String(err);
       console.error(`Batch ${start}-${start + batch.length} failed:`, err);
       errors += batch.length;
-      if (isRateLimitError(err)) {
-        // 退避重试仍被限流：暂停队列并唤醒正在等待 README 信号量的批次，不再向后续批次发请求
+      if (isRateLimitError(err) || isFatalEmbeddingEnvironmentError(err)) {
+        // 限流重试耗尽或遇到不可恢复的环境/模型初始化故障：暂停队列并唤醒正在等待 README 信号量的批次
         stopRequested = true;
+        if (!stopReason) {
+          stopReason = isRateLimitError(err) ? 'rate-limit' : 'fatal';
+        }
         const stopErr = new Error('Stopped');
         readmeBatchSemaphore.rejectWaiting(stopErr);
         restReadmeSemaphore.rejectWaiting(stopErr);
@@ -1397,9 +1690,11 @@ export async function indexAllRepos(
     // 未发送的批次也计为失败，让 UI 最终（增量模式）重新尝试这些仓库
     const unattempted = indexable.length - attemptedRepos;
     errors += unattempted;
-    lastError = lastError
-      ? `${lastError} — indexing paused by rate limit; ${unattempted} repo(s) not sent`
-      : `Indexing paused by rate limit; ${unattempted} repo(s) not sent`;
+    const reasonText =
+      stopReason === 'fatal'
+        ? `indexing stopped due to initialization error; ${unattempted} repo(s) not sent`
+        : `indexing paused by rate limit; ${unattempted} repo(s) not sent`;
+    lastError = lastError ? `${lastError} — ${reasonText}` : reasonText;
   }
 
   return {

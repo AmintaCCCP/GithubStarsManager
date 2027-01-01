@@ -4,9 +4,11 @@
 # 去掉重复打包 dist 的 extraResources、publish 固定为 null）。
 #
 # 注意：electron-builder 会按根 package.json 的 `dependencies` 自动收集生产
-# 依赖树打进安装包。dependencies 必须只保留 Electron 主进程运行时真正
-# require 的包（当前仅 undici，用于代理 ProxyAgent）；前端依赖全部放在
+# 依赖树打进安装包。dependencies 必须只保留 Electron 主进程/子进程运行时真正
+# 需要的包（当前为 undici 与 @huggingface/transformers）；前端依赖全部放在
 # devDependencies，由 vite 在构建期打包进 dist/。
+# 本地文本向量嵌入与 Rerank 不使用图像处理，故通过 files 排除 sharp 与 @img/*，
+# 并通过 asarUnpack 解包 onnxruntime-node 原生动态库（各平台仅保留本平台二进制）。
 appId: com.github-stars-manager.app
 productName: GitHub Stars Manager
 artifactName: '${name}-${version}-${arch}.${ext}'
@@ -27,6 +29,8 @@ files:
   - electron/**/*
   - package.json
   - '!**/*.map'
+  - '!**/node_modules/sharp/**'
+  - '!**/node_modules/@img/**'
 
 extraMetadata:
   main: electron/main.js
@@ -37,8 +41,13 @@ compression: normal
 # 的 fs shim / loadFile / nativeImage 可直接读取 asar 路径；../build/* 为遗留回退
 # 路径（files 配置包含 build/**/*，匹配文件会进入归档，asar 前后行为一致）。所有
 # 写入都落在 userData（proxy-config、数据库、日志、插件目录），不依赖 asar 外
-# 的可写路径。
+# 的可写路径。onnxruntime-node 原生绑定及其同级共享库（.dylib/.so/.dll）以及
+# onnxruntime-web WASM 回退资源（.wasm/.mjs）需通过 asarUnpack 解包以供系统动态链接器
+# 与 Node WASM 加载器在打包环境下正常加载。
 asar: true
+asarUnpack:
+  - '**/node_modules/onnxruntime-node/bin/**'
+  - '**/node_modules/onnxruntime-web/dist/**'
 
 # 发布统一由 release job（softprops/action-gh-release）完成；构建命令同时带
 # --publish=never，双重保证 electron-builder 不会尝试自行发布。
@@ -55,6 +64,9 @@ afterPack: scripts/mac/after-pack.cjs
 # 类型，请连同 build-desktop.yml 的 Upload artifacts / Prepare release 步骤一起改。
 # Windows 配置
 win:
+  files:
+    - '!**/node_modules/onnxruntime-node/bin/*/darwin/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/linux/**'
   target:
     - target: nsis
       arch:
@@ -74,6 +86,9 @@ nsis:
 
 # macOS 配置
 mac:
+  files:
+    - '!**/node_modules/onnxruntime-node/bin/*/linux/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/win32/**'
   target:
     - target: dmg
       arch:
@@ -107,6 +122,9 @@ dmg:
 
 # Linux 配置
 linux:
+  files:
+    - '!**/node_modules/onnxruntime-node/bin/*/darwin/**'
+    - '!**/node_modules/onnxruntime-node/bin/*/win32/**'
   target: AppImage
   icon: build/icon-512x512.png
   category: Office

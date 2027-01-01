@@ -6,12 +6,15 @@ import {
   truncateForRetry,
   embedWithFallback,
   indexAllRepos,
+  isFatalEmbeddingEnvironmentError,
   needsReindex,
   sanitizeEmbeddingText,
   selectIndexableRepos,
   EmbeddingClient,
   EMBEDDING_FORMAT_VERSION,
   MAX_EMBEDDING_TEXT_CHARS,
+  WorkerApiError,
+  reconcileRemoteVectorIndexState,
 } from './vectorSearchService';
 
 // Minimal mock: only the `.embed` method is used by embedWithFallback.
@@ -104,6 +107,49 @@ describe('needsReindex', () => {
 
   it('does not force a reindex for legacy repos missing an identity', () => {
     expect(needsReindex(indexed(), false, 'local|model-b')).toBe(false);
+  });
+
+  it('isolates indexed state per identity via vector_index_states across config switches', () => {
+    const repo = indexed({
+      vector_indexed_at: '2026-01-12T00:00:00.000Z',
+      vector_indexed_identity: 'local|model-b',
+      vector_index_states: {
+        'cloudflare|openai': {
+          indexedAt: '2026-01-10T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: EMBEDDING_FORMAT_VERSION,
+        },
+        'local|model-b': {
+          indexedAt: '2026-01-12T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: EMBEDDING_FORMAT_VERSION,
+        },
+      },
+    });
+
+    expect(needsReindex(repo, false, 'cloudflare|openai')).toBe(false);
+    expect(needsReindex(repo, false, 'local|model-b')).toBe(false);
+    expect(needsReindex(repo, false, 'local|model-c')).toBe(true);
+  });
+
+  it('evaluates formatVersion per identity in vector_index_states', () => {
+    const repo = indexed({
+      vector_index_states: {
+        'cloudflare|openai': {
+          indexedAt: '2026-01-10T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: 2,
+        },
+        'local|model-b': {
+          indexedAt: '2026-01-12T00:00:00.000Z',
+          license: 'MIT',
+          formatVersion: EMBEDDING_FORMAT_VERSION,
+        },
+      },
+    });
+
+    expect(needsReindex(repo, false, 'cloudflare|openai')).toBe(true);
+    expect(needsReindex(repo, false, 'local|model-b')).toBe(false);
   });
 
   it('treats null vs NOASSERTION sentinel as equal (no reindex)', () => {
@@ -437,6 +483,25 @@ describe('indexAllRepos duplicate id handling', () => {
     expect(indexedIds).toEqual([1]);
     expect(result.indexedRepoIds).toEqual([1]);
   });
+
+  it('tags uploaded vectors with the current index identity and format version', async () => {
+    const identity = 'cloudflare|model-a|1536';
+    const repos = [makeRepository(1, { vector_indexed_at: undefined })];
+    const vectorService = makeVectorService();
+
+    await indexAllRepos(repos, makeIndexClient(), vectorService, {
+      indexMode: 'description',
+      currentIdentity: identity,
+    });
+
+    const uploaded = (vectorService.upsert as ReturnType<typeof vi.fn>).mock.calls[0][0] as Array<{
+      metadata: { index_identity?: string; format_version?: number };
+    }>;
+    expect(uploaded[0].metadata).toMatchObject({
+      index_identity: identity,
+      format_version: EMBEDDING_FORMAT_VERSION,
+    });
+  });
 });
 
 describe('embedWithFallback', () => {
@@ -610,6 +675,45 @@ describe('indexAllRepos rate-limit circuit breaker', () => {
     // 只有第一批被发送，后续批次被熔断，避免 429 雪崩
     expect(embed).toHaveBeenCalledTimes(1);
     expect(result.errors).toBe(10);
+  });
+
+  it('stops immediately on fatal local ONNX environment/initialization errors without repeating across all batches', async () => {
+    const sharpError =
+      'Could not load the "sharp" module using the darwin-arm64 runtime Possible solutions: - Ensure optional dependencies can be installed';
+    expect(isFatalEmbeddingEnvironmentError(new Error(sharpError))).toBe(true);
+    expect(
+      isFatalEmbeddingEnvironmentError(
+        new Error('ONNX model "bge-small-zh-v1.5" is not downloaded'),
+      ),
+    ).toBe(true);
+    expect(
+      isFatalEmbeddingEnvironmentError(new Error('ONNX worker exited unexpectedly (code 1)')),
+    ).toBe(true);
+    expect(isFatalEmbeddingEnvironmentError(new Error('Temporary network timeout'))).toBe(false);
+
+    const embed = vi.fn(async () => {
+      throw new Error(sharpError);
+    });
+    const readmeBatchFetcher = vi.fn(async (fullNames: string[]) => {
+      return new Map(fullNames.map((name) => [name, `# ${name}`]));
+    });
+    const client = { embed } as unknown as Parameters<typeof indexAllRepos>[1];
+    const repos = Array.from({ length: 10 }, (_, i) => makeRepository(i + 1));
+
+    const result = await indexAllRepos(repos, client, makeVectorService(), {
+      batchSize: 2,
+      embedConcurrency: 1,
+      indexMode: 'readme',
+      readmeBatchFetcher,
+    });
+
+    expect(embed).toHaveBeenCalledTimes(1);
+    expect(readmeBatchFetcher).toHaveBeenCalledTimes(1);
+    expect(result.indexed).toBe(0);
+    expect(result.errors).toBe(10);
+    expect(result.error).toContain('Could not load the "sharp" module');
+    expect(result.error).toContain('indexing stopped due to initialization error');
+    expect(result.error).not.toContain('rate limit');
   });
 });
 
@@ -935,5 +1039,193 @@ describe('indexAllRepos streaming per-batch README fetches', () => {
     expect(serial.result.indexed).toBe(1024);
     expect(concurrent.result.indexed).toBe(1024);
     expect(concurrent.elapsedMs).toBeLessThan(serial.elapsedMs * 0.65);
+  });
+});
+
+describe('reconcileRemoteVectorIndexState', () => {
+  const cfIdentity = 'cloudflare|openai|1536';
+
+  it('recovers missing local index state from remote Vectorize without touching already-tracked edited repos', async () => {
+    const repos: Repository[] = [
+      // Repo 1: wiped local state, exists remotely (legacy v2/v3 metadata without indexed_at)
+      makeRepository(1, {
+        vector_indexed_at: undefined,
+        vector_index_states: undefined,
+        license: 'MIT',
+      }),
+      // Repo 2: already has local state AND was edited after indexing — must NOT be overwritten
+      makeRepository(2, {
+        vector_indexed_at: '2026-01-05T00:00:00.000Z',
+        vector_indexed_identity: cfIdentity,
+        vector_index_states: {
+          [cfIdentity]: {
+            indexedAt: '2026-01-05T00:00:00.000Z',
+            license: 'MIT',
+            formatVersion: EMBEDDING_FORMAT_VERSION,
+          },
+        },
+        last_edited: '2026-02-01T00:00:00.000Z',
+      }),
+      // Repo 3: wiped local state, does NOT exist remotely
+      makeRepository(3, {
+        vector_indexed_at: undefined,
+        vector_index_states: undefined,
+      }),
+    ];
+
+    const getByIds = vi.fn(async (ids: string[]) => {
+      // Only missing-state repos (1, 3) should be queried; repo 2 already has local state
+      expect(ids).toEqual(['1', '3']);
+      return [
+        {
+          id: '1',
+          metadata: {
+            full_name: 'owner/repo-1',
+            description: 'Repository 1',
+            language: 'TypeScript',
+            stars: 10,
+            tags: [],
+            license: 'MIT',
+          },
+        },
+      ];
+    });
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 2, dimensions: 1536 }),
+        getByIds,
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+        now: '2026-08-27T00:00:00.000Z',
+      },
+    );
+
+    expect(result.status).toBe('recovered');
+    expect(result.recoveredCount).toBe(1);
+    expect(result.patches).toHaveLength(1);
+    expect(result.patches[0].id).toBe(1);
+    expect(result.patches[0].patch.vector_index_states?.[cfIdentity]).toEqual({
+      indexedAt: '2026-08-27T00:00:00.000Z',
+      license: 'MIT',
+      formatVersion: EMBEDDING_FORMAT_VERSION,
+    });
+  });
+
+  it('returns worker-outdated when /get-by-ids responds with 404', async () => {
+    const repos = [
+      makeRepository(1, { vector_indexed_at: undefined, vector_index_states: undefined }),
+    ];
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 3000, dimensions: 1536 }),
+        getByIds: vi.fn().mockRejectedValue(new WorkerApiError('Worker error 404: Not Found', 404)),
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+      },
+    );
+
+    expect(result.status).toBe('worker-outdated');
+    expect(result.remoteVectorCount).toBe(3000);
+    expect(result.patches).toEqual([]);
+  });
+
+  it('returns dimension-mismatch and refuses to recover when remote dimensions differ', async () => {
+    const repos = [
+      makeRepository(1, { vector_indexed_at: undefined, vector_index_states: undefined }),
+    ];
+    const getByIds = vi.fn();
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 500, dimensions: 1024 }),
+        getByIds,
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+      },
+    );
+
+    expect(result.status).toBe('dimension-mismatch');
+    expect(result.remoteDimensions).toBe(1024);
+    expect(getByIds).not.toHaveBeenCalled();
+  });
+
+  it('uses the stored format version when legacy remote metadata has no format_version', async () => {
+    const repos = [
+      makeRepository(1, { vector_indexed_at: undefined, vector_index_states: undefined }),
+    ];
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 1, dimensions: 1536 }),
+        getByIds: vi.fn().mockResolvedValue([
+          {
+            id: '1',
+            metadata: {
+              full_name: 'owner/repo-1',
+              description: 'Repository 1',
+              language: 'TypeScript',
+              stars: 10,
+              tags: [],
+              license: 'MIT',
+            },
+          },
+        ]),
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+        currentFormatVersion: 2,
+        now: '2026-08-27T00:00:00.000Z',
+      },
+    );
+
+    expect(result.status).toBe('recovered');
+    expect(result.patches[0].patch.vector_index_states?.[cfIdentity]?.formatVersion).toBe(2);
+  });
+
+  it('does not recover remote vectors tagged for a different index identity', async () => {
+    const repos = [
+      makeRepository(1, { vector_indexed_at: undefined, vector_index_states: undefined }),
+    ];
+
+    const result = await reconcileRemoteVectorIndexState(
+      repos,
+      {
+        getStatus: vi.fn().mockResolvedValue({ vectorCount: 1, dimensions: 1536 }),
+        getByIds: vi.fn().mockResolvedValue([
+          {
+            id: '1',
+            metadata: {
+              full_name: 'owner/repo-1',
+              description: 'Repository 1',
+              language: 'TypeScript',
+              stars: 10,
+              tags: [],
+              index_identity: 'cloudflare|model-b|1536',
+            },
+          },
+        ]),
+      },
+      {
+        currentIdentity: cfIdentity,
+        expectedDimensions: 1536,
+      },
+    );
+
+    expect(result.status).toBe('remote-empty');
+    expect(result.recoveredCount).toBe(0);
+    expect(result.patches).toEqual([]);
   });
 });

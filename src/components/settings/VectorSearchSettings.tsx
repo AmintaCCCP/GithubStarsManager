@@ -59,6 +59,7 @@ import {
   MODEL_DOWNLOAD_MIRROR_PRESETS,
   getBuiltinEmbeddingPreset,
   resolveEmbeddingProvider,
+  resolveVectorIndexIdentity,
   resolveVectorStorageBackend,
 } from '../../constants/builtinOnnxModels';
 import { useAppStore } from '../../store/useAppStore';
@@ -96,6 +97,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     activeEmbeddingConfig,
     vectorSearchConfig,
     vectorSearchStatus,
+    vectorSearchStatusByIdentity,
     vectorIndexingState,
     addEmbeddingConfig,
     updateEmbeddingConfig,
@@ -109,6 +111,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       activeEmbeddingConfig: state.activeEmbeddingConfig,
       vectorSearchConfig: state.vectorSearchConfig,
       vectorSearchStatus: state.vectorSearchStatus,
+      vectorSearchStatusByIdentity: state.vectorSearchStatusByIdentity,
       vectorIndexingState: state.vectorIndexingState,
       addEmbeddingConfig: state.addEmbeddingConfig,
       updateEmbeddingConfig: state.updateEmbeddingConfig,
@@ -125,11 +128,15 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     embeddingTestResult,
     testingWorker,
     workerTestResult,
+    syncingRemoteState = false,
+    remoteSyncResult = null,
     incrementalTargetCount,
     testEmbedding,
     resetEmbeddingTest,
     testWorker,
     resetWorkerTest,
+    syncRemoteIndexState,
+    resetRemoteSyncResult,
     rebuildIndex,
     incrementalIndex,
     abortIndexing,
@@ -252,7 +259,8 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     workerProbeEpochRef.current += 1;
     setLastSuccessfulWorkerTest(null);
     resetWorkerTest();
-  }, [resetWorkerTest]);
+    resetRemoteSyncResult?.();
+  }, [resetWorkerTest, resetRemoteSyncResult]);
 
   const clearSaveTimer = React.useCallback(() => {
     if (saveTimerRef.current !== null) {
@@ -433,7 +441,8 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       savedEmbeddingId = id;
     }
 
-    setVectorSearchConfig({
+    const nextVectorConfig = {
+      ...vectorSearchConfig,
       enabled: formEnabled,
       storageBackend: formStorageBackend,
       embeddingProvider: formEmbeddingProvider,
@@ -452,12 +461,25 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       enableReranking: formEnableReranking,
       batchSize: nextBatchSize,
       embedConcurrency: nextEmbedConcurrency,
-    });
+    };
+    setVectorSearchConfig(nextVectorConfig);
+
+    const savedIdentity = resolveVectorIndexIdentity(vectorSearchConfig, activeConfig);
+    const nextIdentity = resolveVectorIndexIdentity(nextVectorConfig, configData);
+    const cachedIdentityStatus = vectorSearchStatusByIdentity?.[nextIdentity];
+    const identityChanged = savedIdentity !== nextIdentity;
 
     if (formStorageBackend === 'local') {
       const previousLocalStatus =
         vectorSearchStatus?.backend === 'local' ? vectorSearchStatus : null;
-      const localStatus = localVectorStatus ?? previousLocalStatus;
+      const localStatus =
+        cachedIdentityStatus?.backend === 'local'
+          ? cachedIdentityStatus
+          : identityChanged
+            ? null
+            : (localVectorStatus ?? previousLocalStatus);
+      const localLastSyncAt =
+        localStatus && 'lastSyncAt' in localStatus ? localStatus.lastSyncAt : undefined;
       setVectorSearchStatus({
         connected: true,
         vectorCount: localStatus?.vectorCount ?? 0,
@@ -467,8 +489,9 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         storageBytes: localStatus?.storageBytes,
         dbPath: localStatus?.dbPath,
         modelId: localStatus?.modelId,
-        ...(previousLocalStatus?.lastSyncAt ? { lastSyncAt: previousLocalStatus.lastSyncAt } : {}),
+        ...(localLastSyncAt ? { lastSyncAt: localLastSyncAt } : {}),
       });
+      void refreshLocalVectorStatus?.();
     } else {
       const trimmedWorkerUrl = formWorkerUrl.trim();
       const trimmedAuthToken = formAuthToken.trim();
@@ -480,18 +503,27 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         lastSuccessfulWorkerTest.workerUrl === trimmedWorkerUrl &&
         lastSuccessfulWorkerTest.authToken === trimmedAuthToken
       ) {
+        const preservedLastSyncAt =
+          cachedIdentityStatus?.lastSyncAt ??
+          (!backendChanged &&
+          !workerConnectionChanged &&
+          vectorSearchStatus?.backend !== 'local' &&
+          vectorSearchStatus?.lastSyncAt
+            ? vectorSearchStatus.lastSyncAt
+            : undefined);
         setVectorSearchStatus({
           connected: true,
           vectorCount: lastSuccessfulWorkerTest.vectorCount,
           dimensions: lastSuccessfulWorkerTest.dimensions,
           backend: 'cloudflare',
           engine: 'cloudflare',
-          ...(!backendChanged &&
-          !workerConnectionChanged &&
-          vectorSearchStatus?.backend !== 'local' &&
-          vectorSearchStatus?.lastSyncAt
-            ? { lastSyncAt: vectorSearchStatus.lastSyncAt }
-            : {}),
+          ...(preservedLastSyncAt ? { lastSyncAt: preservedLastSyncAt } : {}),
+        });
+      } else if (cachedIdentityStatus && cachedIdentityStatus.backend === 'cloudflare') {
+        setVectorSearchStatus({
+          ...cachedIdentityStatus,
+          backend: 'cloudflare',
+          engine: 'cloudflare',
         });
       } else if (
         backendChanged ||
@@ -752,6 +784,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
 
   const handleRebuildIndex = () => rebuildIndex(draft());
   const handleIncrementalIndex = () => incrementalIndex(draft());
+  const handleSyncRemoteIndexState = () => syncRemoteIndexState?.(draft());
   const handleAbortIndexing = () => abortIndexing();
 
   const isSavedEmbeddingComplete =
@@ -1089,12 +1122,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               variant="primary"
               size="md"
               onClick={handleRebuildIndex}
-              disabled={isIndexing || !canIndex}
+              disabled={isIndexing || syncingRemoteState || !canIndex}
             >
               {isIndexing ? (
-                <LoaderCircle className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="size-4" />
+                <RefreshCw className="size-4" aria-hidden="true" />
               )}
               <span>{t('vectorSearchSettings.rebuild-vector-index')}</span>
             </Button>
@@ -1103,12 +1136,14 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               variant="outline"
               size="md"
               onClick={handleIncrementalIndex}
-              disabled={isIndexing || !canIndex || incrementalTargetCount === 0}
+              disabled={
+                isIndexing || syncingRemoteState || !canIndex || incrementalTargetCount === 0
+              }
             >
               {isIndexing ? (
-                <LoaderCircle className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="size-4" />
+                <RefreshCw className="size-4" aria-hidden="true" />
               )}
               <span>{t('vectorSearchSettings.incremental-index')}</span>
               {incrementalTargetCount > 0 && (
@@ -1119,8 +1154,31 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             </Button>
             {isIndexing && (
               <Button type="button" variant="danger-solid" size="md" onClick={handleAbortIndexing}>
-                <Square className="size-4" />
+                <Square className="size-4" aria-hidden="true" />
                 <span>{t('vectorSearchSettings.abort')}</span>
+              </Button>
+            )}
+            {formStorageBackend === 'cloudflare' && (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                className="ml-auto shrink-0"
+                onClick={() => void handleSyncRemoteIndexState()}
+                disabled={isIndexing || syncingRemoteState || !canIndex}
+                aria-busy={syncingRemoteState}
+                title={t('vectorSearchSettings.sync-remote-index-state-desc')}
+              >
+                {syncingRemoteState ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Cloud className="size-4" aria-hidden="true" />
+                )}
+                <span>
+                  {syncingRemoteState
+                    ? t('vectorSearchSettings.syncing-remote-index-state')
+                    : t('vectorSearchSettings.sync-remote-index-state')}
+                </span>
               </Button>
             )}
           </div>
@@ -1219,6 +1277,45 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         </SettingsCard>
 
         <LiveStatusRegion message={indexingProgressAnnouncement} />
+
+        {remoteSyncResult && formStorageBackend === 'cloudflare' && (
+          <Alert
+            variant={
+              remoteSyncResult.status === 'error'
+                ? 'destructive'
+                : remoteSyncResult.status === 'worker-outdated' ||
+                    remoteSyncResult.status === 'dimension-mismatch'
+                  ? 'warning'
+                  : 'default'
+            }
+          >
+            <AlertDescription>
+              {remoteSyncResult.status === 'recovered'
+                ? t('vectorSearchSettings.remote-sync-recovered', {
+                    count: remoteSyncResult.recoveredCount,
+                    total: remoteSyncResult.remoteVectorCount,
+                  })
+                : remoteSyncResult.status === 'already-synced'
+                  ? t('vectorSearchSettings.remote-sync-already-synced', {
+                      total: remoteSyncResult.remoteVectorCount,
+                    })
+                  : remoteSyncResult.status === 'remote-empty'
+                    ? t('vectorSearchSettings.remote-sync-remote-empty')
+                    : remoteSyncResult.status === 'worker-outdated'
+                      ? t('vectorSearchSettings.remote-sync-worker-outdated', {
+                          count: remoteSyncResult.remoteVectorCount,
+                        })
+                      : remoteSyncResult.status === 'dimension-mismatch'
+                        ? t('vectorSearchSettings.remote-sync-dimension-mismatch', {
+                            remoteDimensions: remoteSyncResult.remoteDimensions,
+                            modelDimensions: remoteSyncResult.expectedDimensions,
+                          })
+                        : t('vectorSearchSettings.remote-sync-failed', {
+                            error: remoteSyncResult.error || '',
+                          })}
+            </AlertDescription>
+          </Alert>
+        )}
 
         {indexResult && (
           <Alert

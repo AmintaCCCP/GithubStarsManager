@@ -90,6 +90,7 @@ export type PersistedAppState = Partial<
       | 'activeEmbeddingConfig'
       | 'vectorSearchConfig'
       | 'vectorSearchStatus'
+      | 'vectorSearchStatusByIdentity'
       | 'webdavConfigs'
       | 'activeWebDAVConfig'
       | 'lastBackup'
@@ -358,6 +359,20 @@ export const normalizeVectorSearchStatus = (raw: unknown): VectorSearchStatus =>
     ...(typeof status.dbPath === 'string' ? { dbPath: status.dbPath } : {}),
     ...(typeof status.modelId === 'string' ? { modelId: status.modelId } : {}),
   };
+};
+
+export const normalizeVectorSearchStatusByIdentity = (
+  raw: unknown,
+): Record<string, VectorSearchStatus> => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const result: Record<string, VectorSearchStatus> = {};
+  for (const [identity, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!identity || !value || typeof value !== 'object' || Array.isArray(value)) continue;
+    result[identity] = normalizeVectorSearchStatus(value);
+  }
+  return result;
 };
 
 export const defaultMcpConfig: McpServiceConfig = {

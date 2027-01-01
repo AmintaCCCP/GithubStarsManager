@@ -1686,7 +1686,18 @@
     "dimension-mismatch-title": "Dimensões alteradas — reconstrução necessária",
     "dimension-mismatch-desc": "O índice atual usa {{indexedDimensions}}d, mas o modelo escolhido gera {{modelDimensions}}d. Reconstrua o índice.",
     "prereq-onnx-desktop-required": "ONNX integrado requer o app desktop (ou alterne para API externa)",
-    "prereq-download-builtin-model": "Baixe o modelo selecionado ({{model}}) antes de indexar"
+    "prereq-download-builtin-model": "Baixe o modelo selecionado ({{model}}) antes de indexar",
+    "sync-remote-index-state": "Sincronizar estado remoto",
+    "syncing-remote-index-state": "Sincronizando...",
+    "sync-remote-index-state-desc": "Alinha o estado do índice local com os registros existentes no Cloudflare Vectorize sem chamar a API de Embedding",
+    "remote-sync-recovered_one": "Recuperado o estado de {{count}} repositório indexado do Cloudflare ({{total}} vetores remotos). Nenhuma chamada à API de Embedding foi necessária.",
+    "remote-sync-recovered_other": "Recuperado o estado de {{count}} repositórios indexados do Cloudflare ({{total}} vetores remotos). Nenhuma chamada à API de Embedding foi necessária.",
+    "remote-sync-already-synced": "O estado do índice local já está sincronizado com o Cloudflare ({{total}} vetores remotos).",
+    "remote-sync-remote-empty": "Nenhum vetor indexado foi encontrado para a configuração atual no Cloudflare Vectorize.",
+    "remote-sync-worker-outdated_one": "O Cloudflare já possui {{count}} vetor, mas o Worker implantado ainda não oferece suporte a /get-by-ids. Reimplante o cloudflare-worker (os vetores existentes são preservados) e sincronize novamente para evitar chamar a API de Embedding outra vez.",
+    "remote-sync-worker-outdated_other": "O Cloudflare já possui {{count}} vetores, mas o Worker implantado ainda não oferece suporte a /get-by-ids. Reimplante o cloudflare-worker (os vetores existentes são preservados) e sincronize novamente para evitar chamar a API de Embedding outra vez.",
+    "remote-sync-dimension-mismatch": "As dimensões do índice remoto do Cloudflare ({{remoteDimensions}}) não correspondem às dimensões do modelo configurado ({{modelDimensions}}). Recuperação ignorada.",
+    "remote-sync-failed": "Falha ao sincronizar o estado remoto do índice: {{error}}"
   },
   "webDAVPanel": {
     "webdav-configuration": "Configuração WebDAV",

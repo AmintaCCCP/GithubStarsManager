@@ -234,7 +234,10 @@ export function computeStarAnalytics(
     if ((repo.ai_summary || '').trim().length > 0 || Boolean(repo.analyzed_at)) {
       aiSummarizedCount += 1;
     }
-    if (repo.vector_indexed_at) {
+    if (
+      repo.vector_indexed_at ||
+      (repo.vector_index_states && Object.keys(repo.vector_index_states).length > 0)
+    ) {
       vectorIndexedCount += 1;
     }
     if (repo.archived === true) {
