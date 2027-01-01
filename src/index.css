@@ -3442,6 +3442,15 @@ button.ui-switch[data-state='checked'] .ui-switch-thumb {
   flex-shrink: 0;
 }
 
+.release-card .release-action-trailing-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--app-row-action-icon-size);
+  height: var(--app-row-action-icon-size);
+  flex-shrink: 0;
+}
+
 .release-card .release-action-placeholder-text::before {
   content: attr(data-placeholder-label);
 }

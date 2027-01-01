@@ -706,7 +706,9 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         <span className="text-label-sm font-medium">
                           {t('releaseCard.summary')}
                         </span>
-                        <AISetupIndicatorDot />
+                        <span className="release-action-trailing-slot" aria-hidden="true">
+                          <AISetupIndicatorDot />
+                        </span>
                       </Button>
                     </AISetupPopover>
                   ) : (
@@ -738,12 +740,13 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         <Sparkles className="size-3.5 shrink-0" />
                       )}
                       <span className="text-label-sm font-medium">{t('releaseCard.summary')}</span>
-                      {summary.status !== 'loading' &&
-                        (isSummaryExpanded ? (
-                          <ChevronUp className="size-3.5 shrink-0" />
-                        ) : (
-                          <ChevronDown className="size-3.5 shrink-0" />
-                        ))}
+                      {summary.status === 'loading' ? (
+                        <span className="release-action-trailing-slot" aria-hidden="true" />
+                      ) : isSummaryExpanded ? (
+                        <ChevronUp className="size-3.5 shrink-0" />
+                      ) : (
+                        <ChevronDown className="size-3.5 shrink-0" />
+                      )}
                     </Button>
                   )
                 ) : (

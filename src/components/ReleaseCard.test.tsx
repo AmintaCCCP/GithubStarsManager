@@ -1258,5 +1258,81 @@ describe('ReleaseCard asset updated indicator', () => {
       expect(screen.queryByRole('button', { name: /日志|Notes/i })).toBeNull();
       expect(screen.queryByRole('button', { name: /总结|Summary/i })).toBeNull();
     });
+
+    it('wraps AISetupIndicatorDot in a fixed-size trailing slot when AI is unconfigured', () => {
+      const prevConfigs = storeState.aiConfigs;
+      const prevActive = storeState.activeAIConfig;
+      storeState.aiConfigs = [];
+      storeState.activeAIConfig = null;
+
+      try {
+        renderCard({
+          release: makeRelease(9103, { body: '## Notes\n- Added feature' }),
+        });
+
+        const summaryBtn = screen.getByRole('button', { name: '总结 (AI 总结本次更新)' });
+        const trailingSlot = summaryBtn.querySelector('.release-action-trailing-slot');
+        expect(trailingSlot).not.toBeNull();
+        expect(trailingSlot).toHaveAttribute('aria-hidden', 'true');
+
+        const indicator = within(summaryBtn).getByTestId('ai-setup-indicator');
+        expect(trailingSlot).toContainElement(indicator);
+      } finally {
+        storeState.aiConfigs = prevConfigs;
+        storeState.activeAIConfig = prevActive;
+      }
+    });
+
+    it('preserves a fixed-size trailing slot while summary is loading to prevent horizontal shift', async () => {
+      const prevConfigs = storeState.aiConfigs;
+      const prevActive = storeState.activeAIConfig;
+      storeState.aiConfigs = [
+        {
+          id: 'ai-config',
+          name: 'Test AI',
+          baseUrl: 'https://example.com/v1',
+          apiKey: 'ai-key',
+          model: 'ai-model',
+        },
+      ];
+      storeState.activeAIConfig = 'ai-config';
+
+      let resolveSummary: ((value: string) => void) | undefined;
+      const analyzeMock = vi.fn(
+        () =>
+          new Promise<string>((resolve) => {
+            resolveSummary = resolve;
+          }),
+      );
+      const { AIService } = await import('../services/aiService');
+      vi.mocked(AIService).mockImplementation(function () {
+        return { analyzeReleaseSummary: analyzeMock } as unknown as InstanceType<typeof AIService>;
+      });
+
+      try {
+        renderCard({
+          release: makeRelease(9104, { body: '## Notes\n- Performance fix' }),
+        });
+
+        const summaryBtn = screen.getByRole('button', { name: '总结 (AI 总结本次更新)' });
+        expect(summaryBtn.querySelector('.release-action-trailing-slot')).toBeNull();
+
+        fireEvent.click(summaryBtn);
+
+        await waitFor(() => expect(summaryBtn).toBeDisabled());
+        const trailingSlot = summaryBtn.querySelector('.release-action-trailing-slot');
+        expect(trailingSlot).not.toBeNull();
+        expect(trailingSlot).toHaveAttribute('aria-hidden', 'true');
+
+        await act(async () => {
+          resolveSummary?.('总结结果');
+        });
+        await waitFor(() => expect(summaryBtn).not.toBeDisabled());
+        expect(summaryBtn.querySelector('.release-action-trailing-slot')).toBeNull();
+      } finally {
+        storeState.aiConfigs = prevConfigs;
+        storeState.activeAIConfig = prevActive;
+      }
+    });
   });
 });
