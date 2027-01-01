@@ -1127,9 +1127,18 @@ export function useAiSkillsWorkbench() {
     [confirm, githubToken, isDesktop, loadSkillPreview, previewFiles, roots, scanLocal, t, toast],
   );
 
-  const isBackupTargetExistsError = (error?: string): boolean => {
-    const msg = String(error || '');
-    return msg.includes('TARGET_EXISTS') || /already exists/i.test(msg);
+  // `skills:rollback` reports a blocked restore as `{ errorCode: 'TARGET_EXISTS', error }`
+  // (see skillsManager.rollbackSkill: "Refusing to overwrite an existing skill ..."), so the
+  // code is the primary signal; the message checks only cover older/bridge-shaped payloads.
+  const isBackupTargetExistsError = (res: { error?: string; errorCode?: string } | undefined) => {
+    if (!res) return false;
+    if (res.errorCode === 'TARGET_EXISTS') return true;
+    const msg = String(res.error || '');
+    return (
+      msg.includes('TARGET_EXISTS') ||
+      /already exists/i.test(msg) ||
+      /refusing to overwrite/i.test(msg)
+    );
   };
 
   const rollbackSkill = useCallback(
@@ -1149,7 +1158,7 @@ export function useAiSkillsWorkbench() {
           await scanLocal();
           await loadAllBackups();
           await loadSkillPreview(skill);
-        } else if (isBackupTargetExistsError(res.error)) {
+        } else if (isBackupTargetExistsError(res)) {
           toast(t('aiSkills.backup-restore-conflict'), 'error');
         } else {
           toast(res.error || t('aiSkills.rollback-failed'), 'error');
@@ -1176,7 +1185,7 @@ export function useAiSkillsWorkbench() {
           await loadAllBackups();
           return true;
         }
-        if (isBackupTargetExistsError(res.error)) {
+        if (isBackupTargetExistsError(res)) {
           toast(t('aiSkills.backup-restore-conflict'), 'error');
         } else {
           toast(res.error || t('aiSkills.rollback-failed'), 'error');
@@ -1204,7 +1213,7 @@ export function useAiSkillsWorkbench() {
           const res = await window.electronAPI.skills.rollback(snapshotId);
           if (res.ok) {
             restored += 1;
-          } else if (isBackupTargetExistsError(res.error)) {
+          } else if (isBackupTargetExistsError(res)) {
             conflicts += 1;
           } else {
             failed += 1;
