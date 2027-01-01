@@ -78,7 +78,7 @@ export function DeepLinkHost({ hasHydrated }: DeepLinkHostProps) {
         (resolvedSlot ? (
           createPortal(bannerNode, resolvedSlot)
         ) : (
-          <div className="sticky top-0 z-header" data-testid="clipboard-banner-fallback">
+          <div className="fixed inset-x-0 top-0 z-header" data-testid="clipboard-banner-fallback">
             {bannerNode}
           </div>
         ))}

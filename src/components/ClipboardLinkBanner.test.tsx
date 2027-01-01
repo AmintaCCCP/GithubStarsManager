@@ -108,7 +108,7 @@ describe('ClipboardLinkBanner & DeepLinkHost top-shell integration', () => {
     expect(screen.queryByTestId('clipboard-banner-fallback')).toBeNull();
   });
 
-  it('renders ClipboardLinkBanner inside a safe fallback container when top-shell slot is absent', () => {
+  it('renders ClipboardLinkBanner inside a viewport-pinned fallback container when top-shell slot is absent', () => {
     deepLinkMocks.activeBanner = {
       mode: 'unstarred-repo',
       id: 'unstarred-1',
@@ -116,10 +116,23 @@ describe('ClipboardLinkBanner & DeepLinkHost top-shell integration', () => {
       repoUrl: 'https://github.com/sveltejs/svelte',
     };
 
-    render(<DeepLinkHost hasHydrated />);
+    render(
+      <div>
+        {/* Logged-out views render DeepLinkHost after a min-h-screen sibling. */}
+        <div data-testid="login-screen" className="min-h-screen" />
+        <DeepLinkHost hasHydrated />
+      </div>,
+    );
 
     const fallback = screen.getByTestId('clipboard-banner-fallback');
     const banner = screen.getByTestId('clipboard-link-banner');
     expect(fallback.contains(banner)).toBe(true);
+    // Must be pinned to the viewport: a sticky in-flow fallback would sit
+    // below the min-h-screen login screen, off-screen.
+    expect(fallback.className).toContain('fixed');
+    expect(fallback.className).toContain('inset-x-0');
+    expect(fallback.className).toContain('top-0');
+    expect(fallback.className).toContain('z-header');
+    expect(fallback.className).not.toContain('sticky');
   });
 });
