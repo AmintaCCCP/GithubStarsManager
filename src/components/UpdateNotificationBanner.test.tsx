@@ -128,4 +128,21 @@ describe('UpdateNotificationBanner + UpdateDetailsModal', () => {
     expect(mocks.state.updateNotification?.version).toBe('2.0.0');
     expect(screen.queryByTestId('update-notification-banner')).toBeNull();
   });
+
+  it('hides the banner when the available version matches the persisted ignored version', () => {
+    mocks.state.updatePromptDismissedVersion = '2.0.0';
+
+    renderBannerAndModal();
+
+    expect(screen.queryByTestId('update-notification-banner')).toBeNull();
+  });
+
+  it('shows the banner again when a newer version than the ignored one is available', () => {
+    mocks.state.updatePromptDismissedVersion = '1.9.0';
+
+    renderBannerAndModal();
+
+    expect(screen.getByTestId('update-notification-banner')).toBeTruthy();
+    expect(screen.getByText(/v2\.0\.0/)).toBeTruthy();
+  });
 });
