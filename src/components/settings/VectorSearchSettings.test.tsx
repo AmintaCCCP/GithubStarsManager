@@ -819,4 +819,84 @@ describe('VectorSearchSettings', () => {
     expect(modelRow?.querySelector('.text-status-green')).not.toBeNull();
     expect(modelRow?.querySelector('.text-warning')).toBeNull();
   });
+
+  it('does not leak cloudflare status counts into local mode when saving', async () => {
+    const user = userEvent.setup();
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    useAppStore.setState({
+      vectorSearchStatus: {
+        connected: true,
+        vectorCount: 77,
+        dimensions: 1536,
+        backend: 'cloudflare',
+        lastSyncAt: '2026-08-20T12:00:00.000Z',
+      },
+    });
+    render(<VectorSearchSettings t={t} />);
+
+    await user.click(
+      screen.getByRole('switch', { name: 'vectorSearchSettings.enable-vector-search' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+
+    expect(useAppStore.getState().vectorSearchStatus).toMatchObject({
+      connected: true,
+      vectorCount: 0,
+      dimensions: 0,
+      backend: 'local',
+    });
+    expect(useAppStore.getState().vectorSearchStatus?.lastSyncAt).toBeUndefined();
+  });
+
+  it('resets cloudflare status when switching backend without a matching worker test', async () => {
+    const user = userEvent.setup();
+    resetStore(true, { storageBackend: 'local', embeddingProvider: 'external-api' });
+    useAppStore.setState({
+      vectorSearchStatus: {
+        connected: true,
+        vectorCount: 12,
+        dimensions: 1536,
+        backend: 'local',
+      },
+    });
+    render(<VectorSearchSettings t={t} />);
+
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-cloudflare/ }),
+    );
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.save-changes' }));
+
+    expect(useAppStore.getState().vectorSearchStatus).toMatchObject({
+      connected: false,
+      vectorCount: 0,
+      dimensions: 0,
+      backend: 'cloudflare',
+    });
+  });
+
+  it('disables clearing the local index while indexing is running', () => {
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    useAppStore.setState({
+      vectorSearchStatus: {
+        connected: true,
+        vectorCount: 5,
+        dimensions: 512,
+        backend: 'local',
+      },
+      vectorIndexingState: {
+        isIndexing: true,
+        phase: 'embedding',
+        phaseDone: 1,
+        phaseTotal: 5,
+        pausedForQuery: false,
+        result: null,
+      },
+    });
+    render(<VectorSearchSettings t={t} />);
+
+    const clearButton = screen.getByRole('button', {
+      name: /vectorSearchSettings\.clear-local-index/,
+    });
+    expect(clearButton).toBeDisabled();
+  });
 });

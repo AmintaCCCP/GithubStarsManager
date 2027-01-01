@@ -250,6 +250,7 @@ if (process.isMainFrame && isTrustedRecoveryLocation(window.location)) {
       cleanup: (payload) => ipcRenderer.invoke('vectorStore:cleanup', payload),
       getStatus: (payload) => ipcRenderer.invoke('vectorStore:getStatus', payload),
       clear: (payload) => ipcRenderer.invoke('vectorStore:clear', payload),
+      dropProfile: (payload) => ipcRenderer.invoke('vectorStore:dropProfile', payload),
     },
     onnxModels: {
       list: () => ipcRenderer.invoke('onnxModels:list'),

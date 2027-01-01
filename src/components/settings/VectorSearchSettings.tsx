@@ -455,20 +455,24 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     });
 
     if (formStorageBackend === 'local') {
+      const previousLocalStatus =
+        vectorSearchStatus?.backend === 'local' ? vectorSearchStatus : null;
+      const localStatus = localVectorStatus ?? previousLocalStatus;
       setVectorSearchStatus({
         connected: true,
-        vectorCount: localVectorStatus?.vectorCount ?? vectorSearchStatus?.vectorCount ?? 0,
-        dimensions: localVectorStatus?.dimensions ?? vectorSearchStatus?.dimensions ?? 0,
+        vectorCount: localStatus?.vectorCount ?? 0,
+        dimensions: localStatus?.dimensions ?? 0,
         backend: 'local',
-        engine: localVectorStatus?.engine,
-        storageBytes: localVectorStatus?.storageBytes,
-        dbPath: localVectorStatus?.dbPath,
-        modelId: localVectorStatus?.modelId,
-        ...(vectorSearchStatus?.lastSyncAt ? { lastSyncAt: vectorSearchStatus.lastSyncAt } : {}),
+        engine: localStatus?.engine,
+        storageBytes: localStatus?.storageBytes,
+        dbPath: localStatus?.dbPath,
+        modelId: localStatus?.modelId,
+        ...(previousLocalStatus?.lastSyncAt ? { lastSyncAt: previousLocalStatus.lastSyncAt } : {}),
       });
     } else {
       const trimmedWorkerUrl = formWorkerUrl.trim();
       const trimmedAuthToken = formAuthToken.trim();
+      const backendChanged = savedStorageBackend !== formStorageBackend;
       const workerConnectionChanged =
         trimmedWorkerUrl !== savedWorkerUrl.trim() || trimmedAuthToken !== savedAuthToken.trim();
       if (
@@ -482,15 +486,30 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           dimensions: lastSuccessfulWorkerTest.dimensions,
           backend: 'cloudflare',
           engine: 'cloudflare',
-          ...(!workerConnectionChanged && vectorSearchStatus?.lastSyncAt
+          ...(!backendChanged &&
+          !workerConnectionChanged &&
+          vectorSearchStatus?.backend !== 'local' &&
+          vectorSearchStatus?.lastSyncAt
             ? { lastSyncAt: vectorSearchStatus.lastSyncAt }
             : {}),
         });
-      } else if (workerConnectionChanged && vectorSearchStatus?.connected) {
+      } else if (
+        backendChanged ||
+        workerConnectionChanged ||
+        vectorSearchStatus?.backend !== 'cloudflare'
+      ) {
+        setVectorSearchStatus({
+          connected: false,
+          vectorCount: 0,
+          dimensions: 0,
+          backend: 'cloudflare',
+          engine: 'cloudflare',
+        });
+      } else if (vectorSearchStatus?.connected) {
         setVectorSearchStatus({
           ...vectorSearchStatus,
           backend: 'cloudflare',
-          connected: false,
+          engine: 'cloudflare',
         });
       }
     }
@@ -1727,7 +1746,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={clearingLocalIndex || activeIndexedCount === 0}
+                    disabled={clearingLocalIndex || isIndexing || activeIndexedCount === 0}
                     onClick={() => void handleClearLocalIndex()}
                   >
                     {clearingLocalIndex ? (

@@ -496,11 +496,23 @@ export interface ElectronVectorStoreBridge {
     vector: number[];
     topK?: number;
     threshold?: number;
+    modelId?: string;
   }) => Promise<{ matches: ElectronVectorStoreQueryMatch[] }>;
-  delete: (payload: { profileId: string; ids: string[] }) => Promise<{ deleted: number }>;
-  cleanup: (payload: { profileId: string; keepIds: string[] }) => Promise<{ deleted: number }>;
-  getStatus: (payload: { profileId: string }) => Promise<ElectronVectorStoreStatus>;
-  clear: (payload: { profileId: string }) => Promise<{ deleted: number }>;
+  delete: (payload: { profileId: string; ids: string[]; modelId?: string }) => Promise<{
+    deleted: number;
+  }>;
+  cleanup: (payload: { profileId: string; keepIds: string[]; modelId?: string }) => Promise<{
+    deleted: number;
+  }>;
+  getStatus: (payload: {
+    profileId: string;
+    modelId?: string;
+  }) => Promise<ElectronVectorStoreStatus>;
+  clear: (payload: { profileId: string; modelId?: string }) => Promise<{ deleted: number }>;
+  dropProfile: (payload: { profileId: string }) => Promise<{
+    dropped: boolean;
+    deletedFiles: number;
+  }>;
 }
 
 export interface ElectronOnnxModelStatus {

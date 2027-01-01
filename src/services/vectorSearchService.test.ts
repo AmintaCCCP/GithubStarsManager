@@ -8,6 +8,7 @@ import {
   indexAllRepos,
   needsReindex,
   sanitizeEmbeddingText,
+  selectIndexableRepos,
   EmbeddingClient,
   EMBEDDING_FORMAT_VERSION,
   MAX_EMBEDDING_TEXT_CHARS,
@@ -92,6 +93,19 @@ describe('needsReindex', () => {
     expect(needsReindex(indexed(), false)).toBe(false);
   });
 
+  it('needs reindex when the stored index identity differs from the current identity', () => {
+    expect(
+      needsReindex(indexed({ vector_indexed_identity: 'local|model-a' }), false, 'local|model-b'),
+    ).toBe(true);
+    expect(
+      needsReindex(indexed({ vector_indexed_identity: 'local|model-a' }), false, 'local|model-a'),
+    ).toBe(false);
+  });
+
+  it('does not force a reindex for legacy repos missing an identity', () => {
+    expect(needsReindex(indexed(), false, 'local|model-b')).toBe(false);
+  });
+
   it('treats null vs NOASSERTION sentinel as equal (no reindex)', () => {
     // Both normalize to NO_LICENSE_SENTINEL, so null fingerprint ↔ no-assertion license is a match.
     expect(needsReindex(indexed({ vector_indexed_license: null, license: null }), false)).toBe(
@@ -100,6 +114,36 @@ describe('needsReindex', () => {
     expect(
       needsReindex(indexed({ vector_indexed_license: null, license: 'NOASSERTION' }), false),
     ).toBe(false);
+  });
+});
+
+describe('selectIndexableRepos identity filtering', () => {
+  it('reindexes only repos whose stored identity differs while keeping legacy repos', () => {
+    const repos = [
+      makeRepository(1, {
+        analyzed_at: '2026-01-04T00:00:00.000Z',
+        vector_indexed_at: '2026-01-10T00:00:00.000Z',
+        vector_indexed_identity: 'local|model-a',
+      }),
+      makeRepository(2, {
+        analyzed_at: '2026-01-04T00:00:00.000Z',
+        vector_indexed_at: '2026-01-10T00:00:00.000Z',
+        vector_indexed_identity: 'local|model-b',
+      }),
+      makeRepository(3, {
+        analyzed_at: '2026-01-04T00:00:00.000Z',
+        vector_indexed_at: '2026-01-10T00:00:00.000Z',
+      }),
+    ];
+
+    const selected = selectIndexableRepos(repos, {
+      incremental: true,
+      formatVersion: EMBEDDING_FORMAT_VERSION,
+      currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+      currentIdentity: 'local|model-b',
+    });
+
+    expect(selected.map((repo) => repo.id).sort()).toEqual([1]);
   });
 });
 

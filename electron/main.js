@@ -4839,19 +4839,23 @@ handleTrustedIpc('vectorStore:query', (_event, payload = {}) =>
   getLocalVectorStoreManager().query(payload.profileId, payload.vector, {
     topK: payload.topK,
     threshold: payload.threshold,
+    modelId: payload.modelId,
   }),
 );
 handleTrustedIpc('vectorStore:delete', (_event, payload = {}) =>
-  getLocalVectorStoreManager().delete(payload.profileId, payload.ids),
+  getLocalVectorStoreManager().delete(payload.profileId, payload.ids, payload.modelId),
 );
 handleTrustedIpc('vectorStore:cleanup', (_event, payload = {}) =>
-  getLocalVectorStoreManager().cleanup(payload.profileId, payload.keepIds),
+  getLocalVectorStoreManager().cleanup(payload.profileId, payload.keepIds, payload.modelId),
 );
 handleTrustedIpc('vectorStore:getStatus', (_event, payload = {}) =>
-  getLocalVectorStoreManager().getStatus(payload.profileId),
+  getLocalVectorStoreManager().getStatus(payload.profileId, payload.modelId),
 );
 handleTrustedIpc('vectorStore:clear', (_event, payload = {}) =>
-  getLocalVectorStoreManager().clear(payload.profileId),
+  getLocalVectorStoreManager().clear(payload.profileId, payload.modelId),
+);
+handleTrustedIpc('vectorStore:dropProfile', (_event, payload = {}) =>
+  getLocalVectorStoreManager().dropProfile(payload.profileId),
 );
 
 handleTrustedIpc('onnxModels:list', () => getOnnxModelManager().listModels());
@@ -4861,9 +4865,10 @@ handleTrustedIpc('onnxModels:download', (_event, payload = {}) =>
 handleTrustedIpc('onnxModels:cancelDownload', (_event, payload = {}) =>
   getOnnxModelManager().cancelDownload(payload.modelId),
 );
-handleTrustedIpc('onnxModels:delete', (_event, payload = {}) =>
-  getOnnxModelManager().deleteModel(payload.modelId),
-);
+handleTrustedIpc('onnxModels:delete', (_event, payload = {}) => {
+  onnxRuntimeManager?.unloadModel(payload.modelId);
+  return getOnnxModelManager().deleteModel(payload.modelId);
+});
 handleTrustedIpc('onnxModels:embed', (_event, payload = {}) =>
   getOnnxRuntimeManager().embed(payload),
 );

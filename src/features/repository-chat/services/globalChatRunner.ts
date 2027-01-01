@@ -16,6 +16,7 @@ import {
 } from '../../../services/vectorSearchPipeline';
 import { createEmbeddingClient, createVectorStore } from '../../../services/vectorSearchService';
 import {
+  resolveEmbeddingModelId,
   resolveEmbeddingProvider,
   resolveVectorStorageBackend,
 } from '../../../constants/builtinOnnxModels';
@@ -226,7 +227,9 @@ export async function recallGlobalChatCandidates(
       if (!embeddingClient) {
         throw new Error('Embedding provider is not configured');
       }
-      const vectorService = createVectorStore(vectorSearchConfig);
+      const vectorService = createVectorStore(vectorSearchConfig, {
+        modelId: resolveEmbeddingModelId(vectorSearchConfig, embeddingConfig),
+      });
       const crossEncoder = createCrossEncoderReranker(vectorSearchConfig, embeddingConfig) ?? null;
       const aiService = aiConfig ? new AIService(aiConfig, language) : null;
 

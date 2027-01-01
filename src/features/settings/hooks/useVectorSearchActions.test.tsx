@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   updateRepositoriesMetadata: vi.fn(),
   getRepositoryReadme: vi.fn(),
   graphqlFetchRepositoryReadmes: vi.fn(),
+  localClear: vi.fn(),
+  localGetStatus: vi.fn(),
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
@@ -34,6 +36,10 @@ vi.mock('../../../services/vectorSearchService', () => ({
   VectorSearchService: class {
     cleanup = mocks.cleanup;
     testConnection = vi.fn();
+  },
+  LocalVectorStore: class {
+    clear = mocks.localClear;
+    getStatus = mocks.localGetStatus;
   },
   createEmbeddingClient: () => ({
     testConnection: mocks.testEmbeddingConnection,
@@ -118,6 +124,14 @@ const createStoreState = () => ({
   },
   repositories: [repository],
   githubToken: null as string | null,
+  vectorIndexingState: {
+    isIndexing: false,
+    phase: null,
+    phaseDone: 0,
+    phaseTotal: 0,
+    pausedForQuery: false,
+    result: null,
+  },
   setVectorSearchStatus: mocks.setVectorSearchStatus,
   setVectorIndexingState: mocks.setVectorIndexingState,
   setVectorSearchConfig: mocks.setVectorSearchConfig,
@@ -138,6 +152,8 @@ describe('useVectorSearchActions', () => {
     mocks.cleanup.mockResolvedValue(undefined);
     mocks.needsReindex.mockReset();
     mocks.needsReindex.mockReturnValue(false);
+    mocks.localClear.mockResolvedValue({ deleted: 1 });
+    mocks.localGetStatus.mockResolvedValue({ vectorCount: 0, dimensions: 0 });
   });
 
   it('keeps the embedding format migration pending when indexing has failed repositories', async () => {
@@ -657,6 +673,57 @@ describe('useVectorSearchActions', () => {
     });
 
     expect(mocks.setVectorIndexingState).not.toHaveBeenCalled();
+    expect(mocks.updateRepositoriesMetadata).not.toHaveBeenCalled();
+  });
+
+  it('clears repository index stamps after clearing the local vector index', async () => {
+    storeState.vectorSearchConfig = {
+      enabled: true,
+      embeddingFormatVersion: 3,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-zh-v1.5',
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    } as typeof storeState.vectorSearchConfig;
+    storeState.repositories = [
+      {
+        ...repository,
+        vector_indexed_at: '2026-08-01T00:00:00.000Z',
+        vector_indexed_license: null,
+        vector_indexed_identity: 'local|model',
+      } as Repository,
+    ];
+    const { result } = renderHook(() => useVectorSearchActions());
+
+    await act(async () => {
+      await result.current.clearLocalIndex();
+    });
+
+    expect(mocks.localClear).toHaveBeenCalledTimes(1);
+    expect(mocks.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: 1,
+        patch: expect.objectContaining({
+          vector_indexed_at: undefined,
+          vector_indexed_license: undefined,
+          vector_indexed_identity: undefined,
+        }),
+      }),
+    ]);
+  });
+
+  it('rejects clearing the local index while indexing is running', async () => {
+    storeState.vectorIndexingState.isIndexing = true;
+    const { result } = renderHook(() => useVectorSearchActions());
+
+    await expect(result.current.clearLocalIndex()).rejects.toThrow(
+      'Cannot clear local index while indexing',
+    );
+    expect(mocks.localClear).not.toHaveBeenCalled();
     expect(mocks.updateRepositoriesMetadata).not.toHaveBeenCalled();
   });
 });

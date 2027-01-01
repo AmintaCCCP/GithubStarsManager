@@ -9,6 +9,10 @@ function sanitizeProfileId(profileId) {
   return raw.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 128) || 'default';
 }
 
+function normalizeModelFilter(modelId) {
+  return typeof modelId === 'string' && modelId.length > 0 ? modelId : null;
+}
+
 function normalizeVectorInto(values, target, offset, dimensions) {
   let normSq = 0;
   for (let i = 0; i < dimensions; i += 1) {
@@ -43,9 +47,15 @@ function createLocalVectorStoreManager(options) {
     return path.join(baseDir, `${safeId}.sqlite`);
   }
 
-  function getDb(profileId) {
+  function makeCacheKey(safeId, modelFilter) {
+    return `${safeId}::${modelFilter === null ? '*' : modelFilter}`;
+  }
+
+  function getDb(profileId, modelId) {
     const safeId = sanitizeProfileId(profileId);
-    let entry = dbHandles.get(safeId);
+    const modelFilter = normalizeModelFilter(modelId);
+    const key = makeCacheKey(safeId, modelFilter);
+    let entry = dbHandles.get(key);
     if (entry) return entry;
 
     fs.mkdirSync(baseDir, { recursive: true });
@@ -63,36 +73,49 @@ function createLocalVectorStoreManager(options) {
         updated_at TEXT NOT NULL
       );
     `);
-    entry = { db, dbPath, safeId };
-    dbHandles.set(safeId, entry);
+    entry = { db, dbPath, safeId, key };
+    dbHandles.set(key, entry);
     return entry;
   }
 
   function invalidateCache(profileId) {
     const safeId = sanitizeProfileId(profileId);
-    matrixCaches.delete(safeId);
+    const prefix = `${safeId}::`;
+    for (const key of Array.from(matrixCaches.keys())) {
+      if (key.startsWith(prefix)) {
+        matrixCaches.delete(key);
+      }
+    }
   }
 
-  function loadMatrixCache(profileId) {
+  function loadMatrixCache(profileId, modelId) {
     const safeId = sanitizeProfileId(profileId);
-    const existing = matrixCaches.get(safeId);
+    const modelFilter = normalizeModelFilter(modelId);
+    const key = makeCacheKey(safeId, modelFilter);
+    const existing = matrixCaches.get(key);
     if (existing) return existing;
 
-    const { db } = getDb(safeId);
-    const rows = db
-      .prepare('SELECT repo_id, vector, dimensions, model_id, metadata_json FROM vectors')
-      .all();
+    const { db } = getDb(safeId, modelFilter);
+    const rows = modelFilter
+      ? db
+          .prepare(
+            "SELECT repo_id, vector, dimensions, model_id, metadata_json FROM vectors WHERE model_id = ? OR model_id = ''",
+          )
+          .all(modelFilter)
+      : db
+          .prepare('SELECT repo_id, vector, dimensions, model_id, metadata_json FROM vectors')
+          .all();
 
     if (rows.length === 0) {
       const empty = {
         count: 0,
         dimensions: 0,
-        modelId: '',
+        modelId: modelFilter ?? '',
         ids: [],
         metadata: [],
         matrix: new Float32Array(0),
       };
-      matrixCaches.set(safeId, empty);
+      matrixCaches.set(key, empty);
       return empty;
     }
 
@@ -102,13 +125,13 @@ function createLocalVectorStoreManager(options) {
     const matrix = new Float32Array(count * targetDims);
     const ids = new Array(count);
     const metadata = new Array(count);
-    let modelId = '';
+    let resolvedModelId = modelFilter ?? '';
 
     for (let i = 0; i < count; i += 1) {
       const row = validRows[i];
       ids[i] = String(row.repo_id);
-      if (!modelId && typeof row.model_id === 'string' && row.model_id) {
-        modelId = row.model_id;
+      if (!resolvedModelId && typeof row.model_id === 'string' && row.model_id) {
+        resolvedModelId = row.model_id;
       }
       try {
         metadata[i] = JSON.parse(String(row.metadata_json || '{}'));
@@ -130,12 +153,12 @@ function createLocalVectorStoreManager(options) {
     const cache = {
       count,
       dimensions: targetDims,
-      modelId,
+      modelId: resolvedModelId,
       ids,
       metadata,
       matrix,
     };
-    matrixCaches.set(safeId, cache);
+    matrixCaches.set(key, cache);
     return cache;
   }
 
@@ -143,7 +166,8 @@ function createLocalVectorStoreManager(options) {
     if (!Array.isArray(vectors) || vectors.length === 0) {
       return { upserted: 0 };
     }
-    const { db } = getDb(profileId);
+    const normalizedModelId = typeof modelId === 'string' ? modelId : '';
+    const { db } = getDb(profileId, normalizedModelId);
     const stmt = db.prepare(`
       INSERT INTO vectors (repo_id, vector, dimensions, model_id, metadata_json, updated_at)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -169,14 +193,7 @@ function createLocalVectorStoreManager(options) {
         }
         const blob = float32ToBuffer(item.values);
         const metadataJson = JSON.stringify(item.metadata || {});
-        stmt.run(
-          item.id,
-          blob,
-          item.values.length,
-          typeof modelId === 'string' ? modelId : '',
-          metadataJson,
-          now,
-        );
+        stmt.run(item.id, blob, item.values.length, normalizedModelId, metadataJson, now);
         upserted += 1;
       }
       db.exec('COMMIT');
@@ -196,7 +213,7 @@ function createLocalVectorStoreManager(options) {
     const threshold =
       typeof opts.threshold === 'number' && Number.isFinite(opts.threshold) ? opts.threshold : 0.35;
 
-    const cache = loadMatrixCache(profileId);
+    const cache = loadMatrixCache(profileId, opts.modelId);
     if (cache.count === 0 || cache.dimensions !== vector.length) {
       return { matches: [] };
     }
@@ -228,18 +245,21 @@ function createLocalVectorStoreManager(options) {
     return { matches };
   }
 
-  function remove(profileId, ids) {
+  function remove(profileId, ids, modelId) {
     if (!Array.isArray(ids) || ids.length === 0) {
       return { deleted: 0 };
     }
-    const { db } = getDb(profileId);
-    const stmt = db.prepare('DELETE FROM vectors WHERE repo_id = ?');
+    const modelFilter = normalizeModelFilter(modelId);
+    const { db } = getDb(profileId, modelFilter);
+    const stmt = modelFilter
+      ? db.prepare("DELETE FROM vectors WHERE repo_id = ? AND (model_id = ? OR model_id = '')")
+      : db.prepare('DELETE FROM vectors WHERE repo_id = ?');
     let deleted = 0;
     db.exec('BEGIN');
     try {
       for (const id of ids) {
         if (typeof id !== 'string' || !id) continue;
-        const result = stmt.run(id);
+        const result = modelFilter ? stmt.run(id, modelFilter) : stmt.run(id);
         deleted += Number(result?.changes || 0);
       }
       db.exec('COMMIT');
@@ -251,10 +271,15 @@ function createLocalVectorStoreManager(options) {
     return { deleted };
   }
 
-  function cleanup(profileId, keepIds) {
+  function cleanup(profileId, keepIds, modelId) {
     const keepSet = new Set(Array.isArray(keepIds) ? keepIds.map(String) : []);
-    const { db } = getDb(profileId);
-    const existing = db.prepare('SELECT repo_id FROM vectors').all();
+    const modelFilter = normalizeModelFilter(modelId);
+    const { db } = getDb(profileId, modelFilter);
+    const existing = modelFilter
+      ? db
+          .prepare("SELECT repo_id FROM vectors WHERE model_id = ? OR model_id = ''")
+          .all(modelFilter)
+      : db.prepare('SELECT repo_id FROM vectors').all();
     const toDelete = [];
     for (const row of existing) {
       const id = String(row.repo_id);
@@ -265,12 +290,15 @@ function createLocalVectorStoreManager(options) {
     if (toDelete.length === 0) {
       return { deleted: 0 };
     }
-    return remove(profileId, toDelete);
+    return remove(profileId, toDelete, modelFilter);
   }
 
-  function clear(profileId) {
-    const { db } = getDb(profileId);
-    const result = db.prepare('DELETE FROM vectors').run();
+  function clear(profileId, modelId) {
+    const modelFilter = normalizeModelFilter(modelId);
+    const { db } = getDb(profileId, modelFilter);
+    const result = modelFilter
+      ? db.prepare("DELETE FROM vectors WHERE model_id = ? OR model_id = ''").run(modelFilter)
+      : db.prepare('DELETE FROM vectors').run();
     try {
       db.exec('VACUUM');
     } catch {
@@ -280,12 +308,23 @@ function createLocalVectorStoreManager(options) {
     return { deleted: Number(result?.changes || 0) };
   }
 
-  function getStatus(profileId) {
-    const { db, dbPath } = getDb(profileId);
-    const countRow = db.prepare('SELECT COUNT(*) AS count FROM vectors').get();
-    const sampleRow = db
-      .prepare('SELECT dimensions, model_id FROM vectors ORDER BY updated_at DESC LIMIT 1')
-      .get();
+  function getStatus(profileId, modelId) {
+    const modelFilter = normalizeModelFilter(modelId);
+    const { db, dbPath } = getDb(profileId, modelFilter);
+    const countRow = modelFilter
+      ? db
+          .prepare("SELECT COUNT(*) AS count FROM vectors WHERE model_id = ? OR model_id = ''")
+          .get(modelFilter)
+      : db.prepare('SELECT COUNT(*) AS count FROM vectors').get();
+    const sampleRow = modelFilter
+      ? db
+          .prepare(
+            "SELECT dimensions, model_id FROM vectors WHERE model_id = ? OR model_id = '' ORDER BY updated_at DESC LIMIT 1",
+          )
+          .get(modelFilter)
+      : db
+          .prepare('SELECT dimensions, model_id FROM vectors ORDER BY updated_at DESC LIMIT 1')
+          .get();
 
     let storageBytes = 0;
     for (const suffix of ['', '-wal', '-shm']) {
@@ -307,6 +346,34 @@ function createLocalVectorStoreManager(options) {
     };
   }
 
+  function dropProfile(profileId) {
+    const safeId = sanitizeProfileId(profileId);
+    const cachePrefix = `${safeId}::`;
+    for (const [key, entry] of Array.from(dbHandles.entries())) {
+      if (entry.safeId !== safeId) continue;
+      try {
+        entry.db.close();
+      } catch {
+        // Ignore close errors so file cleanup can still proceed
+      }
+      dbHandles.delete(key);
+    }
+    for (const key of Array.from(matrixCaches.keys())) {
+      if (key.startsWith(cachePrefix)) {
+        matrixCaches.delete(key);
+      }
+    }
+    const dbPath = getDbPath(safeId);
+    let deletedFiles = 0;
+    for (const suffix of ['', '-wal', '-shm']) {
+      const filePath = `${dbPath}${suffix}`;
+      const existed = fs.existsSync(filePath);
+      fs.rmSync(filePath, { force: true });
+      if (existed) deletedFiles += 1;
+    }
+    return { dropped: true, deletedFiles };
+  }
+
   function closeAll() {
     for (const entry of dbHandles.values()) {
       try {
@@ -326,6 +393,7 @@ function createLocalVectorStoreManager(options) {
     cleanup,
     clear,
     getStatus,
+    dropProfile,
     closeAll,
     getDbPath,
   };

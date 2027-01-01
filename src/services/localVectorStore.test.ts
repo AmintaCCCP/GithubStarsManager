@@ -1,6 +1,42 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { LocalVectorStore } from './localVectorStore';
+import { scopedKey } from './profileStorage';
+
+const metadata = (name: string) => ({
+  full_name: `org/${name}`,
+  description: '',
+  language: 'TypeScript',
+  stars: 1,
+  tags: [],
+});
+
+async function seedRawRecord(profileId: string, record: Record<string, unknown>): Promise<void> {
+  const dbName = scopedKey('github-stars-local-vectors', profileId);
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open(dbName, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('vectors')) {
+        db.createObjectStore('vectors', { keyPath: 'id' });
+      }
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('vectors', 'readwrite');
+      tx.objectStore('vectors').put(record);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
 
 describe('LocalVectorStore', () => {
   afterEach(() => {
@@ -112,10 +148,100 @@ describe('LocalVectorStore', () => {
     const matches = await store.query([1, 0], { topK: 10, threshold: 0.4 });
     expect(matches).toHaveLength(1);
     expect(matches[0].id).toBe('42');
+    expect(mockBridge.query).toHaveBeenCalledWith(
+      expect.objectContaining({ profileId: 'p-electron', modelId: 'bge-small-zh-v1.5' }),
+    );
 
     const status = await store.getStatus();
     expect(status.engine).toBe('sqlite');
     expect(status.dbPath).toBe('/tmp/default.sqlite');
     expect(status.storageBytes).toBe(4096);
+    expect(mockBridge.getStatus).toHaveBeenCalledWith({
+      profileId: 'p-electron',
+      modelId: 'bge-small-zh-v1.5',
+    });
+  });
+
+  it('isolates models within the same profile for query, status, cleanup, and clear', async () => {
+    const profileId = `test-model-iso-${Date.now()}`;
+    const storeA = new LocalVectorStore({ profileId, modelId: 'model-a' });
+    const storeB = new LocalVectorStore({ profileId, modelId: 'model-b' });
+
+    await storeA.upsert([
+      { id: 'a1', values: [1, 0, 0], metadata: metadata('a1') },
+      { id: 'a2', values: [0, 1, 0], metadata: metadata('a2') },
+    ]);
+    await storeB.upsert([
+      { id: 'b1', values: [1, 0, 0], metadata: metadata('b1') },
+      { id: 'b2', values: [0, 1, 0], metadata: metadata('b2') },
+    ]);
+
+    const matchesA = await storeA.query([1, 0, 0], { topK: 10, threshold: 0 });
+    expect(matchesA.map((match) => match.id).sort()).toEqual(['a1', 'a2']);
+    const matchesB = await storeB.query([1, 0, 0], { topK: 10, threshold: 0 });
+    expect(matchesB.map((match) => match.id).sort()).toEqual(['b1', 'b2']);
+
+    expect((await storeA.getStatus()).vectorCount).toBe(2);
+    expect((await storeB.getStatus()).vectorCount).toBe(2);
+
+    expect((await storeA.cleanup(['a1'])).deleted).toBe(1);
+    expect((await storeA.getStatus()).vectorCount).toBe(1);
+    expect((await storeB.getStatus()).vectorCount).toBe(2);
+
+    expect((await storeA.clear()).deleted).toBe(1);
+    expect((await storeA.getStatus()).vectorCount).toBe(0);
+    expect((await storeB.getStatus()).vectorCount).toBe(2);
+    expect((await storeB.clear()).deleted).toBe(2);
+    expect((await storeB.getStatus()).vectorCount).toBe(0);
+  });
+
+  it('keeps legacy records without modelId readable for a model-scoped store', async () => {
+    const profileId = `test-legacy-${Date.now()}`;
+    await seedRawRecord(profileId, {
+      id: 'legacy-1',
+      vector: new Float32Array([1, 0, 0]),
+      dimensions: 3,
+      metadata: metadata('legacy'),
+      updatedAt: '2025-01-01T00:00:00.000Z',
+    });
+
+    const store = new LocalVectorStore({ profileId, modelId: 'model-a' });
+    await store.upsert([{ id: 'a1', values: [0, 1, 0], metadata: metadata('a1') }]);
+
+    const matches = await store.query([1, 0, 0], { topK: 10, threshold: 0 });
+    expect(matches.map((match) => match.id).sort()).toEqual(['a1', 'legacy-1']);
+    const status = await store.getStatus();
+    expect(status.vectorCount).toBe(2);
+    expect(status.modelId).toBe('model-a');
+
+    expect((await store.cleanup(['legacy-1', 'a1'])).deleted).toBe(0);
+    expect((await store.cleanup(['legacy-1'])).deleted).toBe(1);
+    expect((await store.getStatus()).vectorCount).toBe(1);
+  });
+
+  it('getStatus uses the record with the latest updatedAt', async () => {
+    const profileId = `test-latest-${Date.now()}`;
+    await seedRawRecord(profileId, {
+      id: 'a-new',
+      vector: new Float32Array([1, 0, 0]),
+      dimensions: 3,
+      modelId: 'new-model',
+      metadata: metadata('new'),
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    await seedRawRecord(profileId, {
+      id: 'z-old',
+      vector: new Float32Array([1, 0, 0, 0, 0]),
+      dimensions: 5,
+      modelId: 'old-model',
+      metadata: metadata('old'),
+      updatedAt: '2024-01-01T00:00:00.000Z',
+    });
+
+    const store = new LocalVectorStore({ profileId });
+    const status = await store.getStatus();
+    expect(status.vectorCount).toBe(2);
+    expect(status.dimensions).toBe(3);
+    expect(status.modelId).toBe('new-model');
   });
 });

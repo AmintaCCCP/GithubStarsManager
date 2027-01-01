@@ -792,12 +792,25 @@ export function buildEmbeddingText(
 export function needsReindex(
   repo: Pick<
     Repository,
-    'last_edited' | 'analyzed_at' | 'license' | 'vector_indexed_at' | 'vector_indexed_license'
+    | 'last_edited'
+    | 'analyzed_at'
+    | 'license'
+    | 'vector_indexed_at'
+    | 'vector_indexed_license'
+    | 'vector_indexed_identity'
   >,
   formatVersionChanged: boolean,
+  currentIdentity?: string,
 ): boolean {
   if (!repo.vector_indexed_at) return true; // 从未索引
   if (formatVersionChanged) return true; // 格式版本升级，需要重新索引
+  if (
+    currentIdentity &&
+    repo.vector_indexed_identity &&
+    repo.vector_indexed_identity !== currentIdentity
+  ) {
+    return true;
+  }
   // 取 last_edited 与 analyzed_at 中较新者作为内容时间，更新后需要重新索引
   const contentTime =
     [repo.last_edited, repo.analyzed_at]
@@ -819,7 +832,12 @@ export function needsReindex(
  */
 export function selectIndexableRepos(
   repos: Repository[],
-  options: { incremental?: boolean; formatVersion?: number; currentFormatVersion?: number } = {},
+  options: {
+    incremental?: boolean;
+    formatVersion?: number;
+    currentFormatVersion?: number;
+    currentIdentity?: string;
+  } = {},
 ): Repository[] {
   let indexable = repos.filter((r) => r.analyzed_at && !r.analysis_failed);
   if (options.incremental) {
@@ -827,7 +845,9 @@ export function selectIndexableRepos(
     // 缺失版本号视为 v1（旧格式），仍需触发升级
     const formatVersionChanged =
       (options.formatVersion ?? 1) < (options.currentFormatVersion ?? EMBEDDING_FORMAT_VERSION);
-    indexable = indexable.filter((r) => needsReindex(r, formatVersionChanged));
+    indexable = indexable.filter((r) =>
+      needsReindex(r, formatVersionChanged, options.currentIdentity),
+    );
   }
   const seenRepoIds = new Set<number>();
   return indexable.filter((r) => {
@@ -1100,6 +1120,8 @@ export async function indexAllRepos(
     formatVersion?: number;
     /** 最新格式版本号（EMBEDDING_FORMAT_VERSION） */
     currentFormatVersion?: number;
+    /** 当前向量索引身份（存储后端 + embedding 模型/维度） */
+    currentIdentity?: string;
     /** 可选调度器实例（默认使用全局共享调度器） */
     scheduler?: EmbeddingScheduler;
   } = {},
@@ -1134,6 +1156,7 @@ export async function indexAllRepos(
     incremental,
     formatVersion: options.formatVersion,
     currentFormatVersion: options.currentFormatVersion,
+    currentIdentity: options.currentIdentity,
   });
   let indexed = 0;
   let errors = 0;

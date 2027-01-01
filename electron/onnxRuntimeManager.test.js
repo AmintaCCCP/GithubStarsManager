@@ -6,14 +6,16 @@ const EventEmitter = require('node:events');
 const { createOnnxRuntimeManager, applyModelTextPrefix } = require('./onnxRuntimeManager');
 
 class FakeUtilityProcess extends EventEmitter {
-  constructor() {
+  constructor({ autoRespond = true } = {}) {
     super();
     this.messages = [];
     this.killed = false;
+    this.autoRespond = autoRespond;
   }
 
   postMessage(msg) {
     this.messages.push(msg);
+    if (!this.autoRespond) return;
     if (msg.type === 'embed') {
       setImmediate(() => {
         this.emit('message', {
@@ -113,5 +115,146 @@ describe('electron/onnxRuntimeManager', () => {
       rerankRes.results.map((r) => r.id),
       ['2', '1'],
     );
+  });
+
+  it('cancelInference is a no-op when no pending request exists', async () => {
+    const fakeProc = new FakeUtilityProcess();
+    let forkCount = 0;
+    const manager = createOnnxRuntimeManager({
+      modelsRoot: '/tmp/fake-models',
+      utilityProcess: {
+        fork: () => {
+          forkCount += 1;
+          return fakeProc;
+        },
+      },
+    });
+    managers.push(manager);
+
+    assert.equal(manager.cancelInference('missing-request').ok, true);
+    assert.equal(forkCount, 0);
+
+    await manager.embed({
+      requestId: 'r1',
+      modelId: 'bge-small-zh-v1.5',
+      texts: ['hello'],
+    });
+    const messageCount = fakeProc.messages.length;
+    manager.cancelInference('still-missing');
+    assert.equal(fakeProc.messages.length, messageCount);
+  });
+
+  it('sends cancel only for a pending request and rejects it once', async () => {
+    const fakeProc = new FakeUtilityProcess({ autoRespond: false });
+    const manager = createOnnxRuntimeManager({
+      modelsRoot: '/tmp/fake-models',
+      utilityProcess: { fork: () => fakeProc },
+    });
+    managers.push(manager);
+
+    const pending = manager.embed({
+      requestId: 'cancel-me',
+      modelId: 'bge-small-zh-v1.5',
+      texts: ['hello'],
+    });
+    manager.cancelInference('cancel-me');
+    const result = await pending;
+    assert.equal(result.ok, false);
+    assert.equal(result.aborted, true);
+    const cancelMessages = fakeProc.messages.filter(
+      (m) => m.type === 'cancel' && m.requestId === 'cancel-me',
+    );
+    assert.equal(cancelMessages.length, 1);
+
+    manager.cancelInference('cancel-me');
+    assert.equal(
+      fakeProc.messages.filter((m) => m.type === 'cancel' && m.requestId === 'cancel-me').length,
+      1,
+    );
+  });
+
+  it('cleans pending state when sending a request to the worker throws', async () => {
+    class ThrowingProcess extends FakeUtilityProcess {
+      postMessage(msg) {
+        this.messages.push(msg);
+        if (msg.type === 'embed') {
+          throw new Error('IPC channel closed');
+        }
+      }
+    }
+    const fakeProc = new ThrowingProcess();
+    const manager = createOnnxRuntimeManager({
+      modelsRoot: '/tmp/fake-models',
+      utilityProcess: { fork: () => fakeProc },
+    });
+    managers.push(manager);
+
+    const result = await manager.embed({
+      requestId: 'send-fails',
+      modelId: 'bge-small-zh-v1.5',
+      texts: ['hello'],
+    });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /Failed to send ONNX request/);
+
+    manager.cancelInference('send-fails');
+    assert.equal(fakeProc.messages.filter((m) => m.type === 'cancel').length, 0);
+  });
+
+  it('unloadModel sends unload to the worker and rejects pending requests for that model', async () => {
+    const fakeProc = new FakeUtilityProcess({ autoRespond: false });
+    const manager = createOnnxRuntimeManager({
+      modelsRoot: '/tmp/fake-models',
+      utilityProcess: { fork: () => fakeProc },
+    });
+    managers.push(manager);
+
+    const pending = manager.embed({
+      requestId: 'unload-pending',
+      modelId: 'bge-small-zh-v1.5',
+      texts: ['hello'],
+    });
+    const unloaded = manager.unloadModel('bge-small-zh-v1.5');
+    assert.equal(unloaded.ok, true);
+    assert.ok(
+      fakeProc.messages.some((m) => m.type === 'unload' && m.modelId === 'bge-small-zh-v1.5'),
+    );
+    const result = await pending;
+    assert.equal(result.ok, false);
+    assert.match(result.error, /unloaded/i);
+  });
+
+  it('rejects pending requests when the child process emits an error', async () => {
+    const fakeProc = new FakeUtilityProcess({ autoRespond: false });
+    let forkCount = 0;
+    const manager = createOnnxRuntimeManager({
+      modelsRoot: '/tmp/fake-models',
+      utilityProcess: {
+        fork: () => {
+          forkCount += 1;
+          return fakeProc;
+        },
+      },
+    });
+    managers.push(manager);
+
+    const pending = manager.embed({
+      requestId: 'child-error',
+      modelId: 'bge-small-zh-v1.5',
+      texts: ['hello'],
+    });
+    fakeProc.emit('error', new Error('worker exploded'));
+    const result = await pending;
+    assert.equal(result.ok, false);
+    assert.match(result.error, /ONNX worker error: worker exploded/);
+
+    const respawned = manager.embed({
+      requestId: 'respawn',
+      modelId: 'bge-small-zh-v1.5',
+      texts: ['hello'],
+    });
+    assert.equal(forkCount, 2);
+    manager.cancelInference('respawn');
+    await respawned;
   });
 });

@@ -56,6 +56,24 @@ const flushCurrentProfileBeforeReload = async (): Promise<void> => {
   await flushAutoSyncBeforeSwitch(3000);
 };
 
+interface DesktopVectorStoreBridge {
+  dropProfile?: (payload: { profileId: string }) => Promise<unknown>;
+}
+
+const dropDesktopVectorStoreProfile = async (profileId: string): Promise<void> => {
+  const bridge = window.electronAPI?.vectorStore as unknown as DesktopVectorStoreBridge | undefined;
+  if (typeof bridge?.dropProfile !== 'function') return;
+  const result = await bridge.dropProfile({ profileId });
+  if (
+    result &&
+    typeof result === 'object' &&
+    'success' in result &&
+    (result as { success?: unknown }).success === false
+  ) {
+    throw new Error('Failed to drop desktop vector store profile');
+  }
+};
+
 let globalIsSwitching = false;
 const switchingListeners = new Set<(switching: boolean) => void>();
 
@@ -292,6 +310,16 @@ export const useAccountProfiles = (): AccountProfilesController => {
         // (e.g. permissions) must abort the removal and keep the registry entry so
         // the user can retry instead of leaving an orphaned credential behind.
         if (isElectron()) {
+          try {
+            await dropDesktopVectorStoreProfile(targetProfileId);
+          } catch (error) {
+            logger.errorFromError(
+              'accountProfiles',
+              'Failed to drop desktop vector store before removal',
+              error,
+            );
+            throw new Error(t('accountSwitcher.remove-account-failed'));
+          }
           try {
             await clearEncryptedXAuthViaDesktop(targetProfileId);
           } catch (error) {

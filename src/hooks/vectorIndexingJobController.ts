@@ -11,7 +11,9 @@ import { DEFAULT_EMBEDDING_DIMENSIONS } from '../constants/embeddingApiTypes';
 import {
   DEFAULT_BUILTIN_EMBEDDING_MODEL_ID,
   getBuiltinEmbeddingPreset,
+  resolveEmbeddingModelId,
   resolveEmbeddingProvider,
+  resolveVectorIndexIdentity,
   resolveVectorStorageBackend,
 } from '../constants/builtinOnnxModels';
 import {
@@ -313,6 +315,7 @@ async function startIndex(params: {
   emitChange();
 
   let currentFormatVersion = LEGACY_EMBEDDING_FORMAT_VERSION;
+  let currentIdentity: string | undefined;
   try {
     initialStore.setVectorIndexingState({
       isIndexing: true,
@@ -359,7 +362,12 @@ async function startIndex(params: {
     if (!embeddingClient) {
       throw new Error('Embedding provider is not configured');
     }
-    const vectorService = createVectorStore(effectiveVectorConfig);
+    const embeddingModelId = resolveEmbeddingModelId(
+      effectiveVectorConfig,
+      effectiveEmbeddingConfig,
+    );
+    currentIdentity = resolveVectorIndexIdentity(effectiveVectorConfig, effectiveEmbeddingConfig);
+    const vectorService = createVectorStore(effectiveVectorConfig, { modelId: embeddingModelId });
     const githubApi = initialStore.githubToken
       ? createGitHubApiService(initialStore.githubToken)
       : null;
@@ -388,6 +396,7 @@ async function startIndex(params: {
       incremental,
       formatVersion: currentFormatVersion,
       currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+      currentIdentity,
     });
     const licenseById = new Map<number, string | null>();
     for (const repository of uploadCandidates) {
@@ -400,6 +409,7 @@ async function startIndex(params: {
       patch: {
         vector_indexed_at: now,
         vector_indexed_license: normalizeLicense(licenseById.get(id) ?? null),
+        vector_indexed_identity: currentIdentity,
       },
     });
     const newlyIndexed = new Set(
@@ -416,7 +426,11 @@ async function startIndex(params: {
           )
           .map((repository) => ({
             id: repository.id,
-            patch: { vector_indexed_at: undefined, vector_indexed_license: undefined },
+            patch: {
+              vector_indexed_at: undefined,
+              vector_indexed_license: undefined,
+              vector_indexed_identity: undefined,
+            },
           })),
       );
     }
@@ -447,6 +461,7 @@ async function startIndex(params: {
         batchSize: draft.batchSize,
         embedConcurrency: draft.embedConcurrency,
         incremental,
+        currentIdentity,
         ...(incremental
           ? {
               formatVersion: currentFormatVersion,
@@ -507,7 +522,7 @@ async function startIndex(params: {
           storageBytes: localStatus.storageBytes,
           dbPath: localStatus.dbPath,
           engine: localStatus.engine,
-          modelId: localStatus.modelId || draft.model,
+          modelId: localStatus.modelId || embeddingModelId,
         };
       } catch {
         // Fallback to computed counts if status query fails
@@ -522,7 +537,7 @@ async function startIndex(params: {
       engine: statusExtras.engine ?? (storageBackend === 'cloudflare' ? 'cloudflare' : undefined),
       storageBytes: statusExtras.storageBytes,
       dbPath: statusExtras.dbPath,
-      modelId: statusExtras.modelId ?? draft.model,
+      modelId: statusExtras.modelId ?? embeddingModelId,
     });
     const hasExcludedLegacyVector =
       currentFormatVersion < EMBEDDING_FORMAT_VERSION && excludedVectorIds.length > 0;
@@ -548,6 +563,7 @@ async function startIndex(params: {
         incremental,
         formatVersion: currentFormatVersion,
         currentFormatVersion: EMBEDDING_FORMAT_VERSION,
+        currentIdentity,
       }).length;
       latestStore.setVectorIndexingState({
         isIndexing: false,

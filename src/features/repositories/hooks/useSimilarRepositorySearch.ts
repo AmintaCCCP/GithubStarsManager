@@ -8,6 +8,7 @@ import { AIService, isAbortError } from '../../../services/aiService';
 import { createCrossEncoderReranker } from '../../../services/crossEncoderReranker';
 import { createEmbeddingClient, createVectorStore } from '../../../services/vectorSearchService';
 import {
+  resolveEmbeddingModelId,
   resolveEmbeddingProvider,
   resolveVectorStorageBackend,
 } from '../../../constants/builtinOnnxModels';
@@ -125,11 +126,14 @@ export const useSimilarRepositorySearch = (): UseSimilarRepositorySearchResult =
       storageBackend === 'local' ||
       (!!vectorSearchConfig?.workerUrl && !!vectorSearchConfig?.authToken);
     const embeddingReady = embeddingProvider === 'builtin-onnx' || configComplete;
+    const statusBackendMatches =
+      !vectorSearchStatus?.backend || vectorSearchStatus.backend === storageBackend;
 
     return (
       Boolean(vectorSearchConfig?.enabled) &&
       !!vectorSearchStatus?.connected &&
       (vectorSearchStatus?.vectorCount ?? 0) > 0 &&
+      statusBackendMatches &&
       storageReady &&
       embeddingReady
     );
@@ -200,7 +204,9 @@ export const useSimilarRepositorySearch = (): UseSimilarRepositorySearchResult =
         if (!embeddingClient) {
           throw new Error('Embedding provider is not configured');
         }
-        const vectorService = createVectorStore(vectorSearchConfig);
+        const vectorService = createVectorStore(vectorSearchConfig, {
+          modelId: resolveEmbeddingModelId(vectorSearchConfig, activeConfig),
+        });
         // Indexing enriches documents with README text in readme mode. Mirror that
         // source representation for card-level similarity without changing SearchBar.
         const githubApi = githubToken ? createGitHubApiService(githubToken) : null;

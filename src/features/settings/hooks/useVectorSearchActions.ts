@@ -13,7 +13,10 @@ import {
 import { useT } from '../../../i18n/useT';
 import { vectorIndexingJobController } from '../../../hooks/vectorIndexingJobController';
 import { useAppStore } from '../../../store/useAppStore';
-import { resolveVectorStorageBackend } from '../../../constants/builtinOnnxModels';
+import {
+  resolveEmbeddingModelId,
+  resolveVectorStorageBackend,
+} from '../../../constants/builtinOnnxModels';
 import { useVectorIndexCounts } from './useUnindexedRepoCount';
 
 export interface EmbeddingDraft {
@@ -131,7 +134,15 @@ export const useVectorSearchActions = (): VectorSearchActions => {
   const refreshLocalVectorStatus = useCallback(async (): Promise<VectorStoreStatus | null> => {
     setLoadingLocalStatus(true);
     try {
-      const store = new LocalVectorStore();
+      const state = useAppStore.getState();
+      const activeConfig = state.embeddingConfigs.find(
+        (config) =>
+          config.id ===
+          (state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || ''),
+      );
+      const store = new LocalVectorStore({
+        modelId: resolveEmbeddingModelId(state.vectorSearchConfig, activeConfig),
+      });
       const status = await store.getStatus();
       if (isMountedRef.current) {
         setLocalVectorStatus(status);
@@ -150,15 +161,43 @@ export const useVectorSearchActions = (): VectorSearchActions => {
   }, []);
 
   const clearLocalIndex = useCallback(async (): Promise<number> => {
+    if (useAppStore.getState().vectorIndexingState?.isIndexing) {
+      throw new Error('Cannot clear local index while indexing');
+    }
     setClearingLocalIndex(true);
     try {
       const store = new LocalVectorStore();
       const { deleted } = await store.clear();
-      const nextStatus = await store.getStatus().catch(() => null);
+      const state = useAppStore.getState();
+      const activeConfig = state.embeddingConfigs.find(
+        (config) =>
+          config.id ===
+          (state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || ''),
+      );
+      const modelStore = new LocalVectorStore({
+        modelId: resolveEmbeddingModelId(state.vectorSearchConfig, activeConfig),
+      });
+      const nextStatus = await modelStore.getStatus().catch(() => null);
       if (isMountedRef.current) {
         setLocalVectorStatus(nextStatus);
       }
-      const state = useAppStore.getState();
+      state.updateRepositoriesMetadata(
+        state.repositories
+          .filter(
+            (repository) =>
+              repository.vector_indexed_at ||
+              repository.vector_indexed_license !== undefined ||
+              repository.vector_indexed_identity !== undefined,
+          )
+          .map((repository) => ({
+            id: repository.id,
+            patch: {
+              vector_indexed_at: undefined,
+              vector_indexed_license: undefined,
+              vector_indexed_identity: undefined,
+            },
+          })),
+      );
       if (resolveVectorStorageBackend(state.vectorSearchConfig) === 'local') {
         state.setVectorSearchStatus({
           connected: true,

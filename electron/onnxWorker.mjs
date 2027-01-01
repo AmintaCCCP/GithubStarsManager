@@ -12,8 +12,9 @@ const preferWasm = process.env.GSM_ONNX_PREFER_WASM !== '0';
 
 const canceledRequests = new Set();
 let transformersPromise = null;
-const embeddingPipelines = new Map();
-const rerankPipelines = new Map();
+let transformersLoader = null;
+let embeddingPipeline = null;
+let rerankPipeline = null;
 
 function postMessageToParent(message) {
   if (process.parentPort && typeof process.parentPort.postMessage === 'function') {
@@ -26,7 +27,9 @@ function postMessageToParent(message) {
 async function getTransformers() {
   if (!transformersPromise) {
     transformersPromise = (async () => {
-      const mod = await import('@huggingface/transformers');
+      const mod = transformersLoader
+        ? await transformersLoader()
+        : await import('@huggingface/transformers');
       mod.env.allowRemoteModels = false;
       mod.env.allowLocalModels = true;
       if (modelsRoot) {
@@ -43,29 +46,105 @@ async function getTransformers() {
   return transformersPromise;
 }
 
+function disposeValue(value) {
+  if (!value) return;
+  try {
+    const result = value.dispose?.();
+    if (result && typeof result.catch === 'function') {
+      result.catch(() => {});
+    }
+  } catch {
+    // Disposal is best-effort.
+  }
+}
+
+function disposeEmbeddingPipeline(pipeline) {
+  if (!pipeline) return;
+  if (typeof pipeline.dispose === 'function') {
+    disposeValue(pipeline);
+  } else {
+    disposeValue(pipeline.model);
+  }
+}
+
+function disposeRerankPipeline(rerank) {
+  if (!rerank) return;
+  disposeValue(rerank.tokenizer);
+  disposeValue(rerank.model);
+}
+
+function evictCacheEntry(entry, dispose) {
+  if (!entry) return;
+  entry.disposed = true;
+  if (entry.value) {
+    dispose(entry.value);
+    entry.value = null;
+  }
+}
+
+function getCachedPipeline(kind, modelId, load, dispose) {
+  const current = kind === 'embedding' ? embeddingPipeline : rerankPipeline;
+  if (current && current.modelId === modelId) {
+    return current.promise;
+  }
+  if (current) {
+    evictCacheEntry(current, dispose);
+  }
+
+  const entry = {
+    modelId,
+    disposed: false,
+    value: null,
+    promise: null,
+  };
+  entry.promise = (async () => {
+    const value = await load();
+    if (entry.disposed) {
+      dispose(value);
+      return value;
+    }
+    entry.value = value;
+    return value;
+  })().catch((err) => {
+    const cache = kind === 'embedding' ? embeddingPipeline : rerankPipeline;
+    if (cache === entry) {
+      if (kind === 'embedding') {
+        embeddingPipeline = null;
+      } else {
+        rerankPipeline = null;
+      }
+    }
+    throw err;
+  });
+  if (kind === 'embedding') {
+    embeddingPipeline = entry;
+  } else {
+    rerankPipeline = entry;
+  }
+  return entry.promise;
+}
+
 async function getEmbeddingPipeline(modelId) {
-  let pipePromise = embeddingPipelines.get(modelId);
-  if (!pipePromise) {
-    pipePromise = (async () => {
+  return getCachedPipeline(
+    'embedding',
+    modelId,
+    async () => {
       const { pipeline } = await getTransformers();
       return pipeline('feature-extraction', modelId, {
         local_files_only: true,
         dtype: 'q8',
         device: 'cpu',
       });
-    })().catch((err) => {
-      embeddingPipelines.delete(modelId);
-      throw err;
-    });
-    embeddingPipelines.set(modelId, pipePromise);
-  }
-  return pipePromise;
+    },
+    disposeEmbeddingPipeline,
+  );
 }
 
 async function getRerankPipeline(modelId) {
-  let pipePromise = rerankPipelines.get(modelId);
-  if (!pipePromise) {
-    pipePromise = (async () => {
+  return getCachedPipeline(
+    'rerank',
+    modelId,
+    async () => {
       const { AutoTokenizer, AutoModelForSequenceClassification } = await getTransformers();
       const tokenizer = await AutoTokenizer.from_pretrained(modelId, { local_files_only: true });
       const model = await AutoModelForSequenceClassification.from_pretrained(modelId, {
@@ -74,13 +153,30 @@ async function getRerankPipeline(modelId) {
         device: 'cpu',
       });
       return { tokenizer, model };
-    })().catch((err) => {
-      rerankPipelines.delete(modelId);
-      throw err;
-    });
-    rerankPipelines.set(modelId, pipePromise);
+    },
+    disposeRerankPipeline,
+  );
+}
+
+function evictMatchingPipelines(task, modelId) {
+  const matchesTask = task !== 'embedding' && task !== 'rerank';
+  const matchesModel = (entry) => !modelId || entry?.modelId === modelId;
+  if (matchesTask || task === 'embedding') {
+    if (matchesModel(embeddingPipeline)) {
+      evictCacheEntry(embeddingPipeline, disposeEmbeddingPipeline);
+      embeddingPipeline = null;
+    }
   }
-  return pipePromise;
+  if (matchesTask || task === 'rerank') {
+    if (matchesModel(rerankPipeline)) {
+      evictCacheEntry(rerankPipeline, disposeRerankPipeline);
+      rerankPipeline = null;
+    }
+  }
+}
+
+function handleUnload(msg) {
+  evictMatchingPipelines(msg.task, msg.modelId);
 }
 
 function sigmoid(x) {
@@ -223,6 +319,10 @@ function onMessage(raw) {
     canceledRequests.add(msg.requestId);
     return;
   }
+  if (msg.type === 'unload') {
+    handleUnload(msg);
+    return;
+  }
   if (msg.type === 'embed') {
     void handleEmbed(msg);
     return;
@@ -232,12 +332,31 @@ function onMessage(raw) {
   }
 }
 
+function resetWorkerStateForTests() {
+  evictMatchingPipelines();
+  canceledRequests.clear();
+  transformersPromise = null;
+  transformersLoader = null;
+}
+
+function setTransformersLoaderForTests(loader) {
+  resetWorkerStateForTests();
+  transformersLoader = typeof loader === 'function' ? loader : null;
+}
+
+export {
+  getEmbeddingPipeline,
+  getRerankPipeline,
+  handleUnload,
+  onMessage as handleWorkerMessage,
+  resetWorkerStateForTests,
+  setTransformersLoaderForTests,
+};
+
 if (process.parentPort) {
   process.parentPort.on('message', onMessage);
   process.parentPort.postMessage({ type: 'ready' });
-} else {
+} else if (typeof process.send === 'function') {
   process.on('message', onMessage);
-  if (typeof process.send === 'function') {
-    process.send({ type: 'ready' });
-  }
+  process.send({ type: 'ready' });
 }

@@ -99,6 +99,89 @@ describe('vectorSearchFingerprint (loop-breaker)', () => {
     });
     expect(backendEmpty).toBe(storeEmpty);
   });
+
+  it('changes fingerprint when extended vector config fields change', () => {
+    const base = {
+      enabled: true,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-zh-v1.5',
+      modelDownloadMirror: '',
+      rerankEnabled: false,
+      rerankModelId: 'ms-marco-MiniLM-L-6-v2',
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+      batchSize: 32,
+      embedConcurrency: 3,
+    };
+    const baseFp = vectorSearchFingerprint(base);
+    expect(vectorSearchFingerprint({ ...base, storageBackend: 'cloudflare' })).not.toBe(baseFp);
+    expect(vectorSearchFingerprint({ ...base, embeddingProvider: 'external-api' })).not.toBe(
+      baseFp,
+    );
+    expect(vectorSearchFingerprint({ ...base, builtinModelId: 'bge-small-en-v1.5' })).not.toBe(
+      baseFp,
+    );
+    expect(
+      vectorSearchFingerprint({ ...base, modelDownloadMirror: 'https://hf-mirror.com' }),
+    ).not.toBe(baseFp);
+    expect(vectorSearchFingerprint({ ...base, rerankEnabled: true })).not.toBe(baseFp);
+    expect(vectorSearchFingerprint({ ...base, rerankModelId: 'bge-reranker-base' })).not.toBe(
+      baseFp,
+    );
+    expect(vectorSearchFingerprint({ ...base, batchSize: 16 })).not.toBe(baseFp);
+    expect(vectorSearchFingerprint({ ...base, embedConcurrency: 4 })).not.toBe(baseFp);
+  });
+
+  it('matches backend defaults and legacy store inference', () => {
+    const backendDefaults = {
+      enabled: false,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-zh-v1.5',
+      modelDownloadMirror: '',
+      rerankEnabled: false,
+      rerankModelId: 'ms-marco-MiniLM-L-6-v2',
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+      batchSize: 32,
+      embedConcurrency: 3,
+    };
+    const legacyStore = {
+      enabled: false,
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    };
+    expect(vectorSearchFingerprint(backendDefaults)).toBe(vectorSearchFingerprint(legacyStore));
+
+    const cloudflareBackend = {
+      ...backendDefaults,
+      storageBackend: 'cloudflare',
+      embeddingProvider: 'external-api',
+      workerUrl: 'https://example.com/vectorize',
+      embeddingConfigId: 'emb_1',
+    };
+    const cloudflareLegacyStore = {
+      enabled: false,
+      workerUrl: 'https://example.com/vectorize',
+      authToken: '',
+      embeddingConfigId: 'emb_1',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    };
+    expect(vectorSearchFingerprint(cloudflareBackend)).toBe(
+      vectorSearchFingerprint(cloudflareLegacyStore),
+    );
+  });
 });
 
 describe('shouldPreserveLocalVectorSearch (bootstrap guard)', () => {

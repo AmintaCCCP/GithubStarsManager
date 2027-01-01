@@ -23,6 +23,7 @@ import {
 import { createEmbeddingClient, createVectorStore } from '../../../services/vectorSearchService';
 import { createCrossEncoderReranker } from '../../../services/crossEncoderReranker';
 import {
+  resolveEmbeddingModelId,
   resolveEmbeddingProvider,
   resolveVectorStorageBackend,
 } from '../../../constants/builtinOnnxModels';
@@ -556,7 +557,9 @@ export const useSearchActions = (): SearchActions => {
             if (!embeddingClient) {
               throw new Error('Embedding provider is not configured');
             }
-            const vectorService = createVectorStore(vsConfig);
+            const vectorService = createVectorStore(vsConfig, {
+              modelId: resolveEmbeddingModelId(vsConfig, activeEmbConfig),
+            });
             const aiConfig = aiConfigs.find((config) => config.id === activeAIConfig);
             const aiService =
               aiConfig && (vsConfig.enableHyDE !== false || vsConfig.enableReranking !== false)

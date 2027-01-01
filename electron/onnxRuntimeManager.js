@@ -30,6 +30,18 @@ function createOnnxRuntimeManager(options) {
     }
   }
 
+  function handleChildError(proc, err) {
+    if (child !== proc) return;
+    child = null;
+    rejectAllPending(`ONNX worker error: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  function handleChildExit(proc, code) {
+    if (child !== proc) return;
+    child = null;
+    rejectAllPending(`ONNX worker exited unexpectedly (code ${code})`);
+  }
+
   function handleWorkerMessage(raw) {
     const msg = raw && typeof raw === 'object' && 'data' in raw ? raw.data : raw;
     if (!msg || typeof msg !== 'object') return;
@@ -55,20 +67,16 @@ function createOnnxRuntimeManager(options) {
         serviceName: 'GSM ONNX Inference Worker',
       });
       proc.on('message', handleWorkerMessage);
-      proc.on('exit', (code) => {
-        if (child === proc) child = null;
-        rejectAllPending(`ONNX worker exited unexpectedly (code ${code})`);
-      });
+      proc.on('error', (err) => handleChildError(proc, err));
+      proc.on('exit', (code) => handleChildExit(proc, code));
       child = proc;
       return proc;
     }
 
     const proc = nodeFork(workerPath, [], { env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     proc.on('message', handleWorkerMessage);
-    proc.on('exit', (code) => {
-      if (child === proc) child = null;
-      rejectAllPending(`ONNX worker exited unexpectedly (code ${code})`);
-    });
+    proc.on('error', (err) => handleChildError(proc, err));
+    proc.on('exit', (code) => handleChildExit(proc, code));
     child = proc;
     return proc;
   }
@@ -78,7 +86,18 @@ function createOnnxRuntimeManager(options) {
     if (typeof proc.postMessage === 'function') {
       proc.postMessage(payload);
     } else if (typeof proc.send === 'function') {
-      proc.send(payload);
+      proc.send(payload, (err) => {
+        if (!err || !payload?.requestId) return;
+        const entry = pending.get(payload.requestId);
+        if (!entry) return;
+        pending.delete(payload.requestId);
+        entry.resolve({
+          ok: false,
+          error: `Failed to send ONNX request: ${err instanceof Error ? err.message : String(err)}`,
+        });
+      });
+    } else {
+      throw new Error('ONNX worker has no message transport');
     }
   }
 
@@ -92,14 +111,25 @@ function createOnnxRuntimeManager(options) {
     }
     const preparedTexts = applyModelTextPrefix(modelId, texts, purpose);
     return new Promise((resolve) => {
-      pending.set(requestId, { resolve });
-      sendToWorker({
-        type: 'embed',
-        requestId,
-        modelId,
-        texts: preparedTexts,
-        purpose,
-      });
+      pending.set(requestId, { resolve, modelId });
+      try {
+        sendToWorker({
+          type: 'embed',
+          requestId,
+          modelId,
+          texts: preparedTexts,
+          purpose,
+        });
+      } catch (err) {
+        const entry = pending.get(requestId);
+        if (entry) {
+          pending.delete(requestId);
+          entry.resolve({
+            ok: false,
+            error: `Failed to send ONNX request: ${err instanceof Error ? err.message : String(err)}`,
+          });
+        }
+      }
     });
   }
 
@@ -112,27 +142,63 @@ function createOnnxRuntimeManager(options) {
       return { ok: false, error: `ONNX rerank model "${modelId}" is not downloaded` };
     }
     return new Promise((resolve) => {
-      pending.set(requestId, { resolve });
-      sendToWorker({
-        type: 'rerank',
-        requestId,
-        modelId,
-        query,
-        documents,
-        topN,
-      });
+      pending.set(requestId, { resolve, modelId });
+      try {
+        sendToWorker({
+          type: 'rerank',
+          requestId,
+          modelId,
+          query,
+          documents,
+          topN,
+        });
+      } catch (err) {
+        const entry = pending.get(requestId);
+        if (entry) {
+          pending.delete(requestId);
+          entry.resolve({
+            ok: false,
+            error: `Failed to send ONNX request: ${err instanceof Error ? err.message : String(err)}`,
+          });
+        }
+      }
     });
   }
 
   function cancelInference(requestId) {
     if (!requestId) return { ok: true };
-    if (child) {
-      sendToWorker({ type: 'cancel', requestId });
-    }
     const entry = pending.get(requestId);
-    if (entry) {
-      pending.delete(requestId);
-      entry.resolve({ ok: false, aborted: true, error: 'Aborted' });
+    if (!entry) return { ok: true };
+    pending.delete(requestId);
+    entry.resolve({ ok: false, aborted: true, error: 'Aborted' });
+    if (child) {
+      try {
+        sendToWorker({ type: 'cancel', requestId });
+      } catch {
+        // The request is already settled; worker cancellation is best-effort.
+      }
+    }
+    return { ok: true };
+  }
+
+  function unloadModel(modelId) {
+    if (!modelId || typeof modelId !== 'string') {
+      return { ok: false, error: 'Invalid ONNX model id' };
+    }
+    for (const [reqId, entry] of pending.entries()) {
+      if (entry.modelId !== modelId) continue;
+      pending.delete(reqId);
+      entry.resolve({ ok: false, aborted: true, error: 'Model unloaded' });
+    }
+    if (child) {
+      try {
+        sendToWorker({ type: 'unload', modelId });
+      } catch (err) {
+        return {
+          ok: false,
+          error: `Failed to unload ONNX model: ${err instanceof Error ? err.message : String(err)}`,
+        };
+      }
     }
     return { ok: true };
   }
@@ -153,6 +219,7 @@ function createOnnxRuntimeManager(options) {
     embed,
     rerank,
     cancelInference,
+    unloadModel,
     dispose,
   };
 }
