@@ -1184,4 +1184,79 @@ describe('ReleaseCard asset updated indicator', () => {
       }
     });
   });
+
+  describe('adaptive action button spacing and vertical alignment', () => {
+    it('renders Assets, Notes, and Summary in a content-adaptive flex row without fixed grid columns', () => {
+      const { container } = renderCard({
+        release: makeRelease(9101, { body: '## Notes\n- Improved performance' }),
+        downloadLinks: [
+          {
+            name: 'demo-v2.0.0.dmg',
+            url: 'https://example.com/demo-v2.0.0.dmg',
+            size: 1024,
+            downloadCount: 1,
+          },
+        ],
+      });
+
+      const actionsRow = container.querySelector('[data-release-actions]');
+      expect(actionsRow).not.toBeNull();
+      expect(actionsRow?.className).toContain('flex');
+      expect(actionsRow?.className).toContain('items-center');
+      expect(actionsRow?.className).toContain('justify-end');
+      expect(actionsRow?.className).not.toContain('xl:grid-cols-');
+
+      const labelButtons = actionsRow?.querySelectorAll('[data-release-action-label]');
+      expect(labelButtons).toHaveLength(3);
+      for (const btn of Array.from(labelButtons ?? [])) {
+        expect(btn.className).toContain('app-row-action--label');
+        expect(btn.className).toContain('whitespace-nowrap');
+      }
+      expect(actionsRow?.querySelectorAll('[data-release-action-placeholder]')).toHaveLength(0);
+    });
+
+    it('renders inert language-matched placeholders without text nodes when optional actions are absent', () => {
+      const { container } = renderCard({
+        release: makeRelease(9102, { body: '' }),
+        downloadLinks: [],
+      });
+
+      const actionsRow = container.querySelector('[data-release-actions]');
+      expect(actionsRow).not.toBeNull();
+      expect(actionsRow?.querySelectorAll('[data-release-action-label]')).toHaveLength(0);
+
+      const placeholders = actionsRow?.querySelectorAll('[data-release-action-placeholder]');
+      expect(placeholders).toHaveLength(3);
+      expect(
+        actionsRow
+          ?.querySelector('[data-release-action-placeholder="assets"]')
+          ?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      expect(
+        actionsRow
+          ?.querySelector('[data-release-action-placeholder="notes"]')
+          ?.getAttribute('aria-hidden'),
+      ).toBe('true');
+      expect(
+        actionsRow
+          ?.querySelector('[data-release-action-placeholder="summary"]')
+          ?.getAttribute('aria-hidden'),
+      ).toBe('true');
+
+      // Placeholders use CSS attr(data-placeholder-label) so they do not pollute DOM text or screen queries.
+      expect(
+        actionsRow?.querySelector('[data-release-action-placeholder="assets"]')?.textContent,
+      ).toBe('');
+      expect(
+        actionsRow
+          ?.querySelector(
+            '[data-release-action-placeholder="assets"] .release-action-placeholder-text',
+          )
+          ?.getAttribute('data-placeholder-label'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /资产|Assets/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /日志|Notes/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /总结|Summary/i })).toBeNull();
+    });
+  });
 });
