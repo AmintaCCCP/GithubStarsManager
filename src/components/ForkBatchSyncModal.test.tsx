@@ -124,4 +124,29 @@ describe('ForkBatchSyncModal plain-language copy and collapsible disclosure', ()
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('provides a Cloud Scheduled Sync entry button that opens ForkCloudSyncModal', () => {
+    render(
+      <ForkBatchSyncModal
+        isOpen
+        onClose={vi.fn()}
+        candidates={[]}
+        excludedCount={0}
+        batchSyncState={{
+          isRunning: false,
+          isCancelled: false,
+          totalCount: 0,
+          completedCount: 0,
+          items: [],
+        }}
+        onStartBatchSync={vi.fn()}
+        onCancelBatchSync={vi.fn()}
+      />,
+    );
+
+    const cloudSyncBtn = screen.getByTestId('batch-sync-cloud-sync-btn');
+    expect(cloudSyncBtn).toBeInTheDocument();
+    fireEvent.click(cloudSyncBtn);
+    expect(screen.getByTestId('fork-cloud-sync-modal')).toBeInTheDocument();
+  });
 });

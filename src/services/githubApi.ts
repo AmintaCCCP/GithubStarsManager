@@ -158,6 +158,37 @@ export function hasNotificationsScope(scopes: string[] | null | undefined): bool
   return scopes.includes('notifications') || scopes.includes('repo');
 }
 
+/**
+ * 判断 `X-OAuth-Scopes` 是否具备修改 `.github/workflows/*.yml` 所需的 `workflow` 权限。
+ * 响应头缺失（如 Fine-grained PAT 或被代理剥离）时返回 `null` 表示无法仅凭响应头判定。
+ */
+export function hasWorkflowScope(scopes: string[] | null | undefined): boolean | null {
+  if (scopes == null) return null;
+  return scopes.includes('workflow');
+}
+
+export interface WorkflowScopeCheckResult {
+  status: 'granted' | 'missing' | 'unknown';
+  scopes: string[] | null;
+}
+
+export interface GitHubWorkflowFileSnapshot {
+  exists: boolean;
+  path: string;
+  sha: string | null;
+  content: string | null;
+  htmlUrl: string | null;
+}
+
+export interface GitHubWorkflowWriteResult {
+  path: string;
+  sha: string;
+  htmlUrl: string | null;
+  commitSha: string | null;
+}
+
+const MANAGED_FORK_SYNC_WORKFLOW_PATH = '.github/workflows/gsm-sync-upstream.yml';
+
 export function resolveNotificationPollIntervalSeconds(
   pollIntervalHeaderSeconds: number | null | undefined,
   minSeconds = MIN_NOTIFICATION_POLL_INTERVAL_SECONDS,
@@ -350,6 +381,7 @@ interface GitHubContentResponse {
   sha?: string;
   size?: number;
   type?: string;
+  html_url?: string;
 }
 
 export interface GitHubRepositoryTreeEntry {
@@ -2399,6 +2431,15 @@ export class GitHubApiService {
       return new TextDecoder('utf-8').decode(bytes);
     }
     return response.content || '';
+  }
+
+  private encodeContentToBase64(content: string): string {
+    const bytes = new TextEncoder().encode(content);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
   }
 
   private encodeContentPath(path: string): string {
@@ -4504,6 +4545,176 @@ export class GitHubApiService {
         body: JSON.stringify({ ref: branch }),
         operationTag: 'workflow',
       },
+    );
+  }
+
+  /**
+   * Checks whether the active PAT includes the `workflow` OAuth scope required
+   * to create, update, or delete files under `.github/workflows/`.
+   * Fine-grained PATs omit `X-OAuth-Scopes`, returning `status: 'unknown'`.
+   */
+  async checkWorkflowScope(signal?: AbortSignal): Promise<WorkflowScopeCheckResult> {
+    const { headers } = await this.makeRequestWithHeaders<unknown>(
+      '/user',
+      {
+        method: 'GET',
+        operationTag: 'workflow',
+        maxRetries: 0,
+      },
+      signal,
+    );
+    const scopes = headers.oauthScopes ?? null;
+    const granted = hasWorkflowScope(scopes);
+    if (granted === true) {
+      return { status: 'granted', scopes };
+    }
+    if (granted === false) {
+      return { status: 'missing', scopes };
+    }
+    return { status: 'unknown', scopes: null };
+  }
+
+  /**
+   * Reads a workflow file from a repository via GitHub Contents API.
+   * Returns `{ exists: false }` on HTTP 404 instead of throwing.
+   */
+  async getWorkflowFileContent(
+    owner: string,
+    repo: string,
+    path: string = MANAGED_FORK_SYNC_WORKFLOW_PATH,
+    ref?: string,
+    signal?: AbortSignal,
+  ): Promise<GitHubWorkflowFileSnapshot> {
+    const normalizedPath = path.trim();
+    const query = ref && ref.trim() ? `?ref=${encodeURIComponent(ref.trim())}` : '';
+    try {
+      const response = await this.makeRequest<GitHubContentResponse>(
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${this.encodeContentPath(normalizedPath)}${query}`,
+        {
+          operationTag: 'workflow',
+          expectedStatuses: [404],
+          maxRetries: 0,
+        },
+        signal,
+      );
+      return {
+        exists: true,
+        path: response.path || normalizedPath,
+        sha: typeof response.sha === 'string' && response.sha ? response.sha : null,
+        content: this.decodeContentResponse(response),
+        htmlUrl: typeof response.html_url === 'string' ? response.html_url : null,
+      };
+    } catch (error) {
+      const status =
+        error && typeof error === 'object' && 'status' in error
+          ? (error as { status?: number }).status
+          : undefined;
+      if (status === 404) {
+        return {
+          exists: false,
+          path: normalizedPath,
+          sha: null,
+          content: null,
+          htmlUrl: null,
+        };
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Creates or updates the managed cloud sync workflow file via GitHub Contents API (PUT).
+   * Strictly restricted to `.github/workflows/gsm-sync-upstream.yml`.
+   */
+  async upsertWorkflowFile(
+    owner: string,
+    repo: string,
+    path: string,
+    params: {
+      content: string;
+      message: string;
+      branch?: string;
+      sha?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<GitHubWorkflowWriteResult> {
+    const normalizedPath = path.trim();
+    if (normalizedPath !== MANAGED_FORK_SYNC_WORKFLOW_PATH) {
+      throw new Error(
+        `Refusing to write non-managed workflow path: ${normalizedPath}. Only ${MANAGED_FORK_SYNC_WORKFLOW_PATH} is permitted.`,
+      );
+    }
+    const payload: Record<string, string> = {
+      message: params.message,
+      content: this.encodeContentToBase64(params.content),
+    };
+    if (params.branch && params.branch.trim()) {
+      payload.branch = params.branch.trim();
+    }
+    if (params.sha && params.sha.trim()) {
+      payload.sha = params.sha.trim();
+    }
+
+    const response = await this.makeRequest<{
+      content?: { path?: string; sha?: string; html_url?: string };
+      commit?: { sha?: string };
+    }>(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${this.encodeContentPath(normalizedPath)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+        operationTag: 'workflow',
+        maxRetries: 0,
+      },
+      signal,
+    );
+
+    return {
+      path: response.content?.path || normalizedPath,
+      sha: response.content?.sha || params.sha || '',
+      htmlUrl: response.content?.html_url || null,
+      commitSha: response.commit?.sha || null,
+    };
+  }
+
+  /**
+   * Deletes the managed cloud sync workflow file via GitHub Contents API (DELETE).
+   * Strictly restricted to `.github/workflows/gsm-sync-upstream.yml`.
+   */
+  async deleteWorkflowFile(
+    owner: string,
+    repo: string,
+    path: string,
+    params: {
+      sha: string;
+      message: string;
+      branch?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const normalizedPath = path.trim();
+    if (normalizedPath !== MANAGED_FORK_SYNC_WORKFLOW_PATH) {
+      throw new Error(
+        `Refusing to delete non-managed workflow path: ${normalizedPath}. Only ${MANAGED_FORK_SYNC_WORKFLOW_PATH} is permitted.`,
+      );
+    }
+    const payload: Record<string, string> = {
+      message: params.message,
+      sha: params.sha,
+    };
+    if (params.branch && params.branch.trim()) {
+      payload.branch = params.branch.trim();
+    }
+
+    await this.makeRequest<unknown>(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${this.encodeContentPath(normalizedPath)}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify(payload),
+        operationTag: 'workflow',
+        maxRetries: 0,
+      },
+      signal,
     );
   }
 

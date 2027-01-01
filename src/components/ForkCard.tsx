@@ -1,7 +1,7 @@
 import { getDateFnsLocale, parseValidDate } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import type { AppLanguage } from '../i18n/languages';
-import React, { memo, useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import {
   ExternalLink,
   GitFork,
@@ -25,6 +25,7 @@ import {
   PinOff,
   RotateCcw,
   X,
+  CloudCog,
 } from 'lucide-react';
 import type {
   ForkRepo,
@@ -38,6 +39,11 @@ import {
   normalizeWorkflowState,
   type WorkflowDisabledReason,
 } from '../features/forks/application/forkWorkflowStatus';
+import {
+  findManagedCloudSyncWorkflow,
+  getForkCloudSyncSkipReason,
+} from '../features/forks/application/forkCloudSyncWorkflow';
+import { ForkCloudSyncModal } from '../features/forks/components/ForkCloudSyncModal';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from './ui/button';
 import { CardPrimaryTrigger } from './ui/card';
@@ -107,7 +113,32 @@ const ForkCard: React.FC<ForkCardProps> = memo(
   }) => {
     const t = useT('releases');
     const [isPrsExpanded, setIsPrsExpanded] = useState(false);
+    const [isCloudSyncOpen, setIsCloudSyncOpen] = useState(false);
+    const [cloudSyncOverride, setCloudSyncOverride] = useState<'installed' | 'uninstalled' | null>(
+      null,
+    );
+    useEffect(() => {
+      setCloudSyncOverride(null);
+    }, [workflows]);
     const defaultBranch = fork.default_branch || 'main';
+    const managedCloudSync = findManagedCloudSyncWorkflow(workflows);
+    const isCloudSyncInstalled =
+      cloudSyncOverride === 'installed'
+        ? true
+        : cloudSyncOverride === 'uninstalled'
+          ? false
+          : managedCloudSync.installed;
+    const isCloudSyncActive =
+      cloudSyncOverride === 'installed'
+        ? true
+        : Boolean(managedCloudSync.normalizedState?.isActive);
+    const cloudSyncSkipReason = getForkCloudSyncSkipReason(fork);
+    const cloudSyncDisabledTitle =
+      cloudSyncSkipReason === 'fork_archived' || cloudSyncSkipReason === 'parent_archived'
+        ? t('services:forkCloudSync.card-unavailable-archived')
+        : cloudSyncSkipReason === 'no_upstream'
+          ? t('services:forkCloudSync.card-unavailable-no-upstream')
+          : undefined;
 
     const sourceFullName =
       fork.source?.full_name || fork.parent?.full_name || syncResult?.parentFullName || '';
@@ -317,6 +348,33 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   )}
                   {isParentArchived && (
                     <Badge variant="outline">{t('forkHygiene.badge-parent-archived')}</Badge>
+                  )}
+                  {isCloudSyncInstalled && (
+                    <button
+                      type="button"
+                      data-testid="fork-card-cloud-sync-badge"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsCloudSyncOpen(true);
+                        onMarkAsRead();
+                      }}
+                      className={`relative z-10 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-caption font-medium transition-colors cursor-pointer ${
+                        isCloudSyncActive
+                          ? 'border-status-green/35 bg-status-green/10 text-status-green hover:bg-status-green/15'
+                          : 'border-warning/35 bg-warning-tint text-warning hover:bg-warning-tint/80'
+                      }`}
+                    >
+                      {isCloudSyncActive ? (
+                        <CircleCheck className="size-3" aria-hidden="true" />
+                      ) : (
+                        <CloudCog className="size-3" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isCloudSyncActive
+                          ? t('services:forkCloudSync.badge-enabled')
+                          : t('services:forkCloudSync.badge-disabled')}
+                      </span>
+                    </button>
                   )}
                   {upstreamPrs.length > 0 && (
                     <button
@@ -873,19 +931,59 @@ const ForkCard: React.FC<ForkCardProps> = memo(
                   )}
                 </div>
               ) : workflows.length === 0 ? (
-                <div className="py-4 text-center text-label text-tertiary">
-                  {t('forkCard.no-workflows')}
+                <div className="py-4 text-center space-y-2.5">
+                  <div className="text-label text-tertiary">{t('forkCard.no-workflows')}</div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={Boolean(cloudSyncSkipReason)}
+                    title={cloudSyncDisabledTitle}
+                    data-testid="fork-card-cloud-sync-btn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsCloudSyncOpen(true);
+                      onMarkAsRead();
+                    }}
+                    className="gap-1.5"
+                  >
+                    <CloudCog className="size-3.5" aria-hidden="true" />
+                    <span>{t('services:forkCloudSync.card-configure')}</span>
+                  </Button>
                 </div>
               ) : (
                 <div className="py-1.5">
-                  <div className="flex items-center gap-1.5 mb-2.5">
-                    <Folder className="size-3.5 text-tertiary" />
-                    <span className="text-label-sm font-medium text-secondary">
-                      {t('forkCard.workflows')}
-                    </span>
-                    <span className="text-label-sm text-tertiary tabular-nums">
-                      ({workflows.length})
-                    </span>
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <Folder className="size-3.5 text-tertiary" />
+                      <span className="text-label-sm font-medium text-secondary">
+                        {t('forkCard.workflows')}
+                      </span>
+                      <span className="text-label-sm text-tertiary tabular-nums">
+                        ({workflows.length})
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={Boolean(cloudSyncSkipReason) && !isCloudSyncInstalled}
+                      title={cloudSyncDisabledTitle}
+                      data-testid="fork-card-cloud-sync-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsCloudSyncOpen(true);
+                        onMarkAsRead();
+                      }}
+                      className="h-7 gap-1.5 px-2.5 text-caption"
+                    >
+                      <CloudCog className="size-3.5" aria-hidden="true" />
+                      <span>
+                        {isCloudSyncInstalled
+                          ? t('services:forkCloudSync.card-edit')
+                          : t('services:forkCloudSync.card-configure')}
+                      </span>
+                    </Button>
                   </div>
 
                   {workflowTriggerError && (
@@ -1045,6 +1143,20 @@ const ForkCard: React.FC<ForkCardProps> = memo(
             </div>
           </div>
         </div>
+        {isCloudSyncOpen && (
+          <ForkCloudSyncModal
+            isOpen={isCloudSyncOpen}
+            onClose={() => setIsCloudSyncOpen(false)}
+            initialMode="single"
+            fork={fork}
+            onWorkflowChanged={({ forkId, action }) => {
+              if (forkId === fork.id) {
+                setCloudSyncOverride(action === 'uninstalled' ? 'uninstalled' : 'installed');
+              }
+              onRetryWorkflows?.();
+            }}
+          />
+        )}
       </div>
     );
   },
