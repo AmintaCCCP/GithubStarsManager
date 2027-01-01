@@ -3,9 +3,13 @@ import { useAppStore } from '../../../store/useAppStore';
 import * as DialogModule from '../../../hooks/useDialog';
 import { useT } from '../../../i18n/useT';
 import {
+  createInitialBatchSyncState,
   createInitialLocalWorkspaceState,
   type DetectedLocalTool,
+  type LocalRepoGitStatus,
   type LocalRepoMatch,
+  type LocalRepoSyncItemResult,
+  type LocalRepoSyncSkipReason,
   type LocalWorkspaceConfig,
 } from '../../../store/slices/localWorkspaceSlice';
 
@@ -47,9 +51,11 @@ interface LocalWorkspaceActionResponse<T> {
 }
 
 let workspaceInitStarted = false;
+let batchSyncCancelRequested = false;
 
 export function resetLocalWorkspacePluginInitForTests(): void {
   workspaceInitStarted = false;
+  batchSyncCancelRequested = false;
 }
 
 export function isLocalWorkspaceSupported(): boolean {
@@ -155,6 +161,61 @@ interface RawScanResponse {
   scannedAt: string;
 }
 
+interface RawGitStatusResponse extends LocalRepoGitStatus {
+  localPath?: string;
+}
+
+interface RawBatchGitStatusResponse {
+  statuses: Array<{
+    repoFullName: string;
+    localPath: string;
+    gitStatus: RawGitStatusResponse;
+  }>;
+}
+
+interface RawRepoSyncOutcome {
+  status: 'updated' | 'up_to_date' | 'skipped' | 'failed';
+  reason?: LocalRepoSyncSkipReason | 'git_error' | 'pull_failed';
+  message?: string;
+  gitStatus?: RawGitStatusResponse | null;
+}
+
+interface RawBatchSyncResponse {
+  mode: 'fetch' | 'pull';
+  results: Array<
+    RawRepoSyncOutcome & {
+      repoFullName: string;
+      localPath: string;
+    }
+  >;
+  summary: {
+    total: number;
+    updated: number;
+    upToDate: number;
+    skipped: number;
+    failed: number;
+  };
+}
+
+function normalizeGitStatus(
+  raw: RawGitStatusResponse | null | undefined,
+): LocalRepoGitStatus | null {
+  if (!raw) return null;
+  return {
+    branch: raw.branch ?? null,
+    upstream: raw.upstream ?? null,
+    detached: Boolean(raw.detached),
+    dirty: Boolean(raw.dirty),
+    ahead: Number.isFinite(raw.ahead) ? raw.ahead : 0,
+    behind: Number.isFinite(raw.behind) ? raw.behind : 0,
+    stagedCount: Number.isFinite(raw.stagedCount) ? raw.stagedCount : 0,
+    modifiedCount: Number.isFinite(raw.modifiedCount) ? raw.modifiedCount : 0,
+    untrackedCount: Number.isFinite(raw.untrackedCount) ? raw.untrackedCount : 0,
+    checkedAt: Number.isFinite(raw.checkedAt) ? raw.checkedAt : Date.now(),
+    error: raw.error ?? null,
+  };
+}
+
 export function useLocalWorkspaceActions() {
   const t = useT('repositories');
   const dialog = useSafeDialog();
@@ -246,6 +307,36 @@ export function useLocalWorkspaceActions() {
         }
         setLocalWorkspaceRepoMap?.(map, now);
         setLocalWorkspaceState?.({ isScanning: false });
+        if (matches.length > 0) {
+          void invokeLocalWorkspaceAction<RawBatchGitStatusResponse>('getGitStatus', {
+            repos: matches.map((m) => ({ repoFullName: m.repoFullName, localPath: m.path })),
+            concurrency: 4,
+          })
+            .then((statusRes) => {
+              if (!statusRes.success || !statusRes.result?.data?.statuses) return;
+              const currentMap = useAppStore.getState().localWorkspace?.repoPathMap ?? {};
+              const nextMap: Record<string, LocalRepoMatch> = { ...currentMap };
+              let changed = false;
+              for (const item of statusRes.result.data.statuses) {
+                const key = item.repoFullName.toLowerCase();
+                const existing = nextMap[key];
+                if (!existing) continue;
+                const normalized = normalizeGitStatus(item.gitStatus);
+                nextMap[key] = {
+                  ...existing,
+                  branch: normalized?.branch ?? existing.branch,
+                  gitStatus: normalized,
+                };
+                changed = true;
+              }
+              if (changed) {
+                setLocalWorkspaceState?.({ repoPathMap: nextMap });
+              }
+            })
+            .catch(() => {
+              // Non-blocking status probe after scan
+            });
+        }
         return matches;
       } catch (error) {
         setLocalWorkspaceState?.({ isScanning: false });
@@ -413,6 +504,310 @@ export function useLocalWorkspaceActions() {
     [t, toast],
   );
 
+  const refreshGitStatus = useCallback(
+    async (target?: LocalRepoMatch | LocalRepoMatch[]) => {
+      if (!isLocalWorkspaceSupported()) return false;
+      const stateMap = useAppStore.getState().localWorkspace?.repoPathMap ?? {};
+      const targets = target
+        ? Array.isArray(target)
+          ? target
+          : [target]
+        : Object.values(stateMap);
+      if (targets.length === 0) return true;
+
+      setLocalWorkspaceState?.({ checkingGitStatus: true });
+      try {
+        const res = await invokeLocalWorkspaceAction<RawBatchGitStatusResponse>('getGitStatus', {
+          repos: targets.map((repo) => ({
+            repoFullName: repo.repoFullName,
+            localPath: repo.path,
+          })),
+          concurrency: 4,
+        });
+        if (!res.success || !res.result?.data?.statuses) {
+          toast(res.error?.message || t('localWorkspace.toast-git-status-failed'), 'error');
+          return false;
+        }
+        const currentMap = useAppStore.getState().localWorkspace?.repoPathMap ?? {};
+        const nextMap: Record<string, LocalRepoMatch> = { ...currentMap };
+        for (const item of res.result.data.statuses) {
+          const key = item.repoFullName.toLowerCase();
+          const existing = nextMap[key];
+          if (!existing) continue;
+          const normalized = normalizeGitStatus(item.gitStatus);
+          nextMap[key] = {
+            ...existing,
+            branch: normalized?.branch ?? existing.branch,
+            gitStatus: normalized,
+          };
+        }
+        setLocalWorkspaceState?.({ repoPathMap: nextMap });
+        return true;
+      } finally {
+        setLocalWorkspaceState?.({ checkingGitStatus: false });
+      }
+    },
+    [setLocalWorkspaceState, t, toast],
+  );
+
+  const fetchLocalRepo = useCallback(
+    async (repo: LocalRepoMatch) => {
+      if (!isLocalWorkspaceSupported()) return null;
+      setLocalWorkspaceState?.({ syncingRepoFullName: repo.repoFullName });
+      try {
+        const res = await invokeLocalWorkspaceAction<RawRepoSyncOutcome>('fetchRepo', {
+          localPath: repo.path,
+        });
+        if (!res.success || !res.result?.data) {
+          toast(res.error?.message || t('localWorkspace.toast-fetch-failed'), 'error');
+          return null;
+        }
+        const outcome = res.result.data;
+        const normalized = normalizeGitStatus(outcome.gitStatus);
+        if (normalized) {
+          upsertLocalWorkspaceRepo({
+            ...repo,
+            branch: normalized.branch ?? repo.branch,
+            gitStatus: normalized,
+          });
+        }
+        if (outcome.status === 'failed') {
+          toast(outcome.message || t('localWorkspace.toast-fetch-failed'), 'error');
+        }
+        return outcome;
+      } finally {
+        setLocalWorkspaceState?.({ syncingRepoFullName: null });
+      }
+    },
+    [setLocalWorkspaceState, t, toast, upsertLocalWorkspaceRepo],
+  );
+
+  const pullLocalRepo = useCallback(
+    async (repo: LocalRepoMatch) => {
+      if (!isLocalWorkspaceSupported()) return null;
+      setLocalWorkspaceState?.({ syncingRepoFullName: repo.repoFullName });
+      try {
+        const res = await invokeLocalWorkspaceAction<RawRepoSyncOutcome>('pullRepo', {
+          localPath: repo.path,
+          fetchFirst: true,
+        });
+        if (!res.success || !res.result?.data) {
+          toast(res.error?.message || t('localWorkspace.toast-pull-failed'), 'error');
+          return null;
+        }
+        const outcome = res.result.data;
+        const normalized = normalizeGitStatus(outcome.gitStatus);
+        if (normalized) {
+          upsertLocalWorkspaceRepo({
+            ...repo,
+            branch: normalized.branch ?? repo.branch,
+            gitStatus: normalized,
+          });
+        }
+
+        if (outcome.status === 'updated') {
+          toast(t('localWorkspace.toast-pull-updated', { name: repo.repoFullName }), 'success');
+        } else if (outcome.status === 'up_to_date') {
+          toast(t('localWorkspace.toast-pull-up-to-date', { name: repo.repoFullName }), 'info');
+        } else if (outcome.status === 'skipped') {
+          const reasonKey =
+            outcome.reason === 'dirty_worktree'
+              ? 'localWorkspace.skip-reason-dirty'
+              : outcome.reason === 'diverged'
+                ? 'localWorkspace.skip-reason-diverged'
+                : outcome.reason === 'no_upstream'
+                  ? 'localWorkspace.skip-reason-no-upstream'
+                  : 'localWorkspace.skip-reason-detached';
+          toast(
+            t('localWorkspace.toast-pull-skipped', {
+              name: repo.repoFullName,
+              reason: t(reasonKey),
+            }),
+            'info',
+          );
+        } else {
+          toast(outcome.message || t('localWorkspace.toast-pull-failed'), 'error');
+        }
+        return outcome;
+      } finally {
+        setLocalWorkspaceState?.({ syncingRepoFullName: null });
+      }
+    },
+    [setLocalWorkspaceState, t, toast, upsertLocalWorkspaceRepo],
+  );
+
+  const cancelBatchSync = useCallback(() => {
+    batchSyncCancelRequested = true;
+    const current = useAppStore.getState().localWorkspace?.batchSync;
+    if (current?.running) {
+      setLocalWorkspaceState?.({
+        batchSync: {
+          ...current,
+          canceled: true,
+        },
+      });
+    }
+  }, [setLocalWorkspaceState]);
+
+  const clearBatchSync = useCallback(() => {
+    batchSyncCancelRequested = false;
+    setLocalWorkspaceState?.({
+      batchSync: createInitialBatchSyncState(),
+    });
+  }, [setLocalWorkspaceState]);
+
+  const batchSyncLocalRepos = useCallback(
+    async (repos: LocalRepoMatch[], mode: 'fetch' | 'pull' = 'pull') => {
+      if (!isLocalWorkspaceSupported() || repos.length === 0) return null;
+      batchSyncCancelRequested = false;
+
+      const initialResults: LocalRepoSyncItemResult[] = repos.map((repo) => ({
+        repoFullName: repo.repoFullName,
+        path: repo.path,
+        status: 'pending',
+        gitStatus: repo.gitStatus ?? null,
+      }));
+      const startedAt = Date.now();
+      setLocalWorkspaceState?.({
+        batchSync: {
+          running: true,
+          mode,
+          total: repos.length,
+          completed: 0,
+          canceled: false,
+          results: initialResults,
+          startedAt,
+          finishedAt: null,
+        },
+      });
+
+      const CHUNK_SIZE = 4;
+      const workingResults = [...initialResults];
+      let completed = 0;
+
+      for (let offset = 0; offset < repos.length; offset += CHUNK_SIZE) {
+        if (batchSyncCancelRequested) {
+          for (let i = offset; i < repos.length; i += 1) {
+            workingResults[i] = {
+              ...workingResults[i],
+              status: 'skipped',
+              reason: 'canceled',
+            };
+            completed += 1;
+          }
+          break;
+        }
+
+        const chunk = repos.slice(offset, offset + CHUNK_SIZE);
+        for (let i = 0; i < chunk.length; i += 1) {
+          workingResults[offset + i] = {
+            ...workingResults[offset + i],
+            status: 'running',
+          };
+        }
+        setLocalWorkspaceState?.({
+          batchSync: {
+            running: true,
+            mode,
+            total: repos.length,
+            completed,
+            canceled: batchSyncCancelRequested,
+            results: [...workingResults],
+            startedAt,
+            finishedAt: null,
+          },
+        });
+
+        const res = await invokeLocalWorkspaceAction<RawBatchSyncResponse>('batchSyncRepos', {
+          mode,
+          concurrency: CHUNK_SIZE,
+          fetchFirst: true,
+          repos: chunk.map((repo) => ({
+            repoFullName: repo.repoFullName,
+            localPath: repo.path,
+          })),
+        });
+
+        const currentMap = useAppStore.getState().localWorkspace?.repoPathMap ?? {};
+        const nextMap: Record<string, LocalRepoMatch> = { ...currentMap };
+        let mapChanged = false;
+
+        if (res.success && Array.isArray(res.result?.data?.results)) {
+          res.result.data.results.forEach((item, idx) => {
+            const targetIdx = offset + idx;
+            const repo = chunk[idx];
+            const normalized = normalizeGitStatus(item.gitStatus);
+            workingResults[targetIdx] = {
+              repoFullName: repo.repoFullName,
+              path: repo.path,
+              status: item.status,
+              reason: item.reason,
+              message: item.message,
+              gitStatus: normalized,
+            };
+            if (normalized) {
+              const key = repo.repoFullName.toLowerCase();
+              const existing = nextMap[key];
+              if (existing) {
+                nextMap[key] = {
+                  ...existing,
+                  branch: normalized.branch ?? existing.branch,
+                  gitStatus: normalized,
+                };
+                mapChanged = true;
+              }
+            }
+            completed += 1;
+          });
+        } else {
+          const errorMessage =
+            res.error?.message ||
+            (mode === 'fetch'
+              ? t('localWorkspace.toast-fetch-failed')
+              : t('localWorkspace.toast-pull-failed'));
+          chunk.forEach((repo, idx) => {
+            workingResults[offset + idx] = {
+              repoFullName: repo.repoFullName,
+              path: repo.path,
+              status: 'failed',
+              reason: 'git_error',
+              message: errorMessage,
+            };
+            completed += 1;
+          });
+        }
+
+        setLocalWorkspaceState?.({
+          ...(mapChanged ? { repoPathMap: nextMap } : {}),
+          batchSync: {
+            running: true,
+            mode,
+            total: repos.length,
+            completed,
+            canceled: batchSyncCancelRequested,
+            results: [...workingResults],
+            startedAt,
+            finishedAt: null,
+          },
+        });
+      }
+
+      const finalState = {
+        running: false,
+        mode,
+        total: repos.length,
+        completed,
+        canceled: batchSyncCancelRequested,
+        results: [...workingResults],
+        startedAt,
+        finishedAt: Date.now(),
+      };
+      setLocalWorkspaceState?.({ batchSync: finalState });
+      return finalState;
+    },
+    [setLocalWorkspaceState, t],
+  );
+
   return {
     initializeWorkspace,
     scanWorkspace,
@@ -424,6 +819,12 @@ export function useLocalWorkspaceActions() {
     revealInFolder,
     cloneRepo,
     copyCloneCommand,
+    refreshGitStatus,
+    fetchLocalRepo,
+    pullLocalRepo,
+    batchSyncLocalRepos,
+    cancelBatchSync,
+    clearBatchSync,
     setConfigModalOpen: setLocalWorkspaceConfigModalOpen,
   };
 }
