@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   graphqlFetchRepositoryReadmes: vi.fn(),
   localClear: vi.fn(),
   localGetStatus: vi.fn(),
+  reconcileRemoteVectorIndexState: vi.fn(),
 }));
 
 vi.mock('../../../store/useAppStore', () => ({
@@ -50,6 +51,7 @@ vi.mock('../../../services/vectorSearchService', () => ({
   }),
   indexAllRepos: mocks.indexAllRepos,
   needsReindex: mocks.needsReindex,
+  reconcileRemoteVectorIndexState: mocks.reconcileRemoteVectorIndexState,
   // 与真实实现同构：分析过滤 → 增量 needsReindex → 按 id 首条去重
   selectIndexableRepos: (
     repos: Repository[],
@@ -894,5 +896,158 @@ describe('useVectorSearchActions', () => {
       formatVersion: 3,
     });
     expect(storeState.repositories[0].vector_indexed_identity).toBe(cloudflareIdentity);
+  });
+
+  it('syncRemoteIndexState recovers remote patches, updates status, and bumps embeddingFormatVersion', async () => {
+    mocks.reconcileRemoteVectorIndexState.mockResolvedValue({
+      status: 'recovered',
+      recoveredCount: 1,
+      remoteVectorCount: 1,
+      remoteDimensions: 1536,
+      patches: [
+        {
+          id: 1,
+          patch: {
+            vector_indexed_at: '2026-08-26T00:00:00.000Z',
+          },
+        },
+      ],
+    });
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    let syncRes: Awaited<ReturnType<typeof result.current.syncRemoteIndexState>> | undefined;
+    await act(async () => {
+      syncRes = await result.current.syncRemoteIndexState({
+        ...draft,
+        storageBackend: 'cloudflare',
+      });
+    });
+
+    expect(syncRes).toMatchObject({
+      status: 'recovered',
+      recoveredCount: 1,
+      remoteVectorCount: 1,
+      remoteDimensions: 1536,
+    });
+    expect(mocks.updateRepositoriesMetadata).toHaveBeenCalledTimes(1);
+    expect(mocks.setVectorSearchStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connected: true,
+        vectorCount: 1,
+        dimensions: 1536,
+        backend: 'cloudflare',
+        lastSyncAt: expect.any(String),
+      }),
+    );
+    expect(mocks.setVectorSearchConfig).toHaveBeenCalledWith({
+      embeddingFormatVersion: 3,
+    });
+    expect(result.current.remoteSyncResult?.status).toBe('recovered');
+  });
+
+  it('syncRemoteIndexState preserves lastSyncAt on already-synced and ignores stale responses after reset', async () => {
+    Object.assign(storeState, {
+      vectorSearchStatus: {
+        connected: true,
+        vectorCount: 1,
+        dimensions: 1536,
+        backend: 'cloudflare',
+        lastSyncAt: '2026-08-20T12:00:00.000Z',
+      },
+    });
+    mocks.reconcileRemoteVectorIndexState.mockResolvedValueOnce({
+      status: 'already-synced',
+      recoveredCount: 0,
+      remoteVectorCount: 1,
+      remoteDimensions: 1536,
+      patches: [],
+    });
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    await act(async () => {
+      await result.current.syncRemoteIndexState({ ...draft, storageBackend: 'cloudflare' });
+    });
+
+    expect(mocks.setVectorSearchStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connected: true,
+        vectorCount: 1,
+        lastSyncAt: '2026-08-20T12:00:00.000Z',
+        backend: 'cloudflare',
+      }),
+    );
+
+    // Stale in-flight sync invalidated by resetRemoteSyncResult must not mutate store or result
+    mocks.updateRepositoriesMetadata.mockClear();
+    let resolveDelayed!: (value: {
+      status: 'recovered';
+      recoveredCount: number;
+      remoteVectorCount: number;
+      remoteDimensions: number;
+      patches: Array<{ id: number; patch: Partial<Repository> }>;
+    }) => void;
+    mocks.reconcileRemoteVectorIndexState.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDelayed = resolve;
+        }),
+    );
+
+    let pendingSync!: Promise<unknown>;
+    act(() => {
+      pendingSync = result.current.syncRemoteIndexState({ ...draft, storageBackend: 'cloudflare' });
+    });
+    expect(result.current.syncingRemoteState).toBe(true);
+
+    act(() => {
+      result.current.resetRemoteSyncResult();
+    });
+    expect(result.current.syncingRemoteState).toBe(false);
+    expect(result.current.remoteSyncResult).toBeNull();
+
+    await act(async () => {
+      resolveDelayed({
+        status: 'recovered',
+        recoveredCount: 1,
+        remoteVectorCount: 1,
+        remoteDimensions: 1536,
+        patches: [{ id: 1, patch: { vector_indexed_at: '2026-08-26T00:00:00.000Z' } }],
+      });
+      await pendingSync;
+    });
+
+    expect(mocks.updateRepositoriesMetadata).not.toHaveBeenCalled();
+    expect(result.current.remoteSyncResult).toBeNull();
+  });
+
+  it('syncRemoteIndexState returns unsupported for local backend and error on network failure', async () => {
+    const { result } = renderHook(() => useVectorSearchActions());
+
+    let localRes: Awaited<ReturnType<typeof result.current.syncRemoteIndexState>> | undefined;
+    await act(async () => {
+      localRes = await result.current.syncRemoteIndexState({
+        ...draft,
+        storageBackend: 'local',
+      });
+    });
+    expect(localRes?.status).toBe('unsupported');
+    expect(mocks.reconcileRemoteVectorIndexState).not.toHaveBeenCalled();
+
+    mocks.reconcileRemoteVectorIndexState.mockRejectedValueOnce(new Error('Worker 502'));
+    let errorRes: Awaited<ReturnType<typeof result.current.syncRemoteIndexState>> | undefined;
+    await act(async () => {
+      errorRes = await result.current.syncRemoteIndexState({
+        ...draft,
+        storageBackend: 'cloudflare',
+      });
+    });
+    expect(errorRes).toMatchObject({
+      status: 'error',
+      error: 'Worker 502',
+    });
+    expect(result.current.remoteSyncResult).toMatchObject({
+      status: 'error',
+      error: 'Worker 502',
+    });
   });
 });

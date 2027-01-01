@@ -145,6 +145,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
 
   const embeddingTestRequestRef = useRef(0);
   const workerTestRequestRef = useRef(0);
+  const remoteSyncRequestRef = useRef(0);
   const isMountedRef = useRef(true);
 
   const onnxAvailable = Boolean(
@@ -346,6 +347,8 @@ export const useVectorSearchActions = (): VectorSearchActions => {
   }, []);
 
   const resetRemoteSyncResult = useCallback(() => {
+    remoteSyncRequestRef.current += 1;
+    setSyncingRemoteState(false);
     setRemoteSyncResult(null);
   }, []);
 
@@ -364,6 +367,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
         return busyResult;
       }
 
+      const requestId = ++remoteSyncRequestRef.current;
       setSyncingRemoteState(true);
       setRemoteSyncResult(null);
       try {
@@ -378,7 +382,9 @@ export const useVectorSearchActions = (): VectorSearchActions => {
             remoteDimensions: 0,
             expectedDimensions: draft.dimensions,
           };
-          if (isMountedRef.current) setRemoteSyncResult(unsupported);
+          if (isMountedRef.current && remoteSyncRequestRef.current === requestId) {
+            setRemoteSyncResult(unsupported);
+          }
           return unsupported;
         }
 
@@ -430,6 +436,18 @@ export const useVectorSearchActions = (): VectorSearchActions => {
           expectedDimensions: draft.dimensions,
         });
 
+        const syncResult: RemoteIndexSyncResult = {
+          status: reconciled.status,
+          recoveredCount: reconciled.recoveredCount,
+          remoteVectorCount: reconciled.remoteVectorCount,
+          remoteDimensions: reconciled.remoteDimensions,
+          expectedDimensions: draft.dimensions,
+        };
+
+        if (remoteSyncRequestRef.current !== requestId) {
+          return syncResult;
+        }
+
         const latestStore = useAppStore.getState();
         if (reconciled.status === 'recovered' && reconciled.patches.length > 0) {
           latestStore.updateRepositoriesMetadata(reconciled.patches);
@@ -454,24 +472,27 @@ export const useVectorSearchActions = (): VectorSearchActions => {
           reconciled.status === 'worker-outdated' ||
           reconciled.status === 'remote-empty'
         ) {
+          const preservedLastSyncAt =
+            reconciled.status === 'already-synced'
+              ? (latestStore.vectorSearchStatusByIdentity?.[currentIdentity]?.lastSyncAt ??
+                (latestStore.vectorSearchStatus?.backend !== 'local'
+                  ? latestStore.vectorSearchStatus?.lastSyncAt
+                  : undefined))
+              : undefined;
           latestStore.setVectorSearchStatus({
             connected: true,
             vectorCount: reconciled.remoteVectorCount,
             dimensions: reconciled.remoteDimensions || draft.dimensions,
+            ...(preservedLastSyncAt ? { lastSyncAt: preservedLastSyncAt } : {}),
             backend: 'cloudflare',
             engine: 'cloudflare',
             modelId: embeddingModelId,
           });
         }
 
-        const syncResult: RemoteIndexSyncResult = {
-          status: reconciled.status,
-          recoveredCount: reconciled.recoveredCount,
-          remoteVectorCount: reconciled.remoteVectorCount,
-          remoteDimensions: reconciled.remoteDimensions,
-          expectedDimensions: draft.dimensions,
-        };
-        if (isMountedRef.current) setRemoteSyncResult(syncResult);
+        if (isMountedRef.current && remoteSyncRequestRef.current === requestId) {
+          setRemoteSyncResult(syncResult);
+        }
         return syncResult;
       } catch (reason) {
         const errorResult: RemoteIndexSyncResult = {
@@ -482,10 +503,12 @@ export const useVectorSearchActions = (): VectorSearchActions => {
           expectedDimensions: draft.dimensions,
           error: reason instanceof Error ? reason.message : String(reason),
         };
-        if (isMountedRef.current) setRemoteSyncResult(errorResult);
+        if (isMountedRef.current && remoteSyncRequestRef.current === requestId) {
+          setRemoteSyncResult(errorResult);
+        }
         return errorResult;
       } finally {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && remoteSyncRequestRef.current === requestId) {
           setSyncingRemoteState(false);
         }
       }

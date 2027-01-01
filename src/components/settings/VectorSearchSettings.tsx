@@ -1116,12 +1116,12 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               variant="primary"
               size="md"
               onClick={handleRebuildIndex}
-              disabled={isIndexing || !canIndex}
+              disabled={isIndexing || syncingRemoteState || !canIndex}
             >
               {isIndexing ? (
-                <LoaderCircle className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="size-4" />
+                <RefreshCw className="size-4" aria-hidden="true" />
               )}
               <span>{t('vectorSearchSettings.rebuild-vector-index')}</span>
             </Button>
@@ -1130,12 +1130,14 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
               variant="outline"
               size="md"
               onClick={handleIncrementalIndex}
-              disabled={isIndexing || !canIndex || incrementalTargetCount === 0}
+              disabled={
+                isIndexing || syncingRemoteState || !canIndex || incrementalTargetCount === 0
+              }
             >
               {isIndexing ? (
-                <LoaderCircle className="size-4 animate-spin" />
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <RefreshCw className="size-4" />
+                <RefreshCw className="size-4" aria-hidden="true" />
               )}
               <span>{t('vectorSearchSettings.incremental-index')}</span>
               {incrementalTargetCount > 0 && (
@@ -1144,26 +1146,33 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 </Badge>
               )}
             </Button>
+            {isIndexing && (
+              <Button type="button" variant="danger-solid" size="md" onClick={handleAbortIndexing}>
+                <Square className="size-4" aria-hidden="true" />
+                <span>{t('vectorSearchSettings.abort')}</span>
+              </Button>
+            )}
             {formStorageBackend === 'cloudflare' && (
               <Button
                 type="button"
                 variant="outline"
                 size="md"
+                className="ml-auto shrink-0"
                 onClick={() => void handleSyncRemoteIndexState()}
                 disabled={isIndexing || syncingRemoteState || !canIndex}
+                aria-busy={syncingRemoteState}
+                title={t('vectorSearchSettings.sync-remote-index-state-desc')}
               >
                 {syncingRemoteState ? (
-                  <LoaderCircle className="size-4 animate-spin" />
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Cloud className="size-4" />
+                  <Cloud className="size-4" aria-hidden="true" />
                 )}
-                <span>{t('vectorSearchSettings.sync-remote-index-state')}</span>
-              </Button>
-            )}
-            {isIndexing && (
-              <Button type="button" variant="danger-solid" size="md" onClick={handleAbortIndexing}>
-                <Square className="size-4" />
-                <span>{t('vectorSearchSettings.abort')}</span>
+                <span>
+                  {syncingRemoteState
+                    ? t('vectorSearchSettings.syncing-remote-index-state')
+                    : t('vectorSearchSettings.sync-remote-index-state')}
+                </span>
               </Button>
             )}
           </div>

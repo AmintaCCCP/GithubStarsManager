@@ -952,7 +952,7 @@ describe('VectorSearchSettings', () => {
     });
   });
 
-  it('renders Sync Remote State button only for Cloudflare backend and invokes syncRemoteIndexState', async () => {
+  it('renders Sync Remote State button on the right side of the Index Management button container for Cloudflare and hides it for Local', async () => {
     const user = userEvent.setup();
     resetStore(true, { storageBackend: 'cloudflare', embeddingProvider: 'external-api' });
     mocks.syncRemoteIndexState.mockResolvedValue({
@@ -971,20 +971,151 @@ describe('VectorSearchSettings', () => {
     };
 
     try {
-      render(<VectorSearchSettings t={t} />);
+      const { rerender } = render(<VectorSearchSettings t={t} />);
 
+      const rebuildBtn = screen.getByRole('button', {
+        name: /vectorSearchSettings\.rebuild-vector-index/,
+      });
+      const incrementalBtn = screen.getByRole('button', {
+        name: /vectorSearchSettings\.incremental-index/,
+      });
       const syncButton = screen.getByRole('button', {
         name: /vectorSearchSettings\.sync-remote-index-state/,
       });
+
+      // Same button container, positioned to the right of Rebuild and Incremental
+      expect(syncButton.parentElement).toBe(rebuildBtn.parentElement);
+      expect(syncButton.parentElement).toBe(incrementalBtn.parentElement);
+      expect(
+        incrementalBtn.compareDocumentPosition(syncButton) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(syncButton.className).toContain('ml-auto');
+      expect(syncButton).toHaveAttribute(
+        'title',
+        'vectorSearchSettings.sync-remote-index-state-desc',
+      );
       expect(syncButton).toBeEnabled();
+
       await user.click(syncButton);
       expect(mocks.syncRemoteIndexState).toHaveBeenCalledTimes(1);
       expect(
         screen.getByText('vectorSearchSettings.remote-sync-recovered(count=1200,total=1200)'),
       ).toBeInTheDocument();
+
+      // Switching to Local storage backend hides the Sync Remote State button and its alert
+      await user.click(
+        screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-local/ }),
+      );
+      expect(
+        screen.queryByRole('button', { name: /vectorSearchSettings\.sync-remote-index-state/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('vectorSearchSettings.remote-sync-recovered(count=1200,total=1200)'),
+      ).not.toBeInTheDocument();
+
+      // Loading state disables Sync, Rebuild, and Incremental buttons and displays syncing text
+      await user.click(
+        screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-cloudflare/ }),
+      );
+      mocks.syncingRemoteState = true;
+      rerender(<VectorSearchSettings t={t} />);
+      const syncingBtn = screen.getByRole('button', {
+        name: /vectorSearchSettings\.syncing-remote-index-state/,
+      });
+      expect(syncingBtn).toBeDisabled();
+      expect(syncingBtn).toHaveAttribute('aria-busy', 'true');
+      expect(
+        screen.getByRole('button', { name: /vectorSearchSettings\.rebuild-vector-index/ }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: /vectorSearchSettings\.incremental-index/ }),
+      ).toBeDisabled();
     } finally {
       mocks.remoteSyncResult = null;
       mocks.syncingRemoteState = false;
+    }
+  });
+
+  it('disables Sync Remote State when Cloudflare Worker is unconfigured and renders warning/error/empty feedback states', () => {
+    resetStore(false, { storageBackend: 'cloudflare', embeddingProvider: 'external-api' });
+    const { rerender } = render(<VectorSearchSettings t={t} />);
+
+    const syncButton = screen.getByRole('button', {
+      name: /vectorSearchSettings\.sync-remote-index-state/,
+    });
+    expect(syncButton).toBeDisabled();
+    expect(screen.getByText('vectorSearchSettings.prereq-missing-worker-url')).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.prereq-missing-auth-token')).toBeInTheDocument();
+
+    try {
+      // Worker outdated -> warning alert
+      mocks.remoteSyncResult = {
+        status: 'worker-outdated',
+        recoveredCount: 0,
+        remoteVectorCount: 42,
+        remoteDimensions: 1536,
+        expectedDimensions: 1536,
+      };
+      rerender(<VectorSearchSettings t={t} />);
+      expect(
+        screen.getByText('vectorSearchSettings.remote-sync-worker-outdated(count=42)'),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('alert').className).toContain('bg-warning-tint');
+
+      // Dimension mismatch -> warning alert
+      mocks.remoteSyncResult = {
+        status: 'dimension-mismatch',
+        recoveredCount: 0,
+        remoteVectorCount: 42,
+        remoteDimensions: 768,
+        expectedDimensions: 1536,
+      };
+      rerender(<VectorSearchSettings t={t} />);
+      expect(
+        screen.getByText(
+          'vectorSearchSettings.remote-sync-dimension-mismatch(remoteDimensions=768,modelDimensions=1536)',
+        ),
+      ).toBeInTheDocument();
+
+      // Already synced -> default alert
+      mocks.remoteSyncResult = {
+        status: 'already-synced',
+        recoveredCount: 0,
+        remoteVectorCount: 42,
+        remoteDimensions: 1536,
+        expectedDimensions: 1536,
+      };
+      rerender(<VectorSearchSettings t={t} />);
+      expect(
+        screen.getByText('vectorSearchSettings.remote-sync-already-synced(total=42)'),
+      ).toBeInTheDocument();
+
+      // Remote empty -> default alert
+      mocks.remoteSyncResult = {
+        status: 'remote-empty',
+        recoveredCount: 0,
+        remoteVectorCount: 0,
+        remoteDimensions: 0,
+        expectedDimensions: 1536,
+      };
+      rerender(<VectorSearchSettings t={t} />);
+      expect(screen.getByText('vectorSearchSettings.remote-sync-remote-empty')).toBeInTheDocument();
+
+      // Error -> destructive alert
+      mocks.remoteSyncResult = {
+        status: 'error',
+        recoveredCount: 0,
+        remoteVectorCount: 0,
+        remoteDimensions: 0,
+        expectedDimensions: 1536,
+        error: 'Network unreachable',
+      };
+      rerender(<VectorSearchSettings t={t} />);
+      expect(
+        screen.getByText('vectorSearchSettings.remote-sync-failed(error=Network unreachable)'),
+      ).toBeInTheDocument();
+    } finally {
+      mocks.remoteSyncResult = null;
     }
   });
 });
