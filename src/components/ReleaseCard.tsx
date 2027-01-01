@@ -976,6 +976,11 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                           }
                           triggerDesktopDownload();
                         };
+                        const installActionMode = resolveAssetLocalUpdateCapability({
+                          fileName: link.name,
+                          isSourceCode: link.isSourceCode,
+                          repoRule,
+                        });
 
                         return (
                           <div
@@ -1038,31 +1043,29 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                   onRedownload={triggerDesktopDownload}
                                   onInstallUpdate={
                                     isDesktopApp && desktopTask && onInstallAsset
-                                      ? () => onInstallAsset(desktopTask, repoRule)
+                                      ? () =>
+                                          // Only a real replacement may receive the bound
+                                          // local target; "open" actions must never let the
+                                          // main process copy the file over it.
+                                          onInstallAsset(
+                                            desktopTask,
+                                            installActionMode === 'replace_local_app'
+                                              ? repoRule
+                                              : undefined,
+                                          )
                                       : undefined
                                   }
                                   isInstallingUpdate={Boolean(
                                     desktopTask && applyingTaskId === desktopTask.id,
                                   )}
-                                  installActionMode={resolveAssetLocalUpdateCapability({
-                                    fileName: link.name,
-                                    isSourceCode: link.isSourceCode,
-                                    repoRule,
-                                  })}
-                                  installButtonLabel={(() => {
-                                    const mode = resolveAssetLocalUpdateCapability({
-                                      fileName: link.name,
-                                      isSourceCode: link.isSourceCode,
-                                      repoRule,
-                                    });
-                                    if (mode === 'replace_local_app') {
-                                      return t('localUpdater.update-local-app');
-                                    }
-                                    if (mode === 'open_installer') {
-                                      return t('localUpdater.open-installer');
-                                    }
-                                    return t('localUpdater.open-file');
-                                  })()}
+                                  installActionMode={installActionMode}
+                                  installButtonLabel={
+                                    installActionMode === 'replace_local_app'
+                                      ? t('localUpdater.update-local-app')
+                                      : installActionMode === 'open_installer'
+                                        ? t('localUpdater.open-installer')
+                                        : t('localUpdater.open-file')
+                                  }
                                   onRunHook={
                                     isDesktopApp &&
                                     desktopTask &&

@@ -1075,5 +1075,113 @@ describe('ReleaseCard asset updated indicator', () => {
         storeState.rpcDownloadConfig = { enabled: true, host: '', port: 6800 };
       }
     });
+
+    it('hands the bound local target to the installer only for a real replacement', () => {
+      const makeCompletedTask = (id: string, fileName: string) => ({
+        id,
+        key: id,
+        url: `https://example.com/${fileName}`,
+        fileName,
+        filePath: `/tmp/${fileName}`,
+        repoFullName: 'owner/repo',
+        tagName: 'v2.0.0',
+        status: 'completed' as const,
+        receivedBytes: 100,
+        totalBytes: 100,
+        speedBytesPerSec: 0,
+        sha256: 'abc',
+        expectedSha256: null,
+        checksumStatus: 'unverified' as const,
+        error: null,
+        startedAt: 1,
+        updatedAt: 2,
+      });
+      const assetNames = ['demo-linux-amd64', 'Demo-2.0.msi', 'repo-abc123.tar.gz'];
+      const release = makeRelease(8803, {
+        assets: assetNames.map((name, idx) => ({
+          id: idx + 1,
+          name,
+          browser_download_url: `https://example.com/${name}`,
+          size: 1024,
+          download_count: 1,
+          content_type: 'application/octet-stream',
+          created_at: '2026-01-01T00:00:00.000Z',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        })),
+      });
+      const binaryLink = {
+        name: assetNames[0],
+        url: `https://example.com/${assetNames[0]}`,
+        size: 1024,
+        downloadCount: 1,
+      };
+      const msiLink = {
+        name: assetNames[1],
+        url: `https://example.com/${assetNames[1]}`,
+        size: 1024,
+        downloadCount: 1,
+      };
+      const sourceLink = {
+        name: assetNames[2],
+        url: `https://example.com/${assetNames[2]}`,
+        size: 1024,
+        downloadCount: 1,
+        isSourceCode: true,
+      };
+      const repoRule = {
+        prerelease_mode: 'inherit' as const,
+        version_include_regex: '',
+        version_exclude_regex: '',
+        installed_version: 'v1.0.0',
+        local_target: { type: 'executable' as const, install_path: '/usr/local/bin/demo' },
+      };
+      const onInstallAsset = vi.fn();
+
+      const prevSupported = desktopDownloadMock.supported;
+      desktopDownloadMock.supported = true;
+      desktopDownloadMock.tasksByKey = new Map([
+        [computeRpcDownloadKey(binaryLink), makeCompletedTask('t-1', assetNames[0])],
+        [computeRpcDownloadKey(msiLink), makeCompletedTask('t-2', assetNames[1])],
+        [computeRpcDownloadKey(sourceLink), makeCompletedTask('t-3', assetNames[2])],
+      ]);
+      storeState.rpcDownloadConfig = { enabled: false, host: '', port: 6800 };
+
+      try {
+        renderCard({
+          release,
+          downloadLinks: [binaryLink, msiLink, sourceLink],
+          isDesktopApp: true,
+          isAssetsExpanded: true,
+          repoRule,
+          onInstallAsset,
+        });
+
+        const installButtons = screen.getAllByTestId('desktop-download-install-btn');
+        expect(installButtons).toHaveLength(3);
+        expect(installButtons[0]).toHaveAttribute('data-action-mode', 'replace_local_app');
+        expect(installButtons[1]).toHaveAttribute('data-action-mode', 'open_file');
+        expect(installButtons[2]).toHaveAttribute('data-action-mode', 'open_file');
+        expect(installButtons[1]).toHaveTextContent(/打开文件|Open File/i);
+        expect(installButtons[2]).toHaveTextContent(/打开文件|Open File/i);
+
+        fireEvent.click(installButtons[1]);
+        fireEvent.click(installButtons[2]);
+        expect(onInstallAsset).toHaveBeenCalledTimes(2);
+        for (const call of onInstallAsset.mock.calls) {
+          // "Open" actions must never carry the bound target to the main process.
+          expect(call[1]).toBeUndefined();
+        }
+        expect(onInstallAsset.mock.calls[0][0]).toMatchObject({ fileName: 'Demo-2.0.msi' });
+        expect(onInstallAsset.mock.calls[1][0]).toMatchObject({ fileName: 'repo-abc123.tar.gz' });
+
+        fireEvent.click(installButtons[0]);
+        expect(onInstallAsset).toHaveBeenCalledTimes(3);
+        expect(onInstallAsset.mock.calls[2][1]).toBe(repoRule);
+      } finally {
+        desktopDownloadMock.supported = prevSupported;
+        desktopDownloadMock.tasksByKey = new Map();
+        storeState.rpcDownloadConfig = { enabled: true, host: '', port: 6800 };
+      }
+    });
   });
 });

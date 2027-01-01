@@ -63,13 +63,54 @@ describe('resolveAssetLocalUpdateCapability', () => {
     );
   });
 
-  it('classifies non-installer binaries as replace_local_app for executable targets', () => {
+  it('classifies ready-to-run binaries as replace_local_app for executable targets', () => {
     const exeRule = makeRule({ type: 'executable', install_path: '/usr/local/bin/demo' });
+    for (const fileName of [
+      'demo-darwin-arm64',
+      'demo-linux-amd64',
+      'demo-windows-amd64.exe',
+      'Demo-2.0.AppImage',
+      'demo-cli.jar',
+    ]) {
+      expect(resolveAssetLocalUpdateCapability({ fileName, repoRule: exeRule }), fileName).toBe(
+        'replace_local_app',
+      );
+    }
+  });
+
+  it('never offers to copy installer packages or archives over an executable target', () => {
+    const exeRule = makeRule({ type: 'executable', install_path: '/usr/local/bin/demo' });
+    for (const fileName of [
+      'Demo-2.0.pkg',
+      'Demo-2.0.msi',
+      'Demo-2.0.deb',
+      'Demo-2.0.rpm',
+      'Demo-2.0.zip',
+      'Demo-2.0.dmg',
+      'demo-linux-amd64.tar.gz',
+      'demo-linux-amd64.tgz',
+      'demo-linux-amd64.gz',
+      'demo-src.tar.xz',
+      'Demo-2.0.7z',
+      'repo-abc123.zip',
+    ]) {
+      expect(resolveAssetLocalUpdateCapability({ fileName, repoRule: exeRule }), fileName).toBe(
+        'open_file',
+      );
+    }
     expect(
-      resolveAssetLocalUpdateCapability({ fileName: 'demo-darwin-arm64', repoRule: exeRule }),
-    ).toBe('replace_local_app');
+      resolveAssetLocalUpdateCapability({
+        fileName: 'repo-abc123.tar.gz',
+        isSourceCode: true,
+        repoRule: exeRule,
+      }),
+    ).toBe('open_file');
     expect(
-      resolveAssetLocalUpdateCapability({ fileName: 'demo-windows-amd64.exe', repoRule: exeRule }),
+      resolveAssetLocalUpdateCapability({
+        fileName: 'Demo-2.0.zip',
+        isSourceCode: true,
+        repoRule: makeRule({ type: 'macos_app', install_path: '/Applications/Demo.app' }),
+      }),
     ).toBe('open_file');
   });
 

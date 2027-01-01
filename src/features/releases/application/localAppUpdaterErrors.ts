@@ -20,11 +20,22 @@ type TranslateFn = (key: string, params?: Record<string, string | number>) => st
 
 const INSTALLER_EXT_RE = /\.(pkg|exe|msi|deb|rpm)$/i;
 const MACOS_ARCHIVE_EXT_RE = /\.(zip|dmg)$/i;
+/**
+ * Files that must never be copied over a bound executable: installer packages
+ * other than a Windows portable `.exe`, and archives that would need
+ * extracting before they could run.
+ */
+const NON_PORTABLE_BINARY_EXT_RE = /\.(pkg|msi|deb|rpm|zip|dmg|tar|tgz|gz|bz2|xz|7z|rar|iso)$/i;
 
 /**
  * Classifies how a downloaded release asset can be applied locally so the UI
  * only renders a primary "Update Local App" action when automatic replacement
  * is genuinely supported for the bound target.
+ *
+ * `open_installer` / `open_file` must never hand the bound local target to the
+ * main process: callers should only pass the repo rule along for
+ * `replace_local_app`, otherwise the main process would copy the downloaded
+ * file over the bound executable.
  */
 export function resolveAssetLocalUpdateCapability({
   fileName,
@@ -42,8 +53,8 @@ export function resolveAssetLocalUpdateCapability({
   const target = repoRule?.local_target;
   const isInstaller = INSTALLER_EXT_RE.test(normalizedName);
 
-  if (target?.type === 'executable' && target.install_path && !isInstaller) {
-    return 'replace_local_app';
+  if (target?.type === 'executable' && target.install_path) {
+    return NON_PORTABLE_BINARY_EXT_RE.test(normalizedName) ? 'open_file' : 'replace_local_app';
   }
   if (
     target?.type === 'macos_app' &&
