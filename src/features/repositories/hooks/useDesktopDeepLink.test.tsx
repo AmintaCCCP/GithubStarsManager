@@ -891,6 +891,7 @@ describe('useDesktopDeepLink', () => {
       ok: false,
       errorCode: 'permission',
       errorMessage: 'quickSnippetError.token-permission-error',
+      errorKey: 'quickSnippetError.token-permission-error',
     });
 
     mocks.getGist.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
@@ -899,6 +900,7 @@ describe('useDesktopDeepLink', () => {
       ok: false,
       errorCode: 'not-found',
       errorMessage: 'quickSnippetError.not-found',
+      errorKey: 'quickSnippetError.not-found',
     });
   });
 

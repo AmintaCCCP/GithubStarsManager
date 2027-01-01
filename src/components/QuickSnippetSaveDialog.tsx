@@ -4,6 +4,7 @@ import { useT } from '../i18n/useT';
 import type {
   DeepLinkSnippetRequest,
   QuickSnippetFileSummary,
+  QuickSnippetPrefillErrorCode,
   QuickSnippetPrefillResult,
   QuickSnippetSavePayload,
 } from '../features/repositories/hooks/useDesktopDeepLink';
@@ -30,6 +31,19 @@ export interface QuickSnippetSaveDialogProps {
 
 type PendingOverwriteAction = { type: 'retry' } | { type: 'switch-file'; fileIndex: number };
 
+const FETCH_ERROR_KEY_BY_CODE: Partial<Record<QuickSnippetPrefillErrorCode, string>> = {
+  permission: 'quickSnippetError.token-permission-error',
+  'not-found': 'quickSnippetError.not-found',
+  'rate-limit': 'quickSnippetError.rate-limit',
+  network: 'quickSnippetError.network',
+};
+
+interface FetchErrorState {
+  errorCode?: QuickSnippetPrefillErrorCode;
+  messageKey?: string;
+  message: string;
+}
+
 /**
  * Lightweight standalone dialog for saving a deep-link or clipboard-captured
  * code snippet / Gist without coupling to the full Gist editor modal.
@@ -41,12 +55,13 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
   onClose,
 }) => {
   const t = useT('app');
+  const tGists = useT('gists');
   const [description, setDescription] = useState(request.title || '');
   const [filename, setFilename] = useState(request.filename || 'snippet.txt');
   const [content, setContent] = useState(request.content || '');
   const [isPublic, setIsPublic] = useState(request.isPublic);
   const [loadingGist, setLoadingGist] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<FetchErrorState | null>(null);
   const [gistFiles, setGistFiles] = useState<QuickSnippetFileSummary[]>([]);
   const [selectedFileIndex, setSelectedFileIndex] = useState(0);
   const [isContentEdited, setIsContentEdited] = useState(false);
@@ -66,7 +81,13 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
         if (activeFetchIdRef.current !== fetchId) return;
         if (!prefill || !prefill.ok) {
           setFetchError(
-            prefill && !prefill.ok ? prefill.errorMessage : t('gists:quickSnippetError.network'),
+            prefill && !prefill.ok
+              ? {
+                  errorCode: prefill.errorCode,
+                  messageKey: prefill.errorKey,
+                  message: prefill.errorMessage,
+                }
+              : { messageKey: 'quickSnippetError.network', message: '' },
           );
           return;
         }
@@ -84,7 +105,9 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
       } catch (err) {
         if (activeFetchIdRef.current !== fetchId) return;
         setFetchError(
-          err instanceof Error && err.message ? err.message : t('gists:quickSnippetError.network'),
+          err instanceof Error && err.message
+            ? { message: err.message }
+            : { messageKey: 'quickSnippetError.network', message: '' },
         );
       } finally {
         if (activeFetchIdRef.current === fetchId) {
@@ -92,8 +115,17 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
         }
       }
     },
-    [onFetchGist, t],
+    [onFetchGist],
   );
+
+  const fetchErrorMessage = fetchError
+    ? (() => {
+        const key =
+          fetchError.messageKey ??
+          (fetchError.errorCode ? FETCH_ERROR_KEY_BY_CODE[fetchError.errorCode] : undefined);
+        return key ? tGists(key) : fetchError.message;
+      })()
+    : null;
 
   useEffect(() => {
     activeFetchIdRef.current += 1;
@@ -197,7 +229,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
           </DialogDescription>
         </DialogHeader>
 
-        {fetchError && (
+        {fetchErrorMessage && (
           <div
             role="alert"
             data-testid="quick-snippet-fetch-error"
@@ -207,9 +239,9 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
               <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
               <div className="min-w-0 space-y-0.5">
                 <p className="font-medium text-foreground">
-                  {t('gists:quickSnippetDialog.fetch-failed-title')}
+                  {tGists('quickSnippetDialog.fetch-failed-title')}
                 </p>
-                <p className="leading-[18px] text-secondary">{fetchError}</p>
+                <p className="leading-[18px] text-secondary">{fetchErrorMessage}</p>
               </div>
             </div>
             {request.gistId && (
@@ -225,7 +257,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
                   className={loadingGist ? 'size-3 animate-spin' : 'size-3'}
                   aria-hidden="true"
                 />
-                <span>{t('gists:quickSnippetDialog.retry-fetch')}</span>
+                <span>{tGists('quickSnippetDialog.retry-fetch')}</span>
               </Button>
             )}
           </div>
@@ -238,7 +270,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
             className="flex items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning-tint px-3.5 py-2.5 text-label-sm text-foreground"
           >
             <p className="min-w-0 leading-[18px]">
-              {t('gists:quickSnippetDialog.overwrite-confirm-message')}
+              {tGists('quickSnippetDialog.overwrite-confirm-message')}
             </p>
             <div className="flex shrink-0 items-center gap-1.5">
               <Button
@@ -247,10 +279,10 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
                 size="sm"
                 onClick={() => setPendingOverwrite(null)}
               >
-                {t('gists:quickSnippetDialog.overwrite-cancel-action')}
+                {tGists('quickSnippetDialog.overwrite-cancel-action')}
               </Button>
               <Button type="button" variant="primary" size="sm" onClick={handleConfirmOverwrite}>
-                {t('gists:quickSnippetDialog.overwrite-confirm-action')}
+                {tGists('quickSnippetDialog.overwrite-confirm-action')}
               </Button>
             </div>
           </div>
@@ -278,7 +310,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
               <div className="flex items-center gap-2 text-label-sm text-secondary">
                 <Files className="size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
                 <span>
-                  {t('gists:quickSnippetDialog.multi-file-notice', { count: gistFiles.length })}
+                  {tGists('quickSnippetDialog.multi-file-notice', { count: gistFiles.length })}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -286,7 +318,7 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
                   htmlFor="quick-snippet-file-select"
                   className="shrink-0 text-label-sm text-secondary"
                 >
-                  {t('gists:quickSnippetDialog.select-file-label')}
+                  {tGists('quickSnippetDialog.select-file-label')}
                 </Label>
                 <select
                   id="quick-snippet-file-select"

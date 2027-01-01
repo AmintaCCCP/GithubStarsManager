@@ -92,6 +92,8 @@ export type QuickSnippetPrefillResult =
       ok: false;
       errorCode: QuickSnippetPrefillErrorCode;
       errorMessage: string;
+      /** i18n key for the localized message so UI can re-translate on locale load. */
+      errorKey?: string;
     };
 
 export type ActiveLinkBanner =
@@ -144,7 +146,7 @@ function formatDeepLinkStarError(error: unknown, language: string): string {
 export function formatDeepLinkGistError(
   error: unknown,
   language: string,
-): { errorCode: QuickSnippetPrefillErrorCode; message: string } {
+): { errorCode: QuickSnippetPrefillErrorCode; message: string; messageKey?: string } {
   const t = makeT(language, 'gists');
   const status =
     typeof error === 'object' && error !== null && 'status' in error
@@ -162,24 +164,28 @@ export function formatDeepLinkGistError(
     return {
       errorCode: 'permission',
       message: t('quickSnippetError.token-permission-error'),
+      messageKey: 'quickSnippetError.token-permission-error',
     };
   }
   if (status === 401 || rawMessage === GITHUB_TOKEN_INVALID_ERROR || lower.includes('401')) {
     return {
       errorCode: 'unauthenticated',
       message: t('quickSnippetError.unauthorized'),
+      messageKey: 'quickSnippetError.unauthorized',
     };
   }
   if (status === 404 || lower.includes('404') || lower.includes('not found')) {
     return {
       errorCode: 'not-found',
       message: t('quickSnippetError.not-found'),
+      messageKey: 'quickSnippetError.not-found',
     };
   }
   if (status === 429 || lower.includes('rate limit')) {
     return {
       errorCode: 'rate-limit',
       message: t('quickSnippetError.rate-limit'),
+      messageKey: 'quickSnippetError.rate-limit',
     };
   }
   if (
@@ -193,6 +199,7 @@ export function formatDeepLinkGistError(
     return {
       errorCode: 'network',
       message: t('quickSnippetError.network'),
+      messageKey: 'quickSnippetError.network',
     };
   }
   return {
@@ -526,6 +533,7 @@ export function useDesktopDeepLink({
           ok: false,
           errorCode: 'unauthenticated',
           errorMessage: tGists('quickSnippetError.sign-in-required'),
+          errorKey: 'quickSnippetError.sign-in-required',
         };
       }
       try {
@@ -556,6 +564,7 @@ export function useDesktopDeepLink({
           ok: false,
           errorCode: formatted.errorCode,
           errorMessage: formatted.message,
+          ...(formatted.messageKey ? { errorKey: formatted.messageKey } : {}),
         };
       }
     },

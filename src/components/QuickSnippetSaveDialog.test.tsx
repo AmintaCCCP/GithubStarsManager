@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -7,12 +7,34 @@ import type {
 } from '../features/repositories/hooks/useDesktopDeepLink';
 import { QuickSnippetSaveDialog } from './QuickSnippetSaveDialog';
 
-vi.mock('../store/useAppStore', () => ({
-  useAppStore: (selector?: (s: { language: string }) => unknown) => {
-    const state = { language: 'zh' };
-    return selector ? selector(state) : state;
-  },
-}));
+const storeMocks = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const state = { language: 'zh' };
+  return {
+    state,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    setLanguage: (language: string) => {
+      state.language = language;
+      listeners.forEach((listener) => listener());
+    },
+  };
+});
+
+vi.mock('../store/useAppStore', async () => {
+  const React = await import('react');
+  const useAppStore = (selector?: (s: { language: string }) => unknown) => {
+    React.useSyncExternalStore(
+      storeMocks.subscribe,
+      () => storeMocks.state.language,
+      () => storeMocks.state.language,
+    );
+    return selector ? selector(storeMocks.state) : storeMocks.state;
+  };
+  return { useAppStore };
+});
 
 const baseRequest: DeepLinkSnippetRequest = {
   id: 'req-1',
@@ -27,6 +49,7 @@ const baseRequest: DeepLinkSnippetRequest = {
 describe('QuickSnippetSaveDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    storeMocks.state.language = 'zh';
   });
 
   it('shows inline error with Retry on fetch failure, unlocks inputs for manual save, and retries successfully', async () => {
@@ -164,5 +187,68 @@ describe('QuickSnippetSaveDialog', () => {
     await user.click(within(confirmBar2).getByRole('button', { name: '确认覆盖' }));
     expect(filenameInput).toHaveValue('first.sh');
     expect(contentArea).toHaveValue('echo 1');
+  });
+
+  it('preserves user edits and does not refetch when the language changes while open', async () => {
+    const user = userEvent.setup();
+    const onFetchGist = vi.fn().mockResolvedValue({
+      ok: true,
+      description: 'Recovered Gist',
+      filename: 'hello.ts',
+      content: 'console.log("hi");',
+      isPublic: false,
+      files: [{ filename: 'hello.ts', content: 'console.log("hi");', truncated: false }],
+      totalFiles: 1,
+    });
+
+    render(
+      <QuickSnippetSaveDialog
+        request={baseRequest}
+        onFetchGist={onFetchGist}
+        onSave={vi.fn().mockResolvedValue(true)}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const contentArea = screen.getByLabelText('代码内容');
+    await waitFor(() => expect(contentArea).toHaveValue('console.log("hi");'));
+    await user.type(contentArea, '\n// local edit');
+
+    act(() => {
+      storeMocks.setLanguage('en');
+    });
+
+    await screen.findByText('Quick Save Code Snippet');
+    expect(screen.getByLabelText('Code Content')).toHaveValue('console.log("hi");\n// local edit');
+    expect(onFetchGist).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-localizes a fetch failure message when the language changes after the error', async () => {
+    const onFetchGist = vi.fn().mockResolvedValue({
+      ok: false,
+      errorCode: 'permission',
+      errorMessage: 'stale translated message',
+      errorKey: 'quickSnippetError.token-permission-error',
+    });
+
+    render(
+      <QuickSnippetSaveDialog
+        request={baseRequest}
+        onFetchGist={onFetchGist}
+        onSave={vi.fn().mockResolvedValue(true)}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const alert = await screen.findByTestId('quick-snippet-fetch-error');
+    expect(within(alert).getByText(/403/)).toBeInTheDocument();
+
+    act(() => {
+      storeMocks.setLanguage('en');
+    });
+
+    await waitFor(() => {
+      expect(within(alert).getByText(/gist scope/i)).toBeInTheDocument();
+    });
   });
 });
