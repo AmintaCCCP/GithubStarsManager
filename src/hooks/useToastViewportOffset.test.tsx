@@ -197,4 +197,85 @@ describe('useBulkToolbarOffset', () => {
       '72px',
     );
   });
+
+  it('re-measures on window resize and ResizeObserver notifications, and cleans up on unmount', () => {
+    const originalInnerHeight = window.innerHeight;
+    const originalResizeObserver = globalThis.ResizeObserver;
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+
+    let resizeCallback: ResizeObserverCallback | null = null;
+    let disconnected = false;
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallback = callback;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        disconnected = true;
+      }
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      let rectTop = 728;
+      function Harness() {
+        const ref = useRef<HTMLDivElement | null>(null);
+        useBulkToolbarOffset(true, ref, 72, 16);
+        return (
+          <div
+            ref={(node) => {
+              ref.current = node;
+              if (node) {
+                Object.defineProperty(node, 'offsetHeight', { configurable: true, value: 56 });
+                node.getBoundingClientRect = () =>
+                  ({
+                    top: rectTop,
+                    bottom: rectTop + 56,
+                    left: 320,
+                    right: 960,
+                    width: 640,
+                    height: 56,
+                    x: 320,
+                    y: rectTop,
+                    toJSON: () => ({}),
+                  }) as DOMRect;
+              }
+            }}
+          />
+        );
+      }
+
+      const { unmount } = render(<Harness />);
+      expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe(
+        '72px',
+      );
+
+      rectTop = 700;
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe(
+        '100px',
+      );
+
+      rectTop = 720;
+      act(() => {
+        resizeCallback?.([], {} as ResizeObserver);
+      });
+      expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe(
+        '80px',
+      );
+
+      unmount();
+      expect(disconnected).toBe(true);
+      expect(document.documentElement.style.getPropertyValue('--app-bulk-toolbar-offset')).toBe('');
+    } finally {
+      globalThis.ResizeObserver = originalResizeObserver;
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: originalInnerHeight,
+      });
+    }
+  });
 });
