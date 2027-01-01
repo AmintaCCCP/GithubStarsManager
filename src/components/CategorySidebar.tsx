@@ -1,3 +1,4 @@
+import { getIntlLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import { Button } from './ui/button';
 import React, { Suspense, useMemo, useState, useEffect, useCallback, useRef } from 'react';
@@ -10,6 +11,7 @@ import {
   BellRing,
   Sparkles,
   CircleCheck,
+  Clock,
   Layers3,
   Ellipsis,
   RefreshCw,
@@ -156,6 +158,30 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     hideDefaultCategoryWithConfirm,
   } = useCategoryMutationActions();
   const t = useT('app');
+  const formatLastSync = useCallback(
+    (timestamp: string | null) => {
+      if (!timestamp) return t('searchBar.never');
+      const date = new Date(timestamp);
+      if (Number.isNaN(date.getTime())) return t('searchBar.never');
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+      if (diffHours < 1) return t('searchBar.just-now');
+      if (diffHours < 24) return t('searchBar.diffhours-h-ago', { diffHours });
+      return date.toLocaleDateString(getIntlLocale(language));
+    },
+    [language, t],
+  );
+  const formattedLastSync = formatLastSync(lastSync);
+  const formattedLastSyncFull = useMemo(() => {
+    if (!lastSync) return null;
+    const date = new Date(lastSync);
+    if (Number.isNaN(date.getTime())) return null;
+    return date.toLocaleString(getIntlLocale(language));
+  }, [language, lastSync]);
+  const isStarsSynced = Boolean(
+    lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure,
+  );
   // 仓库卡片拖拽中：驱动「全部分类」变为「取消分类」热区提示
   const isRepoDragging = useRepositoryDragStore((state) => state.isDragging);
 
@@ -1325,19 +1351,44 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
             </section>
           </ContextSidebarBody>
           <div className="context-sidebar-foot border-t border-subtle px-gutter py-2.5">
-            {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && (
-              <div className="app-side-foot-status">
-                <span className="app-status-dot" aria-hidden="true" />
-                <span>{t('categorySidebar.synced')}</span>
+            {isStarsSynced && (
+              <div className="app-side-foot-status justify-between">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <span className="app-status-dot" aria-hidden="true" />
+                  <span className="truncate">{t('categorySidebar.synced')}</span>
+                </span>
+                <CircleCheck className="size-3.5 shrink-0" aria-hidden="true" />
               </div>
             )}
-            <div className="app-side-foot-meta">
-              <span>
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div
+                    data-testid="sidebar-last-sync"
+                    title={`${t('searchBar.last-synced')}: ${formattedLastSyncFull ?? formattedLastSync}`}
+                    className="app-side-foot-meta min-w-0"
+                  >
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Clock className="size-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t('searchBar.last-synced')}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-secondary">
+                      {formattedLastSync}
+                    </span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="right" className="whitespace-nowrap">
+                  <p className="font-medium text-foreground">{t('searchBar.last-synced')}</p>
+                  <p className="mt-0.5 text-secondary tabular-nums">
+                    {formattedLastSyncFull ?? formattedLastSync}
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <div className="app-side-foot-meta min-w-0">
+              <span className="truncate">
                 {t('categorySidebar.repository-count', { count: activeRepositories.length })}
               </span>
-              {lastSync && !isSyncingStars && !isSyncingCategories && !hasCategorySyncFailure && (
-                <CircleCheck className="size-3.5" aria-hidden="true" />
-              )}
             </div>
           </div>
         </div>

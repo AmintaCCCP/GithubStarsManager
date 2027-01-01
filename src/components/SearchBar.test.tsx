@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { act, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepositoriesHeaderActions, SearchBar } from './SearchBar';
 import { TooltipProvider } from './ui/tooltip';
@@ -436,7 +436,7 @@ describe('SearchBar', () => {
     ]);
   });
 
-  it('dispatches the global history open event from the 问答历史 button', () => {
+  it('dispatches the global history open event from the 问答历史 menu item inside 更多 dropdown', async () => {
     currentState = createStoreState({});
     mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
       selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
@@ -445,7 +445,11 @@ describe('SearchBar', () => {
 
     try {
       render(<RepositoriesHeaderActions />);
-      fireEvent.click(screen.getByRole('button', { name: '问答历史' }));
+      const moreBtn = screen.getByTestId('repositories-more-actions-trigger');
+      fireEvent.pointerDown(moreBtn);
+      fireEvent.click(moreBtn);
+      const chatHistoryItem = await screen.findByRole('menuitem', { name: '问答历史' });
+      fireEvent.click(chatHistoryItem);
       expect(dispatchSpy).toHaveBeenCalledTimes(1);
     } finally {
       window.removeEventListener('gsm:open-global-chat-history', dispatchSpy);
@@ -2808,7 +2812,7 @@ describe('SearchBar', () => {
   });
 
   describe('RepositoriesHeaderActions star analytics drilldown reset & undo', () => {
-    it('resets conflicting category, query, smart view, and similar view before drilldown and restores via undo', () => {
+    it('resets conflicting category, query, smart view, and similar view before drilldown and restores via undo', async () => {
       mockToastUndo.mockClear();
       const repos = [
         createRepository({
@@ -2873,9 +2877,14 @@ describe('SearchBar', () => {
       try {
         render(<RepositoriesHeaderActions />);
 
-        // Open Star Analytics Overview drawer
-        const analyticsBtn = screen.getByRole('button', { name: /星标总览|Star Overview/i });
-        fireEvent.click(analyticsBtn);
+        // Open Star Analytics Overview drawer from the More actions dropdown
+        const moreBtn = screen.getByTestId('repositories-more-actions-trigger');
+        fireEvent.pointerDown(moreBtn);
+        fireEvent.click(moreBtn);
+        const analyticsItem = await screen.findByRole('menuitem', {
+          name: /星标总览|Star Overview/i,
+        });
+        fireEvent.click(analyticsItem);
 
         // Drill down on TypeScript language
         fireEvent.click(screen.getByText('TypeScript'));
@@ -2916,6 +2925,251 @@ describe('SearchBar', () => {
       } finally {
         window.removeEventListener('gsm:reset-search-filters', resetEventListener);
       }
+    });
+  });
+
+  describe('RepositoriesHeaderActions More dropdown menu', () => {
+    const openMoreMenu = () => {
+      const trigger = screen.getByTestId('repositories-more-actions-trigger');
+      fireEvent.pointerDown(trigger);
+      fireEvent.click(trigger);
+      return trigger;
+    };
+
+    it('consolidates the 4 secondary actions into the More dropdown while keeping Sync and AI Analysis as primary buttons', async () => {
+      currentState = createStoreState({
+        isSyncingStars: false,
+        localWorkspace: {
+          supported: true,
+          repoPathMap: {},
+        },
+      } as Partial<ReturnType<typeof baseStoreState>>);
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(
+        <RepositoriesHeaderActions
+          analysisActions={{
+            isLoading: false,
+            progress: { current: 0, total: 0 },
+            totalCount: 5,
+            unanalyzedCount: 3,
+            failedCount: 0,
+            hasAnalyzedRepos: true,
+            aiConfigStatus: { isConfigured: true, reason: 'ready', activeConfig: null },
+            onAnalyze: vi.fn(),
+          }}
+        />,
+      );
+
+      // Sync and AI Analysis remain primary top-level buttons
+      const syncButton = screen.getByRole('button', { name: '同步' });
+      const aiAnalysisButton = screen.getByRole('button', { name: /AI 分析/ });
+      expect(syncButton.closest('div.inline-flex')).toHaveClass(
+        'bg-accent-solid',
+        'text-on-accent',
+      );
+      expect(aiAnalysisButton).toHaveAttribute('data-ui-variant', 'primary');
+
+      // The 4 secondary actions are not rendered as top-level buttons
+      expect(screen.queryByRole('button', { name: '从链接批量 Star' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '问答历史' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '本地工作区' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /星标总览与治理/ })).not.toBeInTheDocument();
+
+      // More trigger exposes menu ARIA attributes
+      const trigger = screen.getByTestId('repositories-more-actions-trigger');
+      expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(trigger).toHaveTextContent('更多');
+
+      // Open the menu and verify all 4 menuitems are present
+      openMoreMenu();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(await screen.findByRole('menu')).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: '从链接批量 Star' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: '问答历史' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: '本地工作区' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: /星标总览与治理/ })).toBeInTheDocument();
+    });
+
+    it('toggles open/close on trigger click, closes on Escape, and closes on outside click', async () => {
+      currentState = createStoreState({});
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(
+        <div>
+          <button type="button" data-testid="outside-area">
+            outside
+          </button>
+          <RepositoriesHeaderActions />
+        </div>,
+      );
+
+      // 1. Open and toggle close via trigger
+      const trigger = openMoreMenu();
+      expect(await screen.findByRole('menu')).toBeInTheDocument();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.pointerDown(trigger);
+      fireEvent.click(trigger);
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      // 2. Open and close via Escape key
+      openMoreMenu();
+      const menu = await screen.findByRole('menu');
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      // 3. Open and close via outside pointer interaction
+      openMoreMenu();
+      await screen.findByRole('menu');
+      const outside = screen.getByTestId('outside-area');
+      fireEvent.pointerDown(outside);
+      fireEvent.mouseDown(outside);
+      fireEvent.click(outside);
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('hides Local Workspace menu item when localWorkspaceSupported is false', async () => {
+      currentState = createStoreState({
+        localWorkspace: { supported: false, repoPathMap: {} },
+      } as Partial<ReturnType<typeof baseStoreState>>);
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(<RepositoriesHeaderActions />);
+      openMoreMenu();
+
+      expect(await screen.findByRole('menuitem', { name: '从链接批量 Star' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: '问答历史' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: /星标总览与治理/ })).toBeInTheDocument();
+      expect(screen.queryByTestId('local-workspace-trigger')).not.toBeInTheDocument();
+    });
+
+    it('triggers each of the 4 menu item actions and closes the menu after selection', async () => {
+      const setLocalWorkspaceConfigModalOpen = vi.fn();
+      currentState = createStoreState({
+        localWorkspace: {
+          supported: true,
+          repoPathMap: {},
+        },
+        setLocalWorkspaceConfigModalOpen,
+      } as Partial<ReturnType<typeof baseStoreState>>);
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      const chatHistorySpy = vi.fn();
+      window.addEventListener('gsm:open-global-chat-history', chatHistorySpy);
+
+      try {
+        render(<RepositoriesHeaderActions />);
+
+        // 1. Batch Star from Links
+        openMoreMenu();
+        fireEvent.click(await screen.findByTestId('batch-star-trigger'));
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        });
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        // 2. Chat History
+        openMoreMenu();
+        fireEvent.click(await screen.findByTestId('chat-history-trigger'));
+        expect(chatHistorySpy).toHaveBeenCalledTimes(1);
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        });
+
+        // 3. Local Workspace
+        openMoreMenu();
+        fireEvent.click(await screen.findByTestId('local-workspace-trigger'));
+        expect(setLocalWorkspaceConfigModalOpen).toHaveBeenCalledWith(true);
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        });
+
+        // 4. Star Overview & Hygiene
+        openMoreMenu();
+        fireEvent.click(await screen.findByTestId('star-analytics-trigger'));
+        await waitFor(() => {
+          expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        });
+        expect(await screen.findByText('星标总览与治理')).toBeInTheDocument();
+      } finally {
+        window.removeEventListener('gsm:open-global-chat-history', chatHistorySpy);
+      }
+    });
+
+    it('preserves tooltips and status badges for Local Workspace and Star Overview & Hygiene', async () => {
+      const archivedRepo = createRepository({
+        id: 101,
+        name: 'old-lib',
+        full_name: 'org/old-lib',
+        archived: true,
+      });
+      currentState = createStoreState({
+        repositories: [archivedRepo],
+        localWorkspace: {
+          supported: true,
+          repoPathMap: {
+            'org/repo-a': {
+              fullName: 'org/repo-a',
+              localPath: '/work/repo-a',
+              gitStatus: { behind: 2, ahead: 0, dirty: false },
+            },
+            'org/repo-b': {
+              fullName: 'org/repo-b',
+              localPath: '/work/repo-b',
+              gitStatus: { behind: 0, ahead: 0, dirty: true },
+            },
+          },
+        },
+      } as Partial<ReturnType<typeof baseStoreState>>);
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(<RepositoriesHeaderActions />);
+
+      // Subtle attention indicator shown on More trigger when badges exist
+      expect(screen.getByTestId('repositories-more-actions-indicator')).toBeInTheDocument();
+
+      openMoreMenu();
+      const chatItem = await screen.findByTestId('chat-history-trigger');
+      expect(chatItem).toHaveAttribute('title', '查看各仓库的问答历史');
+
+      const localWorkspaceItem = screen.getByTestId('local-workspace-trigger');
+      expect(localWorkspaceItem.getAttribute('title')).toContain('2');
+      expect(screen.getByTestId('local-workspace-behind-badge')).toHaveTextContent('↓1');
+
+      const analyticsItem = screen.getByTestId('star-analytics-trigger');
+      expect(analyticsItem).toBeInTheDocument();
+      expect(screen.getByTestId('star-analytics-hygiene-badge')).toHaveTextContent('1');
+    });
+
+    it('no longer renders the last-synced clock button next to Sync in the top toolbar', () => {
+      currentState = createStoreState({
+        lastSync: '2026-10-28T00:00:00.000Z',
+      } as Partial<ReturnType<typeof baseStoreState>>);
+      mockUseAppStore.mockImplementation(((selector?: (state: unknown) => unknown) =>
+        selector ? selector(currentState) : currentState) as unknown as typeof useAppStore);
+
+      render(<RepositoriesHeaderActions />);
+
+      expect(screen.getByRole('button', { name: '同步' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '最近更新时间' })).not.toBeInTheDocument();
+      expect(screen.queryByText('最近更新时间')).not.toBeInTheDocument();
     });
   });
 });

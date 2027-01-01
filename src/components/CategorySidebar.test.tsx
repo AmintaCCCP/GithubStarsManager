@@ -68,7 +68,7 @@ const storeState = {
   smartViews: [] as unknown[],
   activeSmartViewId: null as string | null,
   setActiveSmartViewId: vi.fn(),
-  lastSync: '2026-10-28T00:00:00.000Z',
+  lastSync: '2026-10-28T00:00:00.000Z' as string | null,
 };
 
 const mockUseAppStore = vi.mocked(useAppStore);
@@ -116,6 +116,7 @@ beforeEach(() => {
   storeState.searchFilters = {};
   storeState.smartViews = [];
   storeState.activeSmartViewId = null;
+  storeState.lastSync = '2026-10-28T00:00:00.000Z';
   mockUseAppStore.mockImplementation(((selector?: (state: typeof storeState) => unknown) =>
     selector ? selector(storeState) : storeState) as typeof useAppStore);
 });
@@ -691,5 +692,57 @@ describe('CategorySidebar adoption mutual exclusion and active repository counts
 
     expect(screen.getByText('2 个仓库')).toBeInTheDocument();
     expect(screen.queryByText('3 个仓库')).not.toBeInTheDocument();
+  });
+});
+
+describe('CategorySidebar footer last-synced display', () => {
+  it('renders synced status and formatted last-synced time inside the desktop sidebar footer', () => {
+    stubViewport(1440);
+    storeState.lastSync = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+
+    renderSidebar();
+
+    const sidebar = screen.getByLabelText('仓库分类');
+    const footer = sidebar.querySelector('.context-sidebar-foot') as HTMLElement;
+    expect(footer).not.toBeNull();
+    expect(within(footer).getByText('星标已同步')).toBeInTheDocument();
+
+    const lastSyncRow = within(footer).getByTestId('sidebar-last-sync');
+    expect(within(lastSyncRow).getByText('最近更新时间')).toBeInTheDocument();
+    expect(within(lastSyncRow).getByText('2小时前')).toBeInTheDocument();
+    expect(lastSyncRow.getAttribute('title')).toContain('最近更新时间:');
+  });
+
+  it('shows just-now for recent syncs and never when lastSync is null', () => {
+    stubViewport(1440);
+    storeState.lastSync = new Date().toISOString();
+
+    const { unmount } = renderSidebar();
+    const recentRow = screen.getByTestId('sidebar-last-sync');
+    expect(within(recentRow).getByText('刚刚')).toBeInTheDocument();
+    expect(screen.getByText('星标已同步')).toBeInTheDocument();
+
+    unmount();
+    storeState.lastSync = null;
+    renderSidebar();
+
+    const neverRow = screen.getByTestId('sidebar-last-sync');
+    expect(within(neverRow).getByText('从未同步')).toBeInTheDocument();
+    expect(neverRow).toHaveAttribute('title', '最近更新时间: 从未同步');
+    expect(screen.queryByText('星标已同步')).not.toBeInTheDocument();
+  });
+
+  it('preserves footer last-synced display, truncation classes, and tooltip when isSidebarCollapsed is true', () => {
+    stubViewport(1440);
+    storeState.isSidebarCollapsed = true;
+    storeState.lastSync = '2026-10-28T00:00:00.000Z';
+
+    renderSidebar();
+
+    const lastSyncRow = screen.getByTestId('sidebar-last-sync');
+    expect(lastSyncRow).toHaveClass('min-w-0');
+    expect(within(lastSyncRow).getByText('最近更新时间')).toHaveClass('truncate');
+    expect(lastSyncRow.getAttribute('title')).toContain('最近更新时间:');
+    expect(screen.getByText('星标已同步')).toBeInTheDocument();
   });
 });

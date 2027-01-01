@@ -1,4 +1,3 @@
-import { getIntlLocale } from '../i18n/format';
 import { useT } from '../i18n/useT';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Input } from './ui/input';
@@ -349,7 +348,6 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
   const [cleanupInitialIds, setCleanupInitialIds] = useState<number[] | undefined>(undefined);
   const {
     language,
-    lastSync,
     isSyncingStars,
     starSyncProgress,
     repositories,
@@ -374,7 +372,6 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
   } = useAppStore(
     useShallow((state) => ({
       language: state.language,
-      lastSync: state.lastSync,
       isSyncingStars: state.isSyncingStars,
       starSyncProgress: state.starSyncProgress ?? null,
       repositories:
@@ -507,126 +504,122 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
     await syncStars('stars-and-lists');
   };
 
-  const formatLastSync = (timestamp: string | null) => {
-    if (!timestamp) return t('searchBar.never');
-    const date = new Date(timestamp);
-    if (Number.isNaN(date.getTime())) return t('searchBar.never');
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    if (diffHours < 1) return t('searchBar.just-now');
-    if (diffHours < 24) return t('searchBar.diffhours-h-ago', { diffHours: diffHours });
-    return date.toLocaleDateString(getIntlLocale(language));
-  };
+  const localRepos = localWorkspaceRepoMap ? Object.values(localWorkspaceRepoMap) : [];
+  const localBehindCount = localRepos.filter((r) => (r.gitStatus?.behind ?? 0) > 0).length;
+  const localDirtyCount = localRepos.filter((r) => Boolean(r.gitStatus?.dirty)).length;
+  const localAttentionCount = localBehindCount + localDirtyCount;
+  const localWorkspaceTooltipText =
+    localAttentionCount > 0
+      ? t('repositories:localWorkspace.toolbar-tooltip-status', {
+          total: localWorkspaceRepoCount,
+          behind: localBehindCount,
+          dirty: localDirtyCount,
+        })
+      : t('repositories:localWorkspace.toolbar-tooltip');
+  const hasMoreMenuAttention =
+    hygieneBadgeCount > 0 || (localWorkspaceSupported && localAttentionCount > 0);
 
   return (
     <div className="flex flex-wrap items-center gap-1.5" data-testid="repositories-header-actions">
-      <Button
-        type="button"
-        variant="outline"
-        size="md"
-        onClick={() => setBatchStarOpen(true)}
-        className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
-      >
-        <Link2 className="size-3.5" aria-hidden="true" />
-        <span>{t('repositories:batchStar.title')}</span>
-      </Button>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
           <Button
             type="button"
             variant="outline"
             size="md"
-            onClick={openGlobalChatHistory}
-            className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
-            aria-label={t('searchBar.chat-history')}
+            aria-label={t('repositories:bulkActionToolbar.more')}
+            data-testid="repositories-more-actions-trigger"
+            className="group h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
           >
-            <History className="size-3.5" aria-hidden="true" />
-            <span>{t('searchBar.chat-history')}</span>
+            <Ellipsis className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{t('repositories:bulkActionToolbar.more')}</span>
+            {hasMoreMenuAttention && (
+              <span
+                data-testid="repositories-more-actions-indicator"
+                aria-hidden="true"
+                className={`size-1.5 shrink-0 rounded-full ${
+                  hygieneBadgeCount > 0 || localDirtyCount > 0 ? 'bg-warning' : 'bg-accent-solid'
+                }`}
+              />
+            )}
+            <ChevronDown
+              className="size-3.5 shrink-0 text-tertiary transition-transform group-data-[state=open]:rotate-180"
+              aria-hidden="true"
+            />
           </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {t('searchBar.view-chat-history-across-repositories')}
-        </TooltipContent>
-      </Tooltip>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuItem
+            data-testid="batch-star-trigger"
+            onSelect={() => setBatchStarOpen(true)}
+          >
+            <Link2 className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('repositories:batchStar.title')}</span>
+          </DropdownMenuItem>
 
-      {localWorkspaceSupported &&
-        (() => {
-          const localRepos = localWorkspaceRepoMap ? Object.values(localWorkspaceRepoMap) : [];
-          const behindCount = localRepos.filter((r) => (r.gitStatus?.behind ?? 0) > 0).length;
-          const dirtyCount = localRepos.filter((r) => Boolean(r.gitStatus?.dirty)).length;
-          const attentionCount = behindCount + dirtyCount;
-          const tooltipText =
-            attentionCount > 0
-              ? t('repositories:localWorkspace.toolbar-tooltip-status', {
-                  total: localWorkspaceRepoCount,
-                  behind: behindCount,
-                  dirty: dirtyCount,
-                })
-              : t('repositories:localWorkspace.toolbar-tooltip');
-          return (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="md"
-                  onClick={() => setLocalWorkspaceConfigModalOpen?.(true)}
-                  className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
-                  data-testid="local-workspace-trigger"
-                  aria-label={t('repositories:localWorkspace.toolbar-button')}
+          <DropdownMenuItem
+            data-testid="chat-history-trigger"
+            title={t('searchBar.view-chat-history-across-repositories')}
+            onSelect={openGlobalChatHistory}
+          >
+            <History className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('searchBar.chat-history')}</span>
+          </DropdownMenuItem>
+
+          {localWorkspaceSupported && (
+            <DropdownMenuItem
+              data-testid="local-workspace-trigger"
+              title={localWorkspaceTooltipText}
+              onSelect={() => setLocalWorkspaceConfigModalOpen?.(true)}
+            >
+              <FolderGit2 className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t('repositories:localWorkspace.toolbar-button')}</span>
+              {localBehindCount > 0 ? (
+                <span
+                  data-testid="local-workspace-behind-badge"
+                  className="ms-auto rounded-full bg-accent-tint px-1.5 text-caption font-medium text-accent-text tabular-nums"
                 >
-                  <FolderGit2 className="size-3.5" aria-hidden="true" />
-                  <span className="hidden xl:inline">
-                    {t('repositories:localWorkspace.toolbar-button')}
-                  </span>
-                  {behindCount > 0 ? (
-                    <span
-                      data-testid="local-workspace-behind-badge"
-                      className="rounded-full bg-accent-tint px-1.5 text-caption font-medium text-accent-text tabular-nums"
-                    >
-                      ↓{behindCount}
-                    </span>
-                  ) : dirtyCount > 0 ? (
-                    <span
-                      data-testid="local-workspace-dirty-badge"
-                      className="rounded-full bg-warning-tint px-1.5 text-caption font-medium text-warning tabular-nums"
-                    >
-                      ●{dirtyCount}
-                    </span>
-                  ) : localWorkspaceRepoCount > 0 ? (
-                    <span className="rounded-full bg-success-tint px-1.5 text-caption font-medium text-success tabular-nums">
-                      {localWorkspaceRepoCount}
-                    </span>
-                  ) : null}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{tooltipText}</TooltipContent>
-            </Tooltip>
-          );
-        })()}
+                  ↓{localBehindCount}
+                </span>
+              ) : localDirtyCount > 0 ? (
+                <span
+                  data-testid="local-workspace-dirty-badge"
+                  className="ms-auto rounded-full bg-warning-tint px-1.5 text-caption font-medium text-warning tabular-nums"
+                >
+                  ●{localDirtyCount}
+                </span>
+              ) : localWorkspaceRepoCount > 0 ? (
+                <span
+                  data-testid="local-workspace-count-badge"
+                  className="ms-auto rounded-full bg-success-tint px-1.5 text-caption font-medium text-success tabular-nums"
+                >
+                  {localWorkspaceRepoCount}
+                </span>
+              ) : null}
+            </DropdownMenuItem>
+          )}
 
-      <Button
-        type="button"
-        variant="outline"
-        size="md"
-        onClick={() => {
-          setAnalyticsInitialTab('profile');
-          setAnalyticsFocusRepoId(null);
-          setAnalyticsOpen(true);
-        }}
-        className="h-control shrink-0 rounded-md px-2.5 gap-1.5 text-secondary hover:text-foreground"
-        data-testid="star-analytics-trigger"
-      >
-        <ChartColumn className="size-3.5" aria-hidden="true" />
-        <span>{t('repositories:starAnalytics.header-button')}</span>
-        {hygieneBadgeCount > 0 && (
-          <span className="rounded-full bg-warning-tint px-1.5 text-caption font-medium text-warning tabular-nums">
-            {hygieneBadgeCount}
-          </span>
-        )}
-      </Button>
+          <DropdownMenuItem
+            data-testid="star-analytics-trigger"
+            onSelect={() => {
+              setAnalyticsInitialTab('profile');
+              setAnalyticsFocusRepoId(null);
+              setAnalyticsOpen(true);
+            }}
+          >
+            <ChartColumn className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t('repositories:starAnalytics.header-button')}</span>
+            {hygieneBadgeCount > 0 && (
+              <span
+                data-testid="star-analytics-hygiene-badge"
+                className="ms-auto rounded-full bg-warning-tint px-1.5 text-caption font-medium text-warning tabular-nums"
+              >
+                {hygieneBadgeCount}
+              </span>
+            )}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {analysisActions &&
         (aiConfigStatus.isConfigured ? (
@@ -763,40 +756,21 @@ export const RepositoriesHeaderActions: React.FC<RepositoriesHeaderActionsProps>
           </AISetupPopover>
         ))}
 
-      <div className="flex items-center gap-1">
-        <SyncSplitButton
-          isSyncingStars={isSyncingStars}
-          starSyncProgress={starSyncProgress}
-          onSync={() => {
-            void syncStars();
-          }}
-          onSyncStarsOnly={() => {
-            void syncStars('stars-only');
-          }}
-          onSyncStarsAndLists={() => {
-            void handleStarAndListSync();
-          }}
-          onCancelSync={cancelActiveStarSync}
-          heightClassName="h-control"
-        />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t('searchBar.last-synced')}
-              className="size-control shrink-0 rounded-md text-tertiary hover:text-foreground"
-            >
-              <Clock className="size-3.5" aria-hidden="true" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" align="end" className="whitespace-nowrap">
-            <p className="font-medium text-foreground">{t('searchBar.last-synced')}</p>
-            <p className="mt-0.5 text-secondary tabular-nums">{formatLastSync(lastSync)}</p>
-          </TooltipContent>
-        </Tooltip>
-      </div>
+      <SyncSplitButton
+        isSyncingStars={isSyncingStars}
+        starSyncProgress={starSyncProgress}
+        onSync={() => {
+          void syncStars();
+        }}
+        onSyncStarsOnly={() => {
+          void syncStars('stars-only');
+        }}
+        onSyncStarsAndLists={() => {
+          void handleStarAndListSync();
+        }}
+        onCancelSync={cancelActiveStarSync}
+        heightClassName="h-control"
+      />
 
       {batchStarOpen && (
         <ErrorBoundary>
