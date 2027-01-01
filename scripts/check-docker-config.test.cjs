@@ -295,6 +295,20 @@ test('.github/actions/docker-attest-and-promote/action.yml enforces SHA-pinned a
       /continue-on-error:\s*true/,
       `${prefix}-3 must NOT set continue-on-error: true so permanent failures abort promotion`,
     );
+    // Inspect the whole step (not only the lines before `uses:`) so a
+    // continue-on-error placed after the `with:` block is still rejected.
+    const attempt3Id = action.indexOf(`id: ${prefix}-3`);
+    const attempt3Start = action.lastIndexOf('\n    - name:', attempt3Id);
+    const attempt3Next = action.indexOf('\n    - name:', attempt3Id);
+    const attempt3Step = action.slice(
+      attempt3Start,
+      attempt3Next === -1 ? undefined : attempt3Next,
+    );
+    assert.doesNotMatch(
+      attempt3Step,
+      /continue-on-error/,
+      `${prefix}-3 must not set continue-on-error anywhere in the step`,
+    );
   }
 
   // Promotion delegates to check-docker-latest-eligibility.cjs and retries docker buildx imagetools create
@@ -312,6 +326,16 @@ test('.github/actions/docker-attest-and-promote/action.yml enforces SHA-pinned a
     action,
     /while \[ "\$attempt" -le "\$max_attempts" \]; do[\s\S]*?docker buildx imagetools create/,
     'action.yml must retry docker buildx imagetools create in a bounded loop',
+  );
+  assert.match(
+    action,
+    /^\s*max_attempts=3\r?$/m,
+    'action.yml must bound docker buildx imagetools create to 3 attempts',
+  );
+  assert.match(
+    action,
+    /echo "::error::Failed to promote :latest after \$\{max_attempts\} attempts"\r?\n\s+exit 1/,
+    'action.yml must fail the job after the final imagetools attempt instead of exiting 0 under set -e',
   );
 });
 
