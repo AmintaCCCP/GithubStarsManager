@@ -132,16 +132,28 @@ export interface ElectronLocalAppBackup {
 
 export interface ElectronLocalAppApplyResult {
   ok: boolean;
-  mode?: 'macos_app_replaced' | 'installer_launched' | 'portable_replaced';
+  mode?: 'macos_app_replaced' | 'installer_launched' | 'portable_replaced' | 'file_opened';
   installedVersion?: string;
   backupId?: string;
   targetPath?: string;
   launchedPath?: string;
   errorCode?: string;
   error?: string;
+  expectedBundleId?: string;
+  actualBundleId?: string;
   requiresSignatureConfirmation?: boolean;
   expectedTeamId?: string;
   actualTeamId?: string;
+  appRunning?: boolean;
+}
+
+export interface ElectronLocalAppRollbackResult {
+  ok: boolean;
+  restoredVersion?: string;
+  targetPath?: string;
+  backupId?: string;
+  errorCode?: string;
+  error?: string;
   appRunning?: boolean;
 }
 
@@ -191,10 +203,15 @@ export interface ElectronLocalAppsBridge {
   rollback: (request: {
     repoFullName: string;
     backupId?: string;
-  }) => Promise<{ ok: boolean; restoredVersion?: string; targetPath?: string; error?: string }>;
+    quitRunningApp?: boolean;
+  }) => Promise<ElectronLocalAppRollbackResult>;
   listBackups: (
     repoFullName: string,
   ) => Promise<{ ok: boolean; backups: ElectronLocalAppBackup[] }>;
+  listAllBackups?: () => Promise<{
+    ok: boolean;
+    backupsByRepo: Record<string, ElectronLocalAppBackup[]>;
+  }>;
   runHook: (request: {
     task: {
       repoFullName: string;

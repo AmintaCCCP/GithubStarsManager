@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronRight,
   CircleAlert,
   CircleCheck,
   Copy,
   Download,
+  ExternalLink,
   FolderOpen,
   LoaderCircle,
+  MoreHorizontal,
   PackageCheck,
   RefreshCw,
   RotateCcw,
@@ -20,8 +24,20 @@ import {
   formatDesktopDownloadError,
   type DesktopDownloadTask,
 } from '../hooks/useReleaseArtifactActions';
+import {
+  formatLocalAppUpdateError,
+  type LocalAppUpdateActionMode,
+} from '../features/releases/application/localAppUpdaterErrors';
+import type { LocalAppUpdateLog } from '../features/releases/hooks/useLocalAppUpdater';
 import { formatFileSize } from '../utils/formatBytes';
 import { Button } from './ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { LiveStatusRegion } from './ui/live-status-region';
 
 function formatShortSha256(hash: string): string {
@@ -278,26 +294,22 @@ export interface DesktopAssetDownloadControlProps {
   onRedownload?: () => void;
   /** 未处于桌面任务（idle / canceled）时渲染的默认下载按钮 */
   idleSlot: React.ReactNode;
-  /** 校验通过后：更新本机应用 / 打开安装器（仅桌面端） */
+  /** 校验通过后：更新本机应用 / 打开安装器 / 打开文件（仅桌面端） */
   onInstallUpdate?: () => void;
   isInstallingUpdate?: boolean;
   installButtonLabel?: string;
+  installActionMode?: LocalAppUpdateActionMode;
   /** 可选下载后命令钩子（仅桌面端） */
   onRunHook?: () => void;
   isRunningHook?: boolean;
   /** 回滚上一版本（仅桌面端有备份时） */
   onRollback?: () => void;
   isRollingBack?: boolean;
+  latestRollbackVersion?: string;
   /** 手动标记为已安装 */
   onMarkInstalled?: () => void;
-  /** 最近一次安装或命令钩子执行结果 */
-  updateLog?: {
-    status: 'success' | 'error' | 'warning';
-    message: string;
-    stdout?: string;
-    stderr?: string;
-    exitCode?: number;
-  } | null;
+  /** 最近一次安装、回滚或命令钩子执行结果 */
+  updateLog?: LocalAppUpdateLog | null;
 }
 
 export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlProps> = ({
@@ -317,14 +329,21 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
   onInstallUpdate,
   isInstallingUpdate = false,
   installButtonLabel,
+  installActionMode = 'replace_local_app',
   onRunHook,
   isRunningHook = false,
   onRollback,
   isRollingBack = false,
+  latestRollbackVersion,
   onMarkInstalled,
   updateLog,
 }) => {
   const t = useT('releases');
+  const [showLogDetails, setShowLogDetails] = useState(false);
+
+  useEffect(() => {
+    setShowLogDetails(false);
+  }, [updateLog]);
 
   if (isPreparing && task?.status !== 'downloading') {
     return (
@@ -448,6 +467,191 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
 
   if (task?.status === 'completed') {
     const isChecksumMismatch = task.checksumStatus === 'mismatch';
+    const canInstall = !isChecksumMismatch && Boolean(onInstallUpdate);
+    const canRunHook = !isChecksumMismatch && Boolean(onRunHook);
+    const canMarkInstalled = Boolean(onMarkInstalled);
+    const canRollback = Boolean(onRollback);
+    const canRedownload = Boolean(onRedownload);
+    const useMoreMenu =
+      canRunHook || canMarkInstalled || canRollback || (canRedownload && canInstall);
+    const hasMenuItemsBeforeRollback = canRunHook || canMarkInstalled || canRedownload;
+
+    const installVariant =
+      installActionMode === 'replace_local_app'
+        ? 'primary'
+        : installActionMode === 'open_installer'
+          ? 'secondary'
+          : 'outline';
+    const resolvedInstallLabel =
+      installButtonLabel ||
+      (installActionMode === 'open_installer'
+        ? t('localUpdater.open-installer')
+        : installActionMode === 'open_file'
+          ? t('localUpdater.open-file')
+          : t('localUpdater.update-local-app'));
+    const rollbackMenuLabel = latestRollbackVersion
+      ? t('localUpdater.rollback-previous-version', { version: latestRollbackVersion })
+      : t('localUpdater.rollback-previous');
+
+    const renderUpdateLogCard = () => {
+      if (!updateLog) return null;
+
+      if (updateLog.kind === 'installer_launched') {
+        return (
+          <div
+            className="w-full max-w-md rounded-md border border-warning/30 bg-warning-tint/50 px-2.5 py-1.5 text-left text-caption text-warning-text"
+            data-testid="desktop-download-update-log"
+          >
+            <div className="font-medium">{t('localUpdater.installer-launched-notice')}</div>
+          </div>
+        );
+      }
+
+      if (updateLog.kind === 'file_opened') {
+        return (
+          <div
+            className="w-full max-w-md rounded-md border border-subtle bg-sunken/80 px-2.5 py-1.5 text-left text-caption text-secondary"
+            data-testid="desktop-download-update-log"
+          >
+            <div className="font-medium">{t('localUpdater.file-opened-notice')}</div>
+          </div>
+        );
+      }
+
+      if (updateLog.kind === 'rollback' && updateLog.status === 'success') {
+        return (
+          <div
+            className="w-full max-w-md rounded-md border border-success/30 bg-success-tint/50 px-2.5 py-1.5 text-left text-caption text-success"
+            data-testid="desktop-download-update-log"
+          >
+            <div className="font-medium">
+              {updateLog.restoredVersion
+                ? t('localUpdater.rollback-success', { version: updateLog.restoredVersion })
+                : t('localUpdater.rollback-success-generic')}
+            </div>
+          </div>
+        );
+      }
+
+      const isStructuredError = Boolean(updateLog.errorCode) || updateLog.status === 'error';
+      if (isStructuredError) {
+        const formatted = formatLocalAppUpdateError(
+          updateLog.errorCode,
+          updateLog.errorMeta,
+          updateLog.rawDetail || updateLog.stderr || updateLog.message,
+          t,
+        );
+        const techDetails = [formatted.rawDetail, updateLog.stdout, updateLog.stderr]
+          .filter((part, idx, arr) => Boolean(part) && arr.indexOf(part) === idx)
+          .join('\n')
+          .trim();
+
+        return (
+          <div
+            className={`w-full max-w-md rounded-md border px-2.5 py-2 text-left text-caption ${
+              updateLog.status === 'warning'
+                ? 'border-warning/30 bg-warning-tint/50 text-warning-text'
+                : 'border-destructive/30 bg-destructive-tint/50 text-destructive'
+            }`}
+            data-testid="desktop-download-update-log"
+          >
+            <div className="flex items-start gap-1.5">
+              <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{formatted.title}</div>
+                {formatted.hint && <div className="mt-0.5 opacity-90">{formatted.hint}</div>}
+                {techDetails && (
+                  <div className="mt-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowLogDetails((prev) => !prev);
+                      }}
+                      className="inline-flex items-center gap-0.5 text-caption font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-expanded={showLogDetails}
+                      data-testid="desktop-download-log-details-toggle"
+                    >
+                      {showLogDetails ? (
+                        <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {showLogDetails
+                          ? t('localUpdater.hide-technical-details')
+                          : t('localUpdater.show-technical-details')}
+                      </span>
+                    </button>
+                    {showLogDetails && (
+                      <pre
+                        className="mt-1.5 max-h-28 overflow-auto rounded-xs bg-foreground/90 p-1.5 font-mono text-[11px] whitespace-pre-wrap break-all text-background"
+                        data-testid="desktop-download-log-details"
+                      >
+                        {techDetails}
+                      </pre>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const hookOutput = [updateLog.stdout, updateLog.stderr].filter(Boolean).join('\n').trim();
+      const summaryMessage =
+        updateLog.kind === 'install' && updateLog.message
+          ? t('localUpdater.update-success-version', { version: updateLog.message })
+          : updateLog.message;
+
+      return (
+        <div
+          className={`w-full max-w-md rounded-md border px-2.5 py-1.5 text-left text-caption ${
+            updateLog.status === 'success'
+              ? 'border-success/30 bg-success-tint/50 text-success'
+              : 'border-warning/30 bg-warning-tint/50 text-warning-text'
+          }`}
+          data-testid="desktop-download-update-log"
+        >
+          <div className="font-medium">{summaryMessage}</div>
+          {hookOutput && (
+            <div className="mt-1">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowLogDetails((prev) => !prev);
+                }}
+                className="inline-flex items-center gap-0.5 text-caption font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-expanded={showLogDetails}
+                data-testid="desktop-download-log-details-toggle"
+              >
+                {showLogDetails ? (
+                  <ChevronDown className="size-3 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="size-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {showLogDetails
+                    ? t('localUpdater.hide-technical-details')
+                    : t('localUpdater.show-technical-details')}
+                </span>
+              </button>
+              {showLogDetails && (
+                <pre
+                  className="mt-1 max-h-24 overflow-auto rounded-xs bg-foreground/90 p-1.5 font-mono text-[11px] text-background"
+                  data-testid="desktop-download-log-details"
+                >
+                  {hookOutput}
+                </pre>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    };
+
     return (
       <div
         className="flex flex-col items-end gap-1.5"
@@ -469,6 +673,32 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
               <span>{t('localUpdater.install-blocked-checksum')}</span>
             </span>
           )}
+          {canInstall && (
+            <Button
+              type="button"
+              variant={installVariant}
+              size="sm"
+              disabled={isInstallingUpdate}
+              className={
+                compact ? 'h-control-sm rounded-sm px-2 text-label-sm' : 'h-6 px-2 text-label-sm'
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                onInstallUpdate?.();
+              }}
+              data-testid="desktop-download-install-btn"
+              data-action-mode={installActionMode}
+            >
+              {isInstallingUpdate ? (
+                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+              ) : installActionMode === 'replace_local_app' ? (
+                <PackageCheck className="size-3" aria-hidden="true" />
+              ) : (
+                <ExternalLink className="size-3" aria-hidden="true" />
+              )}
+              <span>{resolvedInstallLabel}</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -489,130 +719,104 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
             )}
             <span>{t('desktopDownloads.reveal-in-folder')}</span>
           </Button>
-          {!isChecksumMismatch && onInstallUpdate && (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={isInstallingUpdate}
-              className={
-                compact ? 'h-control-sm rounded-sm px-2 text-label-sm' : 'h-6 px-2 text-label-sm'
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onInstallUpdate();
-              }}
-              data-testid="desktop-download-install-btn"
-            >
-              {isInstallingUpdate ? (
-                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
-              ) : (
-                <PackageCheck className="size-3" aria-hidden="true" />
-              )}
-              <span>{installButtonLabel || t('localUpdater.update-local-app')}</span>
-            </Button>
-          )}
-          {!isChecksumMismatch && onRunHook && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={isRunningHook}
-              className={
-                compact ? 'h-control-sm rounded-sm px-2 text-label-sm' : 'h-6 px-2 text-label-sm'
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onRunHook();
-              }}
-              data-testid="desktop-download-run-hook-btn"
-            >
-              {isRunningHook ? (
-                <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
-              ) : (
-                <Terminal className="size-3" aria-hidden="true" />
-              )}
-              <span>{t('localUpdater.run-update-command')}</span>
-            </Button>
-          )}
-          {onRollback && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isRollingBack}
-              className={
-                compact ? 'h-control-sm rounded-sm px-2 text-label-sm' : 'h-6 px-2 text-label-sm'
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onRollback();
-              }}
-              data-testid="desktop-download-rollback-btn"
-            >
-              <RotateCcw className="size-3" aria-hidden="true" />
-              <span>{t('localUpdater.rollback-previous')}</span>
-            </Button>
-          )}
-          {onMarkInstalled && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className={
-                compact ? 'h-control-sm rounded-sm px-2 text-label-sm' : 'h-6 px-2 text-label-sm'
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onMarkInstalled();
-              }}
-              data-testid="desktop-download-mark-installed-btn"
-            >
-              <Check className="size-3" aria-hidden="true" />
-              <span>{t('localUpdater.mark-as-installed')}</span>
-            </Button>
-          )}
-          {onRedownload && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className={
-                compact
-                  ? 'h-control-sm rounded-sm px-1.5 text-label-sm text-secondary hover:text-foreground'
-                  : 'h-6 px-1.5 text-label-sm text-secondary hover:text-foreground'
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                onRedownload();
-              }}
-              title={t('desktopDownloads.redownload')}
-              aria-label={t('desktopDownloads.redownload')}
-              data-testid="desktop-download-redownload-btn"
-            >
-              <Download className="size-3.5" aria-hidden="true" />
-            </Button>
+          {useMoreMenu ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={
+                    compact
+                      ? 'h-control-sm rounded-sm px-1.5 text-label-sm text-secondary hover:text-foreground'
+                      : 'h-6 px-1.5 text-label-sm text-secondary hover:text-foreground'
+                  }
+                  onClick={(e) => e.stopPropagation()}
+                  title={t('localUpdater.more-actions')}
+                  aria-label={t('localUpdater.more-actions')}
+                  data-testid="desktop-download-more-btn"
+                >
+                  <MoreHorizontal className="size-3.5" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="min-w-[11rem]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {canRunHook && (
+                  <DropdownMenuItem
+                    disabled={isRunningHook}
+                    onSelect={() => onRunHook?.()}
+                    data-testid="desktop-download-run-hook-btn"
+                  >
+                    {isRunningHook ? (
+                      <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Terminal className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span>{t('localUpdater.run-update-command')}</span>
+                  </DropdownMenuItem>
+                )}
+                {canMarkInstalled && (
+                  <DropdownMenuItem
+                    onSelect={() => onMarkInstalled?.()}
+                    data-testid="desktop-download-mark-installed-btn"
+                  >
+                    <Check className="size-3.5" aria-hidden="true" />
+                    <span>{t('localUpdater.mark-as-installed')}</span>
+                  </DropdownMenuItem>
+                )}
+                {canRedownload && (
+                  <DropdownMenuItem
+                    onSelect={() => onRedownload?.()}
+                    data-testid="desktop-download-redownload-btn"
+                  >
+                    <Download className="size-3.5" aria-hidden="true" />
+                    <span>{t('desktopDownloads.redownload')}</span>
+                  </DropdownMenuItem>
+                )}
+                {canRollback && (
+                  <>
+                    {hasMenuItemsBeforeRollback && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      disabled={isRollingBack}
+                      onSelect={() => onRollback?.()}
+                      className="text-destructive focus:text-destructive [&>svg]:text-destructive"
+                      data-testid="desktop-download-rollback-btn"
+                    >
+                      <RotateCcw className="size-3.5" aria-hidden="true" />
+                      <span>{rollbackMenuLabel}</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            canRedownload && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={
+                  compact
+                    ? 'h-control-sm rounded-sm px-1.5 text-label-sm text-secondary hover:text-foreground'
+                    : 'h-6 px-1.5 text-label-sm text-secondary hover:text-foreground'
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRedownload?.();
+                }}
+                title={t('desktopDownloads.redownload')}
+                aria-label={t('desktopDownloads.redownload')}
+                data-testid="desktop-download-redownload-btn"
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+              </Button>
+            )
           )}
         </div>
-        {updateLog && (
-          <div
-            className={`w-full max-w-md rounded-md border px-2.5 py-1.5 text-left text-caption ${
-              updateLog.status === 'success'
-                ? 'border-success/30 bg-success-tint/50 text-success'
-                : updateLog.status === 'warning'
-                  ? 'border-warning/30 bg-warning-tint/50 text-warning-text'
-                  : 'border-destructive/30 bg-destructive-tint/50 text-destructive'
-            }`}
-            data-testid="desktop-download-update-log"
-          >
-            <div className="font-medium">{updateLog.message}</div>
-            {(updateLog.stdout || updateLog.stderr) && (
-              <pre className="mt-1 max-h-24 overflow-auto rounded-xs bg-foreground/90 p-1.5 font-mono text-[11px] text-background">
-                {[updateLog.stdout, updateLog.stderr].filter(Boolean).join('\n').trim()}
-              </pre>
-            )}
-          </div>
-        )}
+        {renderUpdateLogCard()}
       </div>
     );
   }
