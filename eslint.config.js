@@ -166,7 +166,7 @@ const BANNED_LOW_CONTRAST_TEXT_SELECTORS = [
 ];
 
 export default defineConfig([
-  globalIgnores(['dist', 'server/dist']),
+  globalIgnores(['dist', 'server/dist', 'examples/plugins/repo-insights/ui/chart.umd.js']),
   {
     extends: [js.configs.recommended, tseslint.configs.recommended],
     files: ['src/**/*.{ts,tsx}', '*.ts'],
@@ -191,7 +191,7 @@ export default defineConfig([
   },
   {
     extends: [js.configs.recommended],
-    files: ['electron/**/*.js', 'scripts/**/*.{js,cjs}'],
+    files: ['electron/**/*.{js,cjs}', 'scripts/**/*.{js,cjs}'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'commonjs',
@@ -204,6 +204,43 @@ export default defineConfig([
       globals: {
         ...globals.node,
         ...globals.browser,
+      },
+    },
+  },
+  {
+    extends: [js.configs.recommended],
+    files: ['examples/plugins/*/worker.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'commonjs',
+      globals: globals.node,
+    },
+  },
+  {
+    extends: [js.configs.recommended],
+    files: ['examples/plugins/*/ui/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: globals.browser,
+    },
+  },
+  {
+    files: ['examples/plugins/repo-custom-fields/ui/model.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        module: 'readonly',
+        Buffer: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['examples/plugins/repo-insights/ui/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        Chart: 'readonly',
       },
     },
   },

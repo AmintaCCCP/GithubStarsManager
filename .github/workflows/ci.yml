@@ -39,6 +39,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          filter: 'blob:none'
+          sparse-checkout: scripts/ci-scope.cjs
+          sparse-checkout-cone-mode: false
 
       - name: Detect CI scope
         id: scope
@@ -241,7 +244,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Run Vitest shard
-        run: npx vitest run --shard=${{ matrix.shard }}/5
+        run: node scripts/run-vitest-shard.cjs ${{ matrix.shard }}/5
 
   node_tests:
     name: Node tests
