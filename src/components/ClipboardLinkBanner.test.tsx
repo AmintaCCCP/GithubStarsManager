@@ -40,19 +40,20 @@ vi.mock('../store/useAppStore', () => ({
 }));
 
 describe('ClipboardLinkBanner & DeepLinkHost top-shell integration', () => {
+  const sampleRepoEvent = {
+    id: 'cb-1',
+    source: 'clipboard' as const,
+    kind: 'repo' as const,
+    repositoryFullName: 'vercel/ai',
+    repoUrl: 'https://github.com/vercel/ai',
+    normalizedUrl: 'https://github.com/vercel/ai',
+    displayLabel: 'vercel/ai',
+    contentHash: 'hash1',
+    detectedAt: '2026-06-01T00:00:00.000Z',
+  };
   const sampleRepoBanner: ActiveLinkBanner = {
     mode: 'clipboard',
-    event: {
-      id: 'cb-1',
-      source: 'clipboard',
-      kind: 'repo',
-      repositoryFullName: 'vercel/ai',
-      repoUrl: 'https://github.com/vercel/ai',
-      normalizedUrl: 'https://github.com/vercel/ai',
-      displayLabel: 'vercel/ai',
-      contentHash: 'hash1',
-      detectedAt: '2026-06-01T00:00:00.000Z',
-    },
+    event: sampleRepoEvent,
   };
 
   beforeEach(() => {
@@ -134,5 +135,120 @@ describe('ClipboardLinkBanner & DeepLinkHost top-shell integration', () => {
     expect(fallback.className).toContain('top-0');
     expect(fallback.className).toContain('z-header');
     expect(fallback.className).not.toContain('sticky');
+  });
+
+  it('adapts buttons and status badge for starred repo normal URL (locate primary, watch secondary, hides star)', async () => {
+    const user = userEvent.setup();
+    const onOpenRepo = vi.fn();
+    const onWatchRelease = vi.fn();
+
+    render(
+      <ClipboardLinkBanner
+        banner={{
+          ...sampleRepoBanner,
+          repoContext: { isStarred: true, isSubscribed: false },
+        }}
+        onStarRepo={vi.fn()}
+        onWatchRelease={onWatchRelease}
+        onOpenRepo={onOpenRepo}
+        onSaveSnippet={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    const banner = screen.getByTestId('clipboard-link-banner');
+    expect(within(banner).getByTestId('clipboard-banner-status-badge')).toHaveTextContent('已收藏');
+    expect(within(banner).queryByRole('button', { name: '收藏并同步' })).toBeNull();
+
+    const buttons = within(banner).getAllByRole('button');
+    expect(buttons[0]).toHaveTextContent('定位仓库');
+    expect(buttons[1]).toHaveTextContent('订阅 Release');
+    expect(buttons[2]).toHaveAccessibleName('忽略此链接');
+
+    await user.click(buttons[0]);
+    expect(onOpenRepo).toHaveBeenCalledWith('vercel/ai', 'https://github.com/vercel/ai');
+    await user.click(buttons[1]);
+    expect(onWatchRelease).toHaveBeenCalledWith('vercel/ai', 'https://github.com/vercel/ai');
+  });
+
+  it('promotes watch-release to primary for starred repo /releases URL and hides star-and-sync', () => {
+    render(
+      <ClipboardLinkBanner
+        banner={{
+          mode: 'clipboard',
+          event: {
+            ...sampleRepoEvent,
+            displayLabel: 'vercel/ai/releases',
+            isReleaseUrl: true,
+          },
+          repoContext: { isStarred: true, isSubscribed: false },
+        }}
+        onStarRepo={vi.fn()}
+        onWatchRelease={vi.fn()}
+        onOpenRepo={vi.fn()}
+        onSaveSnippet={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    const banner = screen.getByTestId('clipboard-link-banner');
+    expect(within(banner).queryByRole('button', { name: '收藏并同步' })).toBeNull();
+    const buttons = within(banner).getAllByRole('button');
+    expect(buttons[0]).toHaveTextContent('订阅 Release');
+    expect(buttons[1]).toHaveTextContent('定位仓库');
+  });
+
+  it('shows only locate-repo and ignore when repo is already starred and subscribed', () => {
+    render(
+      <ClipboardLinkBanner
+        banner={{
+          ...sampleRepoBanner,
+          repoContext: { isStarred: true, isSubscribed: true },
+        }}
+        onStarRepo={vi.fn()}
+        onWatchRelease={vi.fn()}
+        onOpenRepo={vi.fn()}
+        onSaveSnippet={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    const banner = screen.getByTestId('clipboard-link-banner');
+    expect(within(banner).getByTestId('clipboard-banner-status-badge')).toHaveTextContent(
+      '已订阅 Release',
+    );
+    expect(within(banner).queryByRole('button', { name: '收藏并同步' })).toBeNull();
+    expect(within(banner).queryByRole('button', { name: '订阅 Release' })).toBeNull();
+    const buttons = within(banner).getAllByRole('button');
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveTextContent('定位仓库');
+    expect(buttons[1]).toHaveAccessibleName('忽略此链接');
+  });
+
+  it('hides locate-repo for unstarred repo and promotes watch-release on /releases URL', () => {
+    render(
+      <ClipboardLinkBanner
+        banner={{
+          mode: 'clipboard',
+          event: {
+            ...sampleRepoEvent,
+            isReleaseUrl: true,
+          },
+          repoContext: { isStarred: false, isSubscribed: false },
+        }}
+        onStarRepo={vi.fn()}
+        onWatchRelease={vi.fn()}
+        onOpenRepo={vi.fn()}
+        onSaveSnippet={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    const banner = screen.getByTestId('clipboard-link-banner');
+    expect(within(banner).queryByTestId('clipboard-banner-status-badge')).toBeNull();
+    expect(within(banner).queryByRole('button', { name: '定位仓库' })).toBeNull();
+    const buttons = within(banner).getAllByRole('button');
+    expect(buttons[0]).toHaveTextContent('订阅 Release');
+    expect(buttons[1]).toHaveTextContent('收藏并同步');
   });
 });

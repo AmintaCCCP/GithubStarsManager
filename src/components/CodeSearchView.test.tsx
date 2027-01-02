@@ -131,7 +131,7 @@ describe('CodeSearchView', () => {
     );
   });
 
-  it('shows retryable error on rate limit but keeps previous results', async () => {
+  it('shows mutually exclusive error panel on rate limit, clears stale hits/facets, and keeps active filter chips', async () => {
     render(<CodeSearchView />);
     fireEvent.change(screen.getByLabelText('代码搜索关键词'), { target: { value: 'hello' } });
     await screen.findByRole('link', { name: 'facebook/react' });
@@ -140,8 +140,14 @@ describe('CodeSearchView', () => {
     mockedSearch.mockRejectedValueOnce(rateLimit);
     fireEvent.click(screen.getByTitle('TypeScript (2)'));
     await screen.findByText(/限流/);
-    // 旧结果保留可见
-    expect(screen.getByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
+
+    // Stale hits and dynamic facets are cleared while persistent active filters and recovery actions stay visible
+    expect(screen.getByTestId('code-search-error-state')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'facebook/react' })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('TypeScript (2)')).not.toBeInTheDocument();
+    expect(screen.getByTestId('code-search-active-filters')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重试' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '清空分面筛选' })).toBeInTheDocument();
   });
 
   it('supports / and scoped Escape search shortcuts (leaving Ctrl+K for command palette)', () => {
@@ -382,6 +388,57 @@ describe('CodeSearchView', () => {
     expect(await screen.findByRole('link', { name: 'vercel/next.js' })).toBeInTheDocument();
     expect(mockedSearch).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2 }),
+      expect.anything(),
+    );
+  });
+
+  it('hides stale hits and load-more button when a new keyword search fails, and retries from page 1', async () => {
+    const page1WithMore: GrepSearchResult = {
+      ...mockResult,
+      total: 10,
+    };
+    const recoveredResult: GrepSearchResult = {
+      total: 1,
+      repoFacets: [{ val: 'vercel/next.js', count: 1 }],
+      pathFacets: [],
+      langFacets: [{ val: 'TypeScript', count: 1 }],
+      hits: [
+        {
+          repo: 'vercel/next.js',
+          branch: 'main',
+          path: 'packages/next/router.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>router</mark></pre>',
+        },
+      ],
+    };
+
+    mockedSearch
+      .mockResolvedValueOnce(page1WithMore)
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockResolvedValueOnce(recoveredResult);
+
+    render(<CodeSearchView />);
+    const input = screen.getByLabelText('代码搜索关键词');
+    fireEvent.change(input, { target: { value: 'hello' } });
+    await screen.findByRole('link', { name: 'facebook/react' });
+    expect(screen.getByRole('button', { name: /加载更多/ })).toBeInTheDocument();
+
+    // Changing keyword to a failing search must clear old hits, facets, and load-more button
+    fireEvent.change(input, { target: { value: 'router' } });
+    await screen.findByTestId('code-search-error-state');
+
+    expect(screen.queryByRole('link', { name: 'facebook/react' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /加载更多/ })).not.toBeInTheDocument();
+    expect(screen.queryByTitle('TypeScript (2)')).not.toBeInTheDocument();
+
+    // Clicking retry runs page 1 for the new keyword and restores results cleanly
+    fireEvent.click(screen.getByRole('button', { name: '重试' }));
+    expect(await screen.findByRole('link', { name: 'vercel/next.js' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'facebook/react' })).not.toBeInTheDocument();
+    expect(mockedSearch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'router', page: 1 }),
       expect.anything(),
     );
   });

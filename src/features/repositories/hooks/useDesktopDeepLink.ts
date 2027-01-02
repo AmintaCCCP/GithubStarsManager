@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
 import { initialSearchFilters } from '../../../store/schema';
 import { useOptionalDialog } from '../../../hooks/useDialog';
@@ -96,10 +96,16 @@ export type QuickSnippetPrefillResult =
       errorKey?: string;
     };
 
+export interface ClipboardRepoContext {
+  isStarred: boolean;
+  isSubscribed: boolean;
+}
+
 export type ActiveLinkBanner =
   | {
       mode: 'clipboard';
       event: ClipboardDetectedLinkEvent;
+      repoContext?: ClipboardRepoContext;
     }
   | {
       mode: 'unstarred-repo';
@@ -223,10 +229,34 @@ export function useDesktopDeepLink({
   const [snippetRequest, setSnippetRequest] = useState<DeepLinkSnippetRequest | null>(null);
   const [activeBanner, setActiveBanner] = useState<ActiveLinkBanner | null>(null);
 
+  const isAuthenticated = useAppStore((state) => state.isAuthenticated);
+  const githubToken = useAppStore((state) => state.githubToken);
+  const userId = useAppStore((state) => state.user?.id ?? null);
+  const repositories = useAppStore((state) => state.repositories);
+  const releaseSubscriptions = useAppStore((state) => state.releaseSubscriptions);
+
   const handledIdsRef = useRef<Set<string>>(new Set());
   const clipboardDedupeRef = useRef(createClipboardLinkDedupeStore(500));
   const starQueueRef = useRef<Promise<void>>(Promise.resolve());
   const mountedRef = useRef(true);
+  const prevSessionKeyRef = useRef<string>(
+    `${isAuthenticated ? '1' : '0'}:${githubToken ?? ''}:${userId ?? ''}`,
+  );
+
+  // Isolate deep-link & clipboard state across logout and account switches.
+  useEffect(() => {
+    const nextSessionKey = `${isAuthenticated ? '1' : '0'}:${githubToken ?? ''}:${userId ?? ''}`;
+    const sessionChanged = prevSessionKeyRef.current !== nextSessionKey;
+    prevSessionKeyRef.current = nextSessionKey;
+
+    if (!isAuthenticated || !githubToken || sessionChanged) {
+      setActiveBanner(null);
+      setPreviewRequest(null);
+      setSnippetRequest(null);
+      handledIdsRef.current.clear();
+      clipboardDedupeRef.current = createClipboardLinkDedupeStore(500);
+    }
+  }, [isAuthenticated, githubToken, userId]);
 
   const closePreview = useCallback(() => {
     setPreviewRequest(null);
@@ -855,6 +885,27 @@ export function useDesktopDeepLink({
     };
   }, [hasHydrated]);
 
+  const enrichedActiveBanner = useMemo<ActiveLinkBanner | null>(() => {
+    if (!activeBanner || activeBanner.mode !== 'clipboard' || activeBanner.event.kind !== 'repo') {
+      return activeBanner;
+    }
+    const targetLower = activeBanner.event.repositoryFullName.toLowerCase();
+    const repoList = Array.isArray(repositories) ? repositories : [];
+    const existing = repoList.find(
+      (repo) =>
+        repo?.full_name?.toLowerCase() === targetLower &&
+        !('unstarred' in repo && Boolean((repo as { unstarred?: boolean }).unstarred)),
+    );
+    const isStarred = Boolean(existing);
+    const isSubscribed = Boolean(
+      existing && releaseSubscriptions instanceof Set && releaseSubscriptions.has(existing.id),
+    );
+    return {
+      ...activeBanner,
+      repoContext: { isStarred, isSubscribed },
+    };
+  }, [activeBanner, repositories, releaseSubscriptions]);
+
   return {
     previewRequest,
     closePreview,
@@ -862,7 +913,7 @@ export function useDesktopDeepLink({
     closeSnippet,
     fetchGistForSnippet,
     saveQuickSnippet,
-    activeBanner,
+    activeBanner: enrichedActiveBanner,
     dismissBanner,
     handleBannerStarRepo,
     handleBannerWatchRelease,

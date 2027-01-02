@@ -78,7 +78,67 @@ export const ClipboardLinkBanner: React.FC<ClipboardLinkBannerProps> = ({
     );
   }
 
-  const { event } = banner;
+  const { event, repoContext } = banner;
+  const isStarred = Boolean(repoContext?.isStarred);
+  const isSubscribed = Boolean(repoContext?.isSubscribed);
+  const isReleaseUrl = event.kind === 'repo' && Boolean(event.isReleaseUrl);
+
+  const renderRepoActions = () => {
+    if (event.kind !== 'repo') {
+      return null;
+    }
+
+    const starAction = (variant: 'primary' | 'outline') => (
+      <Button
+        key="star"
+        type="button"
+        variant={variant}
+        size="sm"
+        onClick={() => onStarRepo(event.repositoryFullName, event.repoUrl)}
+      >
+        <Star className="size-3.5" aria-hidden="true" />
+        <span>{t('clipboardBanner.star-and-sync')}</span>
+      </Button>
+    );
+
+    const watchAction = (variant: 'primary' | 'outline') => (
+      <Button
+        key="watch"
+        type="button"
+        variant={variant}
+        size="sm"
+        onClick={() => onWatchRelease(event.repositoryFullName, event.repoUrl)}
+      >
+        <Rss className="size-3.5" aria-hidden="true" />
+        <span>{t('clipboardBanner.watch-release')}</span>
+      </Button>
+    );
+
+    const locateAction = (variant: 'primary' | 'outline') => (
+      <Button
+        key="locate"
+        type="button"
+        variant={variant}
+        size="sm"
+        onClick={() => onOpenRepo(event.repositoryFullName, event.repoUrl)}
+      >
+        <Crosshair className="size-3.5" aria-hidden="true" />
+        <span>{t('clipboardBanner.locate-repo')}</span>
+      </Button>
+    );
+
+    if (isStarred && isSubscribed) {
+      return locateAction('primary');
+    }
+    if (isStarred) {
+      return isReleaseUrl
+        ? [watchAction('primary'), locateAction('outline')]
+        : [locateAction('primary'), watchAction('outline')];
+    }
+    return isReleaseUrl
+      ? [watchAction('primary'), starAction('outline')]
+      : [starAction('primary'), watchAction('outline')];
+  };
 
   return (
     <div
@@ -96,39 +156,19 @@ export const ClipboardLinkBanner: React.FC<ClipboardLinkBannerProps> = ({
               : t('clipboardBanner.detected-repo-prefix')}{' '}
             <span className="font-mono font-medium text-foreground">{event.displayLabel}</span>
           </p>
+          {event.kind === 'repo' && isStarred && (
+            <span
+              data-testid="clipboard-banner-status-badge"
+              className="shrink-0 rounded bg-sunken px-1.5 py-0.5 text-caption font-medium text-secondary"
+            >
+              {isSubscribed ? t('searchBar.subscribed-to-releases') : t('codeSearchView.starred')}
+            </span>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           {event.kind === 'repo' ? (
-            <>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => onStarRepo(event.repositoryFullName, event.repoUrl)}
-              >
-                <Star className="size-3.5" aria-hidden="true" />
-                <span>{t('clipboardBanner.star-and-sync')}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onWatchRelease(event.repositoryFullName, event.repoUrl)}
-              >
-                <Rss className="size-3.5" aria-hidden="true" />
-                <span>{t('clipboardBanner.watch-release')}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenRepo(event.repositoryFullName, event.repoUrl)}
-              >
-                <Crosshair className="size-3.5" aria-hidden="true" />
-                <span>{t('clipboardBanner.locate-repo')}</span>
-              </Button>
-            </>
+            renderRepoActions()
           ) : (
             <Button
               type="button"

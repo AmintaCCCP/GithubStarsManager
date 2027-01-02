@@ -158,19 +158,37 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
     hideDefaultCategoryWithConfirm,
   } = useCategoryMutationActions();
   const t = useT('app');
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const hasValidLastSync = useMemo(() => {
+    if (!lastSync) return false;
+    return !Number.isNaN(new Date(lastSync).getTime());
+  }, [lastSync]);
+
+  useEffect(() => {
+    if (!isViewActive || !hasValidLastSync) {
+      return;
+    }
+    setNowTick(Date.now());
+    const intervalId = setInterval(() => {
+      setNowTick(Date.now());
+    }, 60_000);
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [isViewActive, hasValidLastSync]);
+
   const formatLastSync = useCallback(
     (timestamp: string | null) => {
       if (!timestamp) return t('searchBar.never');
       const date = new Date(timestamp);
       if (Number.isNaN(date.getTime())) return t('searchBar.never');
-      const now = new Date();
-      const diffMs = now.getTime() - date.getTime();
+      const diffMs = nowTick - date.getTime();
       const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
       if (diffHours < 1) return t('searchBar.just-now');
       if (diffHours < 24) return t('searchBar.diffhours-h-ago', { diffHours });
       return date.toLocaleDateString(getIntlLocale(language));
     },
-    [language, t],
+    [language, nowTick, t],
   );
   const formattedLastSync = formatLastSync(lastSync);
   const formattedLastSyncFull = useMemo(() => {
@@ -1014,8 +1032,24 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                   onClick={handleToggleAdoptionExpanded}
                   className="app-section-label app-side-group-label flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xs text-left text-label-sm font-medium text-tertiary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span className="min-w-0 truncate">
-                    {t('repositories:sidebar.adoption-status-heading')}
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="min-w-0 truncate">
+                      {t('repositories:sidebar.adoption-status-heading')}
+                    </span>
+                    {!isAdoptionExpanded && activeAdoptionQuickView && (
+                      <span
+                        data-testid="sidebar-adoption-collapsed-indicator"
+                        className="inline-flex min-w-0 shrink items-center gap-1 rounded-full bg-fill-selected px-1.5 py-0.5 text-caption font-medium text-foreground"
+                      >
+                        <span
+                          className={`size-1.5 shrink-0 rounded-full ${ADOPTION_STATUS_META[activeAdoptionQuickView].dotClassName}`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">
+                          {t(`repositories:adoption.status-${activeAdoptionQuickView}`)}
+                        </span>
+                      </span>
+                    )}
                   </span>
                   {isAdoptionExpanded ? (
                     <ChevronDown className="size-3.5 shrink-0 text-tertiary" aria-hidden="true" />
@@ -1365,8 +1399,9 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = ({
                 <TooltipTrigger asChild>
                   <div
                     data-testid="sidebar-last-sync"
-                    title={`${t('searchBar.last-synced')}: ${formattedLastSyncFull ?? formattedLastSync}`}
-                    className="app-side-foot-meta min-w-0"
+                    tabIndex={0}
+                    aria-label={`${t('searchBar.last-synced')}: ${formattedLastSyncFull ?? formattedLastSync}`}
+                    className="app-side-foot-meta min-w-0 rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                       <Clock className="size-3 shrink-0" aria-hidden="true" />

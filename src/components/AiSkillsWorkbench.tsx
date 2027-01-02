@@ -161,18 +161,9 @@ const SkillCard: React.FC<SkillCardProps> = React.memo(
       skill.remoteSources && skill.remoteSources.length > 1 ? skill.remoteSources.length - 1 : 0;
 
     return (
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => onSelectPreview(skill)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onSelectPreview(skill);
-          }
-        }}
+      <article
         data-testid={`skill-card-${skill.id}`}
-        className={`ui-card group relative flex cursor-pointer flex-col justify-between gap-3 p-4 text-left transition-all duration-150 hover:border-accent-solid/60 hover:bg-fill-hover/35 hover:shadow-sm ${
+        className={`ui-card group relative flex flex-col justify-between gap-3 p-4 text-left transition-all duration-150 hover:border-accent-solid/60 hover:bg-fill-hover/35 hover:shadow-sm ${
           isBatchSelected
             ? 'border-accent-solid ring-2 ring-accent-solid/35 bg-accent-solid/5'
             : isSelectedForPreview
@@ -182,19 +173,27 @@ const SkillCard: React.FC<SkillCardProps> = React.memo(
       >
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               {canBatchSelect && (
                 <input
                   type="checkbox"
                   checked={isBatchSelected}
                   onChange={() => onToggleBatchSelect(skill.id)}
-                  onClick={(e) => e.stopPropagation()}
                   aria-label={t('aiSkills.select-skill-for-batch', { name: skill.name })}
                   data-testid={`skill-batch-checkbox-${skill.id}`}
-                  className="size-3.5 shrink-0 cursor-pointer accent-accent-solid"
+                  className="relative z-10 size-3.5 shrink-0 cursor-pointer rounded-xs accent-accent-solid outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 />
               )}
-              <h3 className="truncate text-label-lg font-semibold text-foreground">{skill.name}</h3>
+              <h3 className="min-w-0 flex-1 text-label-lg font-semibold text-foreground">
+                <button
+                  type="button"
+                  onClick={() => onSelectPreview(skill)}
+                  data-testid={`skill-preview-trigger-${skill.id}`}
+                  className="block max-w-full cursor-pointer truncate rounded-xs text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {skill.name}
+                </button>
+              </h3>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {isDisabled && (
@@ -259,10 +258,9 @@ const SkillCard: React.FC<SkillCardProps> = React.memo(
             type="button"
             size="sm"
             variant="ghost"
-            className="h-6 shrink-0 px-2 text-caption"
+            className="relative z-10 h-6 shrink-0 px-2 text-caption"
             disabled={isAnalyzing}
-            onClick={(e) => {
-              e.stopPropagation();
+            onClick={() => {
               onAnalyzeSingle(skill);
             }}
           >
@@ -274,7 +272,7 @@ const SkillCard: React.FC<SkillCardProps> = React.memo(
             <span>{t('aiSkills.ai-analyze-short')}</span>
           </Button>
         </div>
-      </div>
+      </article>
     );
   },
 );
@@ -757,7 +755,7 @@ export const AiSkillsWorkbench: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => sc.setActiveScenarioId(isSelected ? null : scenario.id)}
-                    className="inline-flex items-center gap-1 font-medium text-foreground hover:text-accent-text"
+                    className="inline-flex items-center gap-1 rounded-xs font-medium text-foreground outline-none hover:text-accent-text focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span>{scenario.name}</span>
                     <span className="text-tertiary tabular-nums">({scenario.skillIds.length})</span>
@@ -772,7 +770,7 @@ export const AiSkillsWorkbench: React.FC = () => {
                     disabled={!canToggleScenario || sc.togglingScenarioId !== null}
                     onClick={() => void sc.toggleScenarioEnabled(scenario, !scenario.enabled)}
                     title={!canToggleScenario ? t('aiSkills.scenario-filter-only-hint') : undefined}
-                    className={`rounded px-1.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                    className={`rounded px-1.5 py-0.5 text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
                       !canToggleScenario
                         ? 'cursor-not-allowed bg-sunken text-tertiary/70 opacity-75'
                         : scenario.enabled
@@ -801,11 +799,11 @@ export const AiSkillsWorkbench: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setEditingScenario(scenario)}
-                    className="text-tertiary hover:text-foreground"
+                    className="inline-flex min-h-6 min-w-6 items-center justify-center rounded p-1.5 text-tertiary outline-none transition-colors hover:bg-fill-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={t('aiSkills.edit-scenario')}
                     data-testid={`scenario-edit-btn-${scenario.id}`}
                   >
-                    <Pencil className="size-3" />
+                    <Pencil className="size-3" aria-hidden="true" />
                   </button>
                 </div>
               );
