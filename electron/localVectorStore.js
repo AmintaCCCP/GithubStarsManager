@@ -115,11 +115,20 @@ function createLocalVectorStoreManager(options) {
     fs.mkdirSync(baseDir, { recursive: true });
     const dbPath = getDbPath(safeId);
     const db = new DatabaseSync(dbPath);
-    db.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA synchronous = NORMAL;
-    `);
-    ensureCompositeSchema(db);
+    try {
+      db.exec(`
+        PRAGMA journal_mode = WAL;
+        PRAGMA synchronous = NORMAL;
+      `);
+      ensureCompositeSchema(db);
+    } catch (err) {
+      try {
+        db.close();
+      } catch {
+        // Ignore close errors so the migration error surfaces unchanged.
+      }
+      throw err;
+    }
     entry = { db, dbPath, safeId, key: safeId };
     dbHandles.set(safeId, entry);
     return entry;

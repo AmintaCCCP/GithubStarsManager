@@ -306,4 +306,36 @@ describe('LocalVectorStore', () => {
     expect((await storeB.getStatus()).vectorCount).toBe(1);
     expect((await storeA.getStatus()).totalVectorCount).toBe(2);
   });
+
+  it('maps v1 IndexedDB records without modelId to the legacy scope and preserves model-tagged rows', async () => {
+    const profileId = `test-v1-upgrade-mixed-${Date.now()}`;
+    await seedRawRecord(profileId, {
+      id: 'legacy-1',
+      vector: new Float32Array([1, 0, 0]),
+      dimensions: 3,
+      metadata: metadata('legacy-1'),
+      updatedAt: '2025-01-01T00:00:00.000Z',
+    });
+    await seedRawRecord(profileId, {
+      id: 'a-1',
+      vector: new Float32Array([0, 1, 0]),
+      dimensions: 3,
+      modelId: 'model-a',
+      metadata: metadata('a-1'),
+      updatedAt: '2025-06-01T00:00:00.000Z',
+    });
+
+    const storeA = new LocalVectorStore({ profileId, modelId: 'model-a' });
+    const storeB = new LocalVectorStore({ profileId, modelId: 'model-b' });
+
+    expect((await storeA.getStatus()).vectorCount).toBe(2);
+    expect((await storeB.getStatus()).vectorCount).toBe(1);
+    expect((await storeB.getStatus()).totalVectorCount).toBe(2);
+    expect(
+      (await storeA.query([1, 0, 0], { topK: 10, threshold: 0 })).map((m) => m.id).sort(),
+    ).toEqual(['a-1', 'legacy-1']);
+    expect((await storeB.query([1, 0, 0], { topK: 10, threshold: 0 })).map((m) => m.id)).toEqual([
+      'legacy-1',
+    ]);
+  });
 });

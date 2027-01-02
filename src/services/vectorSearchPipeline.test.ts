@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Repository } from '../types';
 import { AIService } from './aiService';
 import * as crossEncoderReranker from './crossEncoderReranker';
+import { BuiltinOnnxCrossEncoderReranker, CrossEncoderReranker } from './crossEncoderReranker';
 import { logger } from './logger';
 import type { GradedRerankResult } from './vectorSearchPipeline';
 import type { EmbeddingClient, VectorSearchService } from './vectorSearchService';
 import {
   applyRelativeCutoff,
   chooseFinalOrder,
+  finishRankedCandidates,
   fuseCandidates,
   orderByCrossEncoder,
   rankStructuredCandidates,
@@ -843,6 +845,95 @@ describe('vectorSearchPipeline', () => {
     expect(result?.diagnostics.crossEncoderUsed).toBe(true);
     expect(result?.diagnostics.llmStatus).toBe('skipped');
     expect(result?.repositories.map((repo) => repo.id)).toEqual([2, 1]);
+  });
+
+  it('runs local ONNX reranker but skips remote cross-encoder reranking when enableReranking is false', async () => {
+    const repos = [
+      makeRepo({ id: 1, full_name: 'acme/first', description: 'First repo' }),
+      makeRepo({ id: 2, full_name: 'acme/second', description: 'Second repo' }),
+    ];
+    const fused = repos.map((repo, index) => fusedItem(repo, 10 - index));
+    const vectorConfig = {
+      enabled: true,
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: 'emb',
+      indexMode: 'description' as const,
+      readmeMaxChars: 6000,
+      enableHyDE: false,
+      enableReranking: false,
+    };
+    const originalElectronAPI = window.electronAPI;
+    const rerank = vi.fn().mockResolvedValue({
+      ok: true,
+      results: [
+        { id: '2', score: 0.9 },
+        { id: '1', score: 0.2 },
+      ],
+    });
+    Object.defineProperty(window, 'electronAPI', {
+      value: {
+        onnxModels: {
+          rerank,
+          cancelInference: vi.fn().mockResolvedValue(undefined),
+        },
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    try {
+      const local = new BuiltinOnnxCrossEncoderReranker({
+        modelId: 'ms-marco-MiniLM-L-6-v2',
+        enabled: true,
+      });
+      const localResult = await finishRankedCandidates({
+        fused,
+        vectorConfig,
+        signal: new AbortController().signal,
+        analysis: null,
+        ceQuery: 'second repo',
+        crossEncoder: local,
+        rerankCandidates: vi.fn(),
+      });
+
+      expect(rerank).toHaveBeenCalledOnce();
+      expect(localResult.diagnostics.crossEncoderUsed).toBe(true);
+      expect(localResult.diagnostics.llmStatus).toBe('skipped');
+      expect(localResult.candidates.map((item) => item.repo.id)).toEqual([2, 1]);
+
+      const remote = new CrossEncoderReranker({
+        id: 'emb',
+        name: 'siliconflow',
+        apiType: 'siliconflow',
+        baseUrl: 'https://api.siliconflow.cn',
+        apiKey: 'secret',
+        model: 'embedding',
+        dimensions: 2,
+        isActive: true,
+      });
+      const remoteRerankSpy = vi.spyOn(remote, 'rerank');
+      const remoteResult = await finishRankedCandidates({
+        fused,
+        vectorConfig,
+        signal: new AbortController().signal,
+        analysis: null,
+        ceQuery: 'second repo',
+        crossEncoder: remote,
+        rerankCandidates: vi.fn(),
+      });
+
+      expect(remoteRerankSpy).not.toHaveBeenCalled();
+      expect(remoteResult.diagnostics.crossEncoderUsed).toBe(false);
+      expect(remoteResult.diagnostics.llmStatus).toBe('skipped');
+      expect(remoteResult.candidates.map((item) => item.repo.id)).toEqual([1, 2]);
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        value: originalElectronAPI,
+        writable: true,
+        configurable: true,
+      });
+    }
   });
 
   it('runs cross-encoder followed by LLM reranking when both are enabled', async () => {

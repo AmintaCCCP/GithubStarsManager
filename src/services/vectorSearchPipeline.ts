@@ -11,6 +11,7 @@ import type { EmbeddingProvider, VectorQueryResult, VectorStore } from './vector
 import {
   BuiltinOnnxCrossEncoderReranker,
   buildCrossEncoderDocument,
+  CrossEncoderReranker,
   deriveRepoKind,
   type CrossEncoderResult,
   type Reranker,
@@ -626,28 +627,35 @@ export async function finishRankedCandidates(
     options.crossEncoder instanceof BuiltinOnnxCrossEncoderReranker
       ? LOCAL_ONNX_CROSS_ENCODER_TIMEOUT_MS
       : CROSS_ENCODER_TIMEOUT_MS;
-  const ce = options.crossEncoder?.isAvailable()
-    ? await withBudget(
-        (stageSignal) =>
-          options.crossEncoder!.rerank(
-            options.ceQuery,
-            fused.map((item) => ({
-              id: String(item.repo.id),
-              text: buildCrossEncoderDocument(item.repo),
-            })),
-            stageSignal,
-          ),
-        crossEncoderTimeoutMs,
-        signal,
-        null,
-      ).catch((error) => {
-        if (isAbortError(error)) throw error;
-        logger.warn('vector-search', 'Cross-encoder rerank failed, continuing with fusion order', {
-          error,
-        });
-        return null;
-      })
-    : null;
+  const remoteRerankDisabled =
+    vectorConfig.enableReranking === false && options.crossEncoder instanceof CrossEncoderReranker;
+  const ce =
+    !remoteRerankDisabled && options.crossEncoder?.isAvailable()
+      ? await withBudget(
+          (stageSignal) =>
+            options.crossEncoder!.rerank(
+              options.ceQuery,
+              fused.map((item) => ({
+                id: String(item.repo.id),
+                text: buildCrossEncoderDocument(item.repo),
+              })),
+              stageSignal,
+            ),
+          crossEncoderTimeoutMs,
+          signal,
+          null,
+        ).catch((error) => {
+          if (isAbortError(error)) throw error;
+          logger.warn(
+            'vector-search',
+            'Cross-encoder rerank failed, continuing with fusion order',
+            {
+              error,
+            },
+          );
+          return null;
+        })
+      : null;
   timingsMs.crossEncoder = Date.now() - ceStarted;
   if (ce && ce.length > 0) {
     crossEncoderUsed = true;

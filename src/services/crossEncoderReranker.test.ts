@@ -276,4 +276,23 @@ describe('createCrossEncoderReranker', () => {
 
     expect(reranker).toBeUndefined();
   });
+
+  it('does not fall back to the remote SiliconFlow reranker when enableReranking is false', () => {
+    Object.defineProperty(window, 'electronAPI', {
+      value: undefined,
+      writable: true,
+      configurable: true,
+    });
+
+    const reranker = createCrossEncoderReranker(
+      baseVectorConfig({
+        embeddingProvider: 'external-api',
+        rerankEnabled: true,
+        enableReranking: false,
+      }),
+      config({ apiType: 'siliconflow' }),
+    );
+
+    expect(reranker).toBeUndefined();
+  });
 });

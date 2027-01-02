@@ -318,7 +318,7 @@ export function createCrossEncoderReranker(
   }
 
   const provider = resolveEmbeddingProvider(vectorConfig);
-  if (provider === 'builtin-onnx') {
+  if (provider === 'builtin-onnx' || vectorConfig.enableReranking === false) {
     return undefined;
   }
 
