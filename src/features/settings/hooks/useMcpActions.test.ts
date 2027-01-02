@@ -724,4 +724,95 @@ describe('useMcpActions', () => {
       window.localStorage.removeItem('gsm.mcp.writePolicy.v1');
     }
   });
+
+  it('blocks confirm writePolicy in backend mode, exposes supportedWritePolicies, and supports migrating legacy confirm', async () => {
+    const { backend } = await import('../../../services/backendAdapter');
+    const mutableBackend = backend as unknown as {
+      isAvailable: boolean;
+      getMcpStatus: ReturnType<typeof vi.fn>;
+      updateMcpConfig: ReturnType<typeof vi.fn>;
+    };
+
+    window.localStorage.setItem('gsm.mcp.writePolicy.v1', 'disabled');
+    mutableBackend.isAvailable = true;
+    mutableBackend.getMcpStatus.mockResolvedValue({
+      enabled: true,
+      token: 'gsm_mcp_backend',
+      redactSensitive: true,
+      domains: {
+        repos: true,
+        releases: true,
+        snippets: true,
+        localWorkspace: false,
+        curationWrite: true,
+      },
+      writePolicy: 'confirm',
+      supportedWritePolicies: ['disabled', 'safe_auto'],
+      endpoints: { streamableHttp: '/mcp', sse: '/sse', messages: '/messages' },
+      vectorAvailable: false,
+      vectorReason: null,
+    });
+    mutableBackend.updateMcpConfig.mockResolvedValue({
+      enabled: true,
+      token: 'gsm_mcp_backend',
+      redactSensitive: true,
+      domains: {
+        repos: true,
+        releases: true,
+        snippets: true,
+        localWorkspace: false,
+        curationWrite: true,
+      },
+      writePolicy: 'safe_auto',
+      supportedWritePolicies: ['disabled', 'safe_auto'],
+      endpoints: { streamableHttp: '/mcp', sse: '/sse', messages: '/messages' },
+    });
+
+    try {
+      const { result } = renderHook(() => useMcpActions());
+      await waitFor(() => expect(result.current.backendMode).toBe(true));
+
+      expect(result.current.writePolicy).toBe('confirm');
+      expect(result.current.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
+
+      // Attempting to save unsupported "confirm" in backend mode is blocked before calling backend
+      await act(async () => {
+        await result.current.setWritePolicy?.('confirm');
+      });
+      expect(mutableBackend.updateMcpConfig).not.toHaveBeenCalled();
+      expect(mocks.toast).toHaveBeenCalledWith(
+        'mcpSettingsPanel.write-policy-confirm-desktop-only-toast',
+        'error',
+      );
+      expect(window.localStorage.getItem('gsm.mcp.writePolicy.v1')).toBe('disabled');
+
+      // Switching to supported "safe_auto" succeeds
+      await act(async () => {
+        await result.current.setWritePolicy?.('safe_auto');
+      });
+      expect(mutableBackend.updateMcpConfig).toHaveBeenCalledWith({ writePolicy: 'safe_auto' });
+      expect(result.current.writePolicy).toBe('safe_auto');
+      expect(window.localStorage.getItem('gsm.mcp.writePolicy.v1')).toBe('safe_auto');
+    } finally {
+      mutableBackend.isAvailable = false;
+      window.localStorage.removeItem('gsm.mcp.writePolicy.v1');
+    }
+  });
+
+  it('continues supporting confirm writePolicy in Electron local mode', async () => {
+    window.localStorage.setItem('gsm.mcp.writePolicy.v1', 'disabled');
+    try {
+      const { result } = renderHook(() => useMcpActions());
+      expect(result.current.backendMode).toBe(false);
+      expect(result.current.supportedWritePolicies).toEqual(['disabled', 'confirm', 'safe_auto']);
+
+      await act(async () => {
+        await result.current.setWritePolicy?.('confirm');
+      });
+      expect(result.current.writePolicy).toBe('confirm');
+      expect(window.localStorage.getItem('gsm.mcp.writePolicy.v1')).toBe('confirm');
+    } finally {
+      window.localStorage.removeItem('gsm.mcp.writePolicy.v1');
+    }
+  });
 });

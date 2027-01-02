@@ -566,6 +566,9 @@ export type McpToolDomain = 'repos' | 'releases' | 'snippets' | 'localWorkspace'
 /** Write approval policy for controlled local curation MCP tools. */
 export type McpWriteApprovalPolicy = 'disabled' | 'confirm' | 'safe_auto';
 
+/** Write approval policies supported by the self-hosted backend MCP server (no interactive approval queue). */
+export type BackendMcpWriteApprovalPolicy = 'disabled' | 'safe_auto';
+
 export interface McpToolDomainConfig {
   repos: boolean;
   releases: boolean;

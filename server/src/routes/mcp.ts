@@ -1,9 +1,11 @@
 import { Router, type Request } from 'express';
 import {
+  SUPPORTED_BACKEND_MCP_WRITE_POLICIES,
   ensureMcpToken,
   getMcpDomains,
   getMcpTokenPlain,
   getMcpWritePolicy,
+  isBackendSupportedMcpWritePolicy,
   isMcpEnabled,
   isMcpRedactSensitive,
   resetMcpToken,
@@ -12,7 +14,6 @@ import {
   setMcpRedactSensitive,
   setMcpWritePolicy,
   type McpToolDomainConfig,
-  type McpWriteApprovalPolicy,
 } from '../mcp/settings.js';
 import { isValidProfileId } from '../db/connection.js';
 import { getVectorAvailability } from '../mcp/provider.js';
@@ -58,6 +59,7 @@ router.get('/api/mcp/status', (req, res) => {
       redactSensitive: isMcpRedactSensitive(),
       domains: getMcpDomains(),
       writePolicy: getMcpWritePolicy(),
+      supportedWritePolicies: [...SUPPORTED_BACKEND_MCP_WRITE_POLICIES],
       endpoints: buildMcpEndpoints(req),
       vectorAvailable: vector.available,
       vectorReason: vector.reason ?? null,
@@ -70,7 +72,7 @@ router.get('/api/mcp/status', (req, res) => {
 
 /**
  * PUT /api/mcp/config
- * body: { enabled?: boolean, resetToken?: boolean, redactSensitive?: boolean, domains?: Partial<McpToolDomainConfig>, writePolicy?: McpWriteApprovalPolicy }
+ * body: { enabled?: boolean, resetToken?: boolean, redactSensitive?: boolean, domains?: Partial<McpToolDomainConfig>, writePolicy?: 'disabled' | 'safe_auto' }
  */
 router.put('/api/mcp/config', (req, res) => {
   try {
@@ -79,8 +81,29 @@ router.put('/api/mcp/config', (req, res) => {
       resetToken?: boolean;
       redactSensitive?: boolean;
       domains?: Partial<McpToolDomainConfig>;
-      writePolicy?: McpWriteApprovalPolicy;
+      writePolicy?: unknown;
     };
+
+    if (body.writePolicy !== undefined) {
+      if (body.writePolicy === 'confirm') {
+        res.status(400).json({
+          error:
+            'writePolicy "confirm" requires the Electron desktop interactive approval queue and is not supported in backend mode. Use "disabled" or "safe_auto".',
+          code: 'MCP_WRITE_POLICY_UNSUPPORTED',
+          supportedWritePolicies: [...SUPPORTED_BACKEND_MCP_WRITE_POLICIES],
+        });
+        return;
+      }
+      if (!isBackendSupportedMcpWritePolicy(body.writePolicy)) {
+        res.status(400).json({
+          error:
+            'Invalid writePolicy. Supported values in backend mode are "disabled" and "safe_auto".',
+          code: 'MCP_WRITE_POLICY_INVALID',
+          supportedWritePolicies: [...SUPPORTED_BACKEND_MCP_WRITE_POLICIES],
+        });
+        return;
+      }
+    }
 
     if (typeof body.enabled === 'boolean') {
       setMcpEnabled(body.enabled);
@@ -97,11 +120,7 @@ router.put('/api/mcp/config', (req, res) => {
       setMcpDomains(body.domains);
     }
 
-    if (
-      body.writePolicy === 'disabled' ||
-      body.writePolicy === 'confirm' ||
-      body.writePolicy === 'safe_auto'
-    ) {
+    if (isBackendSupportedMcpWritePolicy(body.writePolicy)) {
       setMcpWritePolicy(body.writePolicy);
     }
 
@@ -126,6 +145,7 @@ router.put('/api/mcp/config', (req, res) => {
       redactSensitive: isMcpRedactSensitive(),
       domains: getMcpDomains(),
       writePolicy: getMcpWritePolicy(),
+      supportedWritePolicies: [...SUPPORTED_BACKEND_MCP_WRITE_POLICIES],
       endpoints: buildMcpEndpoints(req),
     });
   } catch (err) {

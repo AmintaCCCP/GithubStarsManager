@@ -88,6 +88,7 @@ import type {
   ElectronMcpConfigPreview,
 } from '../../../types/electron-desktop-extensions';
 import type {
+  BackendMcpWriteApprovalPolicy,
   McpCurationHistoryItem,
   McpPendingApprovalItem,
   McpToolDomain,
@@ -105,8 +106,31 @@ const DEFAULT_MCP_DOMAINS: McpToolDomainConfig = {
 };
 
 const DEFAULT_MCP_WRITE_POLICY: McpWriteApprovalPolicy = 'disabled';
+const ALL_MCP_WRITE_POLICIES: readonly McpWriteApprovalPolicy[] = [
+  'disabled',
+  'confirm',
+  'safe_auto',
+] as const;
+const DEFAULT_BACKEND_WRITE_POLICIES: readonly BackendMcpWriteApprovalPolicy[] = [
+  'disabled',
+  'safe_auto',
+] as const;
 const MCP_DOMAINS_STORAGE_KEY = 'gsm.mcp.domains.v1';
 const MCP_WRITE_POLICY_STORAGE_KEY = 'gsm.mcp.writePolicy.v1';
+
+function isBackendSupportedWritePolicy(policy: unknown): policy is BackendMcpWriteApprovalPolicy {
+  return policy === 'disabled' || policy === 'safe_auto';
+}
+
+function normalizeBackendSupportedWritePolicies(
+  policies?: readonly string[],
+): BackendMcpWriteApprovalPolicy[] {
+  if (!Array.isArray(policies) || policies.length === 0) {
+    return [...DEFAULT_BACKEND_WRITE_POLICIES];
+  }
+  const filtered = policies.filter(isBackendSupportedWritePolicy);
+  return filtered.length > 0 ? filtered : [...DEFAULT_BACKEND_WRITE_POLICIES];
+}
 
 function readStoredDomains(): McpToolDomainConfig {
   try {
@@ -156,6 +180,7 @@ export interface McpActions {
   runtimeState: McpRuntimeState;
   domains?: McpToolDomainConfig;
   writePolicy?: McpWriteApprovalPolicy;
+  supportedWritePolicies?: McpWriteApprovalPolicy[];
   pendingApprovals?: McpPendingApprovalItem[];
   curationHistory?: McpCurationHistoryItem[];
   clients?: ElectronMcpClientInfo[];
@@ -217,6 +242,9 @@ export const useMcpActions = (): McpActions => {
   const [domains, setDomains] = useState<McpToolDomainConfig>(() => readStoredDomains());
   const [writePolicy, setWritePolicyState] = useState<McpWriteApprovalPolicy>(() =>
     readStoredWritePolicy(),
+  );
+  const [supportedWritePolicies, setSupportedWritePolicies] = useState<McpWriteApprovalPolicy[]>(
+    () => [...ALL_MCP_WRITE_POLICIES],
   );
   const [pendingApprovals, setPendingApprovals] = useState<McpPendingApprovalItem[]>([]);
   const [curationHistory, setCurationHistory] = useState<McpCurationHistoryItem[]>([]);
@@ -432,6 +460,7 @@ export const useMcpActions = (): McpActions => {
     if (!backend.isAvailable) {
       if (mountedRef.current) {
         setBackendMode(false);
+        setSupportedWritePolicies([...ALL_MCP_WRITE_POLICIES]);
       }
       return;
     }
@@ -450,11 +479,16 @@ export const useMcpActions = (): McpActions => {
       setBackendMode(true);
       setEndpoints(status.endpoints);
       setVectorAvailable(status.vectorAvailable);
+      setSupportedWritePolicies(
+        normalizeBackendSupportedWritePolicies(status.supportedWritePolicies),
+      );
       if (status.domains) {
         setDomains({ ...DEFAULT_MCP_DOMAINS, ...status.domains });
       }
       if (status.writePolicy) {
         setWritePolicyState(status.writePolicy);
+      } else {
+        setWritePolicyState(DEFAULT_MCP_WRITE_POLICY);
       }
     } catch (reason) {
       console.error('Failed to refresh MCP status:', reason);
@@ -681,10 +715,14 @@ export const useMcpActions = (): McpActions => {
 
   const setWritePolicy = useCallback(
     async (policy: McpWriteApprovalPolicy) => {
-      const prevPolicy = writePolicy;
-      setBridgeTestResult(null);
-      setWritePolicyState(policy);
       if (backendMode && backend.isAvailable) {
+        if (!isBackendSupportedWritePolicy(policy) || !supportedWritePolicies.includes(policy)) {
+          toast(t('mcpSettingsPanel.write-policy-confirm-desktop-only-toast'), 'error');
+          return;
+        }
+        const prevPolicy = writePolicy;
+        setBridgeTestResult(null);
+        setWritePolicyState(policy);
         setSaving(true);
         setError(null);
         try {
@@ -692,6 +730,11 @@ export const useMcpActions = (): McpActions => {
           const resolvedPolicy = res.writePolicy ?? policy;
           if (mountedRef.current) {
             setWritePolicyState(resolvedPolicy);
+            if (res.supportedWritePolicies) {
+              setSupportedWritePolicies(
+                normalizeBackendSupportedWritePolicies(res.supportedWritePolicies),
+              );
+            }
           }
           try {
             window.localStorage.setItem(MCP_WRITE_POLICY_STORAGE_KEY, resolvedPolicy);
@@ -712,6 +755,8 @@ export const useMcpActions = (): McpActions => {
         }
         return;
       }
+      setBridgeTestResult(null);
+      setWritePolicyState(policy);
       try {
         window.localStorage.setItem(MCP_WRITE_POLICY_STORAGE_KEY, policy);
       } catch {
@@ -719,7 +764,16 @@ export const useMcpActions = (): McpActions => {
       }
       await syncLocalAdminPolicy(domains, policy);
     },
-    [backendMode, domains, resolveError, syncLocalAdminPolicy, t, toast, writePolicy],
+    [
+      backendMode,
+      domains,
+      resolveError,
+      supportedWritePolicies,
+      syncLocalAdminPolicy,
+      t,
+      toast,
+      writePolicy,
+    ],
   );
 
   const mirrorCurationRecordToStore = useCallback(
@@ -1211,6 +1265,7 @@ export const useMcpActions = (): McpActions => {
     runtimeState,
     domains,
     writePolicy,
+    supportedWritePolicies,
     pendingApprovals,
     curationHistory,
     clients,

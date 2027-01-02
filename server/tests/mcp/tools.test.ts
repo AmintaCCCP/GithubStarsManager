@@ -198,6 +198,7 @@ describe('MCP tool registration', () => {
       (result as { content: Array<{ text: string }> }).content[0].text,
     ) as {
       version: string;
+      supportedWritePolicies?: string[];
       toolsNote: string;
       availableTools: string[];
       conditionalTools: string[];
@@ -205,6 +206,7 @@ describe('MCP tool registration', () => {
 
     expect(MCP_SERVER_VERSION).toBe(rootPackage.version);
     expect(payload.version).toBe(rootPackage.version);
+    expect(payload.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
     expect(payload.toolsNote).toBe(
       'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled; localWorkspace domain is desktop Electron-only',
     );

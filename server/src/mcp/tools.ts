@@ -22,6 +22,7 @@ import { projectRepoForAgent } from './repoSearch.js';
 import { redactMcpPayload } from './redact.js';
 import {
   DEFAULT_BACKEND_MCP_DOMAINS,
+  SUPPORTED_BACKEND_MCP_WRITE_POLICIES,
   getMcpDomains,
   getMcpWritePolicy,
   isMcpRedactSensitive,
@@ -182,6 +183,7 @@ export function registerMcpTools(server: McpServer): void {
         redactSensitive: isMcpRedactSensitive(),
         domains: currentDomains,
         writePolicy: currentWritePolicy,
+        supportedWritePolicies: [...SUPPORTED_BACKEND_MCP_WRITE_POLICIES],
         vector: {
           available: vector.available,
           reason: vector.reason,
