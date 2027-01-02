@@ -156,27 +156,97 @@ function truncateText(text, maxLength) {
   return `${str.slice(0, maxLength)}…`;
 }
 
+function extractSnippetFiles(rawFiles) {
+  if (Array.isArray(rawFiles)) {
+    return rawFiles
+      .filter((file) => file && typeof file === 'object')
+      .map((file) => ({
+        filename: String(file.filename || ''),
+        language: typeof file.language === 'string' && file.language ? file.language : null,
+        size:
+          typeof file.size === 'number'
+            ? file.size
+            : typeof file.content === 'string'
+              ? Buffer.byteLength(file.content, 'utf8')
+              : 0,
+        content: typeof file.content === 'string' ? file.content : '',
+      }));
+  }
+  if (rawFiles && typeof rawFiles === 'object') {
+    return Object.entries(rawFiles)
+      .filter(([, file]) => file && typeof file === 'object')
+      .map(([name, file]) => ({
+        filename: String(file.filename || name || ''),
+        language: typeof file.language === 'string' && file.language ? file.language : null,
+        size:
+          typeof file.size === 'number'
+            ? file.size
+            : typeof file.content === 'string'
+              ? Buffer.byteLength(file.content, 'utf8')
+              : 0,
+        content: typeof file.content === 'string' ? file.content : '',
+      }));
+  }
+  return [];
+}
+
+function normalizeLocalSnippetRecord(snippet) {
+  const id = String(snippet.id);
+  const files = extractSnippetFiles(snippet.files);
+  const firstFile = files[0] || {};
+  const combinedCode =
+    typeof snippet.content === 'string'
+      ? snippet.content
+      : typeof snippet.code === 'string'
+        ? snippet.code
+        : files
+            .map((file) => file.content)
+            .filter(Boolean)
+            .join('\n\n');
+  const filename = snippet.filename || firstFile.filename || '';
+  const title = snippet.title || filename || snippet.description || id;
+  const language = snippet.language || firstFile.language || '';
+  const normalizedFiles =
+    files.length > 0
+      ? files.slice(0, 10).map((file) => ({
+          filename: file.filename,
+          language: file.language,
+          size: file.size,
+        }))
+      : filename || title
+        ? [
+            {
+              filename: filename || title,
+              language: language || null,
+              size: Buffer.byteLength(combinedCode, 'utf8'),
+            },
+          ]
+        : [];
+  return {
+    id,
+    source: 'local',
+    title,
+    description: snippet.description || '',
+    language,
+    tags: Array.isArray(snippet.tags) ? snippet.tags : [],
+    code: combinedCode,
+    updated_at: snippet.updatedAt || snippet.updated_at || null,
+    created_at: snippet.createdAt || snippet.created_at || null,
+    html_url: snippet.html_url || null,
+    files: normalizedFiles,
+  };
+}
+
 function collectUnifiedSnippets(snapshot, savedSnippetsMap) {
   const items = [];
   const seenIds = new Set();
 
   if (savedSnippetsMap && savedSnippetsMap.size > 0) {
     for (const snippet of savedSnippetsMap.values()) {
+      if (!snippet || !snippet.id) continue;
       const id = String(snippet.id);
       seenIds.add(id);
-      items.push({
-        id,
-        source: 'local',
-        title: snippet.title || '',
-        description: snippet.description || '',
-        language: snippet.language || '',
-        tags: Array.isArray(snippet.tags) ? snippet.tags : [],
-        code: typeof snippet.code === 'string' ? snippet.code : '',
-        updated_at: snippet.updatedAt || snippet.updated_at || null,
-        created_at: snippet.createdAt || snippet.created_at || null,
-        html_url: null,
-        files: [],
-      });
+      items.push(normalizeLocalSnippetRecord(snippet));
     }
   }
 
@@ -186,19 +256,7 @@ function collectUnifiedSnippets(snapshot, savedSnippetsMap) {
     const id = String(snippet.id);
     if (seenIds.has(id)) continue;
     seenIds.add(id);
-    items.push({
-      id,
-      source: 'local',
-      title: snippet.title || '',
-      description: snippet.description || '',
-      language: snippet.language || '',
-      tags: Array.isArray(snippet.tags) ? snippet.tags : [],
-      code: typeof snippet.code === 'string' ? snippet.code : '',
-      updated_at: snippet.updatedAt || snippet.updated_at || null,
-      created_at: snippet.createdAt || snippet.created_at || null,
-      html_url: null,
-      files: [],
-    });
+    items.push(normalizeLocalSnippetRecord(snippet));
   }
 
   const gists = Array.isArray(snapshot?.gists) ? snapshot.gists : [];
@@ -207,14 +265,10 @@ function collectUnifiedSnippets(snapshot, savedSnippetsMap) {
     const id = String(gist.id);
     if (seenIds.has(id)) continue;
     seenIds.add(id);
-    const files = Array.isArray(gist.files)
-      ? gist.files
-      : gist.files && typeof gist.files === 'object'
-        ? Object.values(gist.files)
-        : [];
+    const files = extractSnippetFiles(gist.files);
     const firstFile = files[0] || {};
     const combinedCode = files
-      .map((f) => (typeof f?.content === 'string' ? f.content : ''))
+      .map((f) => f.content)
       .filter(Boolean)
       .join('\n\n');
     items.push({
@@ -229,9 +283,9 @@ function collectUnifiedSnippets(snapshot, savedSnippetsMap) {
       created_at: gist.created_at || null,
       html_url: gist.html_url || null,
       files: files.slice(0, 10).map((f) => ({
-        filename: f?.filename || '',
-        language: f?.language || null,
-        size: Number(f?.size) || 0,
+        filename: f.filename,
+        language: f.language,
+        size: f.size,
       })),
     });
   }
@@ -852,7 +906,7 @@ function getMcpToolDefinitions(vectorAvailable, options = {}) {
           type: 'object',
           properties: {
             query: { type: 'string' },
-            scope: { type: 'string', enum: ['all', 'gist', 'local'] },
+            scope: { type: 'string', enum: ['all', 'github', 'local'] },
             language: { type: 'string' },
             limit: { type: 'number' },
             offset: { type: 'number' },
@@ -918,7 +972,10 @@ function getMcpToolDefinitions(vectorAvailable, options = {}) {
             custom_tags: { type: 'array', items: { type: 'string' } },
             custom_notes: { type: 'string' },
             custom_alias: { type: 'string' },
-            adoption_status: { type: 'string' },
+            adoption_status: {
+              type: 'string',
+              enum: ['inbox', 'evaluating', 'adopted', 'rejected'],
+            },
             expectedUpdatedAt: { type: 'string' },
           },
           required: ['idOrFullName'],
@@ -931,14 +988,13 @@ function getMcpToolDefinitions(vectorAvailable, options = {}) {
           type: 'object',
           properties: {
             id: { type: 'string' },
-            title: { type: 'string', minLength: 1 },
-            code: { type: 'string', minLength: 1 },
+            filename: { type: 'string', minLength: 1 },
+            content: { type: 'string', minLength: 1 },
             language: { type: 'string' },
             description: { type: 'string' },
-            tags: { type: 'array', items: { type: 'string' } },
             expectedUpdatedAt: { type: 'string' },
           },
-          required: ['title', 'code'],
+          required: ['filename', 'content'],
         },
       },
     );
@@ -1299,7 +1355,13 @@ async function callTool(name, args, snapshot, runtimeCtx = {}) {
     }
     case 'gsm_search_snippets': {
       const { limit, offset } = clampPagination(args?.limit, args?.offset, 20, 100);
-      const scope = args?.scope === 'gist' || args?.scope === 'local' ? args.scope : 'all';
+      const rawScope = args?.scope;
+      const scope =
+        rawScope === 'github' || rawScope === 'gist'
+          ? 'gist'
+          : rawScope === 'local'
+            ? 'local'
+            : 'all';
       const query = typeof args?.query === 'string' ? args.query.trim().toLowerCase() : '';
       const language = typeof args?.language === 'string' ? args.language.trim().toLowerCase() : '';
       const all = collectUnifiedSnippets(snapshot, savedSnippets);
@@ -1513,12 +1575,22 @@ async function callTool(name, args, snapshot, runtimeCtx = {}) {
       });
     }
     case 'gsm_save_local_snippet': {
-      const title = typeof args?.title === 'string' ? args.title.trim() : '';
-      const code = typeof args?.code === 'string' ? args.code : '';
-      if (!title || !code.trim()) {
+      const filename =
+        typeof args?.filename === 'string' && args.filename.trim()
+          ? args.filename.trim()
+          : typeof args?.title === 'string'
+            ? args.title.trim()
+            : '';
+      const code =
+        typeof args?.content === 'string'
+          ? args.content
+          : typeof args?.code === 'string'
+            ? args.code
+            : '';
+      if (!filename || !code.trim()) {
         return text({
           error: 'invalid_input',
-          message: 'title and non-empty code are required',
+          message: 'filename and non-empty content are required',
         });
       }
       const existingAll = collectUnifiedSnippets(snapshot, savedSnippets).filter(
@@ -1543,32 +1615,46 @@ async function callTool(name, args, snapshot, runtimeCtx = {}) {
       const nowIso = new Date().toISOString();
       const snippetId =
         existing?.id || args?.id || `mcp-snippet-${crypto.randomUUID().slice(0, 8)}`;
+      const language =
+        typeof args?.language === 'string' ? args.language : existing?.language || 'text';
       const nextSnippet = {
         id: snippetId,
-        title,
+        filename,
+        title: filename,
+        content: code,
         code,
-        language: typeof args?.language === 'string' ? args.language : existing?.language || 'text',
+        language,
         description:
           typeof args?.description === 'string' ? args.description : existing?.description || '',
         tags: Array.isArray(args?.tags) ? args.tags.map(String) : existing?.tags || [],
+        files: [
+          {
+            filename,
+            language: language || null,
+            size: Buffer.byteLength(code, 'utf8'),
+            content: code,
+          },
+        ],
         createdAt: existing?.created_at || nowIso,
         updatedAt: nowIso,
       };
       const diff = [
-        { field: 'title', before: existing?.title ?? null, after: nextSnippet.title },
+        { field: 'filename', before: existing?.title ?? null, after: nextSnippet.filename },
         { field: 'language', before: existing?.language ?? null, after: nextSnippet.language },
         { field: 'tags', before: existing?.tags ?? null, after: nextSnippet.tags },
         {
-          field: 'code',
+          field: 'content',
           before: existing ? truncateText(existing.code, 160) : null,
-          after: truncateText(nextSnippet.code, 160),
+          after: truncateText(nextSnippet.content, 160),
         },
       ].filter((entry) => JSON.stringify(entry.before) !== JSON.stringify(entry.after));
 
       const beforeState = existing
         ? {
             id: existing.id,
+            filename: existing.title,
             title: existing.title,
+            content: existing.code,
             code: existing.code,
             language: existing.language,
             description: existing.description,
@@ -1588,8 +1674,10 @@ async function callTool(name, args, snapshot, runtimeCtx = {}) {
         const decision = await runtimeCtx.requestApproval({
           tool: 'gsm_save_local_snippet',
           targetId: snippetId,
-          targetLabel: title,
-          summary: existing ? `Update local snippet "${title}"` : `Create local snippet "${title}"`,
+          targetLabel: filename,
+          summary: existing
+            ? `Update local snippet "${filename}"`
+            : `Create local snippet "${filename}"`,
           diff,
           beforeState,
           afterState: nextSnippet,
@@ -1615,8 +1703,10 @@ async function callTool(name, args, snapshot, runtimeCtx = {}) {
       const historyRecord = runtimeCtx.applyCurationWrite?.({
         tool: 'gsm_save_local_snippet',
         targetId: snippetId,
-        targetLabel: title,
-        summary: existing ? `Update local snippet "${title}"` : `Create local snippet "${title}"`,
+        targetLabel: filename,
+        summary: existing
+          ? `Update local snippet "${filename}"`
+          : `Create local snippet "${filename}"`,
         diff,
         beforeState,
         afterState: nextSnippet,

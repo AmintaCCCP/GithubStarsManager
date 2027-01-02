@@ -639,18 +639,21 @@ export const useMcpActions = (): McpActions => {
       const nextDomains: McpToolDomainConfig = { ...domains, [domain]: enabled };
       setBridgeTestResult(null);
       setDomains(nextDomains);
-      try {
-        window.localStorage.setItem(MCP_DOMAINS_STORAGE_KEY, JSON.stringify(nextDomains));
-      } catch {
-        // Ignore storage quota errors.
-      }
       if (backendMode && backend.isAvailable) {
         setSaving(true);
         setError(null);
         try {
           const res = await backend.updateMcpConfig({ domains: nextDomains });
-          if (mountedRef.current && res.domains) {
-            setDomains({ ...DEFAULT_MCP_DOMAINS, ...res.domains });
+          const resolvedDomains = res.domains
+            ? { ...DEFAULT_MCP_DOMAINS, ...res.domains }
+            : nextDomains;
+          if (mountedRef.current) {
+            setDomains(resolvedDomains);
+          }
+          try {
+            window.localStorage.setItem(MCP_DOMAINS_STORAGE_KEY, JSON.stringify(resolvedDomains));
+          } catch {
+            // Ignore storage quota errors.
           }
         } catch (reason) {
           console.error('Failed to update MCP tool domain:', reason);
@@ -666,6 +669,11 @@ export const useMcpActions = (): McpActions => {
         }
         return;
       }
+      try {
+        window.localStorage.setItem(MCP_DOMAINS_STORAGE_KEY, JSON.stringify(nextDomains));
+      } catch {
+        // Ignore storage quota errors.
+      }
       await syncLocalAdminPolicy(nextDomains, writePolicy);
     },
     [backendMode, domains, resolveError, syncLocalAdminPolicy, t, toast, writePolicy],
@@ -676,18 +684,19 @@ export const useMcpActions = (): McpActions => {
       const prevPolicy = writePolicy;
       setBridgeTestResult(null);
       setWritePolicyState(policy);
-      try {
-        window.localStorage.setItem(MCP_WRITE_POLICY_STORAGE_KEY, policy);
-      } catch {
-        // Ignore storage errors.
-      }
       if (backendMode && backend.isAvailable) {
         setSaving(true);
         setError(null);
         try {
           const res = await backend.updateMcpConfig({ writePolicy: policy });
-          if (mountedRef.current && res.writePolicy) {
-            setWritePolicyState(res.writePolicy);
+          const resolvedPolicy = res.writePolicy ?? policy;
+          if (mountedRef.current) {
+            setWritePolicyState(resolvedPolicy);
+          }
+          try {
+            window.localStorage.setItem(MCP_WRITE_POLICY_STORAGE_KEY, resolvedPolicy);
+          } catch {
+            // Ignore storage errors.
           }
         } catch (reason) {
           console.error('Failed to update MCP write policy:', reason);
@@ -703,6 +712,11 @@ export const useMcpActions = (): McpActions => {
         }
         return;
       }
+      try {
+        window.localStorage.setItem(MCP_WRITE_POLICY_STORAGE_KEY, policy);
+      } catch {
+        // Ignore storage errors.
+      }
       await syncLocalAdminPolicy(domains, policy);
     },
     [backendMode, domains, resolveError, syncLocalAdminPolicy, t, toast, writePolicy],
@@ -710,49 +724,26 @@ export const useMcpActions = (): McpActions => {
 
   const mirrorCurationRecordToStore = useCallback(
     async (tool: string, targetId: string, statePayload?: Record<string, unknown> | null) => {
-      if (!statePayload) return;
-      if (tool === 'gsm_update_repo_curation') {
-        const repoId = Number(targetId);
-        if (Number.isFinite(repoId)) {
-          const existing = useAppStore.getState().repositories.find((r) => r.id === repoId);
-          if (existing) {
-            updateRepository({
-              ...existing,
-              ...(typeof statePayload.custom_category === 'string'
-                ? { custom_category: statePayload.custom_category }
-                : {}),
-              ...(Array.isArray(statePayload.custom_tags)
-                ? { custom_tags: statePayload.custom_tags.map(String) }
-                : {}),
-              ...(typeof statePayload.custom_notes === 'string'
-                ? { custom_notes: statePayload.custom_notes }
-                : {}),
-              ...(typeof statePayload.custom_alias === 'string'
-                ? { custom_alias: statePayload.custom_alias }
-                : {}),
-              ...(typeof statePayload.adoption_status === 'string'
-                ? {
-                    adoption_status:
-                      statePayload.adoption_status as typeof existing.adoption_status,
-                  }
-                : {}),
-              last_edited:
-                typeof statePayload.last_edited === 'string'
-                  ? statePayload.last_edited
-                  : new Date().toISOString(),
-            });
+      if (tool === 'gsm_save_local_snippet') {
+        if (statePayload === null) {
+          try {
+            await localSnippetStorage.deleteSnippet(String(targetId));
+            await syncMcpElectronBridgeNow();
+          } catch {
+            // Best-effort local storage mirror.
           }
+          return;
         }
-      } else if (tool === 'gsm_save_local_snippet') {
+        if (!statePayload) return;
         try {
-          const title = String(statePayload.title || 'snippet');
-          const code = String(statePayload.code || '');
+          const rawName = String(statePayload.filename || statePayload.title || 'snippet');
+          const code = String(statePayload.content ?? statePayload.code ?? '');
           const language = String(statePayload.language || 'Text');
-          const filename = title.includes('.') ? title : `${title}.txt`;
+          const filename = rawName.includes('.') ? rawName : `${rawName}.txt`;
           const nowIso = new Date().toISOString();
           await localSnippetStorage.saveSnippet({
             id: String(statePayload.id || targetId),
-            description: String(statePayload.description || title),
+            description: String(statePayload.description || rawName),
             public: false,
             comments: 0,
             files: {
@@ -772,8 +763,55 @@ export const useMcpActions = (): McpActions => {
             storageScope: 'local',
             localUpdatedAt: String(statePayload.updatedAt || nowIso),
           });
+          await syncMcpElectronBridgeNow();
         } catch {
           // Best-effort local storage mirror.
+        }
+        return;
+      }
+
+      if (!statePayload) return;
+      if (tool === 'gsm_update_repo_curation') {
+        const repoId = Number(targetId);
+        if (Number.isFinite(repoId)) {
+          const existing = useAppStore.getState().repositories.find((r) => r.id === repoId);
+          if (existing) {
+            updateRepository({
+              ...existing,
+              ...(statePayload.custom_category === null
+                ? { custom_category: undefined }
+                : typeof statePayload.custom_category === 'string'
+                  ? { custom_category: statePayload.custom_category }
+                  : {}),
+              ...(Array.isArray(statePayload.custom_tags)
+                ? { custom_tags: statePayload.custom_tags.map(String) }
+                : statePayload.custom_tags === null
+                  ? { custom_tags: [] }
+                  : {}),
+              ...(statePayload.custom_notes === null
+                ? { custom_notes: undefined }
+                : typeof statePayload.custom_notes === 'string'
+                  ? { custom_notes: statePayload.custom_notes }
+                  : {}),
+              ...(statePayload.custom_alias === null
+                ? { custom_alias: undefined }
+                : typeof statePayload.custom_alias === 'string'
+                  ? { custom_alias: statePayload.custom_alias }
+                  : {}),
+              ...(statePayload.adoption_status === null
+                ? { adoption_status: undefined }
+                : typeof statePayload.adoption_status === 'string'
+                  ? {
+                      adoption_status:
+                        statePayload.adoption_status as typeof existing.adoption_status,
+                    }
+                  : {}),
+              last_edited:
+                typeof statePayload.last_edited === 'string'
+                  ? statePayload.last_edited
+                  : new Date().toISOString(),
+            });
+          }
         }
       }
     },

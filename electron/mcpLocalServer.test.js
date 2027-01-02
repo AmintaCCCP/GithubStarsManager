@@ -1738,3 +1738,151 @@ test('Electron controlled curation write supports confirm approval, undo, reject
     await local.stop();
   }
 });
+
+test('Electron MCP normalizes McpSnapshotSnippet localSnippets and supports unified snippet schemas', async () => {
+  const portProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => portProbe.server.close(resolve));
+  const state = {
+    config: {
+      enabled: true,
+      host: '127.0.0.1',
+      port: portProbe.port,
+      token: 'local-token',
+      domains: { snippets: true, curationWrite: true },
+      writePolicy: 'safe_auto',
+    },
+    snapshot: {
+      repositories: [],
+      customCategories: [],
+      releases: [],
+      gists: [
+        {
+          id: 'gist-remote-1',
+          description: 'Remote Gist',
+          public: false,
+          html_url: 'https://gist.github.com/gist-remote-1',
+          created_at: '2026-02-01T00:00:00.000Z',
+          updated_at: '2026-02-02T00:00:00.000Z',
+          storageScope: 'github',
+          files: [
+            {
+              filename: 'remote.ts',
+              language: 'TypeScript',
+              size: 24,
+              content: 'export const remote = 1;',
+            },
+          ],
+        },
+      ],
+      // Real McpSnapshotSnippet shape emitted by projectSnippet(gist, 'local')
+      localSnippets: [
+        {
+          id: 'local-proj-1',
+          description: 'Projected deploy helper',
+          public: false,
+          html_url: '',
+          created_at: '2026-02-03T00:00:00.000Z',
+          updated_at: '2026-02-04T00:00:00.000Z',
+          storageScope: 'local',
+          files: [
+            {
+              filename: 'deploy.sh',
+              language: 'Shell',
+              size: 32,
+              content: '#!/usr/bin/env bash\necho "ready"',
+            },
+          ],
+        },
+      ],
+      vectorSearchConfig: { enabled: false },
+    },
+  };
+  const local = createMcpLocalServer(() => state);
+  const started = await local.start();
+
+  try {
+    // Search local projected snippet by content & language with scope: 'local'
+    const localSearch = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_search_snippets',
+          arguments: { scope: 'local', language: 'Shell', query: 'ready' },
+        },
+      },
+      'local-token',
+    );
+    const localPayload = JSON.parse(localSearch.body.result.content[0].text);
+    assert.equal(localPayload.total, 1);
+    assert.equal(localPayload.items[0].id, 'local-proj-1');
+    assert.equal(localPayload.items[0].title, 'deploy.sh');
+    assert.equal(localPayload.items[0].language, 'Shell');
+    assert.match(localPayload.items[0].preview, /echo "ready"/);
+
+    // Get projected local snippet -> includes derived title, language, code, and files
+    const getProjected = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'gsm_get_snippet', arguments: { id: 'local-proj-1' } },
+      },
+      'local-token',
+    );
+    const projectedDetail = JSON.parse(getProjected.body.result.content[0].text);
+    assert.equal(projectedDetail.title, 'deploy.sh');
+    assert.equal(projectedDetail.language, 'Shell');
+    assert.match(projectedDetail.code, /echo "ready"/);
+    assert.equal(projectedDetail.files.length, 1);
+    assert.equal(projectedDetail.files[0].filename, 'deploy.sh');
+
+    // Unified scope: 'github' matches remote gists
+    const githubSearch = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'gsm_search_snippets', arguments: { scope: 'github' } },
+      },
+      'local-token',
+    );
+    const githubPayload = JSON.parse(githubSearch.body.result.content[0].text);
+    assert.equal(githubPayload.total, 1);
+    assert.equal(githubPayload.items[0].id, 'gist-remote-1');
+
+    // Unified gsm_save_local_snippet accepts { filename, content }
+    const savedRes = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_save_local_snippet',
+          arguments: {
+            filename: 'utils.ts',
+            content: 'export const add = (a: number, b: number) => a + b;',
+            language: 'TypeScript',
+            description: 'Math helper',
+          },
+        },
+      },
+      'local-token',
+    );
+    const savedPayload = JSON.parse(savedRes.body.result.content[0].text);
+    assert.equal(savedPayload.status, 'applied');
+    assert.equal(savedPayload.snippet.filename, 'utils.ts');
+    assert.equal(
+      savedPayload.snippet.content,
+      'export const add = (a: number, b: number) => a + b;',
+    );
+    assert.equal(savedPayload.snippet.files.length, 1);
+  } finally {
+    await local.stop();
+  }
+});

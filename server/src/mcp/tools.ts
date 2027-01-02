@@ -108,6 +108,52 @@ function textResult(data: unknown) {
   };
 }
 
+function errorResult(data: unknown) {
+  const payload = isMcpRedactSensitive() ? redactMcpPayload(data) : data;
+  return {
+    content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
+    isError: true as const,
+  };
+}
+
+function checkDomainAccess(
+  domain: 'repos' | 'releases' | 'snippets' | 'curationWrite',
+  tool: string,
+) {
+  const currentDomains = getMcpDomains();
+  if (!currentDomains[domain]) {
+    return errorResult({
+      error: 'domain_disabled',
+      domain,
+      tool,
+      message: `MCP tool domain "${domain}" is currently disabled.`,
+    });
+  }
+  if (domain === 'curationWrite') {
+    const currentWritePolicy = getMcpWritePolicy();
+    if (currentWritePolicy === 'disabled') {
+      return errorResult({
+        error: 'write_disabled',
+        domain: 'curationWrite',
+        tool,
+        writePolicy: currentWritePolicy,
+        message: 'Controlled curation write mode is disabled by writePolicy ("disabled").',
+      });
+    }
+    if (currentWritePolicy === 'confirm') {
+      return errorResult({
+        error: 'write_confirmation_required',
+        domain: 'curationWrite',
+        tool,
+        writePolicy: currentWritePolicy,
+        message:
+          'Direct backend MCP connections do not support the interactive approval queue. Switch writePolicy to "safe_auto" or use Desktop Electron local mode to review and confirm changes.',
+      });
+    }
+  }
+  return null;
+}
+
 export function registerMcpTools(server: McpServer): void {
   const domains = getMcpDomains();
   const writePolicy = getMcpWritePolicy();
@@ -194,6 +240,8 @@ export function registerMcpTools(server: McpServer): void {
         },
       },
       async (args) => {
+        const denied = checkDomainAccess('repos', 'gsm_search_repos');
+        if (denied) return denied;
         const result = searchRepos({
           query: args.query,
           languages: args.languages,
@@ -227,6 +275,8 @@ export function registerMcpTools(server: McpServer): void {
         },
       },
       async (args) => {
+        const denied = checkDomainAccess('repos', 'gsm_get_repo');
+        if (denied) return denied;
         const repo = getRepository(args.idOrFullName);
         if (!repo) {
           return textResult({ error: 'not_found', idOrFullName: args.idOrFullName });
@@ -248,7 +298,11 @@ export function registerMcpTools(server: McpServer): void {
             .describe('One to 50 repository ids or full_name values'),
         },
       },
-      async (args) => textResult(getRepositories(args.idsOrFullNames)),
+      async (args) => {
+        const denied = checkDomainAccess('repos', 'gsm_get_repos');
+        if (denied) return denied;
+        return textResult(getRepositories(args.idsOrFullNames));
+      },
     );
 
     server.registerTool(
@@ -260,7 +314,11 @@ export function registerMcpTools(server: McpServer): void {
           idOrFullName: z.string().trim().min(1).describe('Repository id or full_name'),
         },
       },
-      async (args) => textResult(getRepoEvidence(args.idOrFullName)),
+      async (args) => {
+        const denied = checkDomainAccess('repos', 'gsm_get_repo_evidence');
+        if (denied) return denied;
+        return textResult(getRepoEvidence(args.idOrFullName));
+      },
     );
 
     server.registerTool(
@@ -268,7 +326,11 @@ export function registerMcpTools(server: McpServer): void {
       {
         description: 'List custom categories stored in GithubStarsManager.',
       },
-      async () => textResult({ categories: listCategories() }),
+      async () => {
+        const denied = checkDomainAccess('repos', 'gsm_list_categories');
+        if (denied) return denied;
+        return textResult({ categories: listCategories() });
+      },
     );
 
     server.registerTool(
@@ -300,6 +362,8 @@ export function registerMcpTools(server: McpServer): void {
         },
       },
       async (args) => {
+        const denied = checkDomainAccess('repos', 'gsm_list_repos_by_category');
+        if (denied) return denied;
         const result = searchRepos({
           category: args.category,
           limit: args.limit,
@@ -319,7 +383,11 @@ export function registerMcpTools(server: McpServer): void {
       {
         description: 'Aggregate stats over starred repositories (language, analysis, tags).',
       },
-      async () => textResult(getStats()),
+      async () => {
+        const denied = checkDomainAccess('repos', 'gsm_stats');
+        if (denied) return denied;
+        return textResult(getStats());
+      },
     );
 
     // Only list vector tools when vector search is fully configured
@@ -336,13 +404,16 @@ export function registerMcpTools(server: McpServer): void {
             threshold: z.number().min(0).max(1).optional(),
           },
         },
-        async (args) =>
-          textResult(
+        async (args) => {
+          const denied = checkDomainAccess('repos', 'gsm_find_similar_repos');
+          if (denied) return denied;
+          return textResult(
             await findSimilarRepositories(args.idOrFullName, {
               topK: args.topK,
               threshold: args.threshold,
             }),
-          ),
+          );
+        },
       );
 
       server.registerTool(
@@ -369,6 +440,8 @@ export function registerMcpTools(server: McpServer): void {
           },
         },
         async (args) => {
+          const denied = checkDomainAccess('repos', 'gsm_vector_search');
+          if (denied) return denied;
           const result = await vectorSearch(args.query, {
             topK: args.topK,
             threshold: args.threshold,
@@ -404,7 +477,11 @@ export function registerMcpTools(server: McpServer): void {
           offset: z.number().min(0).optional(),
         },
       },
-      async (args) => textResult(listReleases(args)),
+      async (args) => {
+        const denied = checkDomainAccess('releases', 'gsm_list_releases');
+        if (denied) return denied;
+        return textResult(listReleases(args));
+      },
     );
 
     server.registerTool(
@@ -418,7 +495,11 @@ export function registerMcpTools(server: McpServer): void {
           releaseId: z.number().optional().describe('Numeric release id'),
         },
       },
-      async (args) => textResult(getReleaseNotes(args)),
+      async (args) => {
+        const denied = checkDomainAccess('releases', 'gsm_get_release_notes');
+        if (denied) return denied;
+        return textResult(getReleaseNotes(args));
+      },
     );
   }
 
@@ -439,7 +520,11 @@ export function registerMcpTools(server: McpServer): void {
           offset: z.number().min(0).optional(),
         },
       },
-      async (args) => textResult(searchSnippets(args)),
+      async (args) => {
+        const denied = checkDomainAccess('snippets', 'gsm_search_snippets');
+        if (denied) return denied;
+        return textResult(searchSnippets(args));
+      },
     );
 
     server.registerTool(
@@ -450,7 +535,11 @@ export function registerMcpTools(server: McpServer): void {
           id: z.string().trim().min(1).describe('Gist or local snippet id'),
         },
       },
-      async (args) => textResult(getSnippet(args.id)),
+      async (args) => {
+        const denied = checkDomainAccess('snippets', 'gsm_get_snippet');
+        if (denied) return denied;
+        return textResult(getSnippet(args.id));
+      },
     );
   }
 
@@ -470,7 +559,11 @@ export function registerMcpTools(server: McpServer): void {
           expectedUpdatedAt: z.string().optional().describe('Optional optimistic lock timestamp'),
         },
       },
-      async (args) => textResult(updateRepoCuration(args)),
+      async (args) => {
+        const denied = checkDomainAccess('curationWrite', 'gsm_update_repo_curation');
+        if (denied) return denied;
+        return textResult(updateRepoCuration(args));
+      },
     );
 
     server.registerTool(
@@ -480,14 +573,18 @@ export function registerMcpTools(server: McpServer): void {
           'Controlled local curation write: create or update a local code snippet. Never deletes or modifies remote GitHub Gists.',
         inputSchema: {
           id: z.string().optional().describe('Optional existing local snippet id to update'),
-          description: z.string().optional(),
           filename: z.string().trim().min(1),
-          content: z.string(),
+          content: z.string().min(1),
           language: z.string().optional(),
+          description: z.string().optional(),
           expectedUpdatedAt: z.string().optional().describe('Optional optimistic lock timestamp'),
         },
       },
-      async (args) => textResult(saveLocalSnippet(args)),
+      async (args) => {
+        const denied = checkDomainAccess('curationWrite', 'gsm_save_local_snippet');
+        if (denied) return denied;
+        return textResult(saveLocalSnippet(args));
+      },
     );
   }
 }

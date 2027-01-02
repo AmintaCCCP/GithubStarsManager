@@ -6,16 +6,43 @@ const mocks = vi.hoisted(() => ({
   getRepositoryCount: vi.fn(),
   getRepositories: vi.fn(),
   getRepoEvidence: vi.fn(),
+  getReleaseNotes: vi.fn(),
+  getSnippet: vi.fn(),
   getStats: vi.fn(),
   getVectorAvailability: vi.fn(),
   listCategories: vi.fn(),
+  listReleases: vi.fn(),
   loadAllRepositories: vi.fn(),
+  saveLocalSnippet: vi.fn(),
   searchRepos: vi.fn(),
+  searchSnippets: vi.fn(),
+  updateRepoCuration: vi.fn(),
   vectorSearch: vi.fn(),
   findSimilarRepositories: vi.fn(),
 }));
 
+const settingsMocks = vi.hoisted(() => ({
+  domains: {
+    repos: true,
+    releases: true,
+    snippets: true,
+    localWorkspace: false,
+    curationWrite: false,
+  },
+  writePolicy: 'disabled' as 'disabled' | 'confirm' | 'safe_auto',
+  redactSensitive: true,
+}));
+
 vi.mock('../../src/mcp/provider.js', () => mocks);
+vi.mock('../../src/mcp/settings.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/mcp/settings.js')>();
+  return {
+    ...actual,
+    getMcpDomains: vi.fn(() => ({ ...settingsMocks.domains })),
+    getMcpWritePolicy: vi.fn(() => settingsMocks.writePolicy),
+    isMcpRedactSensitive: vi.fn(() => settingsMocks.redactSensitive),
+  };
+});
 
 const { registerMcpTools } = await import('../../src/mcp/tools.js');
 const { MCP_SERVER_VERSION } = await import('../../src/mcp/version.js');
@@ -46,6 +73,15 @@ function captureRegistrations(vectorAvailable = true) {
 describe('MCP tool registration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    settingsMocks.domains = {
+      repos: true,
+      releases: true,
+      snippets: true,
+      localWorkspace: false,
+      curationWrite: false,
+    };
+    settingsMocks.writePolicy = 'disabled';
+    settingsMocks.redactSensitive = true;
     mocks.getRepositoryCount.mockReturnValue(0);
     mocks.loadAllRepositories.mockReturnValue([]);
     mocks.getVectorAvailability.mockReturnValue({ available: true });
@@ -254,5 +290,113 @@ describe('MCP tool registration', () => {
       isAnalyzed: true,
       isSubscribed: undefined,
     });
+  });
+
+  it('enforces dynamically disabled domains and writePolicy on an already-registered server instance', async () => {
+    settingsMocks.domains.curationWrite = true;
+    settingsMocks.writePolicy = 'safe_auto';
+    const tools = new Map(captureRegistrations(true).map((tool) => [tool.name, tool]));
+
+    // Disable releases and repos dynamically after registration (simulating an open SSE session)
+    settingsMocks.domains.releases = false;
+    settingsMocks.domains.repos = false;
+
+    const releaseRes = (await tools.get('gsm_list_releases')!.handler({})) as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(releaseRes.isError).toBe(true);
+    expect(JSON.parse(releaseRes.content[0].text)).toMatchObject({
+      error: 'domain_disabled',
+      domain: 'releases',
+      tool: 'gsm_list_releases',
+    });
+    expect(mocks.listReleases).not.toHaveBeenCalled();
+
+    const repoRes = (await tools.get('gsm_search_repos')!.handler({ query: 'react' })) as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(repoRes.isError).toBe(true);
+    expect(JSON.parse(repoRes.content[0].text)).toMatchObject({
+      error: 'domain_disabled',
+      domain: 'repos',
+      tool: 'gsm_search_repos',
+    });
+    expect(mocks.searchRepos).not.toHaveBeenCalled();
+
+    // Disable writePolicy dynamically -> rejected with write_disabled
+    settingsMocks.writePolicy = 'disabled';
+    const writeRes = (await tools
+      .get('gsm_update_repo_curation')!
+      .handler({ idOrFullName: 'acme/alpha', custom_notes: 'blocked' })) as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(writeRes.isError).toBe(true);
+    expect(JSON.parse(writeRes.content[0].text)).toMatchObject({
+      error: 'write_disabled',
+      domain: 'curationWrite',
+      tool: 'gsm_update_repo_curation',
+      writePolicy: 'disabled',
+    });
+    expect(mocks.updateRepoCuration).not.toHaveBeenCalled();
+  });
+
+  it('refuses direct SQLite writes when writePolicy is confirm and executes only under safe_auto', async () => {
+    settingsMocks.domains.curationWrite = true;
+    settingsMocks.writePolicy = 'confirm';
+    const tools = new Map(captureRegistrations(true).map((tool) => [tool.name, tool]));
+
+    const curationRes = (await tools
+      .get('gsm_update_repo_curation')!
+      .handler({ idOrFullName: 'acme/alpha', custom_notes: 'should not write' })) as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(curationRes.isError).toBe(true);
+    expect(JSON.parse(curationRes.content[0].text)).toMatchObject({
+      error: 'write_confirmation_required',
+      domain: 'curationWrite',
+      tool: 'gsm_update_repo_curation',
+      writePolicy: 'confirm',
+    });
+    expect(mocks.updateRepoCuration).not.toHaveBeenCalled();
+
+    const snippetRes = (await tools
+      .get('gsm_save_local_snippet')!
+      .handler({ filename: 'demo.ts', content: 'export const x = 1;' })) as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(snippetRes.isError).toBe(true);
+    expect(JSON.parse(snippetRes.content[0].text)).toMatchObject({
+      error: 'write_confirmation_required',
+      domain: 'curationWrite',
+      tool: 'gsm_save_local_snippet',
+      writePolicy: 'confirm',
+    });
+    expect(mocks.saveLocalSnippet).not.toHaveBeenCalled();
+
+    // Switching to safe_auto permits execution
+    settingsMocks.writePolicy = 'safe_auto';
+    mocks.updateRepoCuration.mockReturnValue({ ok: true, applied: true });
+    mocks.saveLocalSnippet.mockReturnValue({ ok: true, applied: true });
+
+    const allowedCuration = (await tools
+      .get('gsm_update_repo_curation')!
+      .handler({ idOrFullName: 'acme/alpha', custom_notes: 'safe note' })) as {
+      isError?: boolean;
+    };
+    expect(allowedCuration.isError).toBeUndefined();
+    expect(mocks.updateRepoCuration).toHaveBeenCalledTimes(1);
+
+    const allowedSnippet = (await tools
+      .get('gsm_save_local_snippet')!
+      .handler({ filename: 'demo.ts', content: 'export const x = 1;' })) as {
+      isError?: boolean;
+    };
+    expect(allowedSnippet.isError).toBeUndefined();
+    expect(mocks.saveLocalSnippet).toHaveBeenCalledTimes(1);
   });
 });
