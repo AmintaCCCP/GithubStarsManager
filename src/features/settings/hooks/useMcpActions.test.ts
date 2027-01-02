@@ -815,4 +815,64 @@ describe('useMcpActions', () => {
       window.localStorage.removeItem('gsm.mcp.writePolicy.v1');
     }
   });
+
+  it('blocks safe_auto with generic backend-unsupported toast when backend supportedWritePolicies is ["disabled"]', async () => {
+    const { backend } = await import('../../../services/backendAdapter');
+    const mutableBackend = backend as unknown as {
+      isAvailable: boolean;
+      getMcpStatus: ReturnType<typeof vi.fn>;
+      updateMcpConfig: ReturnType<typeof vi.fn>;
+    };
+
+    window.localStorage.setItem('gsm.mcp.writePolicy.v1', 'disabled');
+    mutableBackend.isAvailable = true;
+    mutableBackend.getMcpStatus.mockResolvedValue({
+      enabled: true,
+      token: 'gsm_mcp_backend',
+      redactSensitive: true,
+      domains: {
+        repos: true,
+        releases: true,
+        snippets: true,
+        localWorkspace: false,
+        curationWrite: true,
+      },
+      writePolicy: 'disabled',
+      supportedWritePolicies: ['disabled'],
+      endpoints: { streamableHttp: '/mcp', sse: '/sse', messages: '/messages' },
+      vectorAvailable: false,
+      vectorReason: null,
+    });
+
+    try {
+      const { result } = renderHook(() => useMcpActions());
+      await waitFor(() => expect(result.current.backendMode).toBe(true));
+
+      expect(result.current.supportedWritePolicies).toEqual(['disabled']);
+
+      await act(async () => {
+        await result.current.setWritePolicy?.('safe_auto');
+      });
+      expect(mutableBackend.updateMcpConfig).not.toHaveBeenCalled();
+      expect(mocks.toast).toHaveBeenCalledWith(
+        'mcpSettingsPanel.write-policy-backend-unsupported-toast',
+        'error',
+      );
+      expect(result.current.writePolicy).toBe('disabled');
+      expect(window.localStorage.getItem('gsm.mcp.writePolicy.v1')).toBe('disabled');
+
+      mocks.toast.mockClear();
+      await act(async () => {
+        await result.current.setWritePolicy?.('confirm');
+      });
+      expect(mutableBackend.updateMcpConfig).not.toHaveBeenCalled();
+      expect(mocks.toast).toHaveBeenCalledWith(
+        'mcpSettingsPanel.write-policy-confirm-desktop-only-toast',
+        'error',
+      );
+    } finally {
+      mutableBackend.isAvailable = false;
+      window.localStorage.removeItem('gsm.mcp.writePolicy.v1');
+    }
+  });
 });

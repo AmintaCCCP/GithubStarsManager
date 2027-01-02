@@ -177,6 +177,7 @@
     "write-policy-confirm-backend-hint": "Nécessite le mode local de bureau pour l'approbation interactive",
     "write-policy-legacy-confirm-notice": "Ce backend est actuellement réglé sur « Confirmer chaque action », mais le mode backend ne dispose pas de file d'approbation interactive et rejettera les écritures MCP. Passez à « Désactivé » ou « Auto sécurisé ».",
     "write-policy-confirm-desktop-only-toast": "« Confirmer chaque action » est uniquement pris en charge en mode local de bureau. Choisissez « Désactivé » ou « Auto sécurisé ».",
+    "write-policy-backend-unsupported-toast": "Cette politique d'écriture n'est pas prise en charge par le backend connecté.",
     "write-policy-safe-auto": "Auto sécurisé",
     "write-policy-safe-auto-hint": "Appliquer avec annulation possible",
     "pending-approvals-title_one": "{{count}} approbation d’écriture MCP en attente",

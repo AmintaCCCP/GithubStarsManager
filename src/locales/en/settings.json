@@ -177,6 +177,7 @@
     "write-policy-confirm-backend-hint": "Requires Desktop local mode for interactive approval",
     "write-policy-legacy-confirm-notice": "This backend is currently set to \"Confirm each\", but backend mode has no interactive approval queue so MCP write requests will be rejected. Switch to \"Disabled\" or \"Safe auto\".",
     "write-policy-confirm-desktop-only-toast": "\"Confirm each\" is only supported in Desktop local mode. Choose \"Disabled\" or \"Safe auto\".",
+    "write-policy-backend-unsupported-toast": "This write policy is not supported by the connected backend.",
     "write-policy-safe-auto": "Safe auto",
     "write-policy-safe-auto-hint": "Auto-apply with undo",
     "pending-approvals-title_one": "{{count}} pending MCP write approval",

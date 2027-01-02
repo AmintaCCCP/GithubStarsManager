@@ -717,7 +717,14 @@ export const useMcpActions = (): McpActions => {
     async (policy: McpWriteApprovalPolicy) => {
       if (backendMode && backend.isAvailable) {
         if (!isBackendSupportedWritePolicy(policy) || !supportedWritePolicies.includes(policy)) {
-          toast(t('mcpSettingsPanel.write-policy-confirm-desktop-only-toast'), 'error');
+          toast(
+            t(
+              policy === 'confirm'
+                ? 'mcpSettingsPanel.write-policy-confirm-desktop-only-toast'
+                : 'mcpSettingsPanel.write-policy-backend-unsupported-toast',
+            ),
+            'error',
+          );
           return;
         }
         const prevPolicy = writePolicy;
