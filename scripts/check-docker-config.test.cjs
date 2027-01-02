@@ -57,17 +57,41 @@ test('all Dockerfiles declare syntax=docker/dockerfile:1, use pinned Node 26 mul
   }
 });
 
-test('frontend build stages preserve --platform=$BUILDPLATFORM', () => {
+test('frontend build stages preserve --platform=$BUILDPLATFORM and skip Electron and ONNX CUDA downloads', () => {
   const frontendDockerfile = readRepoFile('Dockerfile');
   assert.match(
     frontendDockerfile,
     /^FROM --platform=\$BUILDPLATFORM node:26\.\d+\.\d+-alpine@sha256:[a-f0-9]{64} AS build$/m,
+  );
+  assert.match(
+    frontendDockerfile,
+    /\bELECTRON_SKIP_BINARY_DOWNLOAD=1\b/,
+    'Dockerfile frontend build stage must set ELECTRON_SKIP_BINARY_DOWNLOAD=1',
+  );
+  assert.match(
+    frontendDockerfile,
+    /\bONNXRUNTIME_NODE_INSTALL=skip\b/,
+    'Dockerfile frontend build stage must set ONNXRUNTIME_NODE_INSTALL=skip',
   );
 
   const fullstackDockerfile = readRepoFile('Dockerfile.fullstack');
   assert.match(
     fullstackDockerfile,
     /^FROM --platform=\$BUILDPLATFORM node:26\.\d+\.\d+-alpine@sha256:[a-f0-9]{64} AS frontend-build$/m,
+  );
+  const fullstackFrontendStage = fullstackDockerfile.match(
+    /^FROM .* AS frontend-build\r?\n([\s\S]*?)^FROM /m,
+  );
+  assert.ok(fullstackFrontendStage, 'Dockerfile.fullstack must have a frontend-build stage');
+  assert.match(
+    fullstackFrontendStage[1],
+    /\bELECTRON_SKIP_BINARY_DOWNLOAD=1\b/,
+    'Dockerfile.fullstack frontend-build stage must set ELECTRON_SKIP_BINARY_DOWNLOAD=1',
+  );
+  assert.match(
+    fullstackFrontendStage[1],
+    /\bONNXRUNTIME_NODE_INSTALL=skip\b/,
+    'Dockerfile.fullstack frontend-build stage must set ONNXRUNTIME_NODE_INSTALL=skip',
   );
 });
 

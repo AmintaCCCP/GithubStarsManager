@@ -123,6 +123,7 @@ jobs:
     timeout-minutes: 15
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      ONNXRUNTIME_NODE_INSTALL: 'skip'
 
     steps:
       - name: Checkout code

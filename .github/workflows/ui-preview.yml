@@ -27,9 +27,10 @@ concurrency:
 permissions: {}
 
 env:
-  # Same rationale as ci.yml: no job here launches Electron, so skip its
-  # postinstall download entirely.
+  # Same rationale as ci.yml: no job here launches Electron or uses ONNX CUDA,
+  # so skip both postinstall downloads entirely.
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  ONNXRUNTIME_NODE_INSTALL: 'skip'
 
 jobs:
   prepare:

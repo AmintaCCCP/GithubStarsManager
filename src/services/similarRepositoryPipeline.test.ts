@@ -487,4 +487,55 @@ describe('similarRepositoryPipeline', () => {
       }),
     ).rejects.toMatchObject({ name: 'AbortError' });
   });
+
+  it('executes cross-encoder even when enableReranking is false', async () => {
+    const source = makeRepo({
+      id: 1,
+      full_name: 'acme/source',
+      description: 'Terminal file browser',
+    });
+    const repositories = [
+      makeRepo({ id: 2, full_name: 'peer/first', description: 'First browser' }),
+      makeRepo({ id: 3, full_name: 'peer/second', description: 'Second browser' }),
+    ];
+    const llmRerank = vi.fn();
+    const ceRerank = vi.fn(async () => [
+      { id: '3', score: 0.95, rank: 1 },
+      { id: '2', score: 0.4, rank: 2 },
+    ]);
+
+    const result = await runSimilarRepositoryPipeline({
+      source,
+      repositories,
+      vectorConfig: {
+        ...vectorConfig,
+        enableHyDE: false,
+        enableReranking: false,
+        rerankEnabled: true,
+      },
+      embeddingConfig,
+      aiService: {
+        analyzeSimilarRepositorySource: vi.fn(),
+        rerankSimilarRepositoriesGraded: llmRerank,
+      } as unknown as AIService,
+      embeddingClient: { embed: vi.fn().mockResolvedValue([[0.1]]) } as unknown as EmbeddingClient,
+      vectorService: {
+        query: vi.fn().mockResolvedValue([
+          { id: '2', score: 0.9, metadata: {} },
+          { id: '3', score: 0.8, metadata: {} },
+        ]),
+      } as unknown as VectorSearchService,
+      crossEncoder: {
+        isAvailable: () => true,
+        rerank: ceRerank,
+      } as unknown as CrossEncoderReranker,
+      signal: new AbortController().signal,
+    });
+
+    expect(ceRerank).toHaveBeenCalledOnce();
+    expect(llmRerank).not.toHaveBeenCalled();
+    expect(result.diagnostics.crossEncoderUsed).toBe(true);
+    expect(result.diagnostics.llmStatus).toBe('skipped');
+    expect(result.repositories.map((repo) => repo.id)).toEqual([3, 2]);
+  });
 });
