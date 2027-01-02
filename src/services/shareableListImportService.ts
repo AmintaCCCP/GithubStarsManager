@@ -236,6 +236,7 @@ export async function fetchShareableListCandidates(
         classified.repo,
         classified.path,
         signal,
+        classified.ref,
       );
     } catch (error) {
       if (isAbortError(error, signal)) {
@@ -255,7 +256,8 @@ export async function fetchShareableListCandidates(
       markdown = '';
     }
     if (!markdown.trim()) {
-      const rawFallbackUrl = `https://raw.githubusercontent.com/${classified.owner}/${classified.repo}/${classified.ref}/${classified.path}`;
+      const encodedPath = classified.path.split('/').map(encodeURIComponent).join('/');
+      const rawFallbackUrl = `https://raw.githubusercontent.com/${classified.owner}/${classified.repo}/${encodeURIComponent(classified.ref)}/${encodedPath}`;
       markdown = await fetchRemoteMarkdownText(rawFallbackUrl, signal);
     }
   } else {

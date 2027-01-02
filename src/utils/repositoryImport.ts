@@ -784,7 +784,12 @@ export function classifyImportSourceUrl(rawUrl: string): ImportSourceClassificat
       const [owner, repo] = fullName.split('/');
 
       if (segments.length >= 5 && segments[2].toLowerCase() === 'blob') {
-        const ref = segments[3];
+        let ref = segments[3];
+        try {
+          ref = decodeURIComponent(ref);
+        } catch {
+          // keep raw ref if percent-encoding is malformed
+        }
         const rawPath = segments.slice(4).join('/');
         let filePath = rawPath;
         try {

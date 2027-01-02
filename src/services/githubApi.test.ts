@@ -3229,3 +3229,48 @@ describe('GitHubApiService Link-header bounded concurrent pagination', () => {
     expect(repos).toHaveLength(100);
   });
 });
+
+describe('GitHubApiService.getRepositoryReadmeByPath', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('forwards the blob ref as the contents API ref query parameter', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({ encoding: 'base64', content: btoa('# Hi'), path: 'docs/a.md' }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new GitHubApiService('ghp_test');
+
+    await expect(
+      service.getRepositoryReadmeByPath('owner', 'repo', 'docs/a.md', undefined, 'feature branch'),
+    ).resolves.toBe('# Hi');
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.github.com/repos/owner/repo/contents/docs/a.md?ref=feature%20branch',
+    );
+  });
+
+  it('omits the ref query parameter when no ref is provided', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({ encoding: 'base64', content: btoa('# Hi'), path: 'docs/a.md' }),
+          { status: 200 },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new GitHubApiService('ghp_test');
+
+    await expect(service.getRepositoryReadmeByPath('owner', 'repo', 'docs/a.md')).resolves.toBe(
+      '# Hi',
+    );
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.github.com/repos/owner/repo/contents/docs/a.md',
+    );
+  });
+});

@@ -457,6 +457,19 @@ describe('classifyImportSourceUrl', () => {
 
     expect(
       classifyImportSourceUrl(
+        'https://github.com/sindresorhus/awesome/blob/feature%20branch/docs/c%23-guide.md',
+      ),
+    ).toEqual({
+      type: 'github-markdown-blob',
+      owner: 'sindresorhus',
+      repo: 'awesome',
+      ref: 'feature branch',
+      path: 'docs/c#-guide.md',
+      url: 'https://github.com/sindresorhus/awesome/blob/feature%20branch/docs/c%23-guide.md',
+    });
+
+    expect(
+      classifyImportSourceUrl(
         'https://raw.githubusercontent.com/sindresorhus/awesome/main/readme.md',
       ),
     ).toEqual({

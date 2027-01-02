@@ -302,6 +302,7 @@ export function useBatchStarImport() {
       setSyncError('');
       setSourceTitle('');
       setRows([]);
+      setDuplicateCount(0);
       setResolveProgress(null);
       resetTranslations();
       if (!githubToken) {

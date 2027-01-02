@@ -195,6 +195,18 @@ describe('useBatchStarImport', () => {
     expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
   });
 
+  it('resets stale duplicateCount when a later preview fails validation', async () => {
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() =>
+      result.current.preview('https://github.com/owner/repo https://github.com/owner/repo'),
+    );
+    expect(result.current.duplicateCount).toBe(1);
+
+    await act(() => result.current.preview('no repositories here'));
+    expect(result.current.inputError).toBe('no-repositories');
+    expect(result.current.duplicateCount).toBe(0);
+  });
+
   it('selects and inverts only repositories that can still be starred', async () => {
     mocks.isRepositoryStarred.mockResolvedValueOnce(true);
     const { result } = renderHook(() => useBatchStarImport());

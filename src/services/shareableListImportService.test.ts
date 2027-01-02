@@ -161,6 +161,7 @@ describe('shareableListImportService', () => {
       'awesome-lists',
       'docs/tools.md',
       undefined,
+      'feature-branch',
     );
     expect(fetchMock).toHaveBeenCalledWith(
       'https://raw.githubusercontent.com/octocat/awesome-lists/feature-branch/docs/tools.md',
@@ -171,6 +172,35 @@ describe('shareableListImportService', () => {
     expect(result.candidates[0]).toMatchObject({
       repositoryFullName: 'vitejs/vite',
       groupName: 'Feature Branch',
+    });
+  });
+
+  it('forwards the blob ref to the API and percent-encodes the raw fallback URL', async () => {
+    mocks.getRepositoryReadmeByPath.mockResolvedValueOnce('');
+    fetchMock.mockResolvedValueOnce(
+      new Response('## Guide\n- [Vite](https://github.com/vitejs/vite)\n', { status: 200 }),
+    );
+
+    const result = await fetchShareableListCandidates(
+      'https://github.com/octocat/awesome-lists/blob/feature%20branch/docs/c%23-guide.md',
+      'ghp_test',
+    );
+
+    expect(mocks.getRepositoryReadmeByPath).toHaveBeenCalledWith(
+      'octocat',
+      'awesome-lists',
+      'docs/c#-guide.md',
+      undefined,
+      'feature branch',
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://raw.githubusercontent.com/octocat/awesome-lists/feature%20branch/docs/c%23-guide.md',
+      expect.objectContaining({ method: 'GET', redirect: 'follow' }),
+    );
+    expect(result.sourceType).toBe('github-markdown-blob');
+    expect(result.candidates[0]).toMatchObject({
+      repositoryFullName: 'vitejs/vite',
+      groupName: 'Guide',
     });
   });
 
