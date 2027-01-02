@@ -1059,10 +1059,12 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
         const isForceOverwriting = conflictActionInFlight === 'force-overwrite';
         const isPrimaryConflictBusy =
           conflictActionInFlight === 'merge' || conflictActionInFlight === 'pull';
-        const needsPassphraseInput = Boolean(
-          gistSync.pendingConflict?.remoteEncrypted || gistSync.config.encryptionEnabled,
-        );
         const isRemoteEncrypted = Boolean(gistSync.pendingConflict?.remoteEncrypted);
+        const needsPassphraseInput = Boolean(
+          isRemoteEncrypted ||
+          (gistSync.config.encryptionEnabled &&
+            (conflictAction === 'merge-push' || isForceOverwriting)),
+        );
 
         return (
           <Dialog
@@ -1075,6 +1077,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
           >
             <DialogContent
               className="flex max-h-[85vh] max-w-xl flex-col gap-3 overflow-hidden"
+              showClose={!isConflictLocked}
               data-testid="gist-conflict-dialog"
             >
               <DialogHeader className="shrink-0">
