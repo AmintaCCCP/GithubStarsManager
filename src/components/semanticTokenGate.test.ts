@@ -15,7 +15,7 @@ const HARDCODED_WHITE_CLASS_RE = /\b(?:text-white|bg-white\/)/;
 const BG_WHITE_ALPHA_RE = /\bbg-white\//;
 const COMMENT_ONLY_LINE_RE = /^\s*(?:\/\/|\/\*|\*)/;
 const SEMANTIC_COLOR_CLASS_RE =
-  /(?:^|[\s"'`:])(?<full>(?<utility>text|bg|border|ring|accent|fill|stroke|outline|divide|from|to|via)-(?<token>(?:brand|danger|warning|accent|destructive|success)(?:-[a-z0-9-]+)*)(?:\/[0-9]+)?)(?=$|[\s"'`},;)])/g;
+  /(?:^|[\s"'`:])(?<full>(?<utility>text|bg|border|ring|accent|fill|stroke|outline|divide|from|to|via)-(?<token>(?:brand|danger|warning|accent|destructive|success)(?:-[a-z0-9-]+)?)(?:\/[0-9]+)?)(?=$|[\s"'`},;)])/g;
 
 export interface ThemeColorTokenRegistry {
   colorTokens: Set<string>;
@@ -257,6 +257,13 @@ describe('semantic token static regression gate', () => {
     expect(scanSourceForUndefinedSemanticTokens(validSample, 'valid-sample.tsx', registry)).toEqual(
       [],
     );
+
+    const pathologicalSample = `\tbg-brand-${'--'.repeat(500)}!`;
+    const startedAt = performance.now();
+    expect(
+      scanSourceForUndefinedSemanticTokens(pathologicalSample, 'pathological-sample.tsx', registry),
+    ).toEqual([]);
+    expect(performance.now() - startedAt).toBeLessThan(100);
   });
 
   it('passes with zero undefined semantic color tokens across src/components and src/features', () => {
