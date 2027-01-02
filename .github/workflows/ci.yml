@@ -20,6 +20,9 @@ env:
   # These jobs never launch the Electron binary. Skipping its ~100 MB
   # postinstall keeps every dependency install small and cache-friendly.
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  # App inference runs on CPU only (electron/onnxWorker.mjs); skip onnxruntime-node's
+  # ~245 MB Linux CUDA NuGet postinstall download while retaining bundled CPU binaries.
+  ONNXRUNTIME_NODE_INSTALL: 'skip'
 
 jobs:
   changes:
