@@ -31,6 +31,7 @@ import {
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Input } from './ui/input';
+import { CardPrimaryTrigger } from './ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -185,14 +186,13 @@ const SkillCard: React.FC<SkillCardProps> = React.memo(
                 />
               )}
               <h3 className="min-w-0 flex-1 text-label-lg font-semibold text-foreground">
-                <button
-                  type="button"
+                <CardPrimaryTrigger
                   onClick={() => onSelectPreview(skill)}
                   data-testid={`skill-preview-trigger-${skill.id}`}
-                  className="block max-w-full cursor-pointer truncate rounded-xs text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-ring"
+                  className="block max-w-full truncate"
                 >
                   {skill.name}
-                </button>
+                </CardPrimaryTrigger>
               </h3>
             </div>
             <div className="flex shrink-0 items-center gap-1">

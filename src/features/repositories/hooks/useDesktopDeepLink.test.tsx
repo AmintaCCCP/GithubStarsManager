@@ -24,16 +24,23 @@ const mocks = vi.hoisted(() => {
 
   let openListener: ((event: DeepLinkEvent) => void) | null = null;
   let clipboardListener: ((event: ClipboardDetectedLinkEvent) => void) | null = null;
+  let activeOpenSubscriptions = 0;
 
   return {
     storeState,
+    resetSubscriptionCounters: () => {
+      activeOpenSubscriptions = 0;
+    },
+    activeOpenSubscriptions: () => activeOpenSubscriptions,
     toast: vi.fn(),
     useOptionalDialog: vi.fn(() => ({ toast: mocks.toast, confirm: vi.fn() })),
     deepLinkIsSupported: vi.fn(() => true),
     consumePending: vi.fn(async () => [] as DeepLinkEvent[]),
     onOpen: vi.fn((listener: (event: DeepLinkEvent) => void) => {
       openListener = listener;
+      activeOpenSubscriptions += 1;
       return () => {
+        activeOpenSubscriptions -= 1;
         if (openListener === listener) openListener = null;
       };
     }),
@@ -147,6 +154,7 @@ describe('useDesktopDeepLink', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetDesktopDeepLinkBufferForTests();
+    mocks.resetSubscriptionCounters();
     mocks.storeState.isAuthenticated = true;
     mocks.storeState.githubToken = 'ghp_test_token';
     mocks.storeState.user = { id: 1001, login: 'alice' };
@@ -972,6 +980,56 @@ describe('useDesktopDeepLink', () => {
       mode: 'clipboard',
       repoContext: { isStarred: true, isSubscribed: false },
     });
+  });
+
+  it('treats tombstoned (missing_remote / local_archived_unstarred) repositories as unstarred', async () => {
+    mocks.storeState.repositories = [
+      {
+        id: 7,
+        full_name: 'microsoft/vscode',
+        html_url: 'https://github.com/microsoft/vscode',
+        star_status: 'local_archived_unstarred',
+      } as Repository,
+    ];
+
+    const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitClipboardLink({
+        id: 'cb-tombstone-1',
+        source: 'clipboard',
+        kind: 'repo',
+        repositoryFullName: 'microsoft/vscode',
+        repoUrl: 'https://github.com/microsoft/vscode',
+        normalizedUrl: 'https://github.com/microsoft/vscode',
+        displayLabel: 'microsoft/vscode',
+        contentHash: 'hash-tombstone-1',
+        detectedAt: '2026-06-01T00:00:00.000Z',
+      });
+    });
+
+    expect(result.current.activeBanner).toMatchObject({
+      mode: 'clipboard',
+      repoContext: { isStarred: false, isSubscribed: false },
+    });
+  });
+
+  it('does not stack IPC listeners while the login screen and app shell overlap', async () => {
+    const first = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    // App shell mounts before the login screen unmounts, so both are subscribed for a moment.
+    renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    expect(mocks.activeOpenSubscriptions()).toBe(2);
+    expect(mocks.onOpen).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      first.unmount();
+    });
+
+    // The outgoing host tears its listener down, leaving exactly one live subscription.
+    expect(mocks.activeOpenSubscriptions()).toBe(1);
   });
 
   it('clears activeBanner, dialogs, and clipboard dedupe cache on logout and account switch', async () => {
