@@ -26,7 +26,7 @@
     "duplicates_other": "已跳过 {{count}} 个重复链接",
     "sign-in": "请先登录 GitHub。",
     "no-repositories": "未找到 GitHub 仓库。",
-    "too-many-repositories": "每次最多导入 50 个仓库。",
+    "too-many-repositories": "每次最多导入 500 个仓库。",
     "input-too-large": "粘贴的文字过长。",
     "sync-failed": "已在 GitHub 上 Star，但后端同步失败",
     "translate-descriptions": "翻译描述",
@@ -43,7 +43,30 @@
     "failed": "Star 失败",
     "starred": "Star 成功",
     "check-name": "请核对这个名称",
-    "no-description": "暂无描述"
+    "no-description": "暂无描述",
+    "mode-tabs-label": "导入来源模式",
+    "tab-online-url": "在线列表 / Awesome 链接",
+    "tab-paste-text": "粘贴文本 / 链接",
+    "url-hint": "支持 GitHub Star List、用户公开 Stars、Awesome 仓库 README、Markdown 链接或原始 Markdown 地址。",
+    "url-input-label": "在线列表或 Markdown 链接",
+    "url-placeholder": "https://github.com/stars/user/lists/my-list 或 Awesome 仓库链接…",
+    "parse-url": "解析列表",
+    "cancel-parse": "取消解析",
+    "resolving-progress": "正在核对仓库 ({{resolved}} / {{total}})…",
+    "parsed-source-summary": "来源：{{title}}（共 {{count}} 个）",
+    "filter-placeholder": "筛选仓库名、描述或分组…",
+    "only-unstarred": "仅看未 Star",
+    "no-filtered-results": "没有符合筛选条件的仓库。",
+    "ungrouped-section": "未分组",
+    "select-group": "选择分组 {{name}}",
+    "group-starable-count": "已选 {{selected}} / 可 Star {{total}}",
+    "target-category-label": "目标分类",
+    "category-none": "不分配分类",
+    "category-by-group": "按列表分组自动归类（自动创建缺失分类）",
+    "unsupported-url": "暂不支持此链接，请输入 GitHub Star 列表、用户 Stars、仓库或 Markdown 链接。",
+    "list-not-found": "未找到对应的列表或文档，请检查链接是否可访问。",
+    "empty-list": "该链接中未找到可导入的 GitHub 仓库。",
+    "fetch-failed": "获取列表内容失败，请检查网络连接或权限后重试。"
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "无法应用插件结果",
@@ -668,7 +691,12 @@
     "find-similar-repos": "查找相似仓库",
     "view-on-github": "在 GitHub 上查看",
     "view-on-github-repo": "在 GitHub 上查看 {{repo}}",
-    "no-description": "暂无描述"
+    "no-description": "暂无描述",
+    "hygiene-retry-failed-cancelled": "重试失败与已中止项 ({{count}})",
+    "hygiene-initial-truncated": "传入了 {{initial}} 项候选仓库，已按单次上限自动截断为前 {{limit}} 项。",
+    "expand-error": "展开详情",
+    "collapse-error": "收起详情",
+    "open-safe-cleanup-selected": "发起安全清理 (已选 {{selected}} / {{limit}})"
   },
   "starGraph": {
     "loading": "正在加载星标关系图谱…",
@@ -1063,5 +1091,14 @@
   "sidebar": {
     "adoption-status-heading": "采纳状态",
     "dedicated-workbench-heading": "专项工作台"
+  },
+  "forkHygiene": {
+    "retry-failed-cancelled": "重试失败与已中止项 ({{count}})",
+    "expand-error": "展开详情",
+    "collapse-error": "收起详情"
+  },
+  "forkCloudSync": {
+    "copy-yaml-failed": "复制 YAML 失败，请检查剪贴板权限或手动复制。",
+    "preview-tabs-label": "工作流预览视图"
   }
 }

@@ -26,7 +26,7 @@
     "duplicates_other": "الروابط المكررة التي تم تخطّيها: {{count}}",
     "sign-in": "سجّل الدخول إلى GitHub أولًا.",
     "no-repositories": "لم يُعثر على مستودعات GitHub.",
-    "too-many-repositories": "يرجى استيراد 50 مستودعًا كحد أقصى في كل مرة.",
+    "too-many-repositories": "يمكنك استيراد ما يصل إلى 500 مستودع في المرة الواحدة.",
     "input-too-large": "النص الملصوق طويل جدًا.",
     "sync-failed": "تم حفظ النجوم على GitHub، لكن تعذّرت مزامنة الخادم الخلفي.",
     "translate-descriptions": "ترجمة الأوصاف",
@@ -43,7 +43,30 @@
     "failed": "تعذّرت إضافة النجمة",
     "starred": "مميّز بنجمة",
     "check-name": "تحقق من هذا الاسم",
-    "no-description": "لا يوجد وصف"
+    "no-description": "لا يوجد وصف",
+    "mode-tabs-label": "وضع مصدر الاستيراد",
+    "tab-online-url": "قائمة عبر الإنترنت / رابط Awesome",
+    "tab-paste-text": "لصق نص / روابط",
+    "url-hint": "يدعم قوائم نجوم GitHub، ونجوم المستخدمين العامة، وملفات README لمستودعات Awesome، وملفات Markdown على GitHub، وروابط Markdown الخام.",
+    "url-input-label": "رابط قائمة عبر الإنترنت أو ملف Markdown",
+    "url-placeholder": "https://github.com/stars/user/lists/my-list أو رابط مستودع Awesome…",
+    "parse-url": "تحليل القائمة",
+    "cancel-parse": "إلغاء التحليل",
+    "resolving-progress": "جارٍ التحقق من المستودعات ({{resolved}} / {{total}})…",
+    "parsed-source-summary": "المصدر: {{title}} ({{count}})",
+    "filter-placeholder": "تصفية حسب المستودع أو الوصف أو المجموعة…",
+    "only-unstarred": "غير المميزة بنجمة فقط",
+    "no-filtered-results": "لا توجد مستودعات تطابق عامل التصفية الحالي.",
+    "ungrouped-section": "غير مصنف",
+    "select-group": "تحديد المجموعة {{name}}",
+    "group-starable-count": "{{selected}} / {{total}} جاهز",
+    "target-category-label": "الفئة المستهدفة",
+    "category-none": "بدون فئة",
+    "category-by-group": "تصنيف تلقائي حسب المجموعة (إنشاء الفئات المفقودة)",
+    "unsupported-url": "الرابط غير مدعوم. أدخل رابط قائمة نجوم GitHub أو نجوم مستخدم أو مستودع أو ملف Markdown.",
+    "list-not-found": "تعذر العثور على القائمة أو المستند. تأكد من إمكانية الوصول إلى الرابط.",
+    "empty-list": "لم يتم العثور على مستودعات GitHub قابلة للاستيراد في هذا الرابط.",
+    "fetch-failed": "فشل جلب محتوى القائمة. تحقق من الاتصال أو الأذونات ثم حاول مرة أخرى."
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "تعذّر تطبيق نتيجة الإضافة",
@@ -668,7 +691,12 @@
     "find-similar-repos": "البحث عن مستودعات مشابهة",
     "view-on-github": "عرض على GitHub",
     "view-on-github-repo": "عرض {{repo}} على GitHub",
-    "no-description": "لا يوجد وصف"
+    "no-description": "لا يوجد وصف",
+    "hygiene-retry-failed-cancelled": "إعادة محاولة الفاشلة والملغاة ({{count}})",
+    "hygiene-initial-truncated": "تم تمرير {{initial}} عنصرًا وتم اقتصارها تلقائيًا على أول {{limit}} عنصر.",
+    "expand-error": "عرض التفاصيل",
+    "collapse-error": "إخفاء التفاصيل",
+    "open-safe-cleanup-selected": "بدء التنظيف الآمن ({{selected}} / {{limit}})"
   },
   "starGraph": {
     "loading": "جارٍ تحميل مخطط علاقات النجوم…",
@@ -1063,5 +1091,14 @@
   "sidebar": {
     "adoption-status-heading": "حالة الاعتماد",
     "dedicated-workbench-heading": "مساحة العمل المخصصة"
+  },
+  "forkHygiene": {
+    "retry-failed-cancelled": "إعادة محاولة الفاشلة والملغاة ({{count}})",
+    "expand-error": "عرض التفاصيل",
+    "collapse-error": "إخفاء التفاصيل"
+  },
+  "forkCloudSync": {
+    "copy-yaml-failed": "فشل نسخ YAML. تحقق من أذونات الحافظة أو انسخه يدويًا.",
+    "preview-tabs-label": "عرض معاينة سير العمل"
   }
 }

@@ -26,7 +26,7 @@
     "duplicates_other": "已略過 {{count}} 個重複連結",
     "sign-in": "請先登入 GitHub。",
     "no-repositories": "未找到 GitHub 儲存庫。",
-    "too-many-repositories": "每次最多匯入 50 個儲存庫。",
+    "too-many-repositories": "每次最多匯入 500 個儲存庫。",
     "input-too-large": "貼上的文字過長。",
     "sync-failed": "已在 GitHub 上 Star，但後端同步失敗",
     "translate-descriptions": "翻譯描述",
@@ -43,7 +43,30 @@
     "failed": "Star 失敗",
     "starred": "已成功加入星號",
     "check-name": "請核對這個名稱",
-    "no-description": "暫無描述"
+    "no-description": "暫無描述",
+    "mode-tabs-label": "匯入來源模式",
+    "tab-online-url": "線上清單 / Awesome 連結",
+    "tab-paste-text": "貼上文字 / 連結",
+    "url-hint": "支援 GitHub Star List、使用者公開 Stars、Awesome 儲存庫 README、Markdown 連結或原始 Markdown 網址。",
+    "url-input-label": "線上清單或 Markdown 連結",
+    "url-placeholder": "https://github.com/stars/user/lists/my-list 或 Awesome 儲存庫連結…",
+    "parse-url": "解析清單",
+    "cancel-parse": "中斷解析",
+    "resolving-progress": "正在核對儲存庫 ({{resolved}} / {{total}})…",
+    "parsed-source-summary": "來源：{{title}}（共 {{count}} 項）",
+    "filter-placeholder": "篩選儲存庫名稱、描述或分組…",
+    "only-unstarred": "僅顯示未 Star",
+    "no-filtered-results": "沒有符合篩選條件的儲存庫。",
+    "ungrouped-section": "未分組",
+    "select-group": "選擇分組 {{name}}",
+    "group-starable-count": "已選 {{selected}} / 可 Star {{total}}",
+    "target-category-label": "目標分類",
+    "category-none": "不指派分類",
+    "category-by-group": "依清單分組自動歸類（自動建立缺少的分類）",
+    "unsupported-url": "暫不支援此連結，請輸入 GitHub Star 清單、使用者 Stars、儲存庫或 Markdown 連結。",
+    "list-not-found": "找不到對應的清單或文件，請檢查連結是否可存取。",
+    "empty-list": "該連結中找不到可匯入的 GitHub 儲存庫。",
+    "fetch-failed": "取得清單內容失敗，請檢查網路連線或權限後重試。"
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "無法應用插件結果",
@@ -668,7 +691,12 @@
     "find-similar-repos": "尋找相似儲存庫",
     "view-on-github": "在 GitHub 上檢視",
     "view-on-github-repo": "在 GitHub 上檢視 {{repo}}",
-    "no-description": "暫無描述"
+    "no-description": "暫無描述",
+    "hygiene-retry-failed-cancelled": "重試失敗與已中止項目 ({{count}})",
+    "hygiene-initial-truncated": "傳入了 {{initial}} 項候選儲存庫，已依單次上限自動截斷為前 {{limit}} 項。",
+    "expand-error": "展開詳細資訊",
+    "collapse-error": "收合詳細資訊",
+    "open-safe-cleanup-selected": "發起安全清理 (已選 {{selected}} / {{limit}})"
   },
   "starGraph": {
     "loading": "正在載入星標關係圖譜…",
@@ -1063,5 +1091,14 @@
   "sidebar": {
     "adoption-status-heading": "採納狀態",
     "dedicated-workbench-heading": "專屬工作台"
+  },
+  "forkHygiene": {
+    "retry-failed-cancelled": "重試失敗與已中止項目 ({{count}})",
+    "expand-error": "展開詳細資訊",
+    "collapse-error": "收合詳細資訊"
+  },
+  "forkCloudSync": {
+    "copy-yaml-failed": "複製 YAML 失敗，請檢查剪貼簿權限或手動複製。",
+    "preview-tabs-label": "工作流程預覽檢視"
   }
 }
