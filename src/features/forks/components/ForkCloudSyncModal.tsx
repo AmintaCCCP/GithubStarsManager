@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { ForkRepo } from '../../../types';
 import { useT } from '../../../i18n/useT';
+import { useOptionalDialog } from '../../../hooks/useDialog';
 import { Modal } from '../../../components/Modal';
 import { Button } from '../../../components/ui/button';
 import { Badge } from '../../../components/ui/badge';
@@ -70,6 +71,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
   onWorkflowChanged,
 }) => {
   const t = useT('services');
+  const dialog = useOptionalDialog();
   const {
     storeForks,
     scopeCheck,
@@ -136,9 +138,23 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
   const forkId = fork?.id ?? null;
   const backfillSeqRef = useRef(0);
   const formTouchedRef = useRef(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
       resetState();
       setConfirmingUninstall(null);
       setSuccessMessage(null);
@@ -285,13 +301,36 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
     }
   };
 
+  const formatBatchItemError = (item: BatchCloudSyncItemResult): string | null => {
+    if (item.status !== 'failed' && item.status !== 'permission_denied') return null;
+    if (item.errorKind) {
+      const localized = formatError({
+        kind: item.errorKind,
+        message: item.errorMessage || '',
+      });
+      const detail = (item.errorMessage ?? '').trim();
+      if (detail && !localized.includes(detail)) {
+        return `${localized}: ${detail}`;
+      }
+      return localized;
+    }
+    const detail = (item.errorMessage ?? '').trim();
+    return detail || null;
+  };
+
   const handleCopyYaml = async () => {
     try {
       await navigator.clipboard.writeText(generatedYaml);
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
       setCopiedYaml(true);
-      setTimeout(() => setCopiedYaml(false), 1800);
+      copyTimerRef.current = setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedYaml(false);
+      }, 1800);
     } catch {
-      // Fallback ignored in restricted clipboard environments
+      dialog?.toast(t('repositories:forkCloudSync.copy-yaml-failed'), 'error');
     }
   };
 
@@ -542,9 +581,9 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
       footer={footer}
       dialogTestId="fork-cloud-sync-modal"
     >
-      <div className="grid grid-cols-12 min-h-[540px] max-h-[680px]">
+      <div className="grid flex-1 min-h-0 grid-cols-12">
         {/* Left Column: Configuration Panel */}
-        <div className="col-span-5 border-r border-subtle p-5 overflow-y-auto space-y-4">
+        <div className="col-span-5 min-h-0 border-r border-subtle p-5 overflow-y-auto space-y-4">
           {/* PAT Workflow Scope Preflight Banner */}
           {scopeCheck.status === 'checking' && (
             <div
@@ -608,9 +647,15 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
               <span className="block text-label-sm font-medium text-foreground">
                 {t('forkCloudSync.scope-label')}
               </span>
-              <div className="grid grid-cols-2 rounded-lg border border-subtle bg-sunken p-1">
+              <div
+                role="tablist"
+                aria-label={t('forkCloudSync.scope-label')}
+                className="grid grid-cols-2 rounded-lg border border-subtle bg-sunken p-1"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={mode === 'single'}
                   disabled={isBusy}
                   onClick={() => {
                     setMode('single');
@@ -618,7 +663,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                     setSuccessMessage(null);
                     clearSubmitError();
                   }}
-                  className={`rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors cursor-pointer ${
+                  className={`rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
                     mode === 'single'
                       ? 'bg-raised text-foreground shadow-sm border border-subtle'
                       : 'text-secondary hover:text-foreground'
@@ -628,6 +673,8 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={mode === 'batch'}
                   disabled={isBusy}
                   onClick={() => {
                     setMode('batch');
@@ -635,7 +682,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                     setSuccessMessage(null);
                     clearSubmitError();
                   }}
-                  className={`rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors cursor-pointer ${
+                  className={`rounded-md px-3 py-1.5 text-label-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
                     mode === 'batch'
                       ? 'bg-raised text-foreground shadow-sm border border-subtle'
                       : 'text-secondary hover:text-foreground'
@@ -751,10 +798,10 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
             </span>
             <div className="space-y-2">
               <label
-                className={`flex items-start gap-2.5 rounded-lg p-3 cursor-pointer transition-colors ${
+                className={`flex items-start gap-2.5 rounded-lg border-2 p-3 cursor-pointer transition-colors ${
                   conflictStrategy === 'skip_on_conflict'
-                    ? 'border-2 border-accent-text bg-sunken'
-                    : 'border border-subtle bg-raised hover:bg-sunken/60'
+                    ? 'border-accent-text bg-sunken'
+                    : 'border-subtle bg-raised hover:bg-sunken/60'
                 }`}
               >
                 <input
@@ -781,10 +828,10 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
               </label>
 
               <label
-                className={`flex items-start gap-2.5 rounded-lg p-3 cursor-pointer transition-colors ${
+                className={`flex items-start gap-2.5 rounded-lg border-2 p-3 cursor-pointer transition-colors ${
                   conflictStrategy === 'create_pr'
-                    ? 'border-2 border-accent-text bg-sunken'
-                    : 'border border-subtle bg-raised hover:bg-sunken/60'
+                    ? 'border-accent-text bg-sunken'
+                    : 'border-subtle bg-raised hover:bg-sunken/60'
                 }`}
               >
                 <input
@@ -864,33 +911,42 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                   {forkPartition.eligible.map((item) => {
                     const checked = selectedBatchIds.has(item.id);
                     const batchItem = batchState.items.find((entry) => entry.forkId === item.id);
+                    const batchErrorText = batchItem ? formatBatchItemError(batchItem) : null;
                     return (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2"
-                      >
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <Checkbox
-                            id={`cloud-sync-batch-${item.id}`}
-                            checked={checked}
-                            disabled={isBusy}
-                            onCheckedChange={(next) => {
-                              setSelectedBatchIds((prev) => {
-                                const updated = new Set(prev);
-                                if (next === true) updated.add(item.id);
-                                else updated.delete(item.id);
-                                return updated;
-                              });
-                            }}
-                          />
-                          <label
-                            htmlFor={`cloud-sync-batch-${item.id}`}
-                            className="truncate font-mono text-caption text-foreground cursor-pointer"
-                          >
-                            {item.full_name}
-                          </label>
+                      <div key={item.id} className="space-y-1 px-3 py-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <Checkbox
+                              id={`cloud-sync-batch-${item.id}`}
+                              checked={checked}
+                              disabled={isBusy}
+                              onCheckedChange={(next) => {
+                                setSelectedBatchIds((prev) => {
+                                  const updated = new Set(prev);
+                                  if (next === true) updated.add(item.id);
+                                  else updated.delete(item.id);
+                                  return updated;
+                                });
+                              }}
+                            />
+                            <label
+                              htmlFor={`cloud-sync-batch-${item.id}`}
+                              className="truncate font-mono text-caption text-foreground cursor-pointer"
+                            >
+                              {item.full_name}
+                            </label>
+                          </div>
+                          {batchItem && renderBatchStatusBadge(batchItem)}
                         </div>
-                        {batchItem && renderBatchStatusBadge(batchItem)}
+                        {batchErrorText && (
+                          <p
+                            title={batchErrorText}
+                            data-testid={`cloud-sync-batch-error-${item.id}`}
+                            className="pl-6 break-words line-clamp-2 text-caption text-destructive"
+                          >
+                            {batchErrorText}
+                          </p>
+                        )}
                       </div>
                     );
                   })}
@@ -931,7 +987,10 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => void loadRemoteWorkflow(fork, targetBranch)}
+                  onClick={() => {
+                    clearSubmitError();
+                    void loadRemoteWorkflow(fork, targetBranch);
+                  }}
                   className="h-7 gap-1.5 border-destructive/40 text-destructive"
                 >
                   <RefreshCw className="size-3" aria-hidden="true" />
@@ -968,13 +1027,19 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
         </div>
 
         {/* Right Column: Live YAML & Diff Preview */}
-        <div className="col-span-7 flex flex-col bg-sunken/40 p-5 overflow-hidden">
+        <div className="col-span-7 min-h-0 flex flex-col bg-sunken/40 p-5 overflow-hidden">
           <div className="mb-3 flex items-center justify-between border-b border-subtle">
-            <div className="flex items-center gap-4">
+            <div
+              role="tablist"
+              aria-label={t('repositories:forkCloudSync.preview-tabs-label')}
+              className="flex items-center gap-4"
+            >
               <button
                 type="button"
+                role="tab"
+                aria-selected={previewTab === 'yaml'}
                 onClick={() => setPreviewTab('yaml')}
-                className={`pb-2 text-label font-medium transition-colors cursor-pointer ${
+                className={`rounded-xs pb-2 text-label font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
                   previewTab === 'yaml'
                     ? 'border-b-2 border-accent-text text-foreground'
                     : 'text-secondary hover:text-foreground'
@@ -984,8 +1049,10 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={previewTab === 'diff'}
                 onClick={() => setPreviewTab('diff')}
-                className={`pb-2 text-label font-medium transition-colors cursor-pointer ${
+                className={`rounded-xs pb-2 text-label font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 ${
                   previewTab === 'diff'
                     ? 'border-b-2 border-accent-text text-foreground'
                     : 'text-secondary hover:text-foreground'
@@ -1056,7 +1123,7 @@ export const ForkCloudSyncModal: React.FC<ForkCloudSyncModalProps> = ({
             </div>
           )}
 
-          <div className="flex flex-1 flex-col overflow-hidden rounded-lg border border-subtle bg-sunken">
+          <div className="flex flex-1 min-h-0 flex-col overflow-hidden rounded-lg border border-subtle bg-sunken">
             <div className="flex items-center justify-between border-b border-subtle bg-raised/70 px-3.5 py-2 shrink-0">
               <span className="font-mono text-caption text-secondary">
                 {MANAGED_CLOUD_SYNC_WORKFLOW_PATH}

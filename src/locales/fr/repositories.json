@@ -26,7 +26,7 @@
     "duplicates_other": "{{count}} liens en double ignorés",
     "sign-in": "Connectez-vous d’abord à GitHub.",
     "no-repositories": "Aucun dépôt GitHub trouvé.",
-    "too-many-repositories": "Importez au maximum 50 dépôts à la fois.",
+    "too-many-repositories": "Importez au maximum 500 dépôts à la fois.",
     "input-too-large": "Le texte collé est trop long.",
     "sync-failed": "Les étoiles ont été enregistrées sur GitHub, mais la synchronisation a échoué",
     "translate-descriptions": "Traduire les descriptions",
@@ -43,7 +43,30 @@
     "failed": "Échec de l’ajout",
     "starred": "Étoile ajoutée",
     "check-name": "Vérifiez ce nom",
-    "no-description": "Aucune description"
+    "no-description": "Aucune description",
+    "mode-tabs-label": "Mode de source d’importation",
+    "tab-online-url": "Liste en ligne / URL Awesome",
+    "tab-paste-text": "Coller du texte / des liens",
+    "url-hint": "Prend en charge les listes de Stars GitHub, les Stars publics d’utilisateurs, les README de dépôts Awesome, les fichiers Markdown GitHub et les URL Markdown brutes.",
+    "url-input-label": "URL de liste en ligne ou Markdown",
+    "url-placeholder": "https://github.com/stars/user/lists/my-list ou URL de dépôt Awesome…",
+    "parse-url": "Analyser la liste",
+    "cancel-parse": "Annuler l’analyse",
+    "resolving-progress": "Vérification des dépôts ({{resolved}} / {{total}})…",
+    "parsed-source-summary": "Source : {{title}} ({{count}})",
+    "filter-placeholder": "Filtrer par dépôt, description ou groupe…",
+    "only-unstarred": "Non mis en Star uniquement",
+    "no-filtered-results": "Aucun dépôt ne correspond au filtre actuel.",
+    "ungrouped-section": "Sans groupe",
+    "select-group": "Sélectionner le groupe {{name}}",
+    "group-starable-count": "{{selected}} / {{total}} prêts",
+    "target-category-label": "Catégorie cible",
+    "category-none": "Aucune catégorie",
+    "category-by-group": "Classer automatiquement par groupe (créer les catégories manquantes)",
+    "unsupported-url": "URL non prise en charge. Saisissez une liste de Stars GitHub, les Stars d’un utilisateur, un dépôt ou une URL Markdown.",
+    "list-not-found": "Impossible de trouver cette liste ou ce document. Vérifiez que l’URL est accessible.",
+    "empty-list": "Aucun dépôt GitHub importable n’a été trouvé à cette URL.",
+    "fetch-failed": "Échec de la récupération du contenu de la liste. Vérifiez votre connexion ou vos autorisations puis réessayez."
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "Impossible d'appliquer les résultats du plugin",
@@ -668,7 +691,12 @@
     "find-similar-repos": "Trouver des dépôts similaires",
     "view-on-github": "Voir sur GitHub",
     "view-on-github-repo": "Voir {{repo}} sur GitHub",
-    "no-description": "Aucune description"
+    "no-description": "Aucune description",
+    "hygiene-retry-failed-cancelled": "Réessayer les échecs et annulations ({{count}})",
+    "hygiene-initial-truncated": "{{initial}} éléments ont été transmis et automatiquement tronqués aux {{limit}} premiers.",
+    "expand-error": "Afficher les détails",
+    "collapse-error": "Masquer les détails",
+    "open-safe-cleanup-selected": "Lancer le nettoyage sécurisé ({{selected}} / {{limit}})"
   },
   "starGraph": {
     "loading": "Chargement du graphe des relations…",
@@ -1063,5 +1091,14 @@
   "sidebar": {
     "adoption-status-heading": "Statut d’adoption",
     "dedicated-workbench-heading": "Espace dédié"
+  },
+  "forkHygiene": {
+    "retry-failed-cancelled": "Réessayer les échecs et annulations ({{count}})",
+    "expand-error": "Afficher les détails",
+    "collapse-error": "Masquer les détails"
+  },
+  "forkCloudSync": {
+    "copy-yaml-failed": "Échec de la copie du YAML. Vérifiez les autorisations du presse-papiers ou copiez manuellement.",
+    "preview-tabs-label": "Vue d’aperçu du workflow"
   }
 }

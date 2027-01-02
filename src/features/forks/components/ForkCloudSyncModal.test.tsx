@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ForkRepo } from '../../../types';
+import { DialogProvider } from '../../../hooks/useDialog';
 import { ForkCloudSyncModal } from './ForkCloudSyncModal';
 import { generateCloudSyncWorkflowYaml } from '../application/forkCloudSyncWorkflow';
 
@@ -405,6 +406,106 @@ describe('ForkCloudSyncModal', () => {
     expect(retryCall[1]).toBe('vite');
     await waitFor(() => {
       expect(onWorkflowChanged).toHaveBeenCalledWith({ forkId: 1, action: 'installed' });
+    });
+  });
+
+  it('uses flex-1 min-h-0 layout, border-2 radio cards, and accessible tablist/tab roles', async () => {
+    render(<ForkCloudSyncModal isOpen onClose={vi.fn()} initialMode="single" fork={makeFork()} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-scope-granted')).toBeInTheDocument();
+    });
+
+    const dialog = screen.getByTestId('fork-cloud-sync-modal');
+    const grid = dialog.querySelector('.grid-cols-12');
+    expect(grid?.className).toContain('flex-1');
+    expect(grid?.className).toContain('min-h-0');
+    expect(grid?.className).not.toContain('min-h-[540px]');
+
+    const tablists = screen.getAllByRole('tablist');
+    expect(tablists.length).toBeGreaterThanOrEqual(2);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.length).toBeGreaterThanOrEqual(4);
+    for (const tab of tabs) {
+      expect(tab).toHaveAttribute('aria-selected');
+      expect(tab.className).toContain('focus-visible:ring-2');
+    }
+
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(2);
+    for (const radio of radios) {
+      expect(radio.closest('label')?.className).toContain('border-2');
+    }
+  });
+
+  it('renders inline batch error details below failed rows', async () => {
+    mockApi.upsertWorkflowFile.mockRejectedValueOnce(new Error('branch protection enabled'));
+
+    render(<ForkCloudSyncModal isOpen onClose={vi.fn()} initialMode="batch" />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-scope-granted')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('cloud-sync-batch-submit-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-batch-error-1')).toBeInTheDocument();
+    });
+    const errorEl = screen.getByTestId('cloud-sync-batch-error-1');
+    expect(errorEl.textContent).toContain('branch protection enabled');
+    expect(errorEl).toHaveAttribute('title', expect.stringContaining('branch protection enabled'));
+  });
+
+  it('clears submitError when clicking reload on a 409 conflict', async () => {
+    mockApi.upsertWorkflowFile.mockRejectedValueOnce(
+      Object.assign(new Error('409 Conflict'), { status: 409 }),
+    );
+
+    render(<ForkCloudSyncModal isOpen onClose={vi.fn()} initialMode="single" fork={makeFork()} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-submit-btn')).not.toBeDisabled();
+    });
+
+    fireEvent.click(screen.getByTestId('cloud-sync-submit-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-submit-error')).toBeInTheDocument();
+    });
+
+    const reloadBtn = screen
+      .getByTestId('cloud-sync-submit-error')
+      .querySelector('button') as HTMLButtonElement;
+    expect(reloadBtn).toBeTruthy();
+    fireEvent.click(reloadBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('cloud-sync-submit-error')).not.toBeInTheDocument();
+    });
+  });
+
+  it('shows error toast when clipboard copy fails', async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error('clipboard denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <DialogProvider>
+        <ForkCloudSyncModal isOpen onClose={vi.fn()} initialMode="single" fork={makeFork()} />
+      </DialogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('cloud-sync-copy-yaml-btn')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId('cloud-sync-copy-yaml-btn'));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/复制 YAML 失败|Failed to copy YAML/i)).toBeInTheDocument();
     });
   });
 });

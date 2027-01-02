@@ -26,7 +26,7 @@
     "duplicates_other": "중복 링크 {{count}}개 제외",
     "sign-in": "먼저 GitHub에 로그인하세요.",
     "no-repositories": "GitHub 저장소를 찾지 못했습니다.",
-    "too-many-repositories": "한 번에 최대 50개의 저장소를 가져오세요.",
+    "too-many-repositories": "한 번에 최대 500개의 저장소만 가져올 수 있습니다.",
     "input-too-large": "붙여 넣은 텍스트가 너무 깁니다.",
     "sync-failed": "GitHub에 별표가 저장되었지만 백엔드 동기화에 실패했습니다",
     "translate-descriptions": "설명 번역",
@@ -43,7 +43,30 @@
     "failed": "별표 추가 실패",
     "starred": "별표 추가 완료",
     "check-name": "이 이름을 확인하세요",
-    "no-description": "설명 없음"
+    "no-description": "설명 없음",
+    "mode-tabs-label": "가져오기 소스 모드",
+    "tab-online-url": "온라인 목록 / Awesome URL",
+    "tab-paste-text": "텍스트 / 링크 붙여넣기",
+    "url-hint": "GitHub Star 목록, 공개 사용자 Stars, Awesome 저장소 README, Markdown 파일 및 원본 Markdown URL을 지원합니다.",
+    "url-input-label": "온라인 목록 또는 Markdown URL",
+    "url-placeholder": "https://github.com/stars/user/lists/my-list 또는 Awesome 저장소 URL…",
+    "parse-url": "목록 분석",
+    "cancel-parse": "분석 취소",
+    "resolving-progress": "저장소 확인 중 ({{resolved}} / {{total}})…",
+    "parsed-source-summary": "출처: {{title}} ({{count}}개)",
+    "filter-placeholder": "저장소 이름, 설명 또는 그룹으로 필터링…",
+    "only-unstarred": "Star 안 된 항목만",
+    "no-filtered-results": "필터 조건과 일치하는 저장소가 없습니다.",
+    "ungrouped-section": "그룹 없음",
+    "select-group": "{{name}} 그룹 선택",
+    "group-starable-count": "{{selected}} / {{total}} 가능",
+    "target-category-label": "대상 카테고리",
+    "category-none": "카테고리 지정 안 함",
+    "category-by-group": "그룹별 자동 분류(없는 카테고리 자동 생성)",
+    "unsupported-url": "지원하지 않는 URL입니다. GitHub Star 목록, 사용자 Stars, 저장소 또는 Markdown URL을 입력하세요.",
+    "list-not-found": "목록 또는 문서를 찾을 수 없습니다. URL에 접근 가능한지 확인하세요.",
+    "empty-list": "가져올 수 있는 GitHub 저장소를 찾지 못했습니다.",
+    "fetch-failed": "목록 내용을 가져오지 못했습니다. 네트워크 연결이나 권한을 확인한 뒤 다시 시도하세요."
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "플러그인 결과를 적용할 수 없습니다.",
@@ -668,7 +691,12 @@
     "find-similar-repos": "유사 저장소 찾기",
     "view-on-github": "GitHub에서 보기",
     "view-on-github-repo": "GitHub에서 {{repo}} 보기",
-    "no-description": "설명 없음"
+    "no-description": "설명 없음",
+    "hygiene-retry-failed-cancelled": "실패 및 취소 항목 재시도 ({{count}})",
+    "hygiene-initial-truncated": "{{initial}}개 항목이 전달되어 한도에 따라 처음 {{limit}}개로 자동 제한되었습니다.",
+    "expand-error": "자세히 보기",
+    "collapse-error": "접기",
+    "open-safe-cleanup-selected": "안전 정리 시작 ({{selected}} / {{limit}})"
   },
   "starGraph": {
     "loading": "스타 관계 그래프를 불러오는 중…",
@@ -1063,5 +1091,14 @@
   "sidebar": {
     "adoption-status-heading": "채택 상태",
     "dedicated-workbench-heading": "전용 워크벤치"
+  },
+  "forkHygiene": {
+    "retry-failed-cancelled": "실패 및 취소 항목 재시도 ({{count}})",
+    "expand-error": "자세히 보기",
+    "collapse-error": "접기"
+  },
+  "forkCloudSync": {
+    "copy-yaml-failed": "YAML 복사에 실패했습니다. 클립보드 권한을 확인하거나 직접 복사하세요.",
+    "preview-tabs-label": "워크플로 미리보기 보기"
   }
 }

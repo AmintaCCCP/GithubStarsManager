@@ -18,10 +18,20 @@ const mocks = vi.hoisted(() => ({
   translations: {} as Record<string, string>,
   preview: vi.fn(),
   toggleRow: vi.fn(),
+  toggleGroupSelection: vi.fn(),
   selectAll: vi.fn(),
   invertSelection: vi.fn(),
   clearPreview: vi.fn(),
   starSelected: vi.fn(),
+  previewFromUrl: vi.fn(),
+  cancelPreview: vi.fn(),
+  resolveProgress: null as {
+    resolved: number;
+    total: number;
+    currentBatch: number;
+    totalBatches: number;
+  } | null,
+  sourceTitle: '' as string,
   toggleTranslations: vi.fn(),
   history: [] as { text: string; generatedAt: number }[],
   historyError: false,
@@ -54,7 +64,7 @@ vi.mock('../features/repositories/hooks/useBatchStarImport', () => ({
 }));
 vi.mock('../i18n/useT', () => ({
   useT: () => (key: string, params?: Record<string, unknown>) =>
-    `${key}${params?.name ? ` ${params.name}` : ''}`,
+    `${key}${params?.name ? ` ${params.name}` : ''}${params?.title ? ` ${params.title}` : ''}`,
 }));
 
 const row = (overrides: Record<string, unknown> = {}) => ({
@@ -88,6 +98,8 @@ describe('BatchStarImportDialog', () => {
     mocks.rows = [row()];
     mocks.history = [];
     mocks.readmeShouldFail = false;
+    mocks.resolveProgress = null;
+    mocks.sourceTitle = '';
     mocks.record.mockReturnValue(true);
     mocks.edit.mockReturnValue(true);
   });
@@ -497,5 +509,94 @@ describe('BatchStarImportDialog', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'batchStar.close' })).toBeDisabled();
+  });
+
+  it('switches to online URL mode and triggers previewFromUrl on submit', async () => {
+    const user = userEvent.setup();
+    mocks.rows = [];
+
+    render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
+
+    const urlTab = screen.getByRole('tab', { name: 'batchStar.tab-online-url' });
+    await user.click(urlTab);
+    expect(urlTab).toHaveAttribute('aria-selected', 'true');
+
+    const urlInput = screen.getByLabelText('batchStar.url-input-label');
+    await user.type(urlInput, 'https://github.com/stars/octocat/lists/ai-tools');
+    await user.click(screen.getByRole('button', { name: 'batchStar.parse-url' }));
+
+    expect(mocks.previewFromUrl).toHaveBeenCalledWith(
+      'https://github.com/stars/octocat/lists/ai-tools',
+    );
+  });
+
+  it('renders parsed sourceTitle in online URL mode summary using title interpolation key', async () => {
+    const user = userEvent.setup();
+    mocks.sourceTitle = 'Awesome AI Tools';
+    mocks.rows = [row()];
+
+    render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
+
+    await user.click(screen.getByRole('tab', { name: 'batchStar.tab-online-url' }));
+
+    expect(
+      screen.getByText('batchStar.parsed-source-summary Awesome AI Tools'),
+    ).toBeInTheDocument();
+  });
+
+  it('renders grouped preview rows, filters by search and only-unstarred, and passes target category strategy', async () => {
+    const user = userEvent.setup();
+    mocks.sourceTitle = 'Awesome AI';
+    mocks.rows = [
+      row({
+        candidate: {
+          repositoryFullName: 'openai/codex',
+          originalValue: 'https://github.com/openai/codex',
+          confidence: 'high',
+        },
+        detail: {
+          full_name: 'openai/codex',
+          html_url: 'https://github.com/openai/codex',
+          description: 'Codex CLI',
+          language: 'TypeScript',
+          stargazers_count: 100,
+        },
+        status: 'ready',
+        selected: true,
+        groupName: 'AI Agents',
+      }),
+      row({
+        candidate: {
+          repositoryFullName: 'facebook/react',
+          originalValue: 'https://github.com/facebook/react',
+          confidence: 'high',
+        },
+        detail: {
+          full_name: 'facebook/react',
+          html_url: 'https://github.com/facebook/react',
+          description: 'UI library',
+          language: 'JavaScript',
+          stargazers_count: 200,
+        },
+        status: 'already-starred',
+        selected: false,
+        groupName: 'Frontend',
+      }),
+    ];
+
+    render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
+
+    expect(screen.getByText('AI Agents')).toBeInTheDocument();
+    expect(screen.getByText('Frontend')).toBeInTheDocument();
+
+    // Toggle only-unstarred switch
+    const onlyUnstarredSwitch = screen.getByRole('switch');
+    await user.click(onlyUnstarredSwitch);
+    expect(screen.getByText('openai/codex')).toBeInTheDocument();
+    expect(screen.queryByText('facebook/react')).not.toBeInTheDocument();
+
+    // Star selected with default strategy (none)
+    await user.click(screen.getByRole('button', { name: 'batchStar.star-selected' }));
+    expect(mocks.starSelected).toHaveBeenCalledTimes(1);
   });
 });

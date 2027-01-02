@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  classifyImportSourceUrl,
+  extractGroupedRepositoryCandidates,
   extractRepositoryCandidates,
   isPlausibleBareSlug,
   normalizeRepositoryFullName,
@@ -411,5 +413,101 @@ https://github.com/foo/bar/releases/tag/v1.2.0`;
       'owner/repo',
       'foo/bar',
     ]);
+  });
+});
+
+describe('classifyImportSourceUrl', () => {
+  it('classifies GitHub Star Lists, user lists, user stars, repo README, markdown blobs, and raw markdown URLs', () => {
+    expect(classifyImportSourceUrl('https://github.com/stars/octocat/lists/ai-tools')).toEqual({
+      type: 'github-star-list',
+      username: 'octocat',
+      listSlug: 'ai-tools',
+      url: 'https://github.com/stars/octocat/lists/ai-tools',
+    });
+
+    expect(classifyImportSourceUrl('https://github.com/stars/octocat')).toEqual({
+      type: 'github-user-lists',
+      username: 'octocat',
+      url: 'https://github.com/stars/octocat',
+    });
+
+    expect(classifyImportSourceUrl('https://github.com/octocat?tab=stars')).toEqual({
+      type: 'github-user-stars',
+      username: 'octocat',
+      url: 'https://github.com/octocat?tab=stars',
+    });
+
+    expect(classifyImportSourceUrl('https://github.com/sindresorhus/awesome')).toEqual({
+      type: 'github-repo-readme',
+      owner: 'sindresorhus',
+      repo: 'awesome',
+      url: 'https://github.com/sindresorhus/awesome',
+    });
+
+    expect(
+      classifyImportSourceUrl('https://github.com/sindresorhus/awesome/blob/main/readme.md'),
+    ).toEqual({
+      type: 'github-markdown-blob',
+      owner: 'sindresorhus',
+      repo: 'awesome',
+      ref: 'main',
+      path: 'readme.md',
+      url: 'https://github.com/sindresorhus/awesome/blob/main/readme.md',
+    });
+
+    expect(
+      classifyImportSourceUrl(
+        'https://github.com/sindresorhus/awesome/blob/feature%20branch/docs/c%23-guide.md',
+      ),
+    ).toEqual({
+      type: 'github-markdown-blob',
+      owner: 'sindresorhus',
+      repo: 'awesome',
+      ref: 'feature branch',
+      path: 'docs/c#-guide.md',
+      url: 'https://github.com/sindresorhus/awesome/blob/feature%20branch/docs/c%23-guide.md',
+    });
+
+    expect(
+      classifyImportSourceUrl(
+        'https://raw.githubusercontent.com/sindresorhus/awesome/main/readme.md',
+      ),
+    ).toEqual({
+      type: 'raw-markdown-url',
+      url: 'https://raw.githubusercontent.com/sindresorhus/awesome/main/readme.md',
+    });
+
+    expect(classifyImportSourceUrl('http://127.0.0.1:8080/internal-awesome.md')).toEqual({
+      type: 'raw-markdown-url',
+      url: 'http://127.0.0.1:8080/internal-awesome.md',
+    });
+
+    expect(classifyImportSourceUrl('not a url')).toEqual({
+      type: 'unknown',
+      url: 'not a url',
+    });
+  });
+});
+
+describe('extractGroupedRepositoryCandidates', () => {
+  it('groups Markdown links by heading hierarchy and extracts inline notes', () => {
+    const markdown = [
+      '# Awesome Tools',
+      '## AI Agents',
+      '- [Codex](https://github.com/openai/codex) - Coding agent CLI',
+      '### Frameworks',
+      '- [LangGraph](https://github.com/langchain-ai/langgraph) — Agent graphs',
+      '## Ignored Table of Contents',
+      'Some plain text without repos',
+    ].join('\n');
+
+    const result = extractGroupedRepositoryCandidates(markdown);
+    expect(result.candidates.map((c) => [c.repositoryFullName, c.groupName, c.inlineNote])).toEqual(
+      [
+        ['openai/codex', 'AI Agents', 'Coding agent CLI'],
+        ['langchain-ai/langgraph', 'Frameworks', 'Agent graphs'],
+      ],
+    );
+    expect(result.groups).toEqual(['AI Agents', 'Frameworks']);
   });
 });

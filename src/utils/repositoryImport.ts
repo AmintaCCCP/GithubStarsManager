@@ -683,3 +683,302 @@ export function extractRepositoryCandidates(
     },
   };
 }
+
+export type ImportSourceClassification =
+  | { type: 'github-star-list'; url: string; username: string; listSlug: string }
+  | { type: 'github-user-lists'; url: string; username: string }
+  | { type: 'github-user-stars'; url: string; username: string }
+  | {
+      type: 'github-markdown-blob';
+      url: string;
+      owner: string;
+      repo: string;
+      ref: string;
+      path: string;
+    }
+  | { type: 'github-repo-readme'; url: string; owner: string; repo: string }
+  | { type: 'raw-markdown-url'; url: string }
+  | { type: 'unknown'; url: string };
+
+/**
+ * 识别在线导入链接类型：公开 GitHub Star List、他人公开 Stars、Awesome 仓库 README、
+ * GitHub Markdown Blob 或任意远程 Markdown URL。
+ * 本应用为纯本地客户端，不对 URL 主机、协议或 IP 做任何限制。
+ */
+export function classifyImportSourceUrl(rawUrl: string): ImportSourceClassification {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return { type: 'unknown', url: '' };
+  }
+
+  let normalized = trimmed;
+  if (/^(?:(?:www\.)?github\.com|raw\.githubusercontent\.com)\//i.test(normalized)) {
+    normalized = `https://${normalized}`;
+  }
+  if (!/^https?:\/\//i.test(normalized)) {
+    return { type: 'unknown', url: trimmed };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    return { type: 'unknown', url: trimmed };
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  const segments = parsed.pathname.split('/').filter(Boolean);
+
+  if (hostname === 'github.com' || hostname === 'www.github.com') {
+    const firstLower = segments[0]?.toLowerCase() ?? '';
+    if (firstLower === 'stars') {
+      const username = segments[1] ?? '';
+      if (
+        segments.length >= 4 &&
+        segments[2].toLowerCase() === 'lists' &&
+        OWNER_PATTERN.test(username)
+      ) {
+        let listSlug = segments[3];
+        try {
+          listSlug = decodeURIComponent(listSlug);
+        } catch {
+          // keep raw slug if percent-encoding is malformed
+        }
+        return {
+          type: 'github-star-list',
+          url: normalized,
+          username,
+          listSlug,
+        };
+      }
+      if (segments.length >= 2 && OWNER_PATTERN.test(username)) {
+        return {
+          type: 'github-user-lists',
+          url: normalized,
+          username,
+        };
+      }
+      return { type: 'unknown', url: normalized };
+    }
+
+    if (
+      segments.length === 1 &&
+      OWNER_PATTERN.test(segments[0]) &&
+      !RESERVED_ROOTS.has(firstLower)
+    ) {
+      if (parsed.searchParams.get('tab')?.toLowerCase() === 'stars') {
+        return {
+          type: 'github-user-stars',
+          url: normalized,
+          username: segments[0],
+        };
+      }
+      return { type: 'unknown', url: normalized };
+    }
+
+    if (segments.length >= 2 && !RESERVED_ROOTS.has(firstLower)) {
+      const fullName = normalizeRepositoryFullName(segments[0], segments[1]);
+      if (!fullName) {
+        return { type: 'unknown', url: normalized };
+      }
+      const [owner, repo] = fullName.split('/');
+
+      if (segments.length >= 5 && segments[2].toLowerCase() === 'blob') {
+        let ref = segments[3];
+        try {
+          ref = decodeURIComponent(ref);
+        } catch {
+          // keep raw ref if percent-encoding is malformed
+        }
+        const rawPath = segments.slice(4).join('/');
+        let filePath = rawPath;
+        try {
+          filePath = segments.slice(4).map(decodeURIComponent).join('/');
+        } catch {
+          filePath = rawPath;
+        }
+        if (/\.(?:md|markdown)$/i.test(filePath)) {
+          return {
+            type: 'github-markdown-blob',
+            url: normalized,
+            owner,
+            repo,
+            ref,
+            path: filePath,
+          };
+        }
+      }
+
+      if (
+        segments.length === 2 ||
+        (segments.length === 4 && segments[2].toLowerCase() === 'tree')
+      ) {
+        return {
+          type: 'github-repo-readme',
+          url: normalized,
+          owner,
+          repo,
+        };
+      }
+    }
+
+    return { type: 'unknown', url: normalized };
+  }
+
+  if (hostname === 'raw.githubusercontent.com' || /\.(?:md|markdown)$/i.test(parsed.pathname)) {
+    return { type: 'raw-markdown-url', url: normalized };
+  }
+
+  return { type: 'unknown', url: normalized };
+}
+
+export interface GroupedImportedRepositoryCandidate extends ImportedRepositoryCandidate {
+  groupName?: string;
+  inlineNote?: string;
+}
+
+export interface GroupedRepositoryImportExtractionResult extends Omit<
+  RepositoryImportExtractionResult,
+  'candidates'
+> {
+  candidates: GroupedImportedRepositoryCandidate[];
+  groups: string[];
+}
+
+const IGNORED_HEADING_RE = /^(?:contents|table of contents|license|contributing|footnotes)$/i;
+const MD_LINK_INLINE_RE = /\[([^\]]+)\]\((https?:\/\/(?:www\.)?github\.com\/[^)\s]+)\)/gi;
+
+function normalizeMarkdownHeading(rawHeading: string): string {
+  return rawHeading
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[#*`]/g, '')
+    .trim();
+}
+
+function extractInlineNotesByRepo(line: string): Map<string, string> {
+  const notes = new Map<string, string>();
+  MD_LINK_INLINE_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = MD_LINK_INLINE_RE.exec(line)) !== null) {
+    let url: URL;
+    try {
+      url = new URL(match[2]);
+    } catch {
+      continue;
+    }
+    const parsed = resolveRepositoryFromGitHubUrl(url.pathname.slice(1));
+    if (!('repositoryFullName' in parsed)) continue;
+    const after = line
+      .slice(match.index + match[0].length)
+      .replace(/^[\s\-–—:|]+/, '')
+      .trim();
+    if (after) {
+      notes.set(parsed.repositoryFullName.toLowerCase(), after);
+    }
+  }
+  return notes;
+}
+
+/**
+ * 保留 Markdown `#` 标题层级分组与行内说明的仓库候选提取器。
+ * 复用 `extractRepositoryCandidates` 的提取与去重规则，使在线拉取与手动粘贴的 Markdown 均保留章节结构。
+ */
+export function extractGroupedRepositoryCandidates(
+  raw: string,
+  options: RepositoryImportExtractionOptions = {},
+): GroupedRepositoryImportExtractionResult {
+  const source: ImportSource = options.source ?? 'text';
+  if (source === 'json') {
+    const base = extractRepositoryCandidates(raw, options);
+    return {
+      ...base,
+      candidates: base.candidates.map((candidate) => ({ ...candidate })),
+      groups: [],
+    };
+  }
+
+  const maxInputLength = options.maxInputLength ?? DEFAULT_MAX_INPUT_LENGTH;
+  const maxCandidates = options.maxCandidates ?? DEFAULT_MAX_CANDIDATES;
+  if (raw.length > maxInputLength) {
+    return {
+      candidates: [],
+      inputErrors: [
+        {
+          code: 'input-too-large',
+          message: `Input exceeds the ${maxInputLength} character limit`,
+        },
+      ],
+      stats: { scanned: 0, valid: 0, duplicates: 0, invalid: 0 },
+      groups: [],
+    };
+  }
+
+  const lines = raw.split(/\r?\n/);
+  const candidates: GroupedImportedRepositoryCandidate[] = [];
+  const seen = new Map<string, GroupedImportedRepositoryCandidate>();
+  const groupSet = new Set<string>();
+  let currentGroup: string | undefined;
+  let duplicateCount = 0;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    const headingMatch = /^#{1,6}\s+(.+?)\s*#*$/.exec(trimmed);
+    if (headingMatch) {
+      const heading = normalizeMarkdownHeading(headingMatch[1]);
+      if (heading && !IGNORED_HEADING_RE.test(heading)) {
+        currentGroup = heading;
+      }
+      continue;
+    }
+
+    const lineResult = extractRepositoryCandidates(rawLine, {
+      ...options,
+      source: 'text',
+      maxCandidates: Math.max(1, maxCandidates - seen.size),
+    });
+    duplicateCount += lineResult.stats.duplicates;
+    const inlineNotes = extractInlineNotesByRepo(trimmed);
+
+    for (const candidate of lineResult.candidates) {
+      const key = candidateDedupeKey(candidate.repositoryFullName, candidate.originalValue);
+      const existing = seen.get(key);
+      if (existing) {
+        duplicateCount += 1;
+        if (existing.confidence === 'low' && candidate.matchedBy === 'github-url') {
+          existing.confidence = 'high';
+          existing.matchedBy = 'github-url';
+        }
+        continue;
+      }
+      if (seen.size >= maxCandidates) continue;
+
+      const inlineNote = candidate.repositoryFullName
+        ? inlineNotes.get(candidate.repositoryFullName.toLowerCase())
+        : undefined;
+      const grouped: GroupedImportedRepositoryCandidate = {
+        ...candidate,
+        ...(currentGroup ? { groupName: currentGroup } : {}),
+        ...(inlineNote ? { inlineNote } : {}),
+      };
+      if (currentGroup) {
+        groupSet.add(currentGroup);
+      }
+      seen.set(key, grouped);
+      candidates.push(grouped);
+    }
+  }
+
+  return {
+    candidates,
+    inputErrors: [],
+    stats: {
+      scanned: 1,
+      valid: candidates.filter((candidate) => candidate.status === 'pending').length,
+      duplicates: duplicateCount,
+      invalid: candidates.filter((candidate) => candidate.status === 'invalid').length,
+    },
+    groups: Array.from(groupSet),
+  };
+}
