@@ -93,8 +93,36 @@ function buildCandidatesFromFullNames(entries: Array<{ fullName: string; groupNa
 function isAbortError(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true;
   if (error instanceof DOMException && error.name === 'AbortError') return true;
-  if (error instanceof Error && error.name === 'AbortError') return true;
+  if (error instanceof Error && (error.name === 'AbortError' || error.message === 'Aborted')) {
+    return true;
+  }
   return false;
+}
+
+function isNotFoundError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { status?: unknown; statusCode?: unknown };
+  if (typeof candidate.status === 'number') {
+    return candidate.status === 404;
+  }
+  if (typeof candidate.statusCode === 'number') {
+    return candidate.statusCode === 404;
+  }
+  return (
+    error instanceof Error &&
+    (/\b404\b/.test(error.message) || /\bnot\s+found\b/i.test(error.message))
+  );
+}
+
+function cancelStreamBestEffort(
+  target: { cancel?: () => Promise<unknown> } | null | undefined,
+): void {
+  if (!target || typeof target.cancel !== 'function') return;
+  try {
+    void Promise.resolve(target.cancel()).catch(() => {});
+  } catch {
+    // ignore synchronous cancel errors
+  }
 }
 
 function encodeGitHubPathSegments(value: string): string {
@@ -155,7 +183,7 @@ async function fetchRemoteMarkdownText(
       signal: controller.signal,
     });
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
+      cancelStreamBestEffort(response.body);
       throw new ShareableListImportError(
         'fetch-failed',
         `Failed to fetch Markdown (${response.status} ${response.statusText})`,
@@ -166,8 +194,8 @@ async function fetchRemoteMarkdownText(
     if (contentLengthHeader && /^\d+$/.test(contentLengthHeader)) {
       const declaredBytes = Number(contentLengthHeader);
       if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
-        await response.body?.cancel().catch(() => {});
         controller.abort();
+        cancelStreamBestEffort(response.body);
         throw new ShareableListImportError(
           'response-too-large',
           `Remote Markdown exceeds the ${maxBytes} byte limit (Content-Length: ${declaredBytes}).`,
@@ -175,49 +203,47 @@ async function fetchRemoteMarkdownText(
       }
     }
 
-    if (response.body && typeof response.body.getReader === 'function') {
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      const chunks: string[] = [];
-      let totalBytes = 0;
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (!value || value.byteLength === 0) continue;
-
-          totalBytes += value.byteLength;
-          if (totalBytes > maxBytes) {
-            await reader.cancel().catch(() => {});
-            controller.abort();
-            throw new ShareableListImportError(
-              'response-too-large',
-              `Remote Markdown exceeds the ${maxBytes} byte limit.`,
-            );
-          }
-
-          chunks.push(decoder.decode(value, { stream: true }));
-        }
-        chunks.push(decoder.decode());
-        return chunks.join('');
-      } finally {
-        try {
-          reader.releaseLock();
-        } catch {
-          // ignore releaseLock errors when reader is already closed/canceled
-        }
-      }
-    }
-
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes) {
+    if (!response.body || typeof response.body.getReader !== 'function') {
+      controller.abort();
+      cancelStreamBestEffort(response.body);
       throw new ShareableListImportError(
-        'response-too-large',
-        `Remote Markdown exceeds the ${maxBytes} byte limit.`,
+        'fetch-failed',
+        'Streaming response body is unavailable; cannot enforce byte size limit.',
       );
     }
-    return text;
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    const chunks: string[] = [];
+    let totalBytes = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.byteLength === 0) continue;
+
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          controller.abort();
+          cancelStreamBestEffort(reader);
+          throw new ShareableListImportError(
+            'response-too-large',
+            `Remote Markdown exceeds the ${maxBytes} byte limit.`,
+          );
+        }
+
+        chunks.push(decoder.decode(value, { stream: true }));
+      }
+      chunks.push(decoder.decode());
+      return chunks.join('');
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // ignore releaseLock errors when reader is already closed/canceled
+      }
+    }
   } finally {
     signal?.removeEventListener('abort', handleExternalAbort);
   }
@@ -355,14 +381,15 @@ export async function fetchShareableListCandidates(
             candidate.path,
             signal,
             candidate.ref,
+            { throwOnError: true },
           )) ?? '';
       } catch (error) {
-        if (isAbortError(error, signal)) {
+        if (isAbortError(error, signal) || !isNotFoundError(error)) {
           throw error;
         }
         logger.warn(
           'shareableListImport',
-          'Failed to fetch markdown blob via GitHub API, falling back to next candidate or raw URL',
+          'Markdown blob candidate not found via GitHub API, trying next candidate or raw URL',
           {
             owner: classified.owner,
             repo: classified.repo,

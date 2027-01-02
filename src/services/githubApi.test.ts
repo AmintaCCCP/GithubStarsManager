@@ -3273,4 +3273,93 @@ describe('GitHubApiService.getRepositoryReadmeByPath', () => {
       'https://api.github.com/repos/owner/repo/contents/docs/a.md',
     );
   });
+
+  it('returns empty string on 404 even when throwOnError is true', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new GitHubApiService('ghp_test');
+
+    await expect(
+      service.getRepositoryReadmeByPath('owner', 'repo', 'docs/missing.md', undefined, 'main', {
+        throwOnError: true,
+      }),
+    ).resolves.toBe('');
+  });
+
+  it('rethrows 401, 403 rate limit, 403 forbidden, and 429 errors when throwOnError is true', async () => {
+    const createService = () => {
+      const service = new GitHubApiService('ghp_test');
+      service.setReportAuthStatus(false);
+      return service;
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(
+        async () => new Response(JSON.stringify({ message: 'Bad credentials' }), { status: 401 }),
+      ),
+    );
+    await expect(
+      createService().getRepositoryReadmeByPath('owner', 'repo', 'docs/a.md', undefined, 'main', {
+        throwOnError: true,
+      }),
+    ).rejects.toThrow(/GitHub token expired or invalid/i);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(
+        async () =>
+          new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+            status: 403,
+            headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1900000000' },
+          }),
+      ),
+    );
+    await expect(
+      createService().getRepositoryReadmeByPath('owner', 'repo', 'docs/a.md', undefined, 'main', {
+        throwOnError: true,
+      }),
+    ).rejects.toThrow(/rate limit/i);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(
+        async () => new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 }),
+      ),
+    );
+    await expect(
+      createService().getRepositoryReadmeByPath('owner', 'repo', 'docs/a.md', undefined, 'main', {
+        throwOnError: true,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(
+        async () => new Response(JSON.stringify({ message: 'Too Many Requests' }), { status: 429 }),
+      ),
+    );
+    await expect(
+      createService().getRepositoryReadmeByPath('owner', 'repo', 'docs/a.md', undefined, 'main', {
+        throwOnError: true,
+      }),
+    ).rejects.toMatchObject({ status: 429 });
+  });
+
+  it('rethrows abort error immediately when signal is aborted', async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+    const service = new GitHubApiService('ghp_test');
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      service.getRepositoryReadmeByPath('owner', 'repo', 'docs/a.md', controller.signal, 'main', {
+        throwOnError: true,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

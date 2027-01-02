@@ -165,6 +165,7 @@ describe('shareableListImportService', () => {
       'docs/tools.md',
       undefined,
       'feature-branch',
+      { throwOnError: true },
     );
     expect(fetchMock).toHaveBeenCalledWith(
       'https://raw.githubusercontent.com/octocat/awesome-lists/feature-branch/docs/tools.md',
@@ -195,6 +196,7 @@ describe('shareableListImportService', () => {
       'docs/c#-guide.md',
       undefined,
       'feature branch',
+      { throwOnError: true },
     );
     expect(fetchMock).toHaveBeenCalledWith(
       'https://raw.githubusercontent.com/octocat/awesome-lists/feature%20branch/docs/c%23-guide.md',
@@ -359,6 +361,7 @@ describe('shareableListImportService', () => {
       'my-list/README.md',
       undefined,
       'feature',
+      { throwOnError: true },
     );
     expect(mocks.getRepositoryReadmeByPath).toHaveBeenNthCalledWith(
       2,
@@ -367,6 +370,7 @@ describe('shareableListImportService', () => {
       'README.md',
       undefined,
       'feature/my-list',
+      { throwOnError: true },
     );
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.sourceType).toBe('github-markdown-blob');
@@ -399,6 +403,7 @@ describe('shareableListImportService', () => {
       'lists/awesome.md',
       undefined,
       'release/v2/docs',
+      { throwOnError: true },
     );
     expect(apiResult.sourceTitle).toBe('octocat/awesome-lists/lists/awesome.md');
     expect(apiResult.candidates[0]).toMatchObject({
@@ -449,6 +454,7 @@ describe('shareableListImportService', () => {
       'docs/tools.md',
       undefined,
       'main',
+      { throwOnError: true },
     );
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.sourceTitle).toBe('octocat/awesome-lists/docs/tools.md');
@@ -494,5 +500,142 @@ describe('shareableListImportService', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts synchronously before cancel and does not hang when Content-Length exceeds limit and cancel() never resolves', async () => {
+    const events: string[] = [];
+    let receivedSignal: AbortSignal | null | undefined;
+
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          controller.enqueue(new Uint8Array(1024));
+        },
+        cancel() {
+          events.push('cancel');
+          return new Promise<void>(() => {});
+        },
+      },
+      { highWaterMark: 0 },
+    );
+
+    fetchMock.mockImplementationOnce(async (_input, init) => {
+      receivedSignal = init?.signal;
+      init?.signal?.addEventListener('abort', () => {
+        events.push('abort');
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          'content-length': String(SHAREABLE_LIST_MAX_MARKDOWN_BYTES + 1),
+        },
+      });
+    });
+
+    await expect(
+      fetchShareableListCandidates('http://127.0.0.1:8080/stuck-cancel-header.md', 'ghp_test'),
+    ).rejects.toMatchObject({
+      name: 'ShareableListImportError',
+      code: 'response-too-large',
+    });
+
+    expect(receivedSignal?.aborted).toBe(true);
+    expect(events).toEqual(['abort', 'cancel']);
+  });
+
+  it('aborts synchronously before cancel and does not hang when streaming body exceeds limit and cancel() never resolves', async () => {
+    const chunkSize = 2 * 1024 * 1024;
+    const events: string[] = [];
+    let receivedSignal: AbortSignal | null | undefined;
+
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(new Uint8Array(chunkSize));
+      },
+      cancel() {
+        events.push('cancel');
+        return new Promise<void>(() => {});
+      },
+    });
+
+    fetchMock.mockImplementationOnce(async (_input, init) => {
+      receivedSignal = init?.signal;
+      init?.signal?.addEventListener('abort', () => {
+        events.push('abort');
+      });
+      return new Response(stream, { status: 200 });
+    });
+
+    await expect(
+      fetchShareableListCandidates('http://127.0.0.1:8080/stuck-cancel-stream.md', 'ghp_test'),
+    ).rejects.toMatchObject({
+      name: 'ShareableListImportError',
+      code: 'response-too-large',
+    });
+
+    expect(receivedSignal?.aborted).toBe(true);
+    expect(events).toEqual(['abort', 'cancel']);
+  });
+
+  it('rejects responses without a readable stream body without calling response.text()', async () => {
+    const textSpy = vi.fn(async () => '## Huge\n- [Foo](https://github.com/foo/bar)\n');
+    let receivedSignal: AbortSignal | null | undefined;
+
+    fetchMock.mockImplementationOnce(async (_input, init) => {
+      receivedSignal = init?.signal;
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        headers: new Headers(),
+        body: null,
+        text: textSpy,
+      } as unknown as Response;
+    });
+
+    await expect(
+      fetchShareableListCandidates('http://127.0.0.1:8080/no-stream.md', 'ghp_test'),
+    ).rejects.toMatchObject({
+      name: 'ShareableListImportError',
+      code: 'fetch-failed',
+    });
+
+    expect(textSpy).not.toHaveBeenCalled();
+    expect(receivedSignal?.aborted).toBe(true);
+  });
+
+  it.each([
+    {
+      label: '401 auth error',
+      error: new Error('GitHub token is invalid or expired. Please check your token.'),
+    },
+    {
+      label: '403 rate limit error',
+      error: new Error('GitHub API rate limit exceeded. Resets at 2027-01-02'),
+    },
+    {
+      label: '403 forbidden status error',
+      error: Object.assign(new Error('GitHub API error: 403 Forbidden'), { status: 403 }),
+    },
+    {
+      label: '429 rate limit status error',
+      error: Object.assign(new Error('GitHub API error: 429 Too Many Requests'), { status: 429 }),
+    },
+    {
+      label: 'network failure',
+      error: new TypeError('Failed to fetch'),
+    },
+  ])('stops blob disambiguation immediately without raw fallback on $label', async ({ error }) => {
+    mocks.getRepositoryReadmeByPath.mockRejectedValueOnce(error);
+
+    await expect(
+      fetchShareableListCandidates(
+        'https://github.com/octocat/awesome-lists/blob/release/v2/docs/lists/awesome.md',
+        'ghp_test',
+      ),
+    ).rejects.toBe(error);
+
+    expect(mocks.getRepositoryReadmeByPath).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
