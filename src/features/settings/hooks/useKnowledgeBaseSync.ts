@@ -235,9 +235,7 @@ export function useKnowledgeBaseSync(options: {
           setRememberedDir(delivery.targetDir);
           clearLastKnowledgeBaseSyncError(syncAccountKey);
           setLastSyncError(null);
-          const movedCount = Number.isFinite((delivery as { movedCount?: number }).movedCount)
-            ? Number((delivery as { movedCount?: number }).movedCount)
-            : 0;
+          const movedCount = Number.isFinite(delivery.movedCount) ? Number(delivery.movedCount) : 0;
           const summary = saveLastKnowledgeBaseSyncSummary(
             {
               targetDir: delivery.targetDir,
@@ -560,9 +558,7 @@ export function useKnowledgeBaseAutoSync(): void {
       }
       if (delivery.status === 'saved-directory' && accountKeyRef.current === flightAccountKey) {
         clearLastKnowledgeBaseSyncError(flightAccountKey);
-        const movedCount = Number.isFinite((delivery as { movedCount?: number }).movedCount)
-          ? Number((delivery as { movedCount?: number }).movedCount)
-          : 0;
+        const movedCount = Number.isFinite(delivery.movedCount) ? Number(delivery.movedCount) : 0;
         saveLastKnowledgeBaseSyncSummary(
           {
             targetDir: delivery.targetDir,
