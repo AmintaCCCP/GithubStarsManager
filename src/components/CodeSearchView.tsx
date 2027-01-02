@@ -1,6 +1,6 @@
 import { useT, TranslateFn } from '../i18n/useT';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, FileCode2, LoaderCircle, RefreshCw, Search, Star, X } from 'lucide-react';
+import { ExternalLink, FileCode2, LoaderCircle, Search, Star, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store/useAppStore';
 import { Button } from './ui/button';
@@ -27,6 +27,24 @@ import {
 
 const MIN_QUERY_LENGTH = 2;
 const DEBOUNCE_MS = 450;
+
+function buildCodeSearchSignature(params: {
+  q: string;
+  mode: GrepMatchMode;
+  caseSensitive: boolean;
+  langs: Iterable<string>;
+  repos: Iterable<string>;
+  paths: Iterable<string>;
+}): string {
+  return JSON.stringify([
+    params.q.trim(),
+    params.mode,
+    params.caseSensitive,
+    [...params.langs].sort(),
+    [...params.repos].sort(),
+    [...params.paths].sort(),
+  ]);
+}
 
 function toggleInSet(prev: Set<string>, value: string): Set<string> {
   const next = new Set(prev);
@@ -191,16 +209,38 @@ export const CodeSearchView: React.FC = () => {
   const [selectedRepos, setSelectedRepos] = useState<Set<string>>(new Set());
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
   const [starredOnly, setStarredOnly] = useState(false);
-  const [result, setResult] = useState<GrepSearchResult | null>(null);
+  const [resultState, setResultState] = useState<{
+    signature: string;
+    data: GrepSearchResult;
+    page: number;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
 
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resultStateRef = useRef(resultState);
+  resultStateRef.current = resultState;
+  const errorRef = useRef(error);
+  errorRef.current = error;
+
+  const currentSignature = useMemo(
+    () =>
+      buildCodeSearchSignature({
+        q: query,
+        mode,
+        caseSensitive,
+        langs: selectedLangs,
+        repos: selectedRepos,
+        paths: selectedPaths,
+      }),
+    [query, mode, caseSensitive, selectedLangs, selectedRepos, selectedPaths],
+  );
+  const result = error ? null : (resultState?.data ?? null);
+  const page = resultState?.page ?? 1;
 
   const starredSet = useMemo(() => {
     const set = new Set<string>();
@@ -216,12 +256,29 @@ export const CodeSearchView: React.FC = () => {
       if (q.length < MIN_QUERY_LENGTH) {
         abortRef.current?.abort();
         if (debounceRef.current) clearTimeout(debounceRef.current);
-        setResult(null);
+        setResultState(null);
         setError(null);
         setLoadMoreError(null);
         setLoading(false);
-        setPage(1);
         return;
+      }
+      const requestSignature = buildCodeSearchSignature({
+        q,
+        mode,
+        caseSensitive,
+        langs: selectedLangs,
+        repos: selectedRepos,
+        paths: selectedPaths,
+      });
+      if (append) {
+        const currentResultState = resultStateRef.current;
+        if (
+          errorRef.current ||
+          !currentResultState ||
+          currentResultState.signature !== requestSignature
+        ) {
+          return;
+        }
       }
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -249,10 +306,20 @@ export const CodeSearchView: React.FC = () => {
           { signal: controller.signal },
         );
         if (requestIdRef.current !== requestId) return;
-        setResult((prev) =>
-          append && prev ? { ...data, hits: [...prev.hits, ...data.hits] } : data,
-        );
-        setPage(nextPage);
+        if (append) {
+          setResultState((prev) => {
+            if (!prev || prev.signature !== requestSignature) {
+              return prev;
+            }
+            return {
+              signature: requestSignature,
+              data: { ...data, hits: [...prev.data.hits, ...data.hits] },
+              page: nextPage,
+            };
+          });
+        } else {
+          setResultState({ signature: requestSignature, data, page: nextPage });
+        }
       } catch (err) {
         if (controller.signal.aborted || requestIdRef.current !== requestId) return;
         console.error('Code search failed:', err);
@@ -261,8 +328,12 @@ export const CodeSearchView: React.FC = () => {
           : resolveErrorRef.current(err, {
               fallback: tRef.current('codeSearchView.search-failed'),
             });
-        if (append) setLoadMoreError(errorMessage);
-        else setError(errorMessage);
+        if (append) {
+          setLoadMoreError(errorMessage);
+        } else {
+          setResultState(null);
+          setError(errorMessage);
+        }
       } finally {
         if (requestIdRef.current === requestId) {
           setLoading(false);
@@ -278,7 +349,7 @@ export const CodeSearchView: React.FC = () => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (query.trim().length < MIN_QUERY_LENGTH) {
       abortRef.current?.abort();
-      setResult(null);
+      setResultState(null);
       setError(null);
       setLoadMoreError(null);
       setLoading(false);
@@ -307,7 +378,12 @@ export const CodeSearchView: React.FC = () => {
     return filterStarredHits(result.hits, starredSet);
   }, [result, starredOnly, starredSet]);
 
-  const hasMore = result ? result.hits.length < result.total : false;
+  const hasMore = Boolean(
+    !error &&
+    resultState &&
+    resultState.signature === currentSignature &&
+    resultState.data.hits.length < resultState.data.total,
+  );
   const activeFacetCount = selectedRepos.size + selectedLangs.size + selectedPaths.size;
   const hasActiveFacetFilters = activeFacetCount > 0;
   const hasActiveFilters = hasActiveFacetFilters || starredOnly;
@@ -563,18 +639,20 @@ export const CodeSearchView: React.FC = () => {
 
       {/* 状态区 */}
       {loading && !result && <CodeSearchSkeletonList label={t('codeSearchView.searching-code')} />}
-      {error && (
-        <div className="flex flex-col items-center gap-3 rounded-lg bg-destructive-tint px-4 py-6 text-center">
-          <p className="max-w-md text-label text-destructive">{error}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void runSearch(1, false)}
-            className="gap-1.5"
-          >
-            <RefreshCw className="size-3.5" />
-            {t('codeSearchView.retry')}
-          </Button>
+      {error && !loading && (
+        <div className="flex flex-col items-center gap-3" data-testid="code-search-error-state">
+          <InlineErrorState
+            variant="panel"
+            message={error}
+            retryLabel={t('codeSearchView.retry')}
+            onRetry={() => void runSearch(1, false)}
+            className={hasActiveFacetFilters ? 'pb-0' : undefined}
+          />
+          {hasActiveFacetFilters && (
+            <Button type="button" variant="outline" size="sm" onClick={clearFacetFilters}>
+              {t('search:codeSearchView.clear-facet-filters')}
+            </Button>
+          )}
         </div>
       )}
       {!loading && !error && !result && (

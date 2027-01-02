@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { CategorySidebar } from './CategorySidebar';
@@ -718,7 +718,9 @@ describe('CategorySidebar footer last-synced display', () => {
     const lastSyncRow = within(footer).getByTestId('sidebar-last-sync');
     expect(within(lastSyncRow).getByText('最近更新时间')).toBeInTheDocument();
     expect(within(lastSyncRow).getByText('2小时前')).toBeInTheDocument();
-    expect(lastSyncRow.getAttribute('title')).toContain('最近更新时间:');
+    expect(lastSyncRow).not.toHaveAttribute('title');
+    expect(lastSyncRow).toHaveAttribute('tabindex', '0');
+    expect(lastSyncRow.getAttribute('aria-label')).toContain('最近更新时间:');
 
     expect(footer.querySelectorAll('.app-side-foot-meta')).toHaveLength(1);
     expect(within(footer).queryByText(/个仓库/)).not.toBeInTheDocument();
@@ -745,12 +747,14 @@ describe('CategorySidebar footer last-synced display', () => {
     const neverFooter = neverSidebar.querySelector('.context-sidebar-foot') as HTMLElement;
     const neverRow = within(neverFooter).getByTestId('sidebar-last-sync');
     expect(within(neverRow).getByText('从未同步')).toBeInTheDocument();
-    expect(neverRow).toHaveAttribute('title', '最近更新时间: 从未同步');
+    expect(neverRow).not.toHaveAttribute('title');
+    expect(neverRow).toHaveAttribute('tabindex', '0');
+    expect(neverRow).toHaveAttribute('aria-label', '最近更新时间: 从未同步');
     expect(within(neverFooter).queryByText('星标已同步')).not.toBeInTheDocument();
     expect(within(neverFooter).queryByText(/个仓库/)).not.toBeInTheDocument();
   });
 
-  it('preserves footer last-synced display, truncation classes, and tooltip when isSidebarCollapsed is true', () => {
+  it('preserves footer last-synced display, truncation classes, and accessible tooltip when isSidebarCollapsed is true', () => {
     stubViewport(1440);
     storeState.isSidebarCollapsed = true;
     storeState.lastSync = '2026-10-28T00:00:00.000Z';
@@ -762,8 +766,83 @@ describe('CategorySidebar footer last-synced display', () => {
     const lastSyncRow = within(footer).getByTestId('sidebar-last-sync');
     expect(lastSyncRow).toHaveClass('min-w-0');
     expect(within(lastSyncRow).getByText('最近更新时间')).toHaveClass('truncate');
-    expect(lastSyncRow.getAttribute('title')).toContain('最近更新时间:');
+    expect(lastSyncRow).not.toHaveAttribute('title');
+    expect(lastSyncRow).toHaveAttribute('tabindex', '0');
+    expect(lastSyncRow.getAttribute('aria-label')).toContain('最近更新时间:');
     expect(within(footer).getByText('星标已同步')).toBeInTheDocument();
     expect(within(footer).queryByText(/个仓库/)).not.toBeInTheDocument();
+  });
+
+  it('shows Radix Tooltip with full sync time on keyboard focus without native title', async () => {
+    stubViewport(1440);
+    storeState.lastSync = '2026-10-28T00:00:00.000Z';
+
+    renderSidebar();
+    const lastSyncRow = screen.getByTestId('sidebar-last-sync');
+    expect(lastSyncRow).not.toHaveAttribute('title');
+
+    fireEvent.focus(lastSyncRow);
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent('最近更新时间');
+  });
+
+  it('automatically refreshes relative last-synced time over 60 minutes and clears timer on unmount', () => {
+    vi.useFakeTimers();
+    try {
+      const baseTime = new Date('2026-10-28T10:00:00.000Z');
+      vi.setSystemTime(baseTime);
+      stubViewport(1440);
+      storeState.lastSync = baseTime.toISOString();
+
+      const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
+      const { unmount } = renderSidebar();
+
+      const lastSyncRow = screen.getByTestId('sidebar-last-sync');
+      expect(within(lastSyncRow).getByText('刚刚')).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(60 * 60 * 1000);
+      });
+      expect(within(lastSyncRow).getByText('1小时前')).toBeInTheDocument();
+
+      unmount();
+      expect(clearIntervalSpy).toHaveBeenCalled();
+      clearIntervalSpy.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('renders collapsed adoption filter indicator only when adoption section is collapsed and active', () => {
+    stubViewport(1440);
+    storeState.searchFilters = {
+      ...storeState.searchFilters,
+      adoptionStatuses: ['in_use'],
+    };
+
+    const repositories = [
+      { id: 1, full_name: 'owner/active-1', adoption_status: 'in_use' },
+    ] as Repository[];
+
+    renderSidebar(repositories, { selectedCategory: 'all' });
+
+    const adoptionSection = screen.getByTestId('sidebar-section-adoption-status');
+    const toggleBtn = within(adoptionSection).getByRole('button', { name: /采纳状态/ });
+
+    // Default expanded state -> no collapsed indicator
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(within(toggleBtn).queryByTestId('sidebar-adoption-collapsed-indicator')).toBeNull();
+
+    // Collapsing shows the active filter indicator with status dot & label
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    const indicator = within(toggleBtn).getByTestId('sidebar-adoption-collapsed-indicator');
+    expect(indicator).toBeInTheDocument();
+    expect(indicator).toHaveTextContent('生产在用');
+
+    // Expanding again hides the collapsed indicator
+    fireEvent.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(within(toggleBtn).queryByTestId('sidebar-adoption-collapsed-indicator')).toBeNull();
   });
 });

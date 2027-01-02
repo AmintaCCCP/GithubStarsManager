@@ -24,16 +24,23 @@ const mocks = vi.hoisted(() => {
 
   let openListener: ((event: DeepLinkEvent) => void) | null = null;
   let clipboardListener: ((event: ClipboardDetectedLinkEvent) => void) | null = null;
+  let activeOpenSubscriptions = 0;
 
   return {
     storeState,
+    resetSubscriptionCounters: () => {
+      activeOpenSubscriptions = 0;
+    },
+    activeOpenSubscriptions: () => activeOpenSubscriptions,
     toast: vi.fn(),
     useOptionalDialog: vi.fn(() => ({ toast: mocks.toast, confirm: vi.fn() })),
     deepLinkIsSupported: vi.fn(() => true),
     consumePending: vi.fn(async () => [] as DeepLinkEvent[]),
     onOpen: vi.fn((listener: (event: DeepLinkEvent) => void) => {
       openListener = listener;
+      activeOpenSubscriptions += 1;
       return () => {
+        activeOpenSubscriptions -= 1;
         if (openListener === listener) openListener = null;
       };
     }),
@@ -147,6 +154,7 @@ describe('useDesktopDeepLink', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetDesktopDeepLinkBufferForTests();
+    mocks.resetSubscriptionCounters();
     mocks.storeState.isAuthenticated = true;
     mocks.storeState.githubToken = 'ghp_test_token';
     mocks.storeState.user = { id: 1001, login: 'alice' };
@@ -930,5 +938,165 @@ describe('useDesktopDeepLink', () => {
       expect.stringContaining('batchStar.token-permission-error'),
       'error',
     );
+  });
+
+  it('computes repoContext (isStarred and isSubscribed) for clipboard repo banners', async () => {
+    mocks.storeState.repositories = [
+      {
+        id: 42,
+        full_name: 'vercel/next.js',
+        html_url: 'https://github.com/vercel/next.js',
+      } as Repository,
+    ];
+    mocks.storeState.releaseSubscriptions = new Set<number>([42]);
+
+    const { result, rerender } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitClipboardLink({
+        id: 'cb-ctx-1',
+        source: 'clipboard',
+        kind: 'repo',
+        repositoryFullName: 'vercel/next.js',
+        repoUrl: 'https://github.com/vercel/next.js',
+        normalizedUrl: 'https://github.com/vercel/next.js/releases',
+        displayLabel: 'vercel/next.js/releases',
+        contentHash: 'hash-ctx-1',
+        isReleaseUrl: true,
+        detectedAt: '2026-06-01T00:00:00.000Z',
+      });
+    });
+
+    expect(result.current.activeBanner).toMatchObject({
+      mode: 'clipboard',
+      repoContext: { isStarred: true, isSubscribed: true },
+    });
+
+    // Unsubscribing reactively updates repoContext
+    mocks.storeState.releaseSubscriptions = new Set<number>();
+    rerender();
+    expect(result.current.activeBanner).toMatchObject({
+      mode: 'clipboard',
+      repoContext: { isStarred: true, isSubscribed: false },
+    });
+  });
+
+  it('treats tombstoned (missing_remote / local_archived_unstarred) repositories as unstarred', async () => {
+    mocks.storeState.repositories = [
+      {
+        id: 7,
+        full_name: 'microsoft/vscode',
+        html_url: 'https://github.com/microsoft/vscode',
+        star_status: 'local_archived_unstarred',
+      } as Repository,
+    ];
+
+    const { result } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    act(() => {
+      mocks.emitClipboardLink({
+        id: 'cb-tombstone-1',
+        source: 'clipboard',
+        kind: 'repo',
+        repositoryFullName: 'microsoft/vscode',
+        repoUrl: 'https://github.com/microsoft/vscode',
+        normalizedUrl: 'https://github.com/microsoft/vscode',
+        displayLabel: 'microsoft/vscode',
+        contentHash: 'hash-tombstone-1',
+        detectedAt: '2026-06-01T00:00:00.000Z',
+      });
+    });
+
+    expect(result.current.activeBanner).toMatchObject({
+      mode: 'clipboard',
+      repoContext: { isStarred: false, isSubscribed: false },
+    });
+  });
+
+  it('does not stack IPC listeners while the login screen and app shell overlap', async () => {
+    const first = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    // App shell mounts before the login screen unmounts, so both are subscribed for a moment.
+    renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    expect(mocks.activeOpenSubscriptions()).toBe(2);
+    expect(mocks.onOpen).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      first.unmount();
+    });
+
+    // The outgoing host tears its listener down, leaving exactly one live subscription.
+    expect(mocks.activeOpenSubscriptions()).toBe(1);
+  });
+
+  it('clears activeBanner, dialogs, and clipboard dedupe cache on logout and account switch', async () => {
+    const { result, rerender } = renderHook(() => useDesktopDeepLink({ hasHydrated: true }));
+    await waitFor(() => expect(mocks.consumePending).toHaveBeenCalled());
+
+    const sampleEvent: ClipboardDetectedLinkEvent = {
+      id: 'cb-iso-1',
+      source: 'clipboard',
+      kind: 'repo',
+      repositoryFullName: 'facebook/react',
+      repoUrl: 'https://github.com/facebook/react',
+      normalizedUrl: 'https://github.com/facebook/react',
+      displayLabel: 'facebook/react',
+      contentHash: 'hash-iso-1',
+      detectedAt: '2026-06-01T00:00:00.000Z',
+    };
+
+    act(() => {
+      mocks.emitClipboardLink(sampleEvent);
+    });
+    expect(result.current.activeBanner).not.toBeNull();
+
+    // Dismissing marks URL ignored for current account
+    act(() => {
+      result.current.dismissBanner();
+    });
+    expect(result.current.activeBanner).toBeNull();
+
+    // Re-emitting same clipboard link for same account is deduped
+    act(() => {
+      mocks.emitClipboardLink(sampleEvent);
+    });
+    expect(result.current.activeBanner).toBeNull();
+
+    // Emit another banner then log out -> immediately cleared
+    act(() => {
+      mocks.emitClipboardLink({
+        ...sampleEvent,
+        id: 'cb-iso-2',
+        repositoryFullName: 'vitejs/vite',
+        repoUrl: 'https://github.com/vitejs/vite',
+        normalizedUrl: 'https://github.com/vitejs/vite',
+        displayLabel: 'vitejs/vite',
+        contentHash: 'hash-iso-2',
+      });
+    });
+    expect(result.current.activeBanner).not.toBeNull();
+
+    mocks.storeState.isAuthenticated = false;
+    mocks.storeState.githubToken = '';
+    mocks.storeState.user = null;
+    rerender();
+    expect(result.current.activeBanner).toBeNull();
+
+    // Sign in as a different account -> old dedupe cache is cleared so sampleEvent can prompt again
+    mocks.storeState.isAuthenticated = true;
+    mocks.storeState.githubToken = 'ghp_second_account_token';
+    mocks.storeState.user = { id: 2002, login: 'bob' };
+    rerender();
+
+    act(() => {
+      mocks.emitClipboardLink(sampleEvent);
+    });
+    expect(result.current.activeBanner).toMatchObject({
+      mode: 'clipboard',
+      event: { repositoryFullName: 'facebook/react' },
+    });
   });
 });

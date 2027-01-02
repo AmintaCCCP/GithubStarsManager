@@ -426,4 +426,83 @@ describe('AiSkillsWorkbench (S3)', () => {
     expect(checkboxes[0].checked).toBe(true);
     expect(checkboxes[1].checked).toBe(true);
   });
+
+  it('uses semantic sibling controls in SkillCard so checkbox Space and AI button Enter/Space do not trigger preview', async () => {
+    const user = (await import('@testing-library/user-event')).default.setup();
+    mocks.wb.analyzeSingleSkill.mockClear();
+    mocks.wb.selectSkill.mockClear();
+    render(<AiSkillsWorkbench />);
+
+    const card = screen.getByTestId('skill-card-skill-1');
+    expect(card.tagName).toBe('ARTICLE');
+    expect(card.getAttribute('role')).toBeNull();
+    // No role="button" wrapping nested interactive controls
+    expect(card.querySelector('[role="button"] input, [role="button"] button')).toBeNull();
+
+    const checkbox = screen.getByTestId('skill-batch-checkbox-skill-1') as HTMLInputElement;
+    expect(checkbox.className).toContain('focus-visible:ring-2');
+    expect(checkbox.className).toContain('focus-visible:ring-ring');
+
+    // Focusing checkbox and pressing Space toggles selection without opening preview
+    checkbox.focus();
+    await user.keyboard(' ');
+    expect(checkbox.checked).toBe(true);
+    expect(mocks.wb.selectSkill).not.toHaveBeenCalled();
+
+    // Focusing single-skill AI analyze button and pressing Enter/Space triggers analysis without opening preview
+    const analyzeButtons = screen.getAllByRole('button', { name: /aiSkills\.ai-analyze-short/ });
+    analyzeButtons[0].focus();
+    await user.keyboard('{Enter}');
+    expect(mocks.wb.analyzeSingleSkill).toHaveBeenCalledTimes(1);
+    expect(mocks.wb.selectSkill).not.toHaveBeenCalled();
+
+    analyzeButtons[0].focus();
+    await user.keyboard(' ');
+    expect(mocks.wb.analyzeSingleSkill).toHaveBeenCalledTimes(2);
+    expect(mocks.wb.selectSkill).not.toHaveBeenCalled();
+
+    // Focusing preview trigger button and pressing Enter/Space opens preview
+    const previewTrigger = screen.getByTestId('skill-preview-trigger-skill-1');
+    expect(previewTrigger.className).toContain('focus-visible:ring-2');
+    expect(previewTrigger.className).toContain('focus-visible:ring-ring');
+    previewTrigger.focus();
+    await user.keyboard('{Enter}');
+    expect(mocks.wb.selectSkill).toHaveBeenCalledTimes(1);
+    await user.keyboard(' ');
+    expect(mocks.wb.selectSkill).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives scenario edit button at least 24x24px hit area and consistent focus-visible rings on all scenario pill buttons', () => {
+    localStorage.setItem(
+      'gsm:ai-skills-scenarios:v1',
+      JSON.stringify([
+        {
+          id: 'sc-1',
+          name: 'Frontend',
+          skillIds: ['skill-1'],
+          enabled: true,
+          isCustom: true,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+        },
+      ]),
+    );
+
+    render(<AiSkillsWorkbench />);
+
+    const editBtn = screen.getByTestId('scenario-edit-btn-sc-1');
+    expect(editBtn.className).toContain('min-h-6');
+    expect(editBtn.className).toContain('min-w-6');
+    expect(editBtn.className).toContain('focus-visible:ring-2');
+    expect(editBtn.className).toContain('focus-visible:ring-ring');
+
+    const toggleBtn = screen.getByTestId('scenario-toggle-sc-1');
+    expect(toggleBtn.className).toContain('focus-visible:ring-2');
+    expect(toggleBtn.className).toContain('focus-visible:ring-ring');
+
+    const pillContainer = editBtn.parentElement!;
+    const filterBtn = pillContainer.querySelector('button');
+    expect(filterBtn?.className).toContain('focus-visible:ring-2');
+    expect(filterBtn?.className).toContain('focus-visible:ring-ring');
+  });
 });

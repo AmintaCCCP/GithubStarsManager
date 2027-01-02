@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppStore } from '../../../store/useAppStore';
 import { initialSearchFilters } from '../../../store/schema';
 import { useOptionalDialog } from '../../../hooks/useDialog';
@@ -96,10 +96,16 @@ export type QuickSnippetPrefillResult =
       errorKey?: string;
     };
 
+export interface ClipboardRepoContext {
+  isStarred: boolean;
+  isSubscribed: boolean;
+}
+
 export type ActiveLinkBanner =
   | {
       mode: 'clipboard';
       event: ClipboardDetectedLinkEvent;
+      repoContext?: ClipboardRepoContext;
     }
   | {
       mode: 'unstarred-repo';
@@ -223,10 +229,34 @@ export function useDesktopDeepLink({
   const [snippetRequest, setSnippetRequest] = useState<DeepLinkSnippetRequest | null>(null);
   const [activeBanner, setActiveBanner] = useState<ActiveLinkBanner | null>(null);
 
+  const isAuthenticated = useAppStore((state) => state.isAuthenticated);
+  const githubToken = useAppStore((state) => state.githubToken);
+  const userId = useAppStore((state) => state.user?.id ?? null);
+  const repositories = useAppStore((state) => state.repositories);
+  const releaseSubscriptions = useAppStore((state) => state.releaseSubscriptions);
+
   const handledIdsRef = useRef<Set<string>>(new Set());
   const clipboardDedupeRef = useRef(createClipboardLinkDedupeStore(500));
   const starQueueRef = useRef<Promise<void>>(Promise.resolve());
   const mountedRef = useRef(true);
+  const prevSessionKeyRef = useRef<string>(
+    `${isAuthenticated ? '1' : '0'}:${githubToken ?? ''}:${userId ?? ''}`,
+  );
+
+  // Isolate deep-link & clipboard state across logout and account switches.
+  useEffect(() => {
+    const nextSessionKey = `${isAuthenticated ? '1' : '0'}:${githubToken ?? ''}:${userId ?? ''}`;
+    const sessionChanged = prevSessionKeyRef.current !== nextSessionKey;
+    prevSessionKeyRef.current = nextSessionKey;
+
+    if (!isAuthenticated || !githubToken || sessionChanged) {
+      setActiveBanner(null);
+      setPreviewRequest(null);
+      setSnippetRequest(null);
+      handledIdsRef.current.clear();
+      clipboardDedupeRef.current = createClipboardLinkDedupeStore(500);
+    }
+  }, [isAuthenticated, githubToken, userId]);
 
   const closePreview = useCallback(() => {
     setPreviewRequest(null);
@@ -620,85 +650,88 @@ export function useDesktopDeepLink({
     [notify],
   );
 
-  const handleEvent = useCallback(
-    (event: DeepLinkEvent) => {
-      if (!event?.id || handledIdsRef.current.has(event.id)) {
-        return;
+  // Kept referentially stable so the subscription effect below is not torn down (dropping
+  // queued events) whenever the callbacks it depends on change identity.
+  const handleEventRef = useRef<((event: DeepLinkEvent) => void) | null>(null);
+  handleEventRef.current = (event: DeepLinkEvent) => {
+    if (!event?.id || handledIdsRef.current.has(event.id)) {
+      return;
+    }
+    handledIdsRef.current.add(event.id);
+    if (handledIdsRef.current.size > MAX_HANDLED_IDS) {
+      const oldest = handledIdsRef.current.values().next().value;
+      if (oldest !== undefined) {
+        handledIdsRef.current.delete(oldest);
       }
-      handledIdsRef.current.add(event.id);
-      if (handledIdsRef.current.size > MAX_HANDLED_IDS) {
-        const oldest = handledIdsRef.current.values().next().value;
-        if (oldest !== undefined) {
-          handledIdsRef.current.delete(oldest);
-        }
+    }
+
+    const { isAuthenticated, githubToken, user, language } = useAppStore.getState();
+    const activeLanguage = language || 'en';
+    const t = makeT(activeLanguage, 'repositories');
+
+    if (!event.ok) {
+      dialogRef.current?.toast(t(`deepLink.${event.errorCode}`), 'error');
+      return;
+    }
+
+    if (!isAuthenticated || !githubToken) {
+      void desktopBridge.show();
+      const message = t('deepLink.sign-in-required');
+      dialogRef.current?.toast(message, 'error');
+      if ((event.action === 'add-repo' && event.star) || event.action === 'watch-release') {
+        notify(activeLanguage, message);
       }
+      return;
+    }
 
-      const { isAuthenticated, githubToken, user, language } = useAppStore.getState();
-      const activeLanguage = language || 'en';
-      const t = makeT(activeLanguage, 'repositories');
+    if (event.action === 'batch-star') {
+      setPreviewRequest({ id: event.id, text: event.content });
+      return;
+    }
 
-      if (!event.ok) {
-        dialogRef.current?.toast(t(`deepLink.${event.errorCode}`), 'error');
-        return;
-      }
+    if (event.action === 'save-snippet') {
+      setSnippetRequest({
+        id: event.id,
+        gistUrl: event.gistUrl,
+        gistId: event.gistId,
+        title: event.title,
+        filename: event.filename,
+        content: event.content,
+        isPublic: event.isPublic,
+      });
+      return;
+    }
 
-      if (!isAuthenticated || !githubToken) {
-        void desktopBridge.show();
-        const message = t('deepLink.sign-in-required');
-        dialogRef.current?.toast(message, 'error');
-        if ((event.action === 'add-repo' && event.star) || event.action === 'watch-release') {
-          notify(activeLanguage, message);
-        }
-        return;
-      }
+    if (event.action === 'open-repo') {
+      processOpenRepoEvent(event);
+      return;
+    }
 
-      if (event.action === 'batch-star') {
-        setPreviewRequest({ id: event.id, text: event.content });
-        return;
-      }
+    const session: InitiatingSession = {
+      token: githubToken,
+      userId: user?.id ?? null,
+    };
 
-      if (event.action === 'save-snippet') {
-        setSnippetRequest({
-          id: event.id,
-          gistUrl: event.gistUrl,
-          gistId: event.gistId,
-          title: event.title,
-          filename: event.filename,
-          content: event.content,
-          isPublic: event.isPublic,
-        });
-        return;
-      }
-
-      if (event.action === 'open-repo') {
-        processOpenRepoEvent(event);
-        return;
-      }
-
-      const session: InitiatingSession = {
-        token: githubToken,
-        userId: user?.id ?? null,
-      };
-
-      if (event.action === 'watch-release') {
-        starQueueRef.current = starQueueRef.current
-          .catch(() => undefined)
-          .then(() => processWatchReleaseEvent(event, session));
-        return;
-      }
-
-      if (!event.star) {
-        setPreviewRequest({ id: event.id, text: event.repoUrl });
-        return;
-      }
-
-      // Serialize star=true requests so rapid deep links never race forceSyncToBackend.
+    if (event.action === 'watch-release') {
       starQueueRef.current = starQueueRef.current
         .catch(() => undefined)
-        .then(() => processStarEvent(event, session));
-    },
-    [notify, processOpenRepoEvent, processStarEvent, processWatchReleaseEvent],
-  );
+        .then(() => processWatchReleaseEvent(event, session));
+      return;
+    }
+
+    if (!event.star) {
+      setPreviewRequest({ id: event.id, text: event.repoUrl });
+      return;
+    }
+
+    // Serialize star=true requests so rapid deep links never race forceSyncToBackend.
+    starQueueRef.current = starQueueRef.current
+      .catch(() => undefined)
+      .then(() => processStarEvent(event, session));
+  };
+  const handleEvent = useCallback((event: DeepLinkEvent) => {
+    handleEventRef.current?.(event);
+  }, []);
 
   const handleBannerStarRepo = useCallback(
     (repositoryFullName: string, repoUrl: string) => {
@@ -799,7 +832,6 @@ export function useDesktopDeepLink({
     }
 
     activeEventHandler = handleEvent;
-    flushBufferedEvents();
 
     const unsubscribe = deepLinkBridge.onOpen((event) => {
       if (activeEventHandler) {
@@ -808,6 +840,12 @@ export function useDesktopDeepLink({
         pendingEventsBuffer.push(event);
       }
     });
+
+    // Deferred flush: when two hosts overlap (login screen → app shell), the outgoing host's
+    // cleanup can run while another host has already published a handler whose own effect
+    // cleanup is still missing. Flushing synchronously there threw out of the IPC listener and
+    // lost the buffered events; flush after mount instead.
+    flushBufferedEvents();
 
     if (!consumePendingInFlight) {
       consumePendingInFlight = deepLinkBridge
@@ -855,6 +893,27 @@ export function useDesktopDeepLink({
     };
   }, [hasHydrated]);
 
+  const enrichedActiveBanner = useMemo<ActiveLinkBanner | null>(() => {
+    if (!activeBanner || activeBanner.mode !== 'clipboard' || activeBanner.event.kind !== 'repo') {
+      return activeBanner;
+    }
+    const targetLower = activeBanner.event.repositoryFullName.toLowerCase();
+    const repoList = Array.isArray(repositories) ? repositories : [];
+    const existing = repoList.find((repo) => {
+      if (repo?.full_name?.toLowerCase() !== targetLower) return false;
+      // Tombstones (remote-missing / unstarred archive) stay in the list but are not starred.
+      return !repo.star_status || repo.star_status === 'active';
+    });
+    const isStarred = Boolean(existing);
+    const isSubscribed = Boolean(
+      existing && releaseSubscriptions instanceof Set && releaseSubscriptions.has(existing.id),
+    );
+    return {
+      ...activeBanner,
+      repoContext: { isStarred, isSubscribed },
+    };
+  }, [activeBanner, repositories, releaseSubscriptions]);
+
   return {
     previewRequest,
     closePreview,
@@ -862,7 +921,7 @@ export function useDesktopDeepLink({
     closeSnippet,
     fetchGistForSnippet,
     saveQuickSnippet,
-    activeBanner,
+    activeBanner: enrichedActiveBanner,
     dismissBanner,
     handleBannerStarRepo,
     handleBannerWatchRelease,

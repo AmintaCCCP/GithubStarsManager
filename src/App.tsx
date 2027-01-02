@@ -777,7 +777,6 @@ function App() {
         <Suspense fallback={<AppShellSkeleton label={t('appShell.loading')} />}>
           <LazyLoginScreen />
         </Suspense>
-        <DeepLinkHost hasHydrated={hasHydrated} />
       </>
     );
   }
