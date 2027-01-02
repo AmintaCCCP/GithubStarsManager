@@ -521,7 +521,8 @@
     "show-error-details": "عرض التفاصيل",
     "hide-error-details": "إخفاء التفاصيل",
     "action-required": "يتطلب إجراء",
-    "partial-check-failed-title": "فشل فحص بعض مصادر الإصدارات ({{count}} مستودعات)",
+    "partial-check-failed-title_one": "فشل فحص بعض مصادر الإصدارات (مستودع واحد {{count}})",
+    "partial-check-failed-title_other": "فشل فحص بعض مصادر الإصدارات ({{count}} مستودعات)",
     "partial-check-failed-empty-desc": "تعذر فحص بعض المستودعات المشترك بها. القائمة الفارغة لا تعني أن جميع التطبيقات محدثة أو مقروءة — أعد محاولة المصادر الفاشلة أولاً."
   },
   "forkSyncPr": {
@@ -863,7 +864,8 @@
     "rescan-success-changes-toast": "تم فحص {{scanned}} تطبيقاً محلياً: تم ربط أو تحديث {{updated}}، بانتظار التأكيد {{candidates}}",
     "rescan-no-changes-toast": "تم فحص {{scanned}} تطبيقاً محلياً دون روابط جديدة أو تغييرات في الإصدار (بانتظار التأكيد {{candidates}})",
     "scan-error-banner-title": "فشل فحص التطبيقات المحلية",
-    "candidates-count-badge": "{{count}} عناصر",
+    "candidates-count-badge_one": "عنصر واحد ({{count}})",
+    "candidates-count-badge_other": "{{count}} عناصر",
     "expand-candidates-strip": "توسيع",
     "collapse-candidates-strip": "طي",
     "show-all-candidates": "عرض الكل (الإجمالي {{count}})",

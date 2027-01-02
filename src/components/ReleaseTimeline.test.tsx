@@ -3468,6 +3468,9 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
       const { rerender } = render(<ReleaseTimeline />);
 
       expect(screen.getByTestId('release-partial-failure-empty-state')).toBeInTheDocument();
+      expect(screen.getByTestId('release-partial-failure-empty-state')).toHaveTextContent(
+        '部分发布源检查失败（1 个仓库）',
+      );
       expect(screen.getByTestId('partial-failure-empty-list')).toHaveTextContent('astral-sh/uv');
       expect(screen.getByTestId('partial-failure-empty-list')).toHaveTextContent(
         'GitHub API 请求超时，请稍后重试',
@@ -3523,6 +3526,9 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
       render(<ReleaseTimeline />);
 
       expect(screen.getByTestId('release-failed-sources-banner')).toBeInTheDocument();
+      expect(screen.getByTestId('release-failed-sources-banner')).toHaveTextContent(
+        '部分发布源检查失败（1 个仓库）',
+      );
       expect(screen.queryByTestId('failed-sources-banner-details')).not.toBeInTheDocument();
 
       await user.click(screen.getByTestId('failed-sources-toggle-btn'));
@@ -3734,6 +3740,7 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
       await waitFor(() => {
         expect(screen.getByTestId('updatable-review-candidates-strip')).toBeInTheDocument();
       });
+      expect(screen.getByTestId('updatable-review-candidates-strip')).toHaveTextContent('7 项');
       expect(screen.queryByTestId('updatable-empty-candidates')).not.toBeInTheDocument();
 
       // Expand the strip -> initially shows 5 candidates + "Show all" button
@@ -3751,6 +3758,87 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
       await user.click(screen.getByTestId('confirm-candidate-bind-owner/tool7'));
       await waitFor(() => {
         expect(screen.queryByTestId('confirm-candidate-bind-owner/tool7')).not.toBeInTheDocument();
+      });
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('renders English singular and plural forms for partial-check-failed-title and candidates-count-badge', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const failedRepo1 = makeRepo(961, 'uv', 'astral-sh/uv');
+    const failedRepo2 = makeRepo(962, 'bun', 'oven-sh/bun');
+    const candidateRepo = makeRepo(963, 'tool1', 'owner/tool1');
+    storeState = createStoreState({
+      language: 'en' as 'zh',
+      repositories: [failedRepo1, failedRepo2, candidateRepo],
+      releases: [{ ...makeRepoRelease(9631, candidateRepo, ['tool1.dmg']), tag_name: 'v2.0.0' }],
+      releaseSubscriptions: new Set([failedRepo1.id, failedRepo2.id, candidateRepo.id]),
+    });
+    (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+      'updatable';
+    updateRepoMonitorHealthBatch(null, {
+      'astral-sh/uv': { monitor_status: 'error', last_error_message: 'timeout' },
+    });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({
+            ok: true,
+            apps: [
+              {
+                type: 'macos_app' as const,
+                display_name: 'Tool1 Companion',
+                bundle_id: 'org.other.companion1',
+                install_path: '/Applications/Tool1 Companion.app',
+                version: '1.0.0',
+              },
+            ],
+          })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const { unmount } = render(<ReleaseTimeline />);
+
+      // Singular: 1 failed repository + 1 review candidate item
+      await waitFor(() => {
+        expect(screen.getByTestId('updatable-review-candidates-strip')).toHaveTextContent('1 item');
+      });
+      expect(screen.getByTestId('release-partial-failure-empty-state')).toHaveTextContent(
+        'Some release sources failed to check (1 repository)',
+      );
+
+      // Plural: 2 failed repositories
+      unmount();
+      updateRepoMonitorHealthBatch(null, {
+        'oven-sh/bun': { monitor_status: 'error', last_error_message: 'rate limit' },
+      });
+      render(<ReleaseTimeline />);
+      await waitFor(() => {
+        expect(screen.getByTestId('release-partial-failure-empty-state')).toHaveTextContent(
+          'Some release sources failed to check (2 repositories)',
+        );
       });
     } finally {
       Object.defineProperty(window, 'electronAPI', {

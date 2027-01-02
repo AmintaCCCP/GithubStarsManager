@@ -521,7 +521,8 @@
     "show-error-details": "展开详情",
     "hide-error-details": "收起详情",
     "action-required": "需处理",
-    "partial-check-failed-title": "部分发布源检查失败（{{count}} 个仓库）",
+    "partial-check-failed-title_one": "部分发布源检查失败（{{count}} 个仓库）",
+    "partial-check-failed-title_other": "部分发布源检查失败（{{count}} 个仓库）",
     "partial-check-failed-empty-desc": "部分订阅仓库未能完成检查，当前空列表不代表所有应用均已最新或已读，请先重试失败源。"
   },
   "forkSyncPr": {
@@ -863,7 +864,8 @@
     "rescan-success-changes-toast": "已扫描 {{scanned}} 个本机应用，自动绑定或刷新 {{updated}} 项，待确认 {{candidates}} 项",
     "rescan-no-changes-toast": "已扫描 {{scanned}} 个本机应用，暂无新增绑定或版本变化，待确认 {{candidates}} 项",
     "scan-error-banner-title": "本机应用扫描失败",
-    "candidates-count-badge": "{{count}} 项",
+    "candidates-count-badge_one": "{{count}} 项",
+    "candidates-count-badge_other": "{{count}} 项",
     "expand-candidates-strip": "展开",
     "collapse-candidates-strip": "收起",
     "show-all-candidates": "展开全部 (共 {{count}} 项)",

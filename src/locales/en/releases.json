@@ -521,7 +521,8 @@
     "show-error-details": "Show details",
     "hide-error-details": "Hide details",
     "action-required": "Action needed",
-    "partial-check-failed-title": "Some release sources failed to check ({{count}} repositories)",
+    "partial-check-failed-title_one": "Some release sources failed to check ({{count}} repository)",
+    "partial-check-failed-title_other": "Some release sources failed to check ({{count}} repositories)",
     "partial-check-failed-empty-desc": "Some subscribed repositories could not be checked. This empty list does not mean everything is up to date or read—retry failed sources first."
   },
   "forkSyncPr": {
@@ -863,7 +864,8 @@
     "rescan-success-changes-toast": "Scanned {{scanned}} local apps: {{updated}} bound or refreshed, {{candidates}} pending confirmation",
     "rescan-no-changes-toast": "Scanned {{scanned}} local apps with no new bindings or version changes ({{candidates}} pending confirmation)",
     "scan-error-banner-title": "Local app scan failed",
-    "candidates-count-badge": "{{count}} items",
+    "candidates-count-badge_one": "{{count}} item",
+    "candidates-count-badge_other": "{{count}} items",
     "expand-candidates-strip": "Expand",
     "collapse-candidates-strip": "Collapse",
     "show-all-candidates": "Show all ({{count}} total)",

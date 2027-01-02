@@ -521,7 +521,8 @@
     "show-error-details": "Ver detalhes",
     "hide-error-details": "Ocultar detalhes",
     "action-required": "Ação necessária",
-    "partial-check-failed-title": "Falha ao verificar algumas fontes ({{count}} repositórios)",
+    "partial-check-failed-title_one": "Falha ao verificar algumas fontes ({{count}} repositório)",
+    "partial-check-failed-title_other": "Falha ao verificar algumas fontes ({{count}} repositórios)",
     "partial-check-failed-empty-desc": "Alguns repositórios inscritos não puderam ser verificados. Esta lista vazia não indica que tudo está atualizado ou lido — tente novamente as fontes com falha primeiro."
   },
   "forkSyncPr": {
@@ -863,7 +864,8 @@
     "rescan-success-changes-toast": "{{scanned}} aplicativos locais escaneados: {{updated}} vinculados ou atualizados, {{candidates}} aguardando confirmação",
     "rescan-no-changes-toast": "{{scanned}} aplicativos locais escaneados sem novos vínculos ou alterações de versão ({{candidates}} aguardando confirmação)",
     "scan-error-banner-title": "Falha ao escanear aplicativos locais",
-    "candidates-count-badge": "{{count}} itens",
+    "candidates-count-badge_one": "{{count}} candidato",
+    "candidates-count-badge_other": "{{count}} candidatos",
     "expand-candidates-strip": "Expandir",
     "collapse-candidates-strip": "Recolher",
     "show-all-candidates": "Mostrar todos ({{count}} no total)",

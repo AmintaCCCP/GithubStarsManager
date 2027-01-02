@@ -521,7 +521,8 @@
     "show-error-details": "Подробнее",
     "hide-error-details": "Скрыть",
     "action-required": "Требует внимания",
-    "partial-check-failed-title": "Не удалось проверить часть источников ({{count}} репозиториев)",
+    "partial-check-failed-title_one": "Не удалось проверить часть источников ({{count}} репозиторий)",
+    "partial-check-failed-title_other": "Не удалось проверить часть источников ({{count}} репозиториев)",
     "partial-check-failed-empty-desc": "Некоторые отслеживаемые репозитории не удалось проверить. Пустой список не означает, что всё обновлено или прочитано — сначала повторите проверку проблемных источников."
   },
   "forkSyncPr": {
@@ -863,7 +864,8 @@
     "rescan-success-changes-toast": "Просканировано локальных приложений: {{scanned}}, привязано или обновлено: {{updated}}, ожидают подтверждения: {{candidates}}",
     "rescan-no-changes-toast": "Просканировано локальных приложений: {{scanned}}, новых привязок и изменений версий нет (ожидают подтверждения: {{candidates}})",
     "scan-error-banner-title": "Ошибка сканирования локальных приложений",
-    "candidates-count-badge": "{{count}} шт.",
+    "candidates-count-badge_one": "{{count}} шт.",
+    "candidates-count-badge_other": "{{count}} шт.",
     "expand-candidates-strip": "Развернуть",
     "collapse-candidates-strip": "Свернуть",
     "show-all-candidates": "Показать все (всего {{count}})",

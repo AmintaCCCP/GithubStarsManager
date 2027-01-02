@@ -521,7 +521,8 @@
     "show-error-details": "詳細を表示",
     "hide-error-details": "詳細を隠す",
     "action-required": "要対応",
-    "partial-check-failed-title": "一部のリリースソースのチェックに失敗しました（{{count}} 件）",
+    "partial-check-failed-title_one": "一部のリリースソースのチェックに失敗しました（{{count}} 件）",
+    "partial-check-failed-title_other": "一部のリリースソースのチェックに失敗しました（{{count}} 件）",
     "partial-check-failed-empty-desc": "一部の購読リポジトリを確認できませんでした。空のリストはすべて最新または既読であることを意味しません。まず失敗したソースを再試行してください。"
   },
   "forkSyncPr": {
@@ -863,7 +864,8 @@
     "rescan-success-changes-toast": "{{scanned}} 件のローカルアプリをスキャンしました（{{updated}} 件更新・紐付け、{{candidates}} 件確認待ち）",
     "rescan-no-changes-toast": "{{scanned}} 件のローカルアプリをスキャンしましたが変更はありません（{{candidates}} 件確認待ち）",
     "scan-error-banner-title": "ローカルアプリのスキャンに失敗しました",
-    "candidates-count-badge": "{{count}} 件",
+    "candidates-count-badge_one": "{{count}} 件",
+    "candidates-count-badge_other": "{{count}} 件",
     "expand-candidates-strip": "展開",
     "collapse-candidates-strip": "折りたたむ",
     "show-all-candidates": "すべて表示（全 {{count}} 件）",
