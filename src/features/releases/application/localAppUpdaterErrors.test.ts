@@ -181,6 +181,7 @@ describe('formatLocalAppUpdateError', () => {
     const knownCodes = [
       'NO_DOWNLOAD_FILE',
       'CHECKSUM_MISMATCH',
+      'DOWNGRADE_BLOCKED',
       'FILE_NOT_FOUND',
       'INSTALLER_LAUNCH_FAILED',
       'INSTALLER_UNAVAILABLE',

@@ -7,6 +7,8 @@ export interface LocalAppErrorMeta {
   actualBundleId?: string;
   expectedTeamId?: string;
   actualTeamId?: string;
+  installedVersion?: string;
+  targetVersion?: string;
 }
 
 export interface FormattedLocalAppUpdateError {
@@ -84,6 +86,10 @@ const ERROR_CODE_KEYS: Record<string, ErrorCopyKeys> = {
   CHECKSUM_MISMATCH: {
     titleKey: 'localUpdater.error-checksum-mismatch',
     hintKey: 'localUpdater.error-checksum-mismatch-hint',
+  },
+  DOWNGRADE_BLOCKED: {
+    titleKey: 'localUpdater.error-downgrade-blocked',
+    hintKey: 'localUpdater.error-downgrade-blocked-hint',
   },
   FILE_NOT_FOUND: {
     titleKey: 'localUpdater.error-file-not-found',
@@ -200,6 +206,12 @@ function buildStructuredDetail(
   }
   if (meta?.actualTeamId) {
     parts.push(`actualTeamId=${meta.actualTeamId}`);
+  }
+  if (meta?.installedVersion) {
+    parts.push(`installedVersion=${meta.installedVersion}`);
+  }
+  if (meta?.targetVersion) {
+    parts.push(`targetVersion=${meta.targetVersion}`);
   }
   const trimmedRaw = typeof rawError === 'string' ? rawError.trim() : '';
   if (trimmedRaw) {
