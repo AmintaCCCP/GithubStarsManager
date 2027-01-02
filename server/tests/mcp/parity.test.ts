@@ -16,7 +16,26 @@ const providerMocks = vi.hoisted(() => ({
   findSimilarRepositories: vi.fn(),
 }));
 
+const settingsMocks = vi.hoisted(() => ({
+  domains: {
+    repos: true,
+    releases: true,
+    snippets: true,
+    localWorkspace: false,
+    curationWrite: false,
+  },
+  writePolicy: 'disabled' as 'disabled' | 'confirm' | 'safe_auto',
+}));
+
 vi.mock('../../src/mcp/provider.js', () => providerMocks);
+vi.mock('../../src/mcp/settings.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/mcp/settings.js')>();
+  return {
+    ...actual,
+    getMcpDomains: vi.fn(() => ({ ...settingsMocks.domains })),
+    getMcpWritePolicy: vi.fn(() => settingsMocks.writePolicy),
+  };
+});
 
 const { registerMcpTools } = await import('../../src/mcp/tools.js');
 const { getMcpToolAvailability: getBackendToolAvailability } =
@@ -25,10 +44,21 @@ const { buildRepoEvidence: buildBackendRepoEvidence } = await import('../../src/
 const { searchRepositories: backendSearch } = await import('../../src/mcp/repoSearch.js');
 const electronModule = await import('../../../electron/mcpLocalServer.js');
 const electronDiscovery = await import('../../../electron/mcpDiscovery.js');
-const getElectronTools =
-  electronModule.getMcpToolDefinitions || electronModule.default.getMcpToolDefinitions;
-const getElectronToolAvailability =
-  electronModule.getMcpToolAvailability || electronModule.default.getMcpToolAvailability;
+const getElectronTools = (electronModule.getMcpToolDefinitions ||
+  electronModule.default.getMcpToolDefinitions) as (
+  vectorAvailable: boolean,
+  options?: { domains?: Record<string, boolean>; writePolicy?: string },
+) => Array<{ name: string; inputSchema?: { properties?: Record<string, unknown> } }>;
+const getElectronToolAvailability = (electronModule.getMcpToolAvailability ||
+  electronModule.default.getMcpToolAvailability) as (
+  vectorAvailable: boolean,
+  options?: { domains?: Record<string, boolean>; writePolicy?: string },
+) => {
+  availableTools: string[];
+  conditionalTools: string[];
+  enabledDomains: string[];
+  unavailableDomains: string[];
+};
 
 function getBackendTools() {
   const registrations: Array<{ name: string; inputSchema?: Record<string, unknown> }> = [];
@@ -52,11 +82,19 @@ describe('backend/Electron MCP parity', () => {
   // 必须在每个用例前复位，避免上一个用例的覆写泄漏到后续注册。
   beforeEach(() => {
     providerMocks.getVectorAvailability.mockReturnValue({ available: true });
+    settingsMocks.domains = {
+      repos: true,
+      releases: true,
+      snippets: true,
+      localWorkspace: false,
+      curationWrite: false,
+    };
+    settingsMocks.writePolicy = 'disabled';
   });
 
-  it('keeps the same names and input property sets for vector-enabled MCP', () => {
+  it('keeps the same names and input property sets for vector-enabled MCP across shared domains', () => {
     const backend = getBackendTools().map(contract);
-    const electron = getElectronTools(true).map(
+    const electron = getElectronTools(true, { domains: { localWorkspace: false } }).map(
       (tool: { name: string; inputSchema?: { properties?: Record<string, unknown> } }) => ({
         name: tool.name,
         properties: Object.keys(tool.inputSchema?.properties || {}),
@@ -66,17 +104,75 @@ describe('backend/Electron MCP parity', () => {
     expect(electron).toEqual(backend);
   });
 
-  it('keeps the same non-vector inventory when vector search is unavailable', () => {
-    providerMocks.getVectorAvailability.mockReturnValue({ available: false, reason: 'disabled' });
-    const backend = getBackendTools().map((tool) => tool.name);
-    expect(getElectronTools(false).map((tool: { name: string }) => tool.name)).toEqual(backend);
+  it('keeps write tool names, input schemas, and enum values aligned when curationWrite is enabled with safe_auto', () => {
+    settingsMocks.domains.curationWrite = true;
+    settingsMocks.writePolicy = 'safe_auto';
+
+    const backendTools = getBackendTools();
+    const electronTools = getElectronTools(true, {
+      domains: { localWorkspace: false, curationWrite: true },
+      writePolicy: 'safe_auto',
+    });
+
+    expect(
+      electronTools.map((tool) => ({
+        name: tool.name,
+        properties: Object.keys(tool.inputSchema?.properties || {}),
+      })),
+    ).toEqual(backendTools.map(contract));
+
+    // Verify gsm_search_snippets scope enum parity
+    const backendSearchSnippets = backendTools.find((t) => t.name === 'gsm_search_snippets');
+    const electronSearchSnippets = electronTools.find((t) => t.name === 'gsm_search_snippets');
+    const backendScopeSchema = backendSearchSnippets?.inputSchema?.scope as {
+      unwrap?: () => { options?: string[] };
+    };
+    const backendScopeEnum = backendScopeSchema?.unwrap?.().options;
+    const electronScopeEnum = (
+      electronSearchSnippets?.inputSchema?.properties?.scope as { enum?: string[] } | undefined
+    )?.enum;
+    expect(backendScopeEnum).toEqual(['all', 'github', 'local']);
+    expect(electronScopeEnum).toEqual(backendScopeEnum);
+
+    // Verify gsm_update_repo_curation adoption_status enum parity
+    const backendCuration = backendTools.find((t) => t.name === 'gsm_update_repo_curation');
+    const electronCuration = electronTools.find((t) => t.name === 'gsm_update_repo_curation');
+    const backendAdoptionSchema = backendCuration?.inputSchema?.adoption_status as {
+      unwrap?: () => { options?: string[] };
+    };
+    const backendAdoptionEnum = backendAdoptionSchema?.unwrap?.().options;
+    const electronAdoptionEnum = (
+      electronCuration?.inputSchema?.properties?.adoption_status as { enum?: string[] } | undefined
+    )?.enum;
+    expect(backendAdoptionEnum).toEqual(['inbox', 'evaluating', 'adopted', 'rejected']);
+    expect(electronAdoptionEnum).toEqual(backendAdoptionEnum);
   });
 
-  it('keeps structured availability metadata identical in both runtimes', () => {
+  it('keeps the same non-vector inventory when vector search is unavailable across shared domains', () => {
+    providerMocks.getVectorAvailability.mockReturnValue({ available: false, reason: 'disabled' });
+    const backend = getBackendTools().map((tool) => tool.name);
+    expect(
+      getElectronTools(false, { domains: { localWorkspace: false } }).map(
+        (tool: { name: string }) => tool.name,
+      ),
+    ).toEqual(backend);
+  });
+
+  it('keeps structured availability metadata aligned and marks localWorkspace as Electron-only', () => {
     for (const vectorAvailable of [true, false]) {
-      expect(getElectronToolAvailability(vectorAvailable)).toEqual(
-        getBackendToolAvailability(vectorAvailable),
-      );
+      const electronShared = getElectronToolAvailability(vectorAvailable, {
+        domains: { localWorkspace: false },
+      });
+      const backendMeta = getBackendToolAvailability(vectorAvailable);
+      expect(electronShared.availableTools).toEqual(backendMeta.availableTools);
+      expect(electronShared.conditionalTools).toEqual(backendMeta.conditionalTools);
+      expect(electronShared.enabledDomains).toEqual(backendMeta.enabledDomains);
+      expect(backendMeta.unavailableDomains).toEqual(['localWorkspace']);
+
+      const electronFull = getElectronToolAvailability(vectorAvailable);
+      expect(electronFull.availableTools).toContain('gsm_list_local_workspaces');
+      expect(electronFull.availableTools).toContain('gsm_get_local_workspace');
+      expect(electronFull.enabledDomains).toContain('localWorkspace');
     }
   });
 

@@ -7,6 +7,39 @@ import { bumpSyncRevisions, runInTransaction } from '../services/syncRevisions.j
 
 export const MCP_SETTING_ENABLED = 'mcp_enabled';
 export const MCP_SETTING_TOKEN = 'mcp_token';
+export const MCP_SETTING_REDACT_SENSITIVE = 'mcp_redact_sensitive';
+export const MCP_SETTING_DOMAINS = 'mcp_domains';
+export const MCP_SETTING_WRITE_POLICY = 'mcp_write_policy';
+
+export type McpToolDomain = 'repos' | 'releases' | 'snippets' | 'localWorkspace' | 'curationWrite';
+
+export type McpWriteApprovalPolicy = 'disabled' | 'confirm' | 'safe_auto';
+
+export interface McpToolDomainConfig {
+  repos: boolean;
+  releases: boolean;
+  snippets: boolean;
+  localWorkspace: boolean;
+  curationWrite: boolean;
+}
+
+export const DEFAULT_BACKEND_MCP_DOMAINS: McpToolDomainConfig = {
+  repos: true,
+  releases: true,
+  snippets: true,
+  localWorkspace: false,
+  curationWrite: false,
+};
+
+export const DEFAULT_MCP_WRITE_POLICY: McpWriteApprovalPolicy = 'disabled';
+
+function getSettingRawSafe(key: string): string | null {
+  try {
+    return getSettingRaw(key);
+  } catch {
+    return null;
+  }
+}
 
 /** AES-GCM ciphertext format used by services/crypto: iv:ciphertext:tag */
 function looksEncrypted(value: string): boolean {
@@ -44,6 +77,72 @@ export function isMcpEnabled(): boolean {
 
 export function setMcpEnabled(enabled: boolean): void {
   setSettingRaw(MCP_SETTING_ENABLED, enabled ? '1' : '0');
+}
+
+export function isMcpRedactSensitive(): boolean {
+  const raw = getSettingRawSafe(MCP_SETTING_REDACT_SENSITIVE);
+  if (raw === null) return true;
+  return raw !== '0' && raw !== 'false';
+}
+
+export function setMcpRedactSensitive(enabled: boolean): void {
+  setSettingRaw(MCP_SETTING_REDACT_SENSITIVE, enabled ? '1' : '0');
+}
+
+export function getMcpDomains(): McpToolDomainConfig {
+  const raw = getSettingRawSafe(MCP_SETTING_DOMAINS);
+  if (!raw) return { ...DEFAULT_BACKEND_MCP_DOMAINS };
+  try {
+    const parsed = JSON.parse(raw) as Partial<McpToolDomainConfig>;
+    return {
+      repos: typeof parsed.repos === 'boolean' ? parsed.repos : DEFAULT_BACKEND_MCP_DOMAINS.repos,
+      releases:
+        typeof parsed.releases === 'boolean'
+          ? parsed.releases
+          : DEFAULT_BACKEND_MCP_DOMAINS.releases,
+      snippets:
+        typeof parsed.snippets === 'boolean'
+          ? parsed.snippets
+          : DEFAULT_BACKEND_MCP_DOMAINS.snippets,
+      // Local filesystem workspaces are desktop Electron-only; always disabled on self-hosted backend.
+      localWorkspace: false,
+      curationWrite:
+        typeof parsed.curationWrite === 'boolean'
+          ? parsed.curationWrite
+          : DEFAULT_BACKEND_MCP_DOMAINS.curationWrite,
+    };
+  } catch {
+    return { ...DEFAULT_BACKEND_MCP_DOMAINS };
+  }
+}
+
+export function setMcpDomains(partial: Partial<McpToolDomainConfig>): McpToolDomainConfig {
+  const current = getMcpDomains();
+  const next: McpToolDomainConfig = {
+    repos: typeof partial.repos === 'boolean' ? partial.repos : current.repos,
+    releases: typeof partial.releases === 'boolean' ? partial.releases : current.releases,
+    snippets: typeof partial.snippets === 'boolean' ? partial.snippets : current.snippets,
+    localWorkspace: false,
+    curationWrite:
+      typeof partial.curationWrite === 'boolean' ? partial.curationWrite : current.curationWrite,
+  };
+  setSettingRaw(MCP_SETTING_DOMAINS, JSON.stringify(next));
+  return next;
+}
+
+export function getMcpWritePolicy(): McpWriteApprovalPolicy {
+  const raw = getSettingRawSafe(MCP_SETTING_WRITE_POLICY);
+  if (raw === 'disabled' || raw === 'confirm' || raw === 'safe_auto') {
+    return raw;
+  }
+  return DEFAULT_MCP_WRITE_POLICY;
+}
+
+export function setMcpWritePolicy(policy: McpWriteApprovalPolicy): void {
+  if (policy !== 'disabled' && policy !== 'confirm' && policy !== 'safe_auto') {
+    return;
+  }
+  setSettingRaw(MCP_SETTING_WRITE_POLICY, policy);
 }
 
 /** Returns plaintext MCP token, or null if unset / undecryptable. */

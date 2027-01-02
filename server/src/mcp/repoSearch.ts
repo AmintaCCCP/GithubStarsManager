@@ -124,9 +124,13 @@ export interface McpRepository {
   analyzed_at?: string | null;
   analysis_failed?: boolean;
   custom_description?: string | null;
+  custom_alias?: string | null;
+  custom_notes?: string | null;
   custom_tags?: string[];
   custom_category?: string | null;
   category_locked?: boolean;
+  adoption_status?: string | null;
+  last_edited?: string | null;
   subscribed_to_releases?: boolean;
   owner?: { login: string; avatar_url?: string };
   license?: string | null;
@@ -341,8 +345,11 @@ export function projectRepoForAgent(
     ai_tags: repo.ai_tags ?? [],
     ai_platforms: repo.ai_platforms ?? [],
     custom_description: repo.custom_description,
+    custom_alias: repo.custom_alias ?? null,
+    custom_notes: repo.custom_notes ?? null,
     custom_tags: repo.custom_tags,
     custom_category: repo.custom_category,
+    adoption_status: repo.adoption_status ?? null,
     analyzed_at: repo.analyzed_at,
     subscribed_to_releases: !!repo.subscribed_to_releases,
     starred_at: repo.starred_at,

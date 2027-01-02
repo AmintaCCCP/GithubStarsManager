@@ -333,7 +333,7 @@ test('Electron getLatestCachedRelease scans in one pass, breaks ties by id, and 
   assert.equal(getLatestCachedRelease(nullOnly, 7).id, 9);
 });
 
-test('Electron lists the same ten-tool conditional surface', () => {
+test('Electron lists the default multi-domain conditional surface', () => {
   const allTools = getMcpToolDefinitions(true);
   const byName = new Map(allTools.map((tool) => [tool.name, tool]));
   assert.deepEqual(
@@ -349,6 +349,12 @@ test('Electron lists the same ten-tool conditional surface', () => {
       'gsm_stats',
       'gsm_find_similar_repos',
       'gsm_vector_search',
+      'gsm_list_releases',
+      'gsm_get_release_notes',
+      'gsm_search_snippets',
+      'gsm_get_snippet',
+      'gsm_list_local_workspaces',
+      'gsm_get_local_workspace',
     ],
   );
   assert.deepEqual(Object.keys(byName.get('gsm_search_repos').inputSchema.properties), [
@@ -398,6 +404,36 @@ test('Electron lists the same ten-tool conditional surface', () => {
       'gsm_list_categories',
       'gsm_list_repos_by_category',
       'gsm_stats',
+      'gsm_list_releases',
+      'gsm_get_release_notes',
+      'gsm_search_snippets',
+      'gsm_get_snippet',
+      'gsm_list_local_workspaces',
+      'gsm_get_local_workspace',
+    ],
+  );
+  assert.deepEqual(
+    getMcpToolDefinitions(false, {
+      domains: { curationWrite: true },
+      writePolicy: 'confirm',
+    }).map((tool) => tool.name),
+    [
+      'gsm_status',
+      'gsm_search_repos',
+      'gsm_get_repo',
+      'gsm_get_repos',
+      'gsm_get_repo_evidence',
+      'gsm_list_categories',
+      'gsm_list_repos_by_category',
+      'gsm_stats',
+      'gsm_list_releases',
+      'gsm_get_release_notes',
+      'gsm_search_snippets',
+      'gsm_get_snippet',
+      'gsm_list_local_workspaces',
+      'gsm_get_local_workspace',
+      'gsm_update_repo_curation',
+      'gsm_save_local_snippet',
     ],
   );
 });
@@ -521,6 +557,8 @@ test('Electron status reports exact registered and conditional tools when vector
     assert.deepEqual(getMcpToolAvailability(true), {
       availableTools: getMcpToolDefinitions(true).map((tool) => tool.name),
       conditionalTools: ['gsm_find_similar_repos', 'gsm_vector_search'],
+      enabledDomains: ['repos', 'releases', 'snippets', 'localWorkspace'],
+      unavailableDomains: [],
     });
   } finally {
     await local.stop();
@@ -1394,4 +1432,457 @@ test('Electron MCP redaction covers camelCase keys, inline key-value secrets, an
     redactInline(`see https://example.test/?token=my-url-token and ${passwordKey}=secret`),
     `see https://example.test/?token=*** and ${passwordKey}=***`,
   );
+});
+
+test('Electron multi-domain tools: releases, snippets, localWorkspace, and domain enforcement', async () => {
+  const portProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => portProbe.server.close(resolve));
+  const state = {
+    config: { enabled: true, host: '127.0.0.1', port: portProbe.port, token: 'local-token' },
+    localWorkspaces: [
+      {
+        repoFullName: 'acme/alpha',
+        localPath: '/work/alpha',
+        branch: 'main',
+        gitStatus: { state: 'clean', behind: 0, dirty: false },
+      },
+    ],
+    snapshot: {
+      repositories: [
+        {
+          id: 1,
+          name: 'alpha',
+          full_name: 'acme/alpha',
+          html_url: 'https://github.com/acme/alpha',
+          description: 'Alpha repo',
+          language: 'TypeScript',
+          stargazers_count: 100,
+          custom_notes: 'my local note',
+          custom_alias: 'alpha-alias',
+          adoption_status: 'adopted',
+          updated_at: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+      customCategories: [],
+      releases: [
+        {
+          id: 101,
+          repo_id: 1,
+          repo_full_name: 'acme/alpha',
+          tag_name: 'v2.0.0',
+          name: 'v2.0.0 Stable',
+          published_at: '2026-02-01T00:00:00.000Z',
+          html_url: 'https://github.com/acme/alpha/releases/tag/v2.0.0',
+          prerelease: false,
+          body: '## Highlights\n- Added multi-domain support',
+          assets: [{ id: 1, name: 'alpha.tgz', size: 1024, download_count: 5 }],
+        },
+      ],
+      gists: [
+        {
+          id: 'gist-1',
+          description: 'TS Helper',
+          html_url: 'https://gist.github.com/gist-1',
+          updated_at: '2026-02-02T00:00:00.000Z',
+          files: [
+            {
+              filename: 'helper.ts',
+              language: 'TypeScript',
+              size: 40,
+              content: 'export const x = 1;',
+            },
+          ],
+        },
+      ],
+      localSnippets: [
+        {
+          id: 'local-1',
+          title: 'Local Shell',
+          language: 'bash',
+          description: 'Deploy script',
+          tags: ['ops'],
+          code: 'echo ok',
+          updatedAt: '2026-02-03T00:00:00.000Z',
+        },
+      ],
+      vectorSearchConfig: { enabled: false },
+    },
+  };
+  const local = createMcpLocalServer(() => state);
+  const started = await local.start();
+  const baseUrl = started.url.replace(/\/mcp$/, '');
+
+  try {
+    // Releases tools
+    const relList = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'gsm_list_releases', arguments: { idOrFullName: 'acme/alpha' } },
+      },
+      'local-token',
+    );
+    const relPayload = JSON.parse(relList.body.result.content[0].text);
+    assert.equal(relPayload.total, 1);
+    assert.equal(relPayload.items[0].tag_name, 'v2.0.0');
+
+    const relNotes = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_get_release_notes',
+          arguments: { idOrFullName: 'acme/alpha', tagName: 'v2.0.0' },
+        },
+      },
+      'local-token',
+    );
+    const notesPayload = JSON.parse(relNotes.body.result.content[0].text);
+    assert.match(notesPayload.body, /multi-domain/);
+    assert.equal(notesPayload.assets.length, 1);
+
+    // Snippets tools
+    const snipSearch = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'gsm_search_snippets', arguments: { query: 'deploy' } },
+      },
+      'local-token',
+    );
+    const snipPayload = JSON.parse(snipSearch.body.result.content[0].text);
+    assert.equal(snipPayload.total, 1);
+    assert.equal(snipPayload.items[0].id, 'local-1');
+
+    const snipGet = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: { name: 'gsm_get_snippet', arguments: { id: 'gist-1' } },
+      },
+      'local-token',
+    );
+    const gistPayload = JSON.parse(snipGet.body.result.content[0].text);
+    assert.equal(gistPayload.source, 'gist');
+
+    // Local workspace tools
+    const wsList = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: { name: 'gsm_list_local_workspaces', arguments: {} },
+      },
+      'local-token',
+    );
+    const wsPayload = JSON.parse(wsList.body.result.content[0].text);
+    assert.equal(wsPayload.total, 1);
+    assert.equal(wsPayload.items[0].localPath, '/work/alpha');
+
+    // Disable releases domain via admin config -> hidden from tools/list and rejected on call
+    const cfgRes = await fetch(`${baseUrl}/mcp/admin/config`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer local-token' },
+      body: JSON.stringify({ domains: { releases: false } }),
+    });
+    assert.equal(cfgRes.status, 200);
+
+    const listAfter = await postJson(
+      started.url,
+      { jsonrpc: '2.0', id: 6, method: 'tools/list', params: {} },
+      'local-token',
+    );
+    const names = listAfter.body.result.tools.map((t) => t.name);
+    assert.equal(names.includes('gsm_list_releases'), false);
+
+    const disabledCall = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'tools/call',
+        params: { name: 'gsm_list_releases', arguments: {} },
+      },
+      'local-token',
+    );
+    assert.equal(disabledCall.body.result.isError, true);
+    const errPayload = JSON.parse(disabledCall.body.result.content[0].text);
+    assert.equal(errPayload.error, 'domain_disabled');
+  } finally {
+    await local.stop();
+  }
+});
+
+test('Electron controlled curation write supports confirm approval, undo, rejection, and conflict detection', async () => {
+  const portProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => portProbe.server.close(resolve));
+  const state = {
+    config: {
+      enabled: true,
+      host: '127.0.0.1',
+      port: portProbe.port,
+      token: 'local-token',
+      domains: { curationWrite: true },
+      writePolicy: 'confirm',
+    },
+    snapshot: {
+      repositories: [
+        {
+          id: 1,
+          name: 'alpha',
+          full_name: 'acme/alpha',
+          html_url: 'https://github.com/acme/alpha',
+          updated_at: '2026-01-01T00:00:00.000Z',
+          custom_notes: 'old note',
+        },
+      ],
+      customCategories: [],
+      releases: [],
+      vectorSearchConfig: { enabled: false },
+    },
+  };
+  const local = createMcpLocalServer(() => state);
+  const started = await local.start();
+  const baseUrl = started.url.replace(/\/mcp$/, '');
+
+  try {
+    // 1. Optimistic lock conflict check
+    const conflictRes = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_update_repo_curation',
+          arguments: {
+            idOrFullName: 'acme/alpha',
+            custom_notes: 'new note',
+            expectedUpdatedAt: '2025-01-01T00:00:00.000Z',
+          },
+        },
+      },
+      'local-token',
+    );
+    const conflictPayload = JSON.parse(conflictRes.body.result.content[0].text);
+    assert.equal(conflictPayload.error, 'conflict');
+
+    // 2. Confirm mode: start call, fetch pending approval, approve, then undo
+    const writePromise = postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_update_repo_curation',
+          arguments: {
+            idOrFullName: 'acme/alpha',
+            custom_notes: 'approved note',
+            expectedUpdatedAt: '2026-01-01T00:00:00.000Z',
+          },
+        },
+      },
+      'local-token',
+    );
+
+    // Wait briefly for pending approval to register
+    await new Promise((r) => setTimeout(r, 30));
+    const approvalsRes = await fetch(`${baseUrl}/mcp/admin/approvals`, {
+      headers: { Authorization: 'Bearer local-token' },
+    });
+    const approvalsData = await approvalsRes.json();
+    assert.equal(approvalsData.pending.length, 1);
+    const approvalId = approvalsData.pending[0].id;
+
+    const approveRes = await fetch(`${baseUrl}/mcp/admin/approvals/${approvalId}/approve`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer local-token' },
+    });
+    assert.equal(approveRes.status, 200);
+
+    const writeResult = await writePromise;
+    const writePayload = JSON.parse(writeResult.body.result.content[0].text);
+    assert.equal(writePayload.status, 'applied');
+    assert.equal(writePayload.repository.custom_notes, 'approved note');
+
+    // Undo the write and verify reverted
+    const undoRes = await fetch(`${baseUrl}/mcp/admin/history/${writePayload.historyId}/undo`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer local-token' },
+    });
+    assert.equal(undoRes.status, 200);
+
+    const getAfterUndo = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'gsm_get_repo', arguments: { idOrFullName: 'acme/alpha' } },
+      },
+      'local-token',
+    );
+    const repoAfterUndo = JSON.parse(getAfterUndo.body.result.content[0].text);
+    assert.equal(repoAfterUndo.custom_notes, 'old note');
+  } finally {
+    await local.stop();
+  }
+});
+
+test('Electron MCP normalizes McpSnapshotSnippet localSnippets and supports unified snippet schemas', async () => {
+  const portProbe = await listen((_request, response) => response.end());
+  await new Promise((resolve) => portProbe.server.close(resolve));
+  const state = {
+    config: {
+      enabled: true,
+      host: '127.0.0.1',
+      port: portProbe.port,
+      token: 'local-token',
+      domains: { snippets: true, curationWrite: true },
+      writePolicy: 'safe_auto',
+    },
+    snapshot: {
+      repositories: [],
+      customCategories: [],
+      releases: [],
+      gists: [
+        {
+          id: 'gist-remote-1',
+          description: 'Remote Gist',
+          public: false,
+          html_url: 'https://gist.github.com/gist-remote-1',
+          created_at: '2026-02-01T00:00:00.000Z',
+          updated_at: '2026-02-02T00:00:00.000Z',
+          storageScope: 'github',
+          files: [
+            {
+              filename: 'remote.ts',
+              language: 'TypeScript',
+              size: 24,
+              content: 'export const remote = 1;',
+            },
+          ],
+        },
+      ],
+      // Real McpSnapshotSnippet shape emitted by projectSnippet(gist, 'local')
+      localSnippets: [
+        {
+          id: 'local-proj-1',
+          description: 'Projected deploy helper',
+          public: false,
+          html_url: '',
+          created_at: '2026-02-03T00:00:00.000Z',
+          updated_at: '2026-02-04T00:00:00.000Z',
+          storageScope: 'local',
+          files: [
+            {
+              filename: 'deploy.sh',
+              language: 'Shell',
+              size: 32,
+              content: '#!/usr/bin/env bash\necho "ready"',
+            },
+          ],
+        },
+      ],
+      vectorSearchConfig: { enabled: false },
+    },
+  };
+  const local = createMcpLocalServer(() => state);
+  const started = await local.start();
+
+  try {
+    // Search local projected snippet by content & language with scope: 'local'
+    const localSearch = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_search_snippets',
+          arguments: { scope: 'local', language: 'Shell', query: 'ready' },
+        },
+      },
+      'local-token',
+    );
+    const localPayload = JSON.parse(localSearch.body.result.content[0].text);
+    assert.equal(localPayload.total, 1);
+    assert.equal(localPayload.items[0].id, 'local-proj-1');
+    assert.equal(localPayload.items[0].title, 'deploy.sh');
+    assert.equal(localPayload.items[0].language, 'Shell');
+    assert.match(localPayload.items[0].preview, /echo "ready"/);
+
+    // Get projected local snippet -> includes derived title, language, code, and files
+    const getProjected = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'gsm_get_snippet', arguments: { id: 'local-proj-1' } },
+      },
+      'local-token',
+    );
+    const projectedDetail = JSON.parse(getProjected.body.result.content[0].text);
+    assert.equal(projectedDetail.title, 'deploy.sh');
+    assert.equal(projectedDetail.language, 'Shell');
+    assert.match(projectedDetail.code, /echo "ready"/);
+    assert.equal(projectedDetail.files.length, 1);
+    assert.equal(projectedDetail.files[0].filename, 'deploy.sh');
+
+    // Unified scope: 'github' matches remote gists
+    const githubSearch = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'gsm_search_snippets', arguments: { scope: 'github' } },
+      },
+      'local-token',
+    );
+    const githubPayload = JSON.parse(githubSearch.body.result.content[0].text);
+    assert.equal(githubPayload.total, 1);
+    assert.equal(githubPayload.items[0].id, 'gist-remote-1');
+
+    // Unified gsm_save_local_snippet accepts { filename, content }
+    const savedRes = await postJson(
+      started.url,
+      {
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: {
+          name: 'gsm_save_local_snippet',
+          arguments: {
+            filename: 'utils.ts',
+            content: 'export const add = (a: number, b: number) => a + b;',
+            language: 'TypeScript',
+            description: 'Math helper',
+          },
+        },
+      },
+      'local-token',
+    );
+    const savedPayload = JSON.parse(savedRes.body.result.content[0].text);
+    assert.equal(savedPayload.status, 'applied');
+    assert.equal(savedPayload.snippet.filename, 'utils.ts');
+    assert.equal(
+      savedPayload.snippet.content,
+      'export const add = (a: number, b: number) => a + b;',
+    );
+    assert.equal(savedPayload.snippet.files.length, 1);
+  } finally {
+    await local.stop();
+  }
 });

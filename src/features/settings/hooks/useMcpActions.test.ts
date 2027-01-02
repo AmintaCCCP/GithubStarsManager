@@ -6,14 +6,25 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   confirm: vi.fn(),
   setMcpConfig: vi.fn(),
+  updateRepository: vi.fn(),
+  repositories: [] as Array<Record<string, unknown>>,
+  saveLocalSnippet: vi.fn(),
+  deleteLocalSnippet: vi.fn(),
   syncMcpElectronBridgeNow: vi.fn(),
   detectClients: vi.fn(),
   previewClientConfig: vi.fn(),
   applyClientConfig: vi.fn(),
   testBridgeConnection: vi.fn(),
   openClientConfigDir: vi.fn(),
-  runtimeState: { status: 'stopped', error: null, url: null },
+  runtimeState: { status: 'stopped', error: null as string | null, url: null as string | null },
   unsubscribe: () => {},
+}));
+
+vi.mock('../../../services/localSnippetStorage', () => ({
+  localSnippetStorage: {
+    saveSnippet: mocks.saveLocalSnippet,
+    deleteSnippet: mocks.deleteLocalSnippet,
+  },
 }));
 
 vi.mock('../../../services/electronProxy', () => ({
@@ -48,19 +59,23 @@ vi.mock('../../../utils/userFacingError', () => ({
     error instanceof Error ? error.message : 'resolved-error',
 }));
 
-vi.mock('../../../store/useAppStore', () => ({
-  useAppStore: (selector: (state: unknown) => unknown) =>
-    selector({
-      mcpConfig: {
-        enabled: true,
-        host: '127.0.0.1',
-        port: 3927,
-        token: 'gsm_mcp_test_token',
-        redactSensitive: true,
-      },
-      setMcpConfig: mocks.setMcpConfig,
-    }),
-}));
+vi.mock('../../../store/useAppStore', () => {
+  const getState = () => ({
+    mcpConfig: {
+      enabled: true,
+      host: '127.0.0.1',
+      port: 3927,
+      token: 'gsm_mcp_test_token',
+      redactSensitive: true,
+    },
+    setMcpConfig: mocks.setMcpConfig,
+    updateRepository: mocks.updateRepository,
+    repositories: mocks.repositories,
+  });
+  const useAppStore = (selector: (state: unknown) => unknown) => selector(getState());
+  useAppStore.getState = getState;
+  return { useAppStore };
+});
 
 import { useMcpActions } from './useMcpActions';
 
@@ -93,6 +108,10 @@ describe('useMcpActions', () => {
     mocks.toast.mockClear();
     mocks.confirm.mockReset().mockResolvedValue(true);
     mocks.setMcpConfig.mockClear();
+    mocks.updateRepository.mockClear();
+    mocks.repositories = [];
+    mocks.saveLocalSnippet.mockReset().mockResolvedValue(undefined);
+    mocks.deleteLocalSnippet.mockReset().mockResolvedValue(undefined);
     mocks.syncMcpElectronBridgeNow.mockReset().mockResolvedValue({
       status: 'running',
       error: null,
@@ -395,5 +414,314 @@ describe('useMcpActions', () => {
       await Promise.all([firstRun, secondRun]);
     });
     expect(mocks.applyClientConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists redactSensitive to backend in backend mode and rolls back on failure', async () => {
+    const { backend } = await import('../../../services/backendAdapter');
+    const mutableBackend = backend as unknown as {
+      isAvailable: boolean;
+      getMcpStatus: ReturnType<typeof vi.fn>;
+      updateMcpConfig: ReturnType<typeof vi.fn>;
+    };
+    mutableBackend.isAvailable = true;
+    mutableBackend.getMcpStatus.mockResolvedValue({
+      enabled: true,
+      token: 'gsm_mcp_backend',
+      redactSensitive: true,
+      endpoints: { streamableHttp: '/mcp', sse: '/sse', messages: '/messages' },
+    });
+    mutableBackend.updateMcpConfig
+      .mockResolvedValueOnce({ enabled: true, redactSensitive: false })
+      .mockRejectedValueOnce(new Error('backend-save-failed'));
+
+    try {
+      const { result } = renderHook(() => useMcpActions());
+      await waitFor(() => expect(result.current.backendMode).toBe(true));
+
+      await act(async () => {
+        await result.current.setRedactSensitive?.(false);
+      });
+      expect(mutableBackend.updateMcpConfig).toHaveBeenCalledWith({ redactSensitive: false });
+      expect(mocks.setMcpConfig).toHaveBeenCalledWith({ redactSensitive: false });
+
+      // Failure rolls back to previous value and toasts error
+      mocks.setMcpConfig.mockClear();
+      mocks.toast.mockClear();
+      await act(async () => {
+        await result.current.setRedactSensitive?.(false);
+      });
+      expect(mocks.setMcpConfig).toHaveBeenCalledWith({ redactSensitive: false });
+      expect(mocks.setMcpConfig).toHaveBeenLastCalledWith({ redactSensitive: true });
+      expect(mocks.toast).toHaveBeenCalledWith('useMcpActions.operation-failed', 'error');
+    } finally {
+      mutableBackend.isAvailable = false;
+    }
+  });
+
+  it('invalidates bridgeTestResult on toggle(false) and resetToken()', async () => {
+    mocks.runtimeState = { status: 'running', error: null, url: 'http://127.0.0.1:3927' };
+    mocks.testBridgeConnection.mockResolvedValue({ ok: true, latencyMs: 12, toolCount: 9 });
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.testBridgeConnection?.();
+    });
+    expect(result.current.bridgeTestResult?.ok).toBe(true);
+
+    await act(async () => {
+      await result.current.resetToken();
+    });
+    expect(result.current.bridgeTestResult).toBeNull();
+
+    await act(async () => {
+      await result.current.testBridgeConnection?.();
+    });
+    expect(result.current.bridgeTestResult?.ok).toBe(true);
+
+    await act(async () => {
+      await result.current.toggle(false);
+    });
+    expect(result.current.bridgeTestResult).toBeNull();
+  });
+
+  it('auto-clears tokenJustReset when detectClients reports only url outdated reason', async () => {
+    mocks.detectClients
+      .mockResolvedValueOnce({ ok: true, clients: [] })
+      .mockResolvedValueOnce({
+        ok: true,
+        clients: [
+          {
+            ...createClient('cursor'),
+            status: 'token_outdated',
+            outdatedReasons: ['token'],
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        clients: [
+          {
+            ...createClient('cursor'),
+            status: 'token_outdated',
+            outdatedReasons: ['url'],
+          },
+        ],
+      });
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.resetToken();
+    });
+    expect(result.current.tokenJustReset).toBe(true);
+
+    await act(async () => {
+      await result.current.detectClients?.();
+    });
+    expect(result.current.tokenJustReset).toBe(false);
+  });
+
+  it('blocks clearPreview while preview client is actively applying', async () => {
+    const applyDeferred = createDeferred<{ ok: boolean }>();
+    mocks.previewClientConfig.mockResolvedValue({
+      ok: true,
+      clientId: 'cursor',
+      clientName: 'Cursor',
+      configPath: '/tmp/cursor.json',
+      diffLines: [{ type: 'added', text: '"mcpServers": {}' }],
+    });
+    mocks.applyClientConfig.mockImplementation(() => applyDeferred.promise);
+
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.previewClient?.('cursor');
+    });
+    expect(result.current.previewData?.clientId).toBe('cursor');
+
+    let applyPromise!: Promise<boolean>;
+    act(() => {
+      applyPromise = result.current.applyClient!('cursor');
+    });
+    expect(result.current.applyingClientIds?.has('cursor')).toBe(true);
+
+    act(() => {
+      result.current.clearPreview?.();
+    });
+    // Still open while applying
+    expect(result.current.previewData?.clientId).toBe('cursor');
+
+    await act(async () => {
+      applyDeferred.resolve({ ok: true });
+      await applyPromise;
+    });
+    expect(result.current.applyingClientIds?.has('cursor')).toBe(false);
+  });
+
+  it('deletes newly created local snippet from localSnippetStorage and refreshes snapshot when undoing gsm_save_local_snippet', async () => {
+    mocks.runtimeState = { status: 'running', error: null, url: 'http://127.0.0.1:3927/mcp' };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/mcp/admin/history/hist-new-snip/undo')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            id: 'hist-new-snip',
+            revertedRecord: {
+              tool: 'gsm_save_local_snippet',
+              targetId: 'mcp-snippet-new-1',
+              beforeState: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ pending: [], history: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    try {
+      const { result } = renderHook(() => useMcpActions());
+      await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+      mocks.syncMcpElectronBridgeNow.mockClear();
+
+      await act(async () => {
+        await result.current.undoCurationHistory?.('hist-new-snip');
+      });
+
+      expect(mocks.deleteLocalSnippet).toHaveBeenCalledWith('mcp-snippet-new-1');
+      expect(mocks.syncMcpElectronBridgeNow).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+      mocks.runtimeState = { status: 'stopped', error: null, url: null };
+    }
+  });
+
+  it('explicitly clears originally empty repo curation fields to undefined when undoing gsm_update_repo_curation', async () => {
+    mocks.runtimeState = { status: 'running', error: null, url: 'http://127.0.0.1:3927/mcp' };
+    mocks.repositories = [
+      {
+        id: 42,
+        full_name: 'acme/alpha',
+        custom_category: 'AI',
+        custom_notes: 'written by mcp',
+        custom_alias: 'alpha-alias',
+        adoption_status: 'adopted',
+        custom_tags: ['mcp'],
+      },
+    ];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/mcp/admin/history/hist-curation-1/undo')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            id: 'hist-curation-1',
+            revertedRecord: {
+              tool: 'gsm_update_repo_curation',
+              targetId: '42',
+              beforeState: {
+                id: 42,
+                custom_category: null,
+                custom_tags: [],
+                custom_notes: null,
+                custom_alias: null,
+                adoption_status: null,
+                last_edited: '2026-01-01T00:00:00.000Z',
+              },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ pending: [], history: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    try {
+      const { result } = renderHook(() => useMcpActions());
+      await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+      await act(async () => {
+        await result.current.undoCurationHistory?.('hist-curation-1');
+      });
+
+      expect(mocks.updateRepository).toHaveBeenCalledTimes(1);
+      const updated = mocks.updateRepository.mock.calls[0][0] as Record<string, unknown>;
+      expect(updated.custom_category).toBeUndefined();
+      expect(updated.custom_notes).toBeUndefined();
+      expect(updated.custom_alias).toBeUndefined();
+      expect(updated.adoption_status).toBeUndefined();
+      expect(updated.custom_tags).toEqual([]);
+    } finally {
+      fetchSpy.mockRestore();
+      mocks.runtimeState = { status: 'stopped', error: null, url: null };
+    }
+  });
+
+  it('does not pollute localStorage when backend updateMcpConfig fails in setDomainEnabled or setWritePolicy', async () => {
+    const { backend } = await import('../../../services/backendAdapter');
+    const mutableBackend = backend as unknown as {
+      isAvailable: boolean;
+      getMcpStatus: ReturnType<typeof vi.fn>;
+      updateMcpConfig: ReturnType<typeof vi.fn>;
+    };
+    window.localStorage.setItem(
+      'gsm.mcp.domains.v1',
+      JSON.stringify({
+        repos: true,
+        releases: true,
+        snippets: true,
+        localWorkspace: true,
+        curationWrite: false,
+      }),
+    );
+    window.localStorage.setItem('gsm.mcp.writePolicy.v1', 'disabled');
+
+    mutableBackend.isAvailable = true;
+    mutableBackend.getMcpStatus.mockResolvedValue({
+      enabled: true,
+      token: 'gsm_mcp_backend',
+      redactSensitive: true,
+      domains: {
+        repos: true,
+        releases: true,
+        snippets: true,
+        localWorkspace: false,
+        curationWrite: false,
+      },
+      writePolicy: 'disabled',
+      endpoints: { streamableHttp: '/mcp', sse: '/sse', messages: '/messages' },
+    });
+    mutableBackend.updateMcpConfig.mockRejectedValue(new Error('backend-error'));
+
+    try {
+      const { result } = renderHook(() => useMcpActions());
+      await waitFor(() => expect(result.current.backendMode).toBe(true));
+
+      await act(async () => {
+        await result.current.setDomainEnabled?.('curationWrite', true);
+      });
+      expect(result.current.domains?.curationWrite).toBe(false);
+      expect(JSON.parse(window.localStorage.getItem('gsm.mcp.domains.v1') || '{}')).toMatchObject({
+        curationWrite: false,
+      });
+
+      await act(async () => {
+        await result.current.setWritePolicy?.('safe_auto');
+      });
+      expect(result.current.writePolicy).toBe('disabled');
+      expect(window.localStorage.getItem('gsm.mcp.writePolicy.v1')).toBe('disabled');
+    } finally {
+      mutableBackend.isAvailable = false;
+      window.localStorage.removeItem('gsm.mcp.domains.v1');
+      window.localStorage.removeItem('gsm.mcp.writePolicy.v1');
+    }
   });
 });

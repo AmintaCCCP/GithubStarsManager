@@ -1836,3 +1836,30 @@ describe('MCP provider Gemini key header and error redaction', () => {
     }
   });
 });
+
+describe('MCP provider snippet content bounds', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('caps snippet content returned by getSnippet after a save roundtrip', () => {
+    const { db, trackedDb } = createTrackedSqliteDb();
+    try {
+      getDbMock.mockReturnValue(trackedDb);
+      const row = provider.saveLocalSnippet({
+        filename: 'huge.ts',
+        content: 'x'.repeat(20_000),
+        language: 'typescript',
+      });
+      if (!row.ok || !row.snippet) throw new Error('Expected local snippet save to succeed');
+
+      const fetched = provider.getSnippet(row.snippet.id);
+      if ('error' in fetched) throw new Error('Expected saved snippet to be readable');
+      expect(fetched.files).toHaveLength(1);
+      expect(fetched.files[0].content?.length).toBeLessThanOrEqual(16_001);
+      expect(fetched.files[0].content?.startsWith('x')).toBe(true);
+    } finally {
+      db.close();
+    }
+  });
+});

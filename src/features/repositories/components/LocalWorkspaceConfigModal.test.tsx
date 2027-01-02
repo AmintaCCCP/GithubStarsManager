@@ -392,5 +392,88 @@ describe('LocalWorkspaceConfigModal', () => {
     );
     await user.click(screen.getByRole('button', { name: 'IDE 打开' }));
     expect(mocks.openInEditor).toHaveBeenCalledWith('/workspace-a/dirty-repo');
+
+    // Batch sync drawer action buttons have focus-visible ring classes
+    const dirtyItem = screen.getByTestId('batch-sync-item-acme/dirty-repo');
+    const drawerActionButtons = dirtyItem.querySelectorAll('button');
+    expect(drawerActionButtons).toHaveLength(2);
+    for (const btn of drawerActionButtons) {
+      expect(btn.className).toContain('focus-visible:ring-2');
+    }
+  });
+
+  it('ignores Enter on manual root input while IME composition is active', () => {
+    renderModal();
+    const input = screen.getByTestId('local-workspace-manual-input');
+    fireEvent.change(input, { target: { value: '/workspace-ime' } });
+
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(screen.queryByText('/workspace-ime')).toBeNull();
+
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: false });
+    expect(screen.getByText('/workspace-ime')).toBeInTheDocument();
+  });
+
+  it('supports roving tabIndex and Arrow/Home/End keyboard navigation on Git status filter tablist', () => {
+    mocks.localWorkspace = {
+      ...(mocks.localWorkspace as Record<string, unknown>),
+      repoPathMap: {
+        'acme/clean': {
+          repoFullName: 'acme/clean',
+          path: '/workspace-a/clean',
+          branch: 'main',
+          remoteUrl: 'https://github.com/acme/clean.git',
+          scannedAt: 1,
+          gitStatus: {
+            branch: 'main',
+            upstream: 'origin/main',
+            detached: false,
+            dirty: false,
+            ahead: 0,
+            behind: 0,
+            stagedCount: 0,
+            modifiedCount: 0,
+            untrackedCount: 0,
+            checkedAt: 10,
+            error: null,
+          },
+        },
+      },
+    };
+
+    renderModal();
+    const allTab = screen.getByTestId('local-workspace-filter-all');
+    const behindTab = screen.getByTestId('local-workspace-filter-behind');
+    const dirtyTab = screen.getByTestId('local-workspace-filter-dirty');
+    const cleanTab = screen.getByTestId('local-workspace-filter-clean');
+
+    expect(allTab).toHaveAttribute('tabindex', '0');
+    expect(behindTab).toHaveAttribute('tabindex', '-1');
+    expect(allTab.className).toContain('focus-visible:ring-2');
+
+    // ArrowRight moves selection & focus from all -> behind
+    allTab.focus();
+    fireEvent.keyDown(allTab, { key: 'ArrowRight' });
+    expect(behindTab).toHaveAttribute('aria-selected', 'true');
+    expect(behindTab).toHaveAttribute('tabindex', '0');
+    expect(document.activeElement).toBe(behindTab);
+
+    // End jumps to clean
+    fireEvent.keyDown(behindTab, { key: 'End' });
+    expect(cleanTab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(cleanTab);
+
+    // ArrowLeft moves from clean -> dirty
+    fireEvent.keyDown(cleanTab, { key: 'ArrowLeft' });
+    expect(dirtyTab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(dirtyTab);
+
+    // Home jumps back to all
+    fireEvent.keyDown(dirtyTab, { key: 'Home' });
+    expect(allTab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toBe(allTab);
+
+    // behindTab remains inactive
+    expect(behindTab).toHaveAttribute('tabindex', '-1');
   });
 });

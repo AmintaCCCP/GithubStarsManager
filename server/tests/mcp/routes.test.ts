@@ -158,6 +158,55 @@ describeIfDb('MCP admin + transport auth', () => {
     expect(res.body.token).toBeTruthy();
     expect(res.body.token).not.toBe(before);
   });
+
+  it('persists redactSensitive (default true), domains, and writePolicy via GET/PUT', async () => {
+    const initial = await request(app)
+      .get('/api/mcp/status')
+      .set('Authorization', 'Bearer test-api-secret');
+    expect(initial.status).toBe(200);
+    expect(initial.body.redactSensitive).toBe(true);
+    expect(initial.body.domains).toEqual({
+      repos: true,
+      releases: true,
+      snippets: true,
+      localWorkspace: false,
+      curationWrite: false,
+    });
+    expect(initial.body.writePolicy).toBe('disabled');
+
+    const updated = await request(app)
+      .put('/api/mcp/config')
+      .set('Authorization', 'Bearer test-api-secret')
+      .send({
+        redactSensitive: false,
+        domains: { releases: false, curationWrite: true },
+        writePolicy: 'confirm',
+      });
+    expect(updated.status).toBe(200);
+    expect(updated.body.redactSensitive).toBe(false);
+    expect(updated.body.domains.releases).toBe(false);
+    expect(updated.body.domains.curationWrite).toBe(true);
+    expect(updated.body.writePolicy).toBe('confirm');
+
+    const reloaded = await request(app)
+      .get('/api/mcp/status')
+      .set('Authorization', 'Bearer test-api-secret');
+    expect(reloaded.status).toBe(200);
+    expect(reloaded.body.redactSensitive).toBe(false);
+    expect(reloaded.body.domains.releases).toBe(false);
+    expect(reloaded.body.domains.curationWrite).toBe(true);
+    expect(reloaded.body.writePolicy).toBe('confirm');
+
+    // Restore defaults for subsequent tests
+    await request(app)
+      .put('/api/mcp/config')
+      .set('Authorization', 'Bearer test-api-secret')
+      .send({
+        redactSensitive: true,
+        domains: { repos: true, releases: true, snippets: true, curationWrite: false },
+        writePolicy: 'disabled',
+      });
+  });
 });
 
 describe('MCP pure units always run', () => {
@@ -167,5 +216,21 @@ describe('MCP pure units always run', () => {
     expect(t.startsWith('gsm_mcp_')).toBe(true);
     expect(timingSafeEqualString(t, t)).toBe(true);
     expect(timingSafeEqualString(t, t + 'x')).toBe(false);
+  });
+
+  it('redactMcpPayload masks sensitive keys, inline secrets, and URL credentials', async () => {
+    const { redactMcpPayload } = await import('../../src/mcp/redact.js');
+    const providerKey = ['sk', 'proj', 'abcdefghijkl', 'mnopqrstuvwx'].join('-');
+    const redacted = redactMcpPayload({
+      note: 'connect https://alice:s3cr3t@example.com/db with password=my-pass-123',
+      notes: `upstream rejected ${providerKey}`,
+      api_key: 'demo_key_value_9999',
+      safe: 'normal text',
+    }) as Record<string, unknown>;
+    expect(String(redacted.note)).not.toContain('s3cr3t');
+    expect(String(redacted.note)).not.toContain('my-pass-123');
+    expect(String(redacted.notes)).not.toContain(providerKey);
+    expect(redacted.api_key).not.toBe('demo_key_value_9999');
+    expect(redacted.safe).toBe('normal text');
   });
 });

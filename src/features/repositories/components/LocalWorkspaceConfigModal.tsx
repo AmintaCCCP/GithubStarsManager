@@ -82,6 +82,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
   const prevOpenRef = useRef(localWorkspace.configModalOpen);
   const appliedConfigRef = useRef(localWorkspace.config);
   const manualPathHintId = useId();
+  const statusFilterTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     const wasOpen = prevOpenRef.current;
@@ -454,7 +455,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                 if (inlineError) setInlineError(null);
               }}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   handleAddManualRoot();
                 }
@@ -709,17 +710,38 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                       count: statusCounts.clean,
                     },
                   ] as const
-                ).map((tab) => {
+                ).map((tab, index, tabs) => {
                   const active = statusFilter === tab.id;
                   return (
                     <button
                       key={tab.id}
+                      ref={(el) => {
+                        statusFilterTabRefs.current[index] = el;
+                      }}
                       type="button"
                       role="tab"
                       aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       data-testid={`local-workspace-filter-${tab.id}`}
                       onClick={() => setStatusFilter(tab.id)}
-                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors ${
+                      onKeyDown={(event) => {
+                        let nextIndex = -1;
+                        if (event.key === 'ArrowRight') {
+                          nextIndex = (index + 1) % tabs.length;
+                        } else if (event.key === 'ArrowLeft') {
+                          nextIndex = (index - 1 + tabs.length) % tabs.length;
+                        } else if (event.key === 'Home') {
+                          nextIndex = 0;
+                        } else if (event.key === 'End') {
+                          nextIndex = tabs.length - 1;
+                        }
+                        if (nextIndex >= 0) {
+                          event.preventDefault();
+                          setStatusFilter(tabs[nextIndex].id);
+                          statusFilterTabRefs.current[nextIndex]?.focus();
+                        }
+                      }}
+                      className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         active
                           ? 'border-accent-text/40 bg-accent-tint text-accent-text'
                           : 'border-subtle bg-paper text-secondary hover:bg-fill-hover hover:text-foreground'
@@ -929,14 +951,14 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => void openInEditor?.(item.path)}
-                                  className="rounded-xs px-1 py-0.5 text-[11px] font-medium text-accent-text hover:bg-accent-tint"
+                                  className="rounded-xs px-1 py-0.5 text-[11px] font-medium text-accent-text hover:bg-accent-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   {t('localWorkspace.open-in-editor-short')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void openInTerminal?.(item.path)}
-                                  className="rounded-xs px-1 py-0.5 text-[11px] font-medium text-secondary hover:bg-fill-hover hover:text-foreground"
+                                  className="rounded-xs px-1 py-0.5 text-[11px] font-medium text-secondary hover:bg-fill-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 >
                                   {t('localWorkspace.open-in-terminal-short')}
                                 </button>

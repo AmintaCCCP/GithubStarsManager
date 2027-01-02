@@ -560,6 +560,48 @@ export interface VectorIndexingState {
   result: { indexed: number; skipped: number; errors: number; error?: string } | null;
 }
 
+/** MCP data/capability domains controlling which toolsets are exposed to external AI clients. */
+export type McpToolDomain = 'repos' | 'releases' | 'snippets' | 'localWorkspace' | 'curationWrite';
+
+/** Write approval policy for controlled local curation MCP tools. */
+export type McpWriteApprovalPolicy = 'disabled' | 'confirm' | 'safe_auto';
+
+export interface McpToolDomainConfig {
+  repos: boolean;
+  releases: boolean;
+  snippets: boolean;
+  localWorkspace: boolean;
+  curationWrite: boolean;
+}
+
+export interface McpCurationDiffField {
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
+export interface McpPendingApprovalItem {
+  id: string;
+  tool: 'gsm_update_repo_curation' | 'gsm_save_local_snippet';
+  targetId: string;
+  targetLabel: string;
+  summary: string;
+  diff: McpCurationDiffField[];
+  createdAt: string;
+  expiresAt?: string;
+}
+
+export interface McpCurationHistoryItem {
+  id: string;
+  tool: 'gsm_update_repo_curation' | 'gsm_save_local_snippet';
+  targetId: string;
+  targetLabel: string;
+  summary: string;
+  diff: McpCurationDiffField[];
+  appliedAt: string;
+  undone?: boolean;
+}
+
 /** Local (Electron) / client-side MCP service preferences. Server is source of truth when backend is on. */
 export interface McpServiceConfig {
   enabled: boolean;
@@ -571,6 +613,10 @@ export interface McpServiceConfig {
   token: string;
   /** Redact sensitive tokens, credentials, and emails in MCP tool responses and bridge logs (default true) */
   redactSensitive?: boolean;
+  /** Modular domain switches (default: read-only domains enabled, curationWrite disabled) */
+  domains?: McpToolDomainConfig;
+  /** Write approval policy (default: 'disabled') */
+  writePolicy?: McpWriteApprovalPolicy;
 }
 
 export type SimilarViewStatus = 'loading' | 'ready' | 'error';

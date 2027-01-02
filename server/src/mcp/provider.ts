@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { getDb } from '../db/connection.js';
 import { parseJsonColumn } from '../db/jsonColumn.js';
@@ -5,7 +6,11 @@ import { decrypt } from '../services/crypto.js';
 import { config } from '../config.js';
 import { logger } from '../services/logger.js';
 import { redactUrl, sanitizeError } from '../services/logSanitizer.js';
-import { getSliceRevision } from '../services/syncRevisions.js';
+import {
+  bumpSyncRevisions,
+  getSliceRevision,
+  runInTransaction,
+} from '../services/syncRevisions.js';
 import {
   type McpRepository,
   type McpSearchFilters,
@@ -49,9 +54,13 @@ export function transformRepoRow(row: Record<string, unknown>): McpRepository {
     analyzed_at: (row.analyzed_at as string | null) ?? null,
     analysis_failed: !!row.analysis_failed,
     custom_description: (row.custom_description as string | null) ?? null,
+    custom_alias: (row.custom_alias as string | null) ?? null,
+    custom_notes: (row.custom_notes as string | null) ?? null,
     custom_tags: parseJsonColumn(row.custom_tags) as string[],
     custom_category: (row.custom_category as string | null) ?? null,
     category_locked: !!row.category_locked,
+    adoption_status: (row.adoption_status as string | null) ?? null,
+    last_edited: (row.last_edited as string | null) ?? null,
     subscribed_to_releases: !!row.subscribed_to_releases,
     license: (row.license as string | null) ?? null,
   };
@@ -1132,5 +1141,421 @@ export async function findSimilarRepositories(
     source: projectRepoForAgent(source, { summaryMaxChars: 2000 }),
     sourceExcluded: true,
     matches,
+  };
+}
+
+const RELEASE_BODY_MAX_CHARS = 8000;
+const LOCAL_SNIPPETS_SETTING_KEY = 'mcp_local_snippets';
+const GITHUB_GISTS_SETTING_KEY = 'mcp_github_gists';
+const MCP_SNIPPET_CONTENT_MAX_CHARS = 16000;
+
+export interface McpSnippetFileRecord {
+  filename: string;
+  language: string | null;
+  size: number;
+  content?: string;
+}
+
+export interface McpSnippetRecord {
+  id: string;
+  description: string | null;
+  public: boolean;
+  html_url: string;
+  created_at: string;
+  updated_at: string;
+  storageScope: 'github' | 'local';
+  files: McpSnippetFileRecord[];
+}
+
+function truncateText(text: string | null | undefined, maxChars: number): string | null {
+  if (typeof text !== 'string') return null;
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, maxChars)}…`;
+}
+
+function parseReleaseAssetsSummary(raw: unknown): Array<{
+  id: number;
+  name: string;
+  size: number;
+  download_count: number;
+  content_type?: string;
+}> {
+  const parsed = parseJsonColumn(raw);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.slice(0, 30).map((asset) => {
+    const obj = (asset && typeof asset === 'object' ? asset : {}) as Record<string, unknown>;
+    return {
+      id: Number(obj.id ?? 0),
+      name: String(obj.name ?? ''),
+      size: Number(obj.size ?? 0),
+      download_count: Number(obj.download_count ?? 0),
+      ...(typeof obj.content_type === 'string' ? { content_type: obj.content_type } : {}),
+    };
+  });
+}
+
+export function listReleases(args?: {
+  idOrFullName?: string;
+  prerelease?: boolean;
+  limit?: number;
+  offset?: number;
+}) {
+  const db = getDb();
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  if (args?.idOrFullName && args.idOrFullName.trim()) {
+    const key = args.idOrFullName.trim();
+    if (/^\d+$/.test(key)) {
+      conditions.push('repo_id = ?');
+      params.push(Number(key));
+    } else {
+      conditions.push('repo_full_name = ? COLLATE NOCASE');
+      params.push(key);
+    }
+  }
+  if (typeof args?.prerelease === 'boolean') {
+    conditions.push('prerelease = ?');
+    params.push(args.prerelease ? 1 : 0);
+  }
+
+  const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const totalRow = db.prepare(`SELECT COUNT(*) AS count FROM releases ${where}`).get(...params) as
+    { count?: number } | undefined;
+  const total = Number(totalRow?.count ?? 0);
+  const limit = Math.min(100, Math.max(1, Number(args?.limit ?? 20)));
+  const offset = Math.max(0, Number(args?.offset ?? 0));
+
+  const rows = db
+    .prepare(
+      `SELECT id, repo_id, repo_full_name, tag_name, name, published_at, html_url, prerelease, draft, body, assets
+       FROM releases ${where}
+       ORDER BY published_at DESC, id DESC
+       LIMIT ? OFFSET ?`,
+    )
+    .all(...params, limit, offset) as Record<string, unknown>[];
+
+  const items = rows.map((row) => {
+    const assets = parseReleaseAssetsSummary(row.assets);
+    return {
+      id: Number(row.id),
+      repo_id: Number(row.repo_id),
+      repo_full_name: String(row.repo_full_name ?? ''),
+      tag_name: String(row.tag_name ?? ''),
+      name: (row.name as string | null) ?? null,
+      published_at: (row.published_at as string | null) ?? null,
+      html_url: (row.html_url as string | null) ?? null,
+      prerelease: Boolean(row.prerelease),
+      draft: Boolean(row.draft),
+      has_body: typeof row.body === 'string' && row.body.trim().length > 0,
+      assets_count: assets.length,
+    };
+  });
+
+  return { total, count: items.length, offset, limit, items };
+}
+
+export function getReleaseNotes(args: {
+  idOrFullName?: string;
+  tagName?: string;
+  releaseId?: number;
+}) {
+  const db = getDb();
+  let row: Record<string, unknown> | undefined;
+
+  if (typeof args.releaseId === 'number' && Number.isFinite(args.releaseId)) {
+    row = db.prepare('SELECT * FROM releases WHERE id = ?').get(args.releaseId) as
+      Record<string, unknown> | undefined;
+  } else if (args.idOrFullName && args.idOrFullName.trim()) {
+    const key = args.idOrFullName.trim();
+    const isId = /^\d+$/.test(key);
+    const repoClause = isId ? 'repo_id = ?' : 'repo_full_name = ? COLLATE NOCASE';
+    const repoParam = isId ? Number(key) : key;
+    if (args.tagName && args.tagName.trim()) {
+      row = db
+        .prepare(
+          `SELECT * FROM releases WHERE ${repoClause} AND tag_name = ? COLLATE NOCASE LIMIT 1`,
+        )
+        .get(repoParam, args.tagName.trim()) as Record<string, unknown> | undefined;
+    } else {
+      row = db
+        .prepare(
+          `SELECT * FROM releases WHERE ${repoClause} ORDER BY published_at DESC, id DESC LIMIT 1`,
+        )
+        .get(repoParam) as Record<string, unknown> | undefined;
+    }
+  }
+
+  if (!row) {
+    return {
+      error: 'not_found',
+      idOrFullName: args.idOrFullName ?? null,
+      tagName: args.tagName ?? null,
+      releaseId: args.releaseId ?? null,
+    };
+  }
+
+  return {
+    id: Number(row.id),
+    repo_id: Number(row.repo_id),
+    repo_full_name: String(row.repo_full_name ?? ''),
+    tag_name: String(row.tag_name ?? ''),
+    name: (row.name as string | null) ?? null,
+    published_at: (row.published_at as string | null) ?? null,
+    html_url: (row.html_url as string | null) ?? null,
+    prerelease: Boolean(row.prerelease),
+    draft: Boolean(row.draft),
+    body: truncateText(row.body as string | null, RELEASE_BODY_MAX_CHARS),
+    assets: parseReleaseAssetsSummary(row.assets),
+  };
+}
+
+function readSnippetStore(key: string, defaultScope: 'github' | 'local'): McpSnippetRecord[] {
+  try {
+    const db = getDb();
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as
+      { value: string | null } | undefined;
+    if (!row?.value) return [];
+    const parsed = JSON.parse(row.value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+      .map((item) => ({
+        id: String(item.id ?? ''),
+        description: typeof item.description === 'string' ? item.description : null,
+        public: Boolean(item.public),
+        html_url: typeof item.html_url === 'string' ? item.html_url : '',
+        created_at: typeof item.created_at === 'string' ? item.created_at : '',
+        updated_at: typeof item.updated_at === 'string' ? item.updated_at : '',
+        storageScope: item.storageScope === 'local' ? 'local' : defaultScope,
+        files: Array.isArray(item.files)
+          ? (item.files as McpSnippetFileRecord[])
+          : item.files && typeof item.files === 'object'
+            ? Object.entries(item.files as Record<string, Record<string, unknown>>).map(
+                ([name, file]) => ({
+                  filename: String(file?.filename ?? name),
+                  language: typeof file?.language === 'string' ? file.language : null,
+                  size: Number(file?.size ?? 0),
+                  ...(typeof file?.content === 'string' ? { content: file.content } : {}),
+                }),
+              )
+            : [],
+      }))
+      .filter((item) => item.id.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+export function searchSnippets(args?: {
+  query?: string;
+  scope?: 'all' | 'github' | 'local';
+  language?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const scope = args?.scope ?? 'all';
+  const all: McpSnippetRecord[] = [
+    ...(scope === 'all' || scope === 'github'
+      ? readSnippetStore(GITHUB_GISTS_SETTING_KEY, 'github')
+      : []),
+    ...(scope === 'all' || scope === 'local'
+      ? readSnippetStore(LOCAL_SNIPPETS_SETTING_KEY, 'local')
+      : []),
+  ];
+
+  const query = (args?.query ?? '').trim().toLowerCase();
+  const words = query ? query.split(/\s+/).filter(Boolean) : [];
+  const language = (args?.language ?? '').trim().toLowerCase();
+
+  const filtered = all.filter((snippet) => {
+    if (language) {
+      const hasLang = snippet.files.some((f) => (f.language ?? '').toLowerCase() === language);
+      if (!hasLang) return false;
+    }
+    if (words.length > 0) {
+      const haystack = [
+        snippet.id,
+        snippet.description ?? '',
+        ...snippet.files.flatMap((f) => [f.filename, f.language ?? '', f.content ?? '']),
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (!words.every((w) => haystack.includes(w))) return false;
+    }
+    return true;
+  });
+
+  filtered.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  const total = filtered.length;
+  const offset = Math.max(0, Number(args?.offset ?? 0));
+  const limit = Math.min(100, Math.max(1, Number(args?.limit ?? 20)));
+  const items = filtered.slice(offset, offset + limit).map((snippet) => ({
+    id: snippet.id,
+    description: snippet.description,
+    storageScope: snippet.storageScope,
+    public: snippet.public,
+    html_url: snippet.html_url,
+    updated_at: snippet.updated_at,
+    files: snippet.files.map((f) => ({
+      filename: f.filename,
+      language: f.language,
+      size: f.size,
+    })),
+  }));
+
+  return { total, count: items.length, offset, limit, items };
+}
+
+export function getSnippet(id: string) {
+  const key = String(id || '').trim();
+  const all = [
+    ...readSnippetStore(GITHUB_GISTS_SETTING_KEY, 'github'),
+    ...readSnippetStore(LOCAL_SNIPPETS_SETTING_KEY, 'local'),
+  ];
+  const match = all.find((item) => item.id === key);
+  if (!match) {
+    return { error: 'not_found', id: key };
+  }
+  // Cap total returned content to match the Electron server's snippet code limit.
+  let remaining = MCP_SNIPPET_CONTENT_MAX_CHARS;
+  const files = match.files.map((file) => {
+    if (typeof file.content !== 'string') return file;
+    const content =
+      file.content.length > remaining ? `${file.content.slice(0, remaining)}…` : file.content;
+    remaining = Math.max(0, remaining - content.length);
+    return { ...file, content };
+  });
+  return { ...match, files };
+}
+
+export function updateRepoCuration(args: {
+  idOrFullName: string;
+  custom_category?: string;
+  custom_tags?: string[];
+  custom_notes?: string;
+  custom_alias?: string;
+  adoption_status?: string;
+  expectedUpdatedAt?: string;
+}) {
+  const repo = getRepository(args.idOrFullName);
+  if (!repo) {
+    return { ok: false, error: 'not_found', idOrFullName: args.idOrFullName };
+  }
+
+  const currentTimestamp = repo.last_edited || repo.updated_at || '';
+  if (args.expectedUpdatedAt && currentTimestamp && args.expectedUpdatedAt !== currentTimestamp) {
+    return {
+      ok: false,
+      error: 'conflict',
+      message: 'Repository has been modified since expectedUpdatedAt',
+      currentUpdatedAt: currentTimestamp,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const nextCategory =
+    args.custom_category !== undefined ? args.custom_category : (repo.custom_category ?? null);
+  const nextTags = args.custom_tags !== undefined ? args.custom_tags : (repo.custom_tags ?? []);
+  const nextNotes =
+    args.custom_notes !== undefined ? args.custom_notes : (repo.custom_notes ?? null);
+  const nextAlias =
+    args.custom_alias !== undefined ? args.custom_alias : (repo.custom_alias ?? null);
+  const nextAdoption =
+    args.adoption_status !== undefined ? args.adoption_status : (repo.adoption_status ?? null);
+
+  const db = getDb();
+  runInTransaction(db, () => {
+    db.prepare(
+      `UPDATE repositories
+       SET custom_category = ?, custom_tags = ?, custom_notes = ?, custom_alias = ?, adoption_status = ?, last_edited = ?
+       WHERE id = ?`,
+    ).run(
+      nextCategory,
+      JSON.stringify(nextTags),
+      nextNotes,
+      nextAlias,
+      nextAdoption,
+      nowIso,
+      repo.id,
+    );
+    bumpSyncRevisions(db, 'repos');
+  });
+
+  const updated = getRepository(repo.id);
+  return {
+    ok: true,
+    applied: true,
+    updatedAt: nowIso,
+    repository: updated ? projectRepoForAgent(updated, { summaryMaxChars: 2000 }) : null,
+  };
+}
+
+export function saveLocalSnippet(args: {
+  id?: string;
+  description?: string;
+  filename: string;
+  content: string;
+  language?: string;
+  expectedUpdatedAt?: string;
+}) {
+  const filename = String(args.filename || '').trim();
+  if (!filename) {
+    return { ok: false, error: 'invalid_input', field: 'filename' };
+  }
+
+  const existingList = readSnippetStore(LOCAL_SNIPPETS_SETTING_KEY, 'local');
+  const existingIndex = args.id ? existingList.findIndex((item) => item.id === args.id) : -1;
+  const existing = existingIndex >= 0 ? existingList[existingIndex] : null;
+
+  if (existing && args.expectedUpdatedAt && existing.updated_at !== args.expectedUpdatedAt) {
+    return {
+      ok: false,
+      error: 'conflict',
+      message: 'Local snippet has been modified since expectedUpdatedAt',
+      currentUpdatedAt: existing.updated_at,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const id = existing ? existing.id : args.id?.trim() || `local_${crypto.randomUUID()}`;
+  const snippet: McpSnippetRecord = {
+    id,
+    description:
+      args.description !== undefined ? args.description : (existing?.description ?? null),
+    public: false,
+    html_url: '',
+    created_at: existing?.created_at || nowIso,
+    updated_at: nowIso,
+    storageScope: 'local',
+    files: [
+      {
+        filename,
+        language: args.language ?? null,
+        size: Buffer.byteLength(args.content, 'utf8'),
+        content: args.content,
+      },
+    ],
+  };
+
+  const nextList =
+    existingIndex >= 0
+      ? existingList.map((item, idx) => (idx === existingIndex ? snippet : item))
+      : [snippet, ...existingList];
+
+  const db = getDb();
+  runInTransaction(db, () => {
+    db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(
+      LOCAL_SNIPPETS_SETTING_KEY,
+      JSON.stringify(nextList),
+    );
+    bumpSyncRevisions(db, 'settings');
+  });
+
+  return {
+    ok: true,
+    applied: true,
+    created: !existing,
+    snippet,
   };
 }

@@ -70,6 +70,251 @@ function redactMcpPayload(input, seen = new Set()) {
 }
 const MCP_BATCH_LIMIT = 50;
 const VECTOR_CANDIDATE_LIMIT = 50;
+const MAX_RELEASE_BODY_LENGTH = 8000;
+const MAX_SNIPPET_CODE_LENGTH = 16000;
+const MAX_CURATION_HISTORY = 50;
+const DEFAULT_APPROVAL_TIMEOUT_MS = 60_000;
+
+const DEFAULT_MCP_TOOL_DOMAINS = Object.freeze({
+  repos: true,
+  releases: true,
+  snippets: true,
+  localWorkspace: true,
+  curationWrite: false,
+});
+
+const DEFAULT_MCP_WRITE_POLICY = 'disabled';
+
+const TOOL_DOMAIN_MAP = Object.freeze({
+  gsm_search_repos: 'repos',
+  gsm_get_repo: 'repos',
+  gsm_get_repos: 'repos',
+  gsm_get_repo_evidence: 'repos',
+  gsm_list_categories: 'repos',
+  gsm_list_repos_by_category: 'repos',
+  gsm_stats: 'repos',
+  gsm_find_similar_repos: 'repos',
+  gsm_vector_search: 'repos',
+  gsm_list_releases: 'releases',
+  gsm_get_release_notes: 'releases',
+  gsm_search_snippets: 'snippets',
+  gsm_get_snippet: 'snippets',
+  gsm_list_local_workspaces: 'localWorkspace',
+  gsm_get_local_workspace: 'localWorkspace',
+  gsm_update_repo_curation: 'curationWrite',
+  gsm_save_local_snippet: 'curationWrite',
+});
+
+function normalizeMcpDomains(raw) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  return {
+    repos: typeof input.repos === 'boolean' ? input.repos : DEFAULT_MCP_TOOL_DOMAINS.repos,
+    releases:
+      typeof input.releases === 'boolean' ? input.releases : DEFAULT_MCP_TOOL_DOMAINS.releases,
+    snippets:
+      typeof input.snippets === 'boolean' ? input.snippets : DEFAULT_MCP_TOOL_DOMAINS.snippets,
+    localWorkspace:
+      typeof input.localWorkspace === 'boolean'
+        ? input.localWorkspace
+        : DEFAULT_MCP_TOOL_DOMAINS.localWorkspace,
+    curationWrite:
+      typeof input.curationWrite === 'boolean'
+        ? input.curationWrite
+        : DEFAULT_MCP_TOOL_DOMAINS.curationWrite,
+  };
+}
+
+function normalizeMcpWritePolicy(raw) {
+  if (raw === 'disabled' || raw === 'confirm' || raw === 'safe_auto') {
+    return raw;
+  }
+  return DEFAULT_MCP_WRITE_POLICY;
+}
+
+function projectRepoWithCuration(repo, summaryMaxLength, repoOverrides) {
+  const override = repoOverrides?.get(String(repo.id));
+  const merged = override ? { ...repo, ...override } : repo;
+  const projected = projectRepo(merged, summaryMaxLength);
+  return {
+    ...projected,
+    custom_notes: merged.custom_notes || null,
+    custom_alias: merged.custom_alias || null,
+    adoption_status: merged.adoption_status || null,
+    last_edited: merged.last_edited || null,
+  };
+}
+
+function clampPagination(limitRaw, offsetRaw, defaultLimit = 20, maxLimit = 100) {
+  const limit = Math.min(maxLimit, Math.max(1, Number(limitRaw) || defaultLimit));
+  const offset = Math.max(0, Number(offsetRaw) || 0);
+  return { limit, offset };
+}
+
+function truncateText(text, maxLength) {
+  const str = typeof text === 'string' ? text : '';
+  if (str.length <= maxLength) return str;
+  return `${str.slice(0, maxLength)}…`;
+}
+
+function extractSnippetFiles(rawFiles) {
+  if (Array.isArray(rawFiles)) {
+    return rawFiles
+      .filter((file) => file && typeof file === 'object')
+      .map((file) => ({
+        filename: String(file.filename || ''),
+        language: typeof file.language === 'string' && file.language ? file.language : null,
+        size:
+          typeof file.size === 'number'
+            ? file.size
+            : typeof file.content === 'string'
+              ? Buffer.byteLength(file.content, 'utf8')
+              : 0,
+        content: typeof file.content === 'string' ? file.content : '',
+      }));
+  }
+  if (rawFiles && typeof rawFiles === 'object') {
+    return Object.entries(rawFiles)
+      .filter(([, file]) => file && typeof file === 'object')
+      .map(([name, file]) => ({
+        filename: String(file.filename || name || ''),
+        language: typeof file.language === 'string' && file.language ? file.language : null,
+        size:
+          typeof file.size === 'number'
+            ? file.size
+            : typeof file.content === 'string'
+              ? Buffer.byteLength(file.content, 'utf8')
+              : 0,
+        content: typeof file.content === 'string' ? file.content : '',
+      }));
+  }
+  return [];
+}
+
+function normalizeLocalSnippetRecord(snippet) {
+  const id = String(snippet.id);
+  const files = extractSnippetFiles(snippet.files);
+  const firstFile = files[0] || {};
+  const combinedCode =
+    typeof snippet.content === 'string'
+      ? snippet.content
+      : typeof snippet.code === 'string'
+        ? snippet.code
+        : files
+            .map((file) => file.content)
+            .filter(Boolean)
+            .join('\n\n');
+  const filename = snippet.filename || firstFile.filename || '';
+  const title = snippet.title || filename || snippet.description || id;
+  const language = snippet.language || firstFile.language || '';
+  const normalizedFiles =
+    files.length > 0
+      ? files.slice(0, 10).map((file) => ({
+          filename: file.filename,
+          language: file.language,
+          size: file.size,
+        }))
+      : filename || title
+        ? [
+            {
+              filename: filename || title,
+              language: language || null,
+              size: Buffer.byteLength(combinedCode, 'utf8'),
+            },
+          ]
+        : [];
+  return {
+    id,
+    source: 'local',
+    title,
+    description: snippet.description || '',
+    language,
+    tags: Array.isArray(snippet.tags) ? snippet.tags : [],
+    code: combinedCode,
+    updated_at: snippet.updatedAt || snippet.updated_at || null,
+    created_at: snippet.createdAt || snippet.created_at || null,
+    html_url: snippet.html_url || null,
+    files: normalizedFiles,
+  };
+}
+
+function collectUnifiedSnippets(snapshot, savedSnippetsMap) {
+  const items = [];
+  const seenIds = new Set();
+
+  if (savedSnippetsMap && savedSnippetsMap.size > 0) {
+    for (const snippet of savedSnippetsMap.values()) {
+      if (!snippet || !snippet.id) continue;
+      const id = String(snippet.id);
+      seenIds.add(id);
+      items.push(normalizeLocalSnippetRecord(snippet));
+    }
+  }
+
+  const localSnippets = Array.isArray(snapshot?.localSnippets) ? snapshot.localSnippets : [];
+  for (const snippet of localSnippets) {
+    if (!snippet || !snippet.id) continue;
+    const id = String(snippet.id);
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+    items.push(normalizeLocalSnippetRecord(snippet));
+  }
+
+  const gists = Array.isArray(snapshot?.gists) ? snapshot.gists : [];
+  for (const gist of gists) {
+    if (!gist || !gist.id) continue;
+    const id = String(gist.id);
+    if (seenIds.has(id)) continue;
+    seenIds.add(id);
+    const files = extractSnippetFiles(gist.files);
+    const firstFile = files[0] || {};
+    const combinedCode = files
+      .map((f) => f.content)
+      .filter(Boolean)
+      .join('\n\n');
+    items.push({
+      id,
+      source: 'gist',
+      title: gist.description || firstFile.filename || id,
+      description: gist.description || '',
+      language: firstFile.language || '',
+      tags: [],
+      code: combinedCode,
+      updated_at: gist.updated_at || null,
+      created_at: gist.created_at || null,
+      html_url: gist.html_url || null,
+      files: files.slice(0, 10).map((f) => ({
+        filename: f.filename,
+        language: f.language,
+        size: f.size,
+      })),
+    });
+  }
+
+  return items;
+}
+
+async function resolveLocalWorkspaces(state, snapshot) {
+  if (Array.isArray(state?.localWorkspaces)) {
+    return state.localWorkspaces;
+  }
+  if (typeof state?.scanLocalWorkspaces === 'function') {
+    const scanned = await state.scanLocalWorkspaces();
+    return Array.isArray(scanned) ? scanned : [];
+  }
+  const roots = Array.isArray(state?.localWorkspaceRoots)
+    ? state.localWorkspaceRoots
+    : Array.isArray(snapshot?.localWorkspaceRoots)
+      ? snapshot.localWorkspaceRoots
+      : [];
+  if (roots.length === 0) return [];
+  try {
+    const { scanWorkspaceDirectories } = require('./plugins/localWorkspacePlugin');
+    const result = await scanWorkspaceDirectories(roots);
+    return Array.isArray(result?.repos) ? result.repos : [];
+  } catch {
+    return [];
+  }
+}
 
 /** @type {WeakMap<object, { byId: Map<string, object>, byLowerFullName: Map<string, object>, getReleasesByRepoId: () => Map<number, { validReleases: Array<object>, latestRelease: object | null }> }>} */
 const snapshotIndexCache = new WeakMap();
@@ -211,10 +456,23 @@ function getVectorAvailability(snapshot) {
   };
 }
 
-function getMcpToolAvailability(vectorAvailable) {
+function getMcpToolAvailability(vectorAvailable, options = {}) {
+  const domains = normalizeMcpDomains(options.domains);
+  const writePolicy = normalizeMcpWritePolicy(options.writePolicy);
+  const enabledDomains = Object.entries(domains)
+    .filter(([domain, enabled]) => {
+      if (!enabled) return false;
+      if (domain === 'curationWrite' && writePolicy === 'disabled') return false;
+      return true;
+    })
+    .map(([domain]) => domain);
   return {
-    availableTools: getMcpToolDefinitions(vectorAvailable).map((tool) => tool.name),
+    availableTools: getMcpToolDefinitions(vectorAvailable, { domains, writePolicy }).map(
+      (tool) => tool.name,
+    ),
     conditionalTools: ['gsm_find_similar_repos', 'gsm_vector_search'],
+    enabledDomains,
+    unavailableDomains: [],
   };
 }
 
@@ -431,174 +689,317 @@ async function runVectorSearch(query, args, snapshot) {
   };
 }
 
-function getMcpToolDefinitions(vectorAvailable) {
+function getMcpToolDefinitions(vectorAvailable, options = {}) {
+  const domains = normalizeMcpDomains(options.domains);
+  const writePolicy = normalizeMcpWritePolicy(options.writePolicy);
+  const curationWriteActive = Boolean(domains.curationWrite && writePolicy !== 'disabled');
+
   const tools = [
     {
       name: 'gsm_status',
       description: 'Get GithubStarsManager MCP status.',
       inputSchema: { type: 'object', properties: {} },
     },
-    {
-      name: 'gsm_search_repos',
-      description: 'Keyword search over starred repositories with AI fields.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          query: { type: 'string' },
-          languages: { type: 'array', items: { type: 'string' } },
-          tags: { type: 'array', items: { type: 'string' } },
-          platforms: { type: 'array', items: { type: 'string' } },
-          licenses: {
-            type: 'array',
-            items: { type: 'string' },
-            description:
-              'SPDX id list (e.g. ["MIT","Apache-2.0"]); use "__NO_LICENSE__" for repos with no license',
-          },
-          category: { type: 'string' },
-          minStars: { type: 'number' },
-          maxStars: { type: 'number' },
-          isAnalyzed: { type: 'boolean' },
-          isSubscribed: { type: 'boolean' },
-          healthArchived: {
-            type: 'boolean',
-            description:
-              'Repository Health fact filter: true = only archived repositories, false = only non-archived',
-          },
-          healthRecentActivity: {
-            type: 'boolean',
-            description: 'Repository Health fact filter: true = pushed within the last 12 months',
-          },
-          healthHasLicense: {
-            type: 'boolean',
-            description:
-              'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
-          },
-          sortBy: { type: 'string', enum: ['stars', 'updated', 'name', 'starred', 'created'] },
-          sortOrder: { type: 'string', enum: ['asc', 'desc'] },
-          limit: { type: 'number' },
-          offset: { type: 'number' },
-        },
-      },
-    },
-    {
-      name: 'gsm_get_repo',
-      description: 'Get one repository by id or full_name.',
-      inputSchema: {
-        type: 'object',
-        properties: { idOrFullName: { type: 'string' } },
-        required: ['idOrFullName'],
-      },
-    },
-    {
-      name: 'gsm_get_repos',
-      description:
-        'Get multiple starred repositories by id or full_name. Preserves input order and reports partial not_found results.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          idsOrFullNames: {
-            type: 'array',
-            minItems: 1,
-            maxItems: MCP_BATCH_LIMIT,
-            items: { type: 'string', minLength: 1 },
-          },
-        },
-        required: ['idsOrFullNames'],
-      },
-    },
-    {
-      name: 'gsm_get_repo_evidence',
-      description:
-        'Get deterministic local repository evidence and the latest cached release, without remote GitHub requests or inferred values.',
-      inputSchema: {
-        type: 'object',
-        properties: { idOrFullName: { type: 'string', minLength: 1 } },
-        required: ['idOrFullName'],
-      },
-    },
-    {
-      name: 'gsm_list_categories',
-      description: 'List custom categories.',
-      inputSchema: { type: 'object', properties: {} },
-    },
-    {
-      name: 'gsm_list_repos_by_category',
-      description: 'List repositories by custom_category.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          category: { type: 'string' },
-          limit: { type: 'number' },
-          offset: { type: 'number' },
-          healthArchived: {
-            type: 'boolean',
-            description:
-              'Repository Health fact filter: true = only archived repositories, false = only non-archived',
-          },
-          healthRecentActivity: {
-            type: 'boolean',
-            description: 'Repository Health fact filter: true = pushed within the last 12 months',
-          },
-          healthHasLicense: {
-            type: 'boolean',
-            description:
-              'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
-          },
-          sortBy: { type: 'string', enum: ['stars', 'updated', 'name', 'starred', 'created'] },
-          sortOrder: { type: 'string', enum: ['asc', 'desc'] },
-        },
-        required: ['category'],
-      },
-    },
-    {
-      name: 'gsm_stats',
-      description: 'Aggregate stats over starred repositories.',
-      inputSchema: { type: 'object', properties: {} },
-    },
   ];
-  if (vectorAvailable) {
-    tools.push({
-      name: 'gsm_find_similar_repos',
-      description:
-        'Find semantically similar starred repositories using the existing vector index; the source repository is excluded.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          idOrFullName: { type: 'string', minLength: 1 },
-          topK: { type: 'number', minimum: 1, maximum: 50 },
-          threshold: { type: 'number', minimum: 0, maximum: 1 },
-        },
-        required: ['idOrFullName'],
-      },
-    });
-    tools.push({
-      name: 'gsm_vector_search',
-      description:
-        'Semantic vector search over starred repositories (uses the app embedding + Vectorize worker config).',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          query: { type: 'string' },
-          topK: { type: 'number' },
-          threshold: { type: 'number' },
-          languages: { type: 'array', items: { type: 'string' } },
-          tags: { type: 'array', items: { type: 'string' } },
-          platforms: { type: 'array', items: { type: 'string' } },
-          licenses: {
-            type: 'array',
-            items: { type: 'string' },
-            description: 'SPDX id list; use "__NO_LICENSE__" for repos with no license',
+
+  if (domains.repos) {
+    tools.push(
+      {
+        name: 'gsm_search_repos',
+        description: 'Keyword search over starred repositories with AI fields.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            languages: { type: 'array', items: { type: 'string' } },
+            tags: { type: 'array', items: { type: 'string' } },
+            platforms: { type: 'array', items: { type: 'string' } },
+            licenses: {
+              type: 'array',
+              items: { type: 'string' },
+              description:
+                'SPDX id list (e.g. ["MIT","Apache-2.0"]); use "__NO_LICENSE__" for repos with no license',
+            },
+            category: { type: 'string' },
+            minStars: { type: 'number' },
+            maxStars: { type: 'number' },
+            isAnalyzed: { type: 'boolean' },
+            isSubscribed: { type: 'boolean' },
+            healthArchived: {
+              type: 'boolean',
+              description:
+                'Repository Health fact filter: true = only archived repositories, false = only non-archived',
+            },
+            healthRecentActivity: {
+              type: 'boolean',
+              description: 'Repository Health fact filter: true = pushed within the last 12 months',
+            },
+            healthHasLicense: {
+              type: 'boolean',
+              description:
+                'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
+            },
+            sortBy: { type: 'string', enum: ['stars', 'updated', 'name', 'starred', 'created'] },
+            sortOrder: { type: 'string', enum: ['asc', 'desc'] },
+            limit: { type: 'number' },
+            offset: { type: 'number' },
           },
-          category: { type: 'string' },
-          minStars: { type: 'number' },
-          maxStars: { type: 'number' },
-          isAnalyzed: { type: 'boolean' },
-          isSubscribed: { type: 'boolean' },
         },
-        required: ['query'],
       },
-    });
+      {
+        name: 'gsm_get_repo',
+        description: 'Get one repository by id or full_name.',
+        inputSchema: {
+          type: 'object',
+          properties: { idOrFullName: { type: 'string' } },
+          required: ['idOrFullName'],
+        },
+      },
+      {
+        name: 'gsm_get_repos',
+        description:
+          'Get multiple starred repositories by id or full_name. Preserves input order and reports partial not_found results.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            idsOrFullNames: {
+              type: 'array',
+              minItems: 1,
+              maxItems: MCP_BATCH_LIMIT,
+              items: { type: 'string', minLength: 1 },
+            },
+          },
+          required: ['idsOrFullNames'],
+        },
+      },
+      {
+        name: 'gsm_get_repo_evidence',
+        description:
+          'Get deterministic local repository evidence and the latest cached release, without remote GitHub requests or inferred values.',
+        inputSchema: {
+          type: 'object',
+          properties: { idOrFullName: { type: 'string', minLength: 1 } },
+          required: ['idOrFullName'],
+        },
+      },
+      {
+        name: 'gsm_list_categories',
+        description: 'List custom categories.',
+        inputSchema: { type: 'object', properties: {} },
+      },
+      {
+        name: 'gsm_list_repos_by_category',
+        description: 'List repositories by custom_category.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            category: { type: 'string' },
+            limit: { type: 'number' },
+            offset: { type: 'number' },
+            healthArchived: {
+              type: 'boolean',
+              description:
+                'Repository Health fact filter: true = only archived repositories, false = only non-archived',
+            },
+            healthRecentActivity: {
+              type: 'boolean',
+              description: 'Repository Health fact filter: true = pushed within the last 12 months',
+            },
+            healthHasLicense: {
+              type: 'boolean',
+              description:
+                'Repository Health fact filter: true = has a declared SPDX license, false = no declared license',
+            },
+            sortBy: { type: 'string', enum: ['stars', 'updated', 'name', 'starred', 'created'] },
+            sortOrder: { type: 'string', enum: ['asc', 'desc'] },
+          },
+          required: ['category'],
+        },
+      },
+      {
+        name: 'gsm_stats',
+        description: 'Aggregate stats over starred repositories.',
+        inputSchema: { type: 'object', properties: {} },
+      },
+    );
+    if (vectorAvailable) {
+      tools.push({
+        name: 'gsm_find_similar_repos',
+        description:
+          'Find semantically similar starred repositories using the existing vector index; the source repository is excluded.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            idOrFullName: { type: 'string', minLength: 1 },
+            topK: { type: 'number', minimum: 1, maximum: 50 },
+            threshold: { type: 'number', minimum: 0, maximum: 1 },
+          },
+          required: ['idOrFullName'],
+        },
+      });
+      tools.push({
+        name: 'gsm_vector_search',
+        description:
+          'Semantic vector search over starred repositories (uses the app embedding + Vectorize worker config).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            topK: { type: 'number' },
+            threshold: { type: 'number' },
+            languages: { type: 'array', items: { type: 'string' } },
+            tags: { type: 'array', items: { type: 'string' } },
+            platforms: { type: 'array', items: { type: 'string' } },
+            licenses: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'SPDX id list; use "__NO_LICENSE__" for repos with no license',
+            },
+            category: { type: 'string' },
+            minStars: { type: 'number' },
+            maxStars: { type: 'number' },
+            isAnalyzed: { type: 'boolean' },
+            isSubscribed: { type: 'boolean' },
+          },
+          required: ['query'],
+        },
+      });
+    }
   }
+
+  if (domains.releases) {
+    tools.push(
+      {
+        name: 'gsm_list_releases',
+        description: 'List cached releases, optionally filtered by repository or prerelease flag.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            idOrFullName: { type: 'string' },
+            prerelease: { type: 'boolean' },
+            limit: { type: 'number' },
+            offset: { type: 'number' },
+          },
+        },
+      },
+      {
+        name: 'gsm_get_release_notes',
+        description: 'Get release notes body and assets summary for a cached release.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            idOrFullName: { type: 'string' },
+            tagName: { type: 'string' },
+            releaseId: { type: 'number' },
+          },
+        },
+      },
+    );
+  }
+
+  if (domains.snippets) {
+    tools.push(
+      {
+        name: 'gsm_search_snippets',
+        description: 'Search across cached GitHub Gists and local code snippets.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            scope: { type: 'string', enum: ['all', 'github', 'local'] },
+            language: { type: 'string' },
+            limit: { type: 'number' },
+            offset: { type: 'number' },
+          },
+        },
+      },
+      {
+        name: 'gsm_get_snippet',
+        description: 'Get a single GitHub Gist or local code snippet by id.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', minLength: 1 },
+          },
+          required: ['id'],
+        },
+      },
+    );
+  }
+
+  if (domains.localWorkspace) {
+    tools.push(
+      {
+        name: 'gsm_list_local_workspaces',
+        description:
+          'List locally scanned Git workspaces matched to repositories (Electron desktop only).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            gitStatus: { type: 'string' },
+            limit: { type: 'number' },
+            offset: { type: 'number' },
+          },
+        },
+      },
+      {
+        name: 'gsm_get_local_workspace',
+        description:
+          'Get local workspace details by repository id/full_name or localPath (Electron desktop only).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            idOrFullName: { type: 'string' },
+            localPath: { type: 'string' },
+          },
+        },
+      },
+    );
+  }
+
+  if (curationWriteActive) {
+    tools.push(
+      {
+        name: 'gsm_update_repo_curation',
+        description:
+          'Non-destructively update local curation fields (category, tags, notes, alias, adoption_status) on a starred repository.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            idOrFullName: { type: 'string', minLength: 1 },
+            custom_category: { type: 'string' },
+            custom_tags: { type: 'array', items: { type: 'string' } },
+            custom_notes: { type: 'string' },
+            custom_alias: { type: 'string' },
+            adoption_status: {
+              type: 'string',
+              enum: ['inbox', 'evaluating', 'adopted', 'rejected'],
+            },
+            expectedUpdatedAt: { type: 'string' },
+          },
+          required: ['idOrFullName'],
+        },
+      },
+      {
+        name: 'gsm_save_local_snippet',
+        description: 'Create or update a local code snippet (non-destructive, local only).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            filename: { type: 'string', minLength: 1 },
+            content: { type: 'string', minLength: 1 },
+            language: { type: 'string' },
+            description: { type: 'string' },
+            expectedUpdatedAt: { type: 'string' },
+          },
+          required: ['filename', 'content'],
+        },
+      },
+    );
+  }
+
   return tools;
 }
 
@@ -608,24 +1009,80 @@ function findSnapshotRepository(snapshot, idOrFullName) {
   return index.byId.get(key) || index.byLowerFullName.get(key.toLowerCase());
 }
 
-async function callTool(name, args, snapshot) {
+async function callTool(name, args, snapshot, runtimeCtx = {}) {
   const repos = Array.isArray(snapshot?.repositories) ? snapshot.repositories : [];
   const categories = Array.isArray(snapshot?.customCategories) ? snapshot.customCategories : [];
   const vectorInfo = getVectorAvailability(snapshot);
+  const domains = normalizeMcpDomains(runtimeCtx.domains);
+  const writePolicy = normalizeMcpWritePolicy(runtimeCtx.writePolicy);
+  const redactSensitive = runtimeCtx.redactSensitive !== false;
+  const repoOverrides = runtimeCtx.repoOverrides;
+  const savedSnippets = runtimeCtx.savedSnippets;
 
   const text = (data) => ({
     content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
   });
 
+  const requiredDomain = TOOL_DOMAIN_MAP[name];
+  if (requiredDomain) {
+    if (!domains[requiredDomain]) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                error: 'domain_disabled',
+                domain: requiredDomain,
+                tool: name,
+                message: `MCP tool domain "${requiredDomain}" is currently disabled.`,
+              },
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
+    }
+    if (requiredDomain === 'curationWrite' && writePolicy === 'disabled') {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                error: 'domain_disabled',
+                domain: 'curationWrite',
+                tool: name,
+                writePolicy,
+                message: 'Controlled curation write mode is disabled by writePolicy ("disabled").',
+              },
+              null,
+              2,
+            ),
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+
   switch (name) {
     case 'gsm_status': {
-      const toolAvailability = getMcpToolAvailability(vectorInfo.available);
+      const toolAvailability = getMcpToolAvailability(vectorInfo.available, {
+        domains,
+        writePolicy,
+      });
       return text({
         name: 'github-stars-manager',
         version: MCP_SERVER_VERSION,
         mode: 'electron-local',
         repositoryCount: repos.length,
         snapshotAt: snapshot?.snapshotAt || null,
+        redactSensitive,
+        domains,
+        writePolicy,
         vector: {
           available: vectorInfo.available,
           reason: vectorInfo.reason,
@@ -644,14 +1101,14 @@ async function callTool(name, args, snapshot) {
         count: result.items.length,
         offset: result.offset,
         limit: result.limit,
-        items: result.items.map((repo) => projectRepo(repo)),
+        items: result.items.map((repo) => projectRepoWithCuration(repo, undefined, repoOverrides)),
       });
     }
     case 'gsm_get_repo': {
       const key = String(args?.idOrFullName || '');
       const repo = findSnapshotRepository(snapshot, key);
       if (!repo) return text({ error: 'not_found', idOrFullName: key });
-      return text(projectRepo(repo, 2000));
+      return text(projectRepoWithCuration(repo, 2000, repoOverrides));
     }
     case 'gsm_get_repos': {
       const inputs = args?.idsOrFullNames;
@@ -669,9 +1126,12 @@ async function callTool(name, args, snapshot) {
       }
       const normalizedInputs = inputs.map((input) => input.trim());
       return text(
-        buildBatchLookupResult(normalizedInputs, (input) =>
-          findSnapshotRepository(snapshot, input),
-        ),
+        buildBatchLookupResult(normalizedInputs, (input) => {
+          const found = findSnapshotRepository(snapshot, input);
+          if (!found) return null;
+          const override = repoOverrides?.get(String(found.id));
+          return override ? { ...found, ...override } : found;
+        }),
       );
     }
     case 'gsm_get_repo_evidence': {
@@ -700,7 +1160,7 @@ async function callTool(name, args, snapshot) {
         count: result.items.length,
         offset: result.offset,
         limit: result.limit,
-        items: result.items.map((repo) => projectRepo(repo)),
+        items: result.items.map((repo) => projectRepoWithCuration(repo, undefined, repoOverrides)),
       });
     }
     case 'gsm_stats':
@@ -744,7 +1204,7 @@ async function callTool(name, args, snapshot) {
         .map(({ match }) => match);
       return text({
         available: true,
-        source: projectRepo(source, 2000),
+        source: projectRepoWithCuration(source, 2000, repoOverrides),
         sourceExcluded: true,
         matches: similarMatches,
       });
@@ -759,6 +1219,505 @@ async function callTool(name, args, snapshot) {
       }
       const result = await runVectorSearch(args?.query || '', args, snapshot);
       return text(result);
+    }
+    case 'gsm_list_releases': {
+      const releases = Array.isArray(snapshot?.releases) ? snapshot.releases : [];
+      const { limit, offset } = clampPagination(args?.limit, args?.offset, 20, 100);
+      let targetRepoId = null;
+      if (typeof args?.idOrFullName === 'string' && args.idOrFullName.trim()) {
+        const matchedRepo = findSnapshotRepository(snapshot, args.idOrFullName.trim());
+        if (matchedRepo) {
+          targetRepoId = Number(matchedRepo.id);
+        } else {
+          const lower = args.idOrFullName.trim().toLowerCase();
+          const filteredByName = releases.filter(
+            (r) =>
+              String(r?.repository?.id ?? r?.repo_id ?? '') === args.idOrFullName.trim() ||
+              String(r?.repository?.full_name ?? r?.repo_full_name ?? '').toLowerCase() === lower,
+          );
+          const sorted = filteredByName
+            .filter((r) =>
+              typeof args?.prerelease === 'boolean'
+                ? Boolean(r.prerelease) === args.prerelease
+                : true,
+            )
+            .sort(
+              (a, b) =>
+                (Date.parse(b.published_at || '') || 0) - (Date.parse(a.published_at || '') || 0) ||
+                Number(b.id || 0) - Number(a.id || 0),
+            );
+          const page = sorted.slice(offset, offset + limit).map((r) => ({
+            id: r.id,
+            repo_id: r?.repository?.id ?? r?.repo_id ?? null,
+            repo_full_name: r?.repository?.full_name ?? r?.repo_full_name ?? null,
+            tag_name: r.tag_name || '',
+            name: r.name || '',
+            published_at: r.published_at || null,
+            html_url: r.html_url || null,
+            is_read: Boolean(r.is_read),
+            prerelease: Boolean(r.prerelease),
+            draft: Boolean(r.draft),
+            assets_count: Array.isArray(r.assets) ? r.assets.length : 0,
+          }));
+          return text({ total: sorted.length, count: page.length, offset, limit, items: page });
+        }
+      }
+      const filtered = releases.filter((r) => {
+        if (targetRepoId !== null && Number(r?.repository?.id ?? r?.repo_id) !== targetRepoId) {
+          return false;
+        }
+        if (typeof args?.prerelease === 'boolean' && Boolean(r.prerelease) !== args.prerelease) {
+          return false;
+        }
+        return true;
+      });
+      filtered.sort(
+        (a, b) =>
+          (Date.parse(b.published_at || '') || 0) - (Date.parse(a.published_at || '') || 0) ||
+          Number(b.id || 0) - Number(a.id || 0),
+      );
+      const page = filtered.slice(offset, offset + limit).map((r) => ({
+        id: r.id,
+        repo_id: r?.repository?.id ?? r?.repo_id ?? null,
+        repo_full_name: r?.repository?.full_name ?? r?.repo_full_name ?? null,
+        tag_name: r.tag_name || '',
+        name: r.name || '',
+        published_at: r.published_at || null,
+        html_url: r.html_url || null,
+        is_read: Boolean(r.is_read),
+        prerelease: Boolean(r.prerelease),
+        draft: Boolean(r.draft),
+        assets_count: Array.isArray(r.assets) ? r.assets.length : 0,
+      }));
+      return text({ total: filtered.length, count: page.length, offset, limit, items: page });
+    }
+    case 'gsm_get_release_notes': {
+      const releases = Array.isArray(snapshot?.releases) ? snapshot.releases : [];
+      let matched = null;
+      if (args?.releaseId !== undefined && args?.releaseId !== null) {
+        matched = releases.find((r) => Number(r.id) === Number(args.releaseId)) || null;
+      } else if (typeof args?.idOrFullName === 'string' && args.idOrFullName.trim()) {
+        const key = args.idOrFullName.trim();
+        const repo = findSnapshotRepository(snapshot, key);
+        const lower = key.toLowerCase();
+        const repoReleases = releases
+          .filter((r) => {
+            if (repo) return Number(r?.repository?.id ?? r?.repo_id) === Number(repo.id);
+            return (
+              String(r?.repository?.id ?? r?.repo_id ?? '') === key ||
+              String(r?.repository?.full_name ?? r?.repo_full_name ?? '').toLowerCase() === lower
+            );
+          })
+          .sort(
+            (a, b) =>
+              (Date.parse(b.published_at || '') || 0) - (Date.parse(a.published_at || '') || 0) ||
+              Number(b.id || 0) - Number(a.id || 0),
+          );
+        if (typeof args?.tagName === 'string' && args.tagName.trim()) {
+          const wantedTag = args.tagName.trim().toLowerCase();
+          matched =
+            repoReleases.find((r) => String(r.tag_name || '').toLowerCase() === wantedTag) || null;
+        } else {
+          matched = repoReleases[0] || null;
+        }
+      }
+      if (!matched) {
+        return text({
+          error: 'not_found',
+          idOrFullName: args?.idOrFullName || null,
+          tagName: args?.tagName || null,
+          releaseId: args?.releaseId ?? null,
+        });
+      }
+      const assets = Array.isArray(matched.assets)
+        ? matched.assets.slice(0, 20).map((a) => ({
+            id: a.id ?? null,
+            name: a.name || '',
+            size: Number(a.size) || 0,
+            download_count: Number(a.download_count) || 0,
+            browser_download_url: a.browser_download_url || null,
+            content_type: a.content_type || null,
+          }))
+        : [];
+      return text({
+        id: matched.id,
+        repo_id: matched?.repository?.id ?? matched?.repo_id ?? null,
+        repo_full_name: matched?.repository?.full_name ?? matched?.repo_full_name ?? null,
+        tag_name: matched.tag_name || '',
+        name: matched.name || '',
+        published_at: matched.published_at || null,
+        html_url: matched.html_url || null,
+        prerelease: Boolean(matched.prerelease),
+        draft: Boolean(matched.draft),
+        body: truncateText(matched.body || '', MAX_RELEASE_BODY_LENGTH),
+        assets,
+      });
+    }
+    case 'gsm_search_snippets': {
+      const { limit, offset } = clampPagination(args?.limit, args?.offset, 20, 100);
+      const rawScope = args?.scope;
+      const scope =
+        rawScope === 'github' || rawScope === 'gist'
+          ? 'gist'
+          : rawScope === 'local'
+            ? 'local'
+            : 'all';
+      const query = typeof args?.query === 'string' ? args.query.trim().toLowerCase() : '';
+      const language = typeof args?.language === 'string' ? args.language.trim().toLowerCase() : '';
+      const all = collectUnifiedSnippets(snapshot, savedSnippets);
+      const filtered = all.filter((item) => {
+        if (scope !== 'all' && item.source !== scope) return false;
+        if (language && String(item.language || '').toLowerCase() !== language) return false;
+        if (query) {
+          const hay = [
+            item.title,
+            item.description,
+            item.language,
+            ...(item.tags || []),
+            ...(item.files || []).map((f) => f.filename),
+            item.code,
+          ]
+            .join('\n')
+            .toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+      filtered.sort(
+        (a, b) => (Date.parse(b.updated_at || '') || 0) - (Date.parse(a.updated_at || '') || 0),
+      );
+      const page = filtered.slice(offset, offset + limit).map((item) => ({
+        id: item.id,
+        source: item.source,
+        title: item.title,
+        description: item.description,
+        language: item.language,
+        tags: item.tags,
+        updated_at: item.updated_at,
+        html_url: item.html_url,
+        preview: truncateText(item.code, 400),
+      }));
+      return text({ total: filtered.length, count: page.length, offset, limit, items: page });
+    }
+    case 'gsm_get_snippet': {
+      const id = String(args?.id || '').trim();
+      if (!id) return text({ error: 'invalid_input', field: 'id' });
+      const all = collectUnifiedSnippets(snapshot, savedSnippets);
+      const found = all.find((item) => item.id === id);
+      if (!found) return text({ error: 'not_found', id });
+      return text({
+        ...found,
+        code: truncateText(found.code, MAX_SNIPPET_CODE_LENGTH),
+      });
+    }
+    case 'gsm_list_local_workspaces': {
+      const { limit, offset } = clampPagination(args?.limit, args?.offset, 20, 100);
+      const query = typeof args?.query === 'string' ? args.query.trim().toLowerCase() : '';
+      const gitStatusFilter =
+        typeof args?.gitStatus === 'string' ? args.gitStatus.trim().toLowerCase() : '';
+      const workspaces = await resolveLocalWorkspaces(runtimeCtx.state, snapshot);
+      const filtered = workspaces.filter((ws) => {
+        if (gitStatusFilter) {
+          const status = String(ws.gitStatus?.state || ws.gitStatus || '').toLowerCase();
+          if (status !== gitStatusFilter) return false;
+        }
+        if (query) {
+          const hay = [ws.repoFullName, ws.full_name, ws.localPath, ws.branch]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+      const page = filtered.slice(offset, offset + limit);
+      return text({ total: filtered.length, count: page.length, offset, limit, items: page });
+    }
+    case 'gsm_get_local_workspace': {
+      const workspaces = await resolveLocalWorkspaces(runtimeCtx.state, snapshot);
+      const idOrFullName =
+        typeof args?.idOrFullName === 'string' ? args.idOrFullName.trim().toLowerCase() : '';
+      const localPath = typeof args?.localPath === 'string' ? args.localPath.trim() : '';
+      let matched = null;
+      if (localPath) {
+        matched = workspaces.find((ws) => ws.localPath === localPath) || null;
+      } else if (idOrFullName) {
+        const repo = findSnapshotRepository(snapshot, args.idOrFullName.trim());
+        const targetFullName = repo ? String(repo.full_name || '').toLowerCase() : idOrFullName;
+        matched =
+          workspaces.find(
+            (ws) => String(ws.repoFullName || ws.full_name || '').toLowerCase() === targetFullName,
+          ) || null;
+      }
+      if (!matched) {
+        return text({
+          error: 'not_found',
+          idOrFullName: args?.idOrFullName || null,
+          localPath: args?.localPath || null,
+        });
+      }
+      return text(matched);
+    }
+    case 'gsm_update_repo_curation': {
+      const key = String(args?.idOrFullName || '').trim();
+      if (!key) return text({ error: 'invalid_input', field: 'idOrFullName' });
+      const baseRepo = findSnapshotRepository(snapshot, key);
+      if (!baseRepo) return text({ error: 'not_found', idOrFullName: key });
+      const existingOverride = repoOverrides?.get(String(baseRepo.id));
+      const currentRepo = existingOverride ? { ...baseRepo, ...existingOverride } : baseRepo;
+      const actualUpdatedAt = currentRepo.last_edited || currentRepo.updated_at || null;
+
+      if (
+        typeof args?.expectedUpdatedAt === 'string' &&
+        args.expectedUpdatedAt.trim() &&
+        actualUpdatedAt &&
+        args.expectedUpdatedAt.trim() !== actualUpdatedAt
+      ) {
+        return text({
+          error: 'conflict',
+          idOrFullName: currentRepo.full_name,
+          expectedUpdatedAt: args.expectedUpdatedAt.trim(),
+          actualUpdatedAt,
+        });
+      }
+
+      const patch = {};
+      const diff = [];
+      const fields = [
+        'custom_category',
+        'custom_tags',
+        'custom_notes',
+        'custom_alias',
+        'adoption_status',
+      ];
+      for (const field of fields) {
+        if (args[field] !== undefined) {
+          const beforeVal = currentRepo[field] ?? null;
+          const afterVal = args[field];
+          if (JSON.stringify(beforeVal) !== JSON.stringify(afterVal)) {
+            patch[field] = afterVal;
+            diff.push({ field, before: beforeVal, after: afterVal });
+          }
+        }
+      }
+
+      if (diff.length === 0) {
+        return text({
+          status: 'no_change',
+          repository: projectRepoWithCuration(currentRepo, 2000, repoOverrides),
+          diff: [],
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      const beforeState = {
+        id: currentRepo.id,
+        full_name: currentRepo.full_name,
+        custom_category: currentRepo.custom_category ?? null,
+        custom_tags: Array.isArray(currentRepo.custom_tags) ? [...currentRepo.custom_tags] : [],
+        custom_notes: currentRepo.custom_notes ?? null,
+        custom_alias: currentRepo.custom_alias ?? null,
+        adoption_status: currentRepo.adoption_status ?? null,
+        last_edited: currentRepo.last_edited ?? null,
+      };
+      const afterState = { ...beforeState, ...patch, last_edited: nowIso };
+
+      if (writePolicy === 'confirm') {
+        if (typeof runtimeCtx.requestApproval !== 'function') {
+          return text({
+            status: 'rejected',
+            reason: 'approval_channel_unavailable',
+          });
+        }
+        const decision = await runtimeCtx.requestApproval({
+          tool: 'gsm_update_repo_curation',
+          targetId: String(currentRepo.id),
+          targetLabel: currentRepo.full_name || String(currentRepo.id),
+          summary: `Update curation for ${currentRepo.full_name}`,
+          diff,
+          beforeState,
+          afterState,
+        });
+        if (!decision.approved) {
+          return text({
+            status: 'rejected',
+            approvalId: decision.id,
+            reason: decision.reason || 'user_rejected',
+            diff,
+          });
+        }
+        return text({
+          status: 'applied',
+          policy: writePolicy,
+          approvalId: decision.id,
+          historyId: decision.historyId,
+          repository: projectRepoWithCuration(baseRepo, 2000, repoOverrides),
+          diff,
+        });
+      }
+
+      // safe_auto
+      const historyRecord = runtimeCtx.applyCurationWrite?.({
+        tool: 'gsm_update_repo_curation',
+        targetId: String(currentRepo.id),
+        targetLabel: currentRepo.full_name || String(currentRepo.id),
+        summary: `Update curation for ${currentRepo.full_name}`,
+        diff,
+        beforeState,
+        afterState,
+      });
+      return text({
+        status: 'applied',
+        policy: writePolicy,
+        historyId: historyRecord?.id || null,
+        repository: projectRepoWithCuration(baseRepo, 2000, repoOverrides),
+        diff,
+      });
+    }
+    case 'gsm_save_local_snippet': {
+      const filename =
+        typeof args?.filename === 'string' && args.filename.trim()
+          ? args.filename.trim()
+          : typeof args?.title === 'string'
+            ? args.title.trim()
+            : '';
+      const code =
+        typeof args?.content === 'string'
+          ? args.content
+          : typeof args?.code === 'string'
+            ? args.code
+            : '';
+      if (!filename || !code.trim()) {
+        return text({
+          error: 'invalid_input',
+          message: 'filename and non-empty content are required',
+        });
+      }
+      const existingAll = collectUnifiedSnippets(snapshot, savedSnippets).filter(
+        (s) => s.source === 'local',
+      );
+      const existing = args?.id ? existingAll.find((s) => s.id === String(args.id)) || null : null;
+      if (
+        existing &&
+        typeof args?.expectedUpdatedAt === 'string' &&
+        args.expectedUpdatedAt.trim() &&
+        existing.updated_at &&
+        args.expectedUpdatedAt.trim() !== existing.updated_at
+      ) {
+        return text({
+          error: 'conflict',
+          id: existing.id,
+          expectedUpdatedAt: args.expectedUpdatedAt.trim(),
+          actualUpdatedAt: existing.updated_at,
+        });
+      }
+
+      const nowIso = new Date().toISOString();
+      const snippetId =
+        existing?.id || args?.id || `mcp-snippet-${crypto.randomUUID().slice(0, 8)}`;
+      const language =
+        typeof args?.language === 'string' ? args.language : existing?.language || 'text';
+      const nextSnippet = {
+        id: snippetId,
+        filename,
+        title: filename,
+        content: code,
+        code,
+        language,
+        description:
+          typeof args?.description === 'string' ? args.description : existing?.description || '',
+        tags: Array.isArray(args?.tags) ? args.tags.map(String) : existing?.tags || [],
+        files: [
+          {
+            filename,
+            language: language || null,
+            size: Buffer.byteLength(code, 'utf8'),
+            content: code,
+          },
+        ],
+        createdAt: existing?.created_at || nowIso,
+        updatedAt: nowIso,
+      };
+      const diff = [
+        { field: 'filename', before: existing?.title ?? null, after: nextSnippet.filename },
+        { field: 'language', before: existing?.language ?? null, after: nextSnippet.language },
+        { field: 'tags', before: existing?.tags ?? null, after: nextSnippet.tags },
+        {
+          field: 'content',
+          before: existing ? truncateText(existing.code, 160) : null,
+          after: truncateText(nextSnippet.content, 160),
+        },
+      ].filter((entry) => JSON.stringify(entry.before) !== JSON.stringify(entry.after));
+
+      const beforeState = existing
+        ? {
+            id: existing.id,
+            filename: existing.title,
+            title: existing.title,
+            content: existing.code,
+            code: existing.code,
+            language: existing.language,
+            description: existing.description,
+            tags: existing.tags,
+            createdAt: existing.created_at,
+            updatedAt: existing.updated_at,
+          }
+        : null;
+
+      if (writePolicy === 'confirm') {
+        if (typeof runtimeCtx.requestApproval !== 'function') {
+          return text({
+            status: 'rejected',
+            reason: 'approval_channel_unavailable',
+          });
+        }
+        const decision = await runtimeCtx.requestApproval({
+          tool: 'gsm_save_local_snippet',
+          targetId: snippetId,
+          targetLabel: filename,
+          summary: existing
+            ? `Update local snippet "${filename}"`
+            : `Create local snippet "${filename}"`,
+          diff,
+          beforeState,
+          afterState: nextSnippet,
+        });
+        if (!decision.approved) {
+          return text({
+            status: 'rejected',
+            approvalId: decision.id,
+            reason: decision.reason || 'user_rejected',
+            diff,
+          });
+        }
+        return text({
+          status: 'applied',
+          policy: writePolicy,
+          approvalId: decision.id,
+          historyId: decision.historyId,
+          snippet: nextSnippet,
+          diff,
+        });
+      }
+
+      const historyRecord = runtimeCtx.applyCurationWrite?.({
+        tool: 'gsm_save_local_snippet',
+        targetId: snippetId,
+        targetLabel: filename,
+        summary: existing
+          ? `Update local snippet "${filename}"`
+          : `Create local snippet "${filename}"`,
+        diff,
+        beforeState,
+        afterState: nextSnippet,
+      });
+      return text({
+        status: 'applied',
+        policy: writePolicy,
+        historyId: historyRecord?.id || null,
+        snippet: nextSnippet,
+        diff,
+      });
     }
     default:
       return { content: [{ type: 'text', text: `Unknown tool: ${name}` }], isError: true };
@@ -778,6 +1737,77 @@ function createMcpLocalServer(getState) {
   let lastError = null;
   /** @type {Map<string, import('node:http').ServerResponse>} */
   const sseStreams = new Map();
+  /** @type {{ domains: object | null, writePolicy: string | null }} */
+  const runtimeConfigOverride = { domains: null, writePolicy: null };
+  /** @type {Map<string, { item: object, resolve: Function, timer: NodeJS.Timeout }>} */
+  const pendingApprovals = new Map();
+  /** @type {Array<object>} */
+  const curationHistory = [];
+  /** @type {Map<string, object>} */
+  const repoOverrides = new Map();
+  /** @type {Map<string, object>} */
+  const savedSnippets = new Map();
+
+  function getEffectiveConfig(state) {
+    const cfg = state?.config || {};
+    const domains = normalizeMcpDomains(runtimeConfigOverride.domains ?? cfg.domains);
+    const writePolicy = normalizeMcpWritePolicy(
+      runtimeConfigOverride.writePolicy ?? cfg.writePolicy,
+    );
+    const redactSensitive = cfg.redactSensitive !== false;
+    return { domains, writePolicy, redactSensitive };
+  }
+
+  function applyCurationWrite(entry) {
+    const historyId = `hist-${crypto.randomUUID().slice(0, 8)}`;
+    if (entry.tool === 'gsm_update_repo_curation' && entry.afterState) {
+      repoOverrides.set(String(entry.targetId), { ...entry.afterState });
+    } else if (entry.tool === 'gsm_save_local_snippet' && entry.afterState) {
+      savedSnippets.set(String(entry.targetId), { ...entry.afterState });
+    }
+    const record = {
+      id: historyId,
+      tool: entry.tool,
+      targetId: entry.targetId,
+      targetLabel: entry.targetLabel,
+      summary: entry.summary,
+      diff: entry.diff,
+      beforeState: entry.beforeState,
+      afterState: entry.afterState,
+      appliedAt: new Date().toISOString(),
+      undone: false,
+    };
+    curationHistory.unshift(record);
+    if (curationHistory.length > MAX_CURATION_HISTORY) {
+      curationHistory.length = MAX_CURATION_HISTORY;
+    }
+    return record;
+  }
+
+  function requestApproval(entry) {
+    const id = `appr-${crypto.randomUUID().slice(0, 8)}`;
+    const now = Date.now();
+    const timeoutMs = Number(getState()?.approvalTimeoutMs) || DEFAULT_APPROVAL_TIMEOUT_MS;
+    const item = {
+      id,
+      tool: entry.tool,
+      targetId: entry.targetId,
+      targetLabel: entry.targetLabel,
+      summary: entry.summary,
+      diff: entry.diff,
+      beforeState: entry.beforeState,
+      afterState: entry.afterState,
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + timeoutMs).toISOString(),
+    };
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        pendingApprovals.delete(id);
+        resolve({ approved: false, id, reason: 'approval_timeout' });
+      }, timeoutMs);
+      pendingApprovals.set(id, { item, resolve, timer });
+    });
+  }
 
   function writeSse(res, event, data) {
     if (res.writableEnded) return;
@@ -785,13 +1815,14 @@ function createMcpLocalServer(getState) {
     res.write(`data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`);
   }
 
-  async function handleJsonRpc(body, snapshot) {
+  async function handleJsonRpc(body, snapshot, state) {
     const method = body?.method;
     const isNotification =
       !body || typeof body !== 'object' || !Object.prototype.hasOwnProperty.call(body, 'id');
     const id = isNotification ? null : body.id;
     const respond = (payload) => (isNotification ? null : payload);
     const vectorInfo = getVectorAvailability(snapshot);
+    const effective = getEffectiveConfig(state);
 
     if (method === 'initialize') {
       return respond({
@@ -814,15 +1845,28 @@ function createMcpLocalServer(getState) {
       return respond({
         jsonrpc: '2.0',
         id,
-        result: { tools: getMcpToolDefinitions(vectorInfo.available) },
+        result: {
+          tools: getMcpToolDefinitions(vectorInfo.available, {
+            domains: effective.domains,
+            writePolicy: effective.writePolicy,
+          }),
+        },
       });
     }
     if (method === 'tools/call') {
       const name = body?.params?.name;
       const args = body?.params?.arguments || {};
-      const result = await callTool(name, args, snapshot);
-      const redactEnabled = getState()?.config?.redactSensitive !== false;
-      if (redactEnabled && result && Array.isArray(result.content)) {
+      const result = await callTool(name, args, snapshot, {
+        domains: effective.domains,
+        writePolicy: effective.writePolicy,
+        redactSensitive: effective.redactSensitive,
+        state,
+        repoOverrides,
+        savedSnippets,
+        requestApproval,
+        applyCurationWrite,
+      });
+      if (effective.redactSensitive && result && Array.isArray(result.content)) {
         const redactedContent = result.content.map((item) => {
           if (!item || item.type !== 'text' || typeof item.text !== 'string') return item;
           try {
@@ -892,7 +1936,7 @@ function createMcpLocalServer(getState) {
         'Access-Control-Allow-Headers',
         'Content-Type, Authorization, X-MCP-Token, Mcp-Session-Id',
       );
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, DELETE');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS, DELETE');
       if (req.method === 'OPTIONS') {
         res.writeHead(204);
         res.end();
@@ -913,6 +1957,129 @@ function createMcpLocalServer(getState) {
 
       const url = new URL(req.url || '/', `http://${host}:${port}`);
       const pathname = url.pathname;
+
+      // ── Authenticated Admin Control Plane (/mcp/admin/*) ──
+      if (pathname === '/mcp/admin/config') {
+        if (req.method === 'GET') {
+          const effective = getEffectiveConfig(current);
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              ...effective,
+              pendingCount: pendingApprovals.size,
+              historyCount: curationHistory.length,
+            }),
+          );
+          return;
+        }
+        if (req.method === 'PUT' || req.method === 'POST') {
+          const chunks = [];
+          req.on('data', (c) => chunks.push(c));
+          req.on('end', () => {
+            try {
+              const raw = Buffer.concat(chunks).toString('utf8');
+              const body = raw ? JSON.parse(raw) : {};
+              if (body.domains && typeof body.domains === 'object') {
+                const prev = getEffectiveConfig(current).domains;
+                runtimeConfigOverride.domains = normalizeMcpDomains({ ...prev, ...body.domains });
+              }
+              if (typeof body.writePolicy === 'string') {
+                runtimeConfigOverride.writePolicy = normalizeMcpWritePolicy(body.writePolicy);
+              }
+              const effective = getEffectiveConfig(current);
+              res.writeHead(200, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ ok: true, ...effective }));
+            } catch {
+              res.writeHead(400, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'Invalid JSON body' }));
+            }
+          });
+          return;
+        }
+      }
+
+      if (pathname === '/mcp/admin/approvals' && req.method === 'GET') {
+        const effective = getEffectiveConfig(current);
+        const pending = [...pendingApprovals.values()].map(({ item }) => ({
+          id: item.id,
+          tool: item.tool,
+          targetId: item.targetId,
+          targetLabel: item.targetLabel,
+          summary: item.summary,
+          diff: item.diff,
+          createdAt: item.createdAt,
+          expiresAt: item.expiresAt,
+        }));
+        const history = curationHistory.map((h) => ({
+          id: h.id,
+          tool: h.tool,
+          targetId: h.targetId,
+          targetLabel: h.targetLabel,
+          summary: h.summary,
+          diff: h.diff,
+          appliedAt: h.appliedAt,
+          undone: h.undone,
+        }));
+        const payload = { pending, history };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(effective.redactSensitive ? redactMcpPayload(payload) : payload));
+        return;
+      }
+
+      const approvalActionMatch = pathname.match(
+        /^\/mcp\/admin\/approvals\/([^/]+)\/(approve|reject)$/,
+      );
+      if (approvalActionMatch && req.method === 'POST') {
+        const [, approvalId, action] = approvalActionMatch;
+        const entry = pendingApprovals.get(approvalId);
+        if (!entry) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'not_found', id: approvalId }));
+          return;
+        }
+        clearTimeout(entry.timer);
+        pendingApprovals.delete(approvalId);
+        if (action === 'approve') {
+          const appliedRecord = applyCurationWrite(entry.item);
+          entry.resolve({ approved: true, id: approvalId, historyId: appliedRecord.id });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, id: approvalId, appliedRecord }));
+        } else {
+          entry.resolve({ approved: false, id: approvalId, reason: 'user_rejected' });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, id: approvalId }));
+        }
+        return;
+      }
+
+      const undoMatch = pathname.match(/^\/mcp\/admin\/history\/([^/]+)\/undo$/);
+      if (undoMatch && req.method === 'POST') {
+        const [, historyId] = undoMatch;
+        const record = curationHistory.find((h) => h.id === historyId);
+        if (!record) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'not_found', id: historyId }));
+          return;
+        }
+        if (record.undone) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, id: historyId, alreadyUndone: true }));
+          return;
+        }
+        if (record.tool === 'gsm_update_repo_curation' && record.beforeState) {
+          repoOverrides.set(String(record.targetId), { ...record.beforeState });
+        } else if (record.tool === 'gsm_save_local_snippet') {
+          if (record.beforeState) {
+            savedSnippets.set(String(record.targetId), { ...record.beforeState });
+          } else {
+            savedSnippets.delete(String(record.targetId));
+          }
+        }
+        record.undone = true;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, id: historyId, revertedRecord: record }));
+        return;
+      }
 
       // ── Legacy SSE transport (MCP HTTP+SSE): GET open stream, POST messages ──
       // Paths aligned with backend: /sse + /messages (also /mcp/sse + /mcp/sse/messages)
@@ -964,7 +2131,7 @@ function createMcpLocalServer(getState) {
             const body = raw ? JSON.parse(raw) : {};
             const messages = Array.isArray(body) ? body : [body];
             for (const msg of messages) {
-              const out = await handleJsonRpc(msg, current.snapshot);
+              const out = await handleJsonRpc(msg, current.snapshot, current);
               // notifications have no response
               if (out) writeSse(stream, 'message', out);
             }
@@ -1017,7 +2184,7 @@ function createMcpLocalServer(getState) {
           const messages = isBatch ? body : [body];
           const responses = [];
           for (const msg of messages) {
-            const out = await handleJsonRpc(msg, current.snapshot);
+            const out = await handleJsonRpc(msg, current.snapshot, current);
             if (out) responses.push(out);
           }
           if (responses.length === 0) {
@@ -1051,6 +2218,11 @@ function createMcpLocalServer(getState) {
   }
 
   async function stop() {
+    for (const [, entry] of pendingApprovals) {
+      clearTimeout(entry.timer);
+      entry.resolve({ approved: false, id: entry.item.id, reason: 'server_stopped' });
+    }
+    pendingApprovals.clear();
     for (const [, stream] of sseStreams) {
       try {
         if (!stream.writableEnded) stream.end();
@@ -1082,6 +2254,10 @@ function createMcpLocalServer(getState) {
 }
 
 module.exports = {
+  DEFAULT_MCP_TOOL_DOMAINS,
+  DEFAULT_MCP_WRITE_POLICY,
+  normalizeMcpDomains,
+  normalizeMcpWritePolicy,
   createMcpLocalServer,
   getMcpToolDefinitions,
   getMcpToolAvailability,
