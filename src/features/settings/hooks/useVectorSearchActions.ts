@@ -9,8 +9,8 @@ import {
   LocalVectorStore,
   VectorSearchService,
   reconcileRemoteVectorIndexState,
-  type VectorStoreStatus,
 } from '../../../services/vectorSearchService';
+import type { LocalVectorStoreStatus } from '../../../services/localVectorStore';
 import { useT } from '../../../i18n/useT';
 import { vectorIndexingJobController } from '../../../hooks/vectorIndexingJobController';
 import {
@@ -85,6 +85,14 @@ export interface RemoteIndexSyncResult {
   error?: string;
 }
 
+export type ClearLocalIndexScope = 'current-model' | 'all-local';
+
+export interface ClearLocalIndexOptions {
+  scope?: ClearLocalIndexScope;
+  modelId?: string;
+  identity?: string;
+}
+
 export interface VectorSearchActions {
   testingEmbedding: boolean;
   embeddingTestResult: EmbeddingTestResult | null;
@@ -94,7 +102,7 @@ export interface VectorSearchActions {
   remoteSyncResult: RemoteIndexSyncResult | null;
   incrementalTargetCount: number;
   unindexedRepoCount: number;
-  localVectorStatus: VectorStoreStatus | null;
+  localVectorStatus: LocalVectorStoreStatus | null;
   loadingLocalStatus: boolean;
   clearingLocalIndex: boolean;
   onnxAvailable: boolean;
@@ -111,8 +119,8 @@ export interface VectorSearchActions {
   rebuildIndex: (draft: VectorIndexDraft) => Promise<void>;
   incrementalIndex: (draft: VectorIndexDraft) => Promise<void>;
   abortIndexing: () => void;
-  refreshLocalVectorStatus: () => Promise<VectorStoreStatus | null>;
-  clearLocalIndex: () => Promise<number>;
+  refreshLocalVectorStatus: (overrideModelId?: string) => Promise<LocalVectorStoreStatus | null>;
+  clearLocalIndex: (options?: ClearLocalIndexOptions) => Promise<number>;
   refreshOnnxModels: () => Promise<void>;
   downloadOnnxModel: (
     modelId: string,
@@ -136,7 +144,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
   const [workerTestResult, setWorkerTestResult] = useState<WorkerTestResult | null>(null);
   const [syncingRemoteState, setSyncingRemoteState] = useState(false);
   const [remoteSyncResult, setRemoteSyncResult] = useState<RemoteIndexSyncResult | null>(null);
-  const [localVectorStatus, setLocalVectorStatus] = useState<VectorStoreStatus | null>(null);
+  const [localVectorStatus, setLocalVectorStatus] = useState<LocalVectorStoreStatus | null>(null);
   const [loadingLocalStatus, setLoadingLocalStatus] = useState(false);
   const [clearingLocalIndex, setClearingLocalIndex] = useState(false);
   const [onnxModels, setOnnxModels] = useState<ElectronOnnxModelStatus[]>([]);
@@ -149,6 +157,7 @@ export const useVectorSearchActions = (): VectorSearchActions => {
   const embeddingTestRequestRef = useRef(0);
   const workerTestRequestRef = useRef(0);
   const remoteSyncRequestRef = useRef(0);
+  const localStatusRequestRef = useRef(0);
   const isMountedRef = useRef(true);
 
   const onnxAvailable = Boolean(
@@ -166,81 +175,130 @@ export const useVectorSearchActions = (): VectorSearchActions => {
 
   const { incrementalTargetCount, unindexedRepoCount } = useVectorIndexCounts();
 
-  const refreshLocalVectorStatus = useCallback(async (): Promise<VectorStoreStatus | null> => {
-    setLoadingLocalStatus(true);
-    try {
-      const state = useAppStore.getState();
-      const activeConfig = state.embeddingConfigs.find(
-        (config) =>
-          config.id ===
-          (state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || ''),
-      );
-      const store = new LocalVectorStore({
-        modelId: resolveEmbeddingModelId(state.vectorSearchConfig, activeConfig),
-      });
-      const status = await store.getStatus();
-      if (isMountedRef.current) {
-        setLocalVectorStatus(status);
+  const refreshLocalVectorStatus = useCallback(
+    async (overrideModelId?: string): Promise<LocalVectorStoreStatus | null> => {
+      const requestId = ++localStatusRequestRef.current;
+      setLoadingLocalStatus(true);
+      try {
+        const state = useAppStore.getState();
+        const activeConfig = state.embeddingConfigs.find(
+          (config) =>
+            config.id ===
+            (state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || ''),
+        );
+        const targetModelId =
+          overrideModelId !== undefined
+            ? overrideModelId
+            : resolveEmbeddingModelId(state.vectorSearchConfig, activeConfig);
+        const store = new LocalVectorStore({
+          modelId: targetModelId,
+        });
+        const status = await store.getStatus();
+        if (isMountedRef.current && localStatusRequestRef.current === requestId) {
+          setLocalVectorStatus(status);
+        }
+        return status;
+      } catch {
+        if (isMountedRef.current && localStatusRequestRef.current === requestId) {
+          setLocalVectorStatus(null);
+        }
+        return null;
+      } finally {
+        if (isMountedRef.current && localStatusRequestRef.current === requestId) {
+          setLoadingLocalStatus(false);
+        }
       }
-      return status;
-    } catch {
-      if (isMountedRef.current) {
-        setLocalVectorStatus(null);
-      }
-      return null;
-    } finally {
-      if (isMountedRef.current) {
-        setLoadingLocalStatus(false);
-      }
-    }
-  }, []);
+    },
+    [],
+  );
 
-  const clearLocalIndex = useCallback(async (): Promise<number> => {
+  const clearLocalIndex = useCallback(async (options?: ClearLocalIndexOptions): Promise<number> => {
     if (useAppStore.getState().vectorIndexingState?.isIndexing) {
       throw new Error('Cannot clear local index while indexing');
     }
+    const scope: ClearLocalIndexScope = options?.scope ?? 'all-local';
     setClearingLocalIndex(true);
     try {
-      const store = new LocalVectorStore();
-      const { deleted } = await store.clear();
       const state = useAppStore.getState();
       const activeConfig = state.embeddingConfigs.find(
         (config) =>
           config.id ===
           (state.vectorSearchConfig.embeddingConfigId || state.activeEmbeddingConfig || ''),
       );
-      const modelStore = new LocalVectorStore({
-        modelId: resolveEmbeddingModelId(state.vectorSearchConfig, activeConfig),
-      });
+      const savedModelId = resolveEmbeddingModelId(state.vectorSearchConfig, activeConfig);
+      const savedIdentity = resolveVectorIndexIdentity(state.vectorSearchConfig, activeConfig);
+      const targetModelId = options?.modelId ?? savedModelId;
+      const targetIdentity = options?.identity ?? savedIdentity;
+      const isCurrentlyLocal = resolveVectorStorageBackend(state.vectorSearchConfig) === 'local';
+
+      const store =
+        scope === 'current-model'
+          ? new LocalVectorStore({ modelId: targetModelId })
+          : new LocalVectorStore();
+      const { deleted } = await store.clear();
+
+      const requestId = ++localStatusRequestRef.current;
+      const modelStore = new LocalVectorStore({ modelId: targetModelId });
       const nextStatus = await modelStore.getStatus().catch(() => null);
-      if (isMountedRef.current) {
+      if (isMountedRef.current && localStatusRequestRef.current === requestId) {
         setLocalVectorStatus(nextStatus);
       }
-      const isCurrentlyLocal = resolveVectorStorageBackend(state.vectorSearchConfig) === 'local';
-      const localClearUpdates = state.repositories
-        .map((repository) => {
-          const patch = buildRemoveVectorIndexPatch(
-            repository,
-            isLocalVectorIndexIdentity,
-            isCurrentlyLocal,
-          );
-          return patch ? { id: repository.id, patch } : null;
-        })
-        .filter((item): item is NonNullable<typeof item> => item !== null);
-      if (localClearUpdates.length > 0) {
-        state.updateRepositoriesMetadata(localClearUpdates);
-      }
-      state.clearVectorSearchStatusByBackend?.('local');
-      if (isCurrentlyLocal) {
-        state.setVectorSearchStatus({
+
+      if (scope === 'current-model') {
+        const shouldClearLegacy = isCurrentlyLocal && targetIdentity === savedIdentity;
+        const modelClearUpdates = state.repositories
+          .map((repository) => {
+            const patch = buildRemoveVectorIndexPatch(
+              repository,
+              (identity) => identity === targetIdentity,
+              shouldClearLegacy,
+            );
+            return patch ? { id: repository.id, patch } : null;
+          })
+          .filter((item): item is NonNullable<typeof item> => item !== null);
+        if (modelClearUpdates.length > 0) {
+          state.updateRepositoriesMetadata(modelClearUpdates);
+        }
+        const clearedStatus = {
           connected: true,
           vectorCount: 0,
           dimensions: 0,
-          backend: 'local',
+          backend: 'local' as const,
           engine: nextStatus?.engine,
           storageBytes: nextStatus?.storageBytes ?? 0,
           dbPath: nextStatus?.dbPath,
-        });
+          modelId: targetModelId,
+        };
+        state.setVectorSearchStatus(clearedStatus, targetIdentity);
+        if (isCurrentlyLocal && targetIdentity === savedIdentity) {
+          state.setVectorSearchStatus(clearedStatus);
+        }
+      } else {
+        const localClearUpdates = state.repositories
+          .map((repository) => {
+            const patch = buildRemoveVectorIndexPatch(
+              repository,
+              isLocalVectorIndexIdentity,
+              isCurrentlyLocal,
+            );
+            return patch ? { id: repository.id, patch } : null;
+          })
+          .filter((item): item is NonNullable<typeof item> => item !== null);
+        if (localClearUpdates.length > 0) {
+          state.updateRepositoriesMetadata(localClearUpdates);
+        }
+        state.clearVectorSearchStatusByBackend?.('local');
+        if (isCurrentlyLocal) {
+          state.setVectorSearchStatus({
+            connected: true,
+            vectorCount: 0,
+            dimensions: 0,
+            backend: 'local',
+            engine: nextStatus?.engine,
+            storageBytes: nextStatus?.storageBytes ?? 0,
+            dbPath: nextStatus?.dbPath,
+          });
+        }
       }
       return deleted;
     } finally {
@@ -278,6 +336,14 @@ export const useVectorSearchActions = (): VectorSearchActions => {
       if (!api?.download) {
         return { ok: false, error: 'ONNX model download requires Desktop app' };
       }
+      if (isMountedRef.current) {
+        setOnnxDownloadProgress((prev) => {
+          if (!prev[modelId]) return prev;
+          const next = { ...prev };
+          delete next[modelId];
+          return next;
+        });
+      }
       const res = await api.download({ modelId, mirrorBaseUrl });
       await refreshOnnxModels();
       if (isMountedRef.current && (res.ok || res.cancelled)) {
@@ -306,6 +372,14 @@ export const useVectorSearchActions = (): VectorSearchActions => {
       }
       const res = await api.delete({ modelId });
       await refreshOnnxModels();
+      if (isMountedRef.current && res.ok) {
+        setOnnxDownloadProgress((prev) => {
+          if (!prev[modelId]) return prev;
+          const next = { ...prev };
+          delete next[modelId];
+          return next;
+        });
+      }
       return res;
     },
     [refreshOnnxModels],

@@ -9,6 +9,7 @@ import {
 } from './aiService';
 import type { EmbeddingProvider, VectorQueryResult, VectorStore } from './vectorSearchService';
 import {
+  BuiltinOnnxCrossEncoderReranker,
   buildCrossEncoderDocument,
   deriveRepoKind,
   type CrossEncoderResult,
@@ -111,6 +112,7 @@ export const ANALYSIS_TIMEOUT_MS = 3500;
 export const EMBEDDING_TIMEOUT_MS = 5000;
 export const WORKER_TIMEOUT_MS = 4000;
 export const CROSS_ENCODER_TIMEOUT_MS = 3000;
+export const LOCAL_ONNX_CROSS_ENCODER_TIMEOUT_MS = 15000;
 export const LLM_TIMEOUT_MS = 8000;
 
 const ARTIFACT_ALIASES: Record<string, string> = {
@@ -620,31 +622,32 @@ export async function finishRankedCandidates(
   const timingsMs: FinishRankedCandidatesResult['diagnostics']['timingsMs'] = {};
 
   const ceStarted = Date.now();
-  const ce =
-    options.crossEncoder?.isAvailable() && vectorConfig.enableReranking !== false
-      ? await withBudget(
-          (stageSignal) =>
-            options.crossEncoder!.rerank(
-              options.ceQuery,
-              fused.map((item) => ({
-                id: String(item.repo.id),
-                text: buildCrossEncoderDocument(item.repo),
-              })),
-              stageSignal,
-            ),
-          CROSS_ENCODER_TIMEOUT_MS,
-          signal,
-          null,
-        ).catch((error) => {
-          if (isAbortError(error)) throw error;
-          logger.warn(
-            'vector-search',
-            'Cross-encoder rerank failed, continuing with fusion order',
-            { error },
-          );
-          return null;
-        })
-      : null;
+  const crossEncoderTimeoutMs =
+    options.crossEncoder instanceof BuiltinOnnxCrossEncoderReranker
+      ? LOCAL_ONNX_CROSS_ENCODER_TIMEOUT_MS
+      : CROSS_ENCODER_TIMEOUT_MS;
+  const ce = options.crossEncoder?.isAvailable()
+    ? await withBudget(
+        (stageSignal) =>
+          options.crossEncoder!.rerank(
+            options.ceQuery,
+            fused.map((item) => ({
+              id: String(item.repo.id),
+              text: buildCrossEncoderDocument(item.repo),
+            })),
+            stageSignal,
+          ),
+        crossEncoderTimeoutMs,
+        signal,
+        null,
+      ).catch((error) => {
+        if (isAbortError(error)) throw error;
+        logger.warn('vector-search', 'Cross-encoder rerank failed, continuing with fusion order', {
+          error,
+        });
+        return null;
+      })
+    : null;
   timingsMs.crossEncoder = Date.now() - ceStarted;
   if (ce && ce.length > 0) {
     crossEncoderUsed = true;
