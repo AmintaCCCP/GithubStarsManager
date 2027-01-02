@@ -2742,18 +2742,32 @@ export class GitHubApiService {
     path: string,
     signal?: AbortSignal,
     ref?: string,
+    options?: { throwOnError?: boolean },
   ): Promise<string> {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
     try {
       const refQuery = ref ? `?ref=${encodeURIComponent(ref)}` : '';
       const response = await this.makeRequest<GitHubContentResponse>(
         `/repos/${owner}/${repo}/contents/${this.encodeContentPath(path)}${refQuery}`,
-        undefined,
+        { expectedStatuses: [404] },
         signal,
       );
 
       return this.decodeContentResponse(response);
     } catch (error) {
+      if (signal?.aborted || isGitHubAbortError(error)) {
+        throw error;
+      }
+      const status = (error as { status?: unknown } | null)?.status;
+      if (status === 404) {
+        return '';
+      }
       logger.warn('githubApi', `Failed to fetch README ${path} for ${owner}/${repo}`, error);
+      if (options?.throwOnError) {
+        throw error;
+      }
       return '';
     }
   }

@@ -66,7 +66,8 @@
     "unsupported-url": "URL no compatible. Introduce una lista de Stars de GitHub, Stars de usuario, repositorio o URL Markdown.",
     "list-not-found": "No se pudo encontrar esa lista o documento. Comprueba que la URL sea accesible.",
     "empty-list": "No se encontraron repositorios de GitHub importables en esa URL.",
-    "fetch-failed": "No se pudo obtener el contenido de la lista. Comprueba tu conexión o permisos e inténtalo de nuevo."
+    "fetch-failed": "No se pudo obtener el contenido de la lista. Comprueba tu conexión o permisos e inténtalo de nuevo.",
+    "response-too-large": "El archivo Markdown remoto supera el límite de 10 MB y la descarga se canceló."
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "No se pueden aplicar los resultados del complemento",
