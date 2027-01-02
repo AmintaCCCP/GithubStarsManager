@@ -279,14 +279,86 @@ async function collectExistingMarkdownFiles(fsp, realTargetDir, pathModule) {
 }
 
 /**
+ * Extract the manual suffix appended after `<!-- GSM:AUTO-END -->` (empty string if none).
+ */
+function extractManualSuffix(content) {
+  const endIndex = content.indexOf(GSM_AUTO_END);
+  if (endIndex === -1) return '';
+  return content.slice(endIndex + GSM_AUTO_END.length);
+}
+
+/**
+ * Pick the best source note among multiple legacy copies for the same repository:
+ * prefers the copy with the longest non-empty trimmed manual suffix, breaking ties
+ * by latest `mtimeMs`.
+ */
+function selectBestMigrationSource(candidates) {
+  let best = candidates[0];
+  let bestTrimmedLen = extractManualSuffix(best.content).trim().length;
+  for (let i = 1; i < candidates.length; i += 1) {
+    const candidate = candidates[i];
+    const trimmedLen = extractManualSuffix(candidate.content).trim().length;
+    if (trimmedLen > bestTrimmedLen) {
+      best = candidate;
+      bestTrimmedLen = trimmedLen;
+    } else if (
+      trimmedLen === bestTrimmedLen &&
+      (candidate.stat?.mtimeMs ?? 0) > (best.stat?.mtimeMs ?? 0)
+    ) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/**
+ * Remove empty directories walking upwards from `startDir`, strictly stopping
+ * before `realTargetDir` (never removes the Vault root or any non-empty directory).
+ */
+async function cleanupEmptyParentDirectories(fsp, startDir, realTargetDir, pathModule) {
+  let cursor = startDir;
+  while (
+    cursor &&
+    cursor !== realTargetDir &&
+    isPathInsideRoot(realTargetDir, cursor, pathModule)
+  ) {
+    let entries;
+    try {
+      entries = await fsp.readdir(cursor);
+    } catch {
+      break;
+    }
+    const meaningfulEntries = entries.filter((name) => !isIgnoredSyncPlaceholder(name));
+    if (meaningfulEntries.length > 0) {
+      break;
+    }
+    // Only remove directory if truly empty on disk (don't delete unknown placeholder files)
+    if (entries.length > 0) {
+      break;
+    }
+    try {
+      await fsp.rmdir(cursor);
+    } catch {
+      break;
+    }
+    const parent = pathModule.dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+}
+
+/**
  * Safely write a validated multi-file exporter bundle into a user-selected directory.
  * Rejects path traversal and symlink escapes at every directory and file segment.
  * Performs SHA-256 content-hash comparison after `preserveManualSuffix` so unchanged
  * files perform zero disk writes and preserve their original `mtime`.
+ * Automatically migrates existing managed repository notes whose relative path changed
+ * (e.g. category reassignment or toggling group-by-category), preserving manual suffixes
+ * after `<!-- GSM:AUTO-END -->` and removing old copies only after atomic write succeeds.
  * Optionally archives managed notes that are no longer in the current starred bundle.
  *
  * @param {{ targetDir: string, files: unknown, fsModule?: typeof fs, pathModule?: typeof path, concurrency?: number, allowUnmanagedOverwrite?: boolean, unstarredPolicy?: 'none' | 'mark-unstarred' | 'move-archived' }} options
- * @returns {Promise<{ targetDir: string, fileCount: number, createdCount: number, updatedCount: number, skippedCount: number, archivedCount: number, totalBytes: number }>}
+ * @returns {Promise<{ targetDir: string, fileCount: number, createdCount: number, updatedCount: number, skippedCount: number, archivedCount: number, movedCount: number, totalBytes: number }>}
  */
 async function writeExporterBundleToDirectory({
   targetDir,
@@ -321,6 +393,57 @@ async function writeExporterBundleToDirectory({
     Math.min(32, Math.floor(concurrency) || DEFAULT_EXPORTER_CONCURRENCY),
   );
 
+  const plannedPathKeys = new Set(
+    validatedFiles.map((file) => normalizeExporterPathKey(file.relativePath)),
+  );
+
+  // Pre-scan existing managed repository notes (excluding _archived/ and index.md)
+  // so moved/recategorized repositories can migrate manual suffixes and clean up old copies.
+  const existingManagedById = new Map();
+  const existingManagedByFullName = new Map();
+  const hasAnyPlannedRepoNote = validatedFiles.some((file) =>
+    Boolean(parseManagedRepositoryNote(file.content)),
+  );
+  if (hasAnyPlannedRepoNote) {
+    const preScanMarkdownFiles = await collectExistingMarkdownFiles(fsp, realTargetDir, pathModule);
+    const nonPlannedMarkdownFiles = preScanMarkdownFiles.filter((item) => {
+      const normalizedKey = normalizeExporterPathKey(item.relativePath);
+      return (
+        !plannedPathKeys.has(normalizedKey) &&
+        normalizedKey !== 'index.md' &&
+        item.stat.size <= MAX_EXPORTER_BUNDLE_BYTES
+      );
+    });
+    await runWithConcurrency(nonPlannedMarkdownFiles, effectiveConcurrency, async (item) => {
+      let existingContent;
+      try {
+        existingContent = await fsp.readFile(item.fullPath, 'utf8');
+      } catch {
+        return;
+      }
+      const parsedNote = parseManagedRepositoryNote(existingContent);
+      if (!parsedNote) return;
+      const record = {
+        fullPath: item.fullPath,
+        relativePath: item.relativePath,
+        normalizedKey: normalizeExporterPathKey(item.relativePath),
+        stat: item.stat,
+        content: existingContent,
+        note: parsedNote,
+      };
+      if (parsedNote.id) {
+        const list = existingManagedById.get(parsedNote.id) ?? [];
+        list.push(record);
+        existingManagedById.set(parsedNote.id, list);
+      }
+      if (parsedNote.fullName) {
+        const list = existingManagedByFullName.get(parsedNote.fullName) ?? [];
+        list.push(record);
+        existingManagedByFullName.set(parsedNote.fullName, list);
+      }
+    });
+  }
+
   // Deduplicated directory segment validation cache for Phase 1.
   const validatedSegmentPromises = new Map();
   function validateParentSegmentOnce(dirPath, relativePath) {
@@ -354,13 +477,11 @@ async function writeExporterBundleToDirectory({
   // First pass: validate every destination path, parent segment, overwrite eligibility,
   // and compute SHA-256 content hashes after preserving manual suffixes.
   const writePlan = new Array(validatedFiles.length);
-  const plannedPathKeys = new Set();
   await runWithConcurrency(validatedFiles, effectiveConcurrency, async (file, index) => {
     if (index > 0 && index % EVENT_LOOP_YIELD_BATCH === 0) {
       await yieldToEventLoop();
     }
 
-    plannedPathKeys.add(normalizeExporterPathKey(file.relativePath));
     const segments = file.relativePath.split('/');
     const parentSegments = segments.slice(0, -1);
     const fileName = segments[segments.length - 1];
@@ -384,6 +505,35 @@ async function writeExporterBundleToDirectory({
     let existingMode = null;
     let existed = false;
     let skipped = false;
+    let migratedSources = [];
+    const plannedNote = parseManagedRepositoryNote(file.content);
+
+    const findLegacySources = () => {
+      if (!plannedNote) return [];
+      const seenKeys = new Set();
+      const matches = [];
+      if (plannedNote.id && existingManagedById.has(plannedNote.id)) {
+        for (const rec of existingManagedById.get(plannedNote.id)) {
+          if (!seenKeys.has(rec.normalizedKey)) {
+            seenKeys.add(rec.normalizedKey);
+            matches.push(rec);
+          }
+        }
+      }
+      if (plannedNote.fullName && existingManagedByFullName.has(plannedNote.fullName)) {
+        for (const rec of existingManagedByFullName.get(plannedNote.fullName)) {
+          // Only match by fullName when either planned note or legacy note lacks an id,
+          // or their ids match (prevents cross-repo collisions if a repo name was reused).
+          if (plannedNote.id && rec.note.id && plannedNote.id !== rec.note.id) continue;
+          if (!seenKeys.has(rec.normalizedKey)) {
+            seenKeys.add(rec.normalizedKey);
+            matches.push(rec);
+          }
+        }
+      }
+      return matches;
+    };
+
     const existingStat = await assertSafeFinalPath(fsp, finalPath, file.relativePath);
     if (existingStat) {
       existed = true;
@@ -402,11 +552,30 @@ async function writeExporterBundleToDirectory({
           );
         }
       } else {
-        nextContent = preserveManualSuffix(existingContent, file.content);
+        const legacySources = findLegacySources();
+        if (legacySources.length > 0) {
+          const allCandidates = [
+            { content: existingContent, stat: existingStat },
+            ...legacySources,
+          ];
+          const bestSource = selectBestMigrationSource(allCandidates);
+          nextContent = preserveManualSuffix(bestSource.content, file.content);
+          migratedSources = legacySources;
+        } else {
+          nextContent = preserveManualSuffix(existingContent, file.content);
+        }
       }
       existingMode = existingStat.mode & 0o777;
       if (sha256Hex(existingContent) === sha256Hex(nextContent)) {
         skipped = true;
+      }
+    } else if (plannedNote) {
+      const legacySources = findLegacySources();
+      if (legacySources.length > 0) {
+        const bestSource = selectBestMigrationSource(legacySources);
+        nextContent = preserveManualSuffix(bestSource.content, file.content);
+        existingMode = bestSource.stat.mode & 0o777;
+        migratedSources = legacySources;
       }
     }
 
@@ -419,6 +588,7 @@ async function writeExporterBundleToDirectory({
       existingMode,
       existed,
       skipped,
+      migratedSources,
     };
   });
 
@@ -503,10 +673,14 @@ async function writeExporterBundleToDirectory({
   }
 
   // Second pass: create directories and atomically write only changed or new files.
+  // After each new path is atomically persisted, safely remove any migrated legacy
+  // copies and clean up now-empty parent category directories.
   let totalBytes = 0;
   let createdCount = 0;
   let updatedCount = 0;
   let skippedCount = 0;
+  let movedCount = 0;
+  const removedLegacyPaths = new Set();
   await runWithConcurrency(writePlan, effectiveConcurrency, async (entry, index) => {
     if (index > 0 && index % EVENT_LOOP_YIELD_BATCH === 0) {
       await yieldToEventLoop();
@@ -514,30 +688,58 @@ async function writeExporterBundleToDirectory({
 
     if (entry.skipped) {
       skippedCount += 1;
-      return;
-    }
-
-    let cursorDir = realTargetDir;
-    for (const seg of entry.parentSegments) {
-      const nextDir = pathModule.join(cursorDir, seg);
-      await ensureDirectorySegmentOnce(nextDir, entry.relativePath);
-      cursorDir = nextDir;
-    }
-
-    await atomicWriteFile(
-      cursorDir,
-      entry.finalPath,
-      entry.relativePath,
-      entry.content,
-      entry.existingMode,
-    );
-
-    if (entry.existed) {
-      updatedCount += 1;
     } else {
-      createdCount += 1;
+      let cursorDir = realTargetDir;
+      for (const seg of entry.parentSegments) {
+        const nextDir = pathModule.join(cursorDir, seg);
+        await ensureDirectorySegmentOnce(nextDir, entry.relativePath);
+        cursorDir = nextDir;
+      }
+
+      await atomicWriteFile(
+        cursorDir,
+        entry.finalPath,
+        entry.relativePath,
+        entry.content,
+        entry.existingMode,
+      );
+
+      if (entry.existed) {
+        updatedCount += 1;
+      } else if (entry.migratedSources.length === 0) {
+        createdCount += 1;
+      }
+      totalBytes += Buffer.byteLength(entry.content, 'utf8');
     }
-    totalBytes += Buffer.byteLength(entry.content, 'utf8');
+
+    if (entry.migratedSources.length > 0) {
+      let removedAnyForEntry = false;
+      for (const legacy of entry.migratedSources) {
+        if (removedLegacyPaths.has(legacy.fullPath)) continue;
+        if (!isPathInsideRoot(realTargetDir, legacy.fullPath, pathModule)) continue;
+        try {
+          const lstat = await fsp.lstat(legacy.fullPath);
+          if (lstat.isSymbolicLink() || !lstat.isFile()) continue;
+          const currentLegacyContent = await fsp.readFile(legacy.fullPath, 'utf8');
+          if (!isManagedRepositoryNoteContent(currentLegacyContent)) continue;
+          await fsp.unlink(legacy.fullPath);
+          removedLegacyPaths.add(legacy.fullPath);
+          removedAnyForEntry = true;
+          await cleanupEmptyParentDirectories(
+            fsp,
+            pathModule.dirname(legacy.fullPath),
+            realTargetDir,
+            pathModule,
+          );
+        } catch (unlinkError) {
+          if (unlinkError && unlinkError.code === 'ENOENT') continue;
+          // Non-fatal: new note is already safely persisted on disk.
+        }
+      }
+      if (removedAnyForEntry) {
+        movedCount += 1;
+      }
+    }
   });
 
   // Third pass (optional): safely archive managed repository notes that were unstarred.
@@ -677,6 +879,7 @@ async function writeExporterBundleToDirectory({
     updatedCount,
     skippedCount,
     archivedCount,
+    movedCount,
     totalBytes,
   };
 }

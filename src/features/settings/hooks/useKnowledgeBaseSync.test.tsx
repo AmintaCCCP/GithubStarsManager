@@ -148,6 +148,7 @@ const savedDirResult = {
   updatedCount: 1,
   skippedCount: 0,
   archivedCount: 1,
+  movedCount: 2,
   totalBytes: 100,
 };
 
@@ -241,6 +242,7 @@ describe('useKnowledgeBaseSync', () => {
     );
     expect(loadLastKnowledgeBaseSyncSummary(accountKey)?.targetDir).toBe('/vault/a');
     expect(loadLastKnowledgeBaseSyncSummary(otherAccountKey)).toBeNull();
+    expect(loadLastKnowledgeBaseSyncSummary(accountKey)?.movedCount).toBe(2);
   });
 
   it('falls back to the first official exporter when obsidian-by-category is unavailable', async () => {

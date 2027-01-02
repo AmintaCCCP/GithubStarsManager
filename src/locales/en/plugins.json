@@ -153,7 +153,15 @@
     "unstarred-policy-archive": "Move to _archived/ folder",
     "unstarred-policy-keep": "Leave untouched",
     "obsidian-incremental-sync-success": "Obsidian incremental sync finished: {{created}} created, {{updated}} updated, {{skipped}} skipped, {{archived}} archived",
-    "obsidian-last-sync-stats": "Last sync: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{archived}} archived"
+    "obsidian-last-sync-stats": "Last sync: {{created}} created · {{updated}} updated · {{skipped}} skipped · {{archived}} archived",
+    "auto-sync-requires-dir": "Bind a Vault directory first before enabling auto incremental sync.",
+    "auto-sync-enabled-without-dir": "Auto sync is enabled, but no Vault directory is bound yet. Bind a directory to resume syncing.",
+    "bind-directory-now": "Bind directory",
+    "auto-sync-failed-title": "Last auto-sync failed",
+    "manual-sync-failed-title": "Last sync failed",
+    "retry-sync-now": "Retry now",
+    "obsidian-incremental-sync-success-with-moved": "Obsidian incremental sync finished: {{created}} created, {{updated}} updated, {{moved}} moved, {{skipped}} skipped, {{archived}} archived",
+    "obsidian-last-sync-stats-with-moved": "Last sync: {{created}} created · {{updated}} updated · {{moved}} moved · {{skipped}} skipped · {{archived}} archived"
   },
   "pluginPermissions": {
     "risk-high": "High risk",

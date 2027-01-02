@@ -53,8 +53,17 @@ export interface KnowledgeBaseLastSyncSummary {
   updatedCount: number;
   skippedCount: number;
   archivedCount: number;
+  movedCount?: number;
   syncedAt: string;
   trigger: 'manual' | 'auto';
+}
+
+export interface KnowledgeBaseLastSyncError {
+  errorCode: string;
+  failedAt: string;
+  trigger: 'manual' | 'auto';
+  targetDir: string | null;
+  message?: string;
 }
 
 export const DEFAULT_KNOWLEDGE_BASE_SYNC_PREFS: KnowledgeBaseSyncPreferences = {
@@ -66,6 +75,7 @@ export const DEFAULT_KNOWLEDGE_BASE_SYNC_PREFS: KnowledgeBaseSyncPreferences = {
 
 const PREFS_STORAGE_KEY = 'gsm:knowledge-base-sync-prefs:v1';
 const LAST_SYNC_STORAGE_KEY = 'gsm:knowledge-base-last-sync:v1';
+const LAST_SYNC_ERROR_STORAGE_KEY = 'gsm:knowledge-base-last-sync-error:v1';
 const DEFAULT_ACCOUNT_KEY = buildKnowledgeBaseAccountKey(null);
 
 const listeners = new Set<() => void>();
@@ -174,6 +184,7 @@ export function loadLastKnowledgeBaseSyncSummary(
       updatedCount: Number.isFinite(parsed.updatedCount) ? Number(parsed.updatedCount) : 0,
       skippedCount: Number.isFinite(parsed.skippedCount) ? Number(parsed.skippedCount) : 0,
       archivedCount: Number.isFinite(parsed.archivedCount) ? Number(parsed.archivedCount) : 0,
+      movedCount: Number.isFinite(parsed.movedCount) ? Number(parsed.movedCount) : 0,
       syncedAt: typeof parsed.syncedAt === 'string' ? parsed.syncedAt : new Date().toISOString(),
       trigger: parsed.trigger === 'auto' ? 'auto' : 'manual',
     };
@@ -186,16 +197,87 @@ export function saveLastKnowledgeBaseSyncSummary(
   summary: KnowledgeBaseLastSyncSummary,
   accountKey: string = DEFAULT_ACCOUNT_KEY,
 ): KnowledgeBaseLastSyncSummary {
+  const normalized: KnowledgeBaseLastSyncSummary = {
+    ...summary,
+    movedCount: Number.isFinite(summary.movedCount) ? Number(summary.movedCount) : 0,
+  };
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.setItem(
         scopedAccountStorageKey(LAST_SYNC_STORAGE_KEY, accountKey),
-        JSON.stringify(summary),
+        JSON.stringify(normalized),
       );
     } catch {
       // Ignore storage errors
     }
   }
   notifyListeners();
-  return summary;
+  return normalized;
+}
+
+export function loadLastKnowledgeBaseSyncError(
+  accountKey: string = DEFAULT_ACCOUNT_KEY,
+): KnowledgeBaseLastSyncError | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(
+      scopedAccountStorageKey(LAST_SYNC_ERROR_STORAGE_KEY, accountKey),
+    );
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<KnowledgeBaseLastSyncError>;
+    if (!parsed || typeof parsed.errorCode !== 'string' || !parsed.errorCode.trim()) {
+      return null;
+    }
+    return {
+      errorCode: parsed.errorCode.trim(),
+      failedAt: typeof parsed.failedAt === 'string' ? parsed.failedAt : new Date().toISOString(),
+      trigger: parsed.trigger === 'auto' ? 'auto' : 'manual',
+      targetDir:
+        typeof parsed.targetDir === 'string' && parsed.targetDir.trim() ? parsed.targetDir : null,
+      ...(typeof parsed.message === 'string' && parsed.message.trim()
+        ? { message: parsed.message.trim() }
+        : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastKnowledgeBaseSyncError(
+  error: KnowledgeBaseLastSyncError,
+  accountKey: string = DEFAULT_ACCOUNT_KEY,
+): KnowledgeBaseLastSyncError {
+  const normalized: KnowledgeBaseLastSyncError = {
+    errorCode: error.errorCode.trim() || 'PLUGIN_EXPORT_WRITE_FAILED',
+    failedAt: error.failedAt || new Date().toISOString(),
+    trigger: error.trigger === 'auto' ? 'auto' : 'manual',
+    targetDir:
+      typeof error.targetDir === 'string' && error.targetDir.trim() ? error.targetDir : null,
+    ...(typeof error.message === 'string' && error.message.trim()
+      ? { message: error.message.trim() }
+      : {}),
+  };
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(
+        scopedAccountStorageKey(LAST_SYNC_ERROR_STORAGE_KEY, accountKey),
+        JSON.stringify(normalized),
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  notifyListeners();
+  return normalized;
+}
+
+export function clearLastKnowledgeBaseSyncError(accountKey: string = DEFAULT_ACCOUNT_KEY): void {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.removeItem(scopedAccountStorageKey(LAST_SYNC_ERROR_STORAGE_KEY, accountKey));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  notifyListeners();
 }

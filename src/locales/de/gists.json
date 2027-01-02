@@ -200,7 +200,21 @@
     "col-left-line": "Linke Zeile",
     "col-left-content": "Linker Inhalt",
     "col-right-line": "Rechte Zeile",
-    "col-right-content": "Rechter Inhalt"
+    "col-right-content": "Rechter Inhalt",
+    "load-earlier": "Ältere Revisionen laden",
+    "load-earlier-to-diff": "Ältere Revisionen für den Diff-Vergleich laden",
+    "load-more-failed": "Ältere Revisionen konnten nicht geladen werden",
+    "boundary-title": "Übergeordnete Revision noch nicht geladen",
+    "boundary-desc": "Diese Revision liegt am Ende der geladenen Seite. Laden Sie ältere Revisionen, um den genauen Diff zu sehen.",
+    "raw-unavailable": "Raw-Datei-URL für diese Revision nicht verfügbar",
+    "hydrate-failed": "Vollständiger Revisionsinhalt konnte nicht geladen werden",
+    "truncated-reason-api": "Diese Revisionsdatei wurde von der GitHub-API aufgrund ihrer Größe gekürzt",
+    "truncated-reason-size": "Dateigröße überschreitet das Inline-Diff-Limit (256 KB)",
+    "truncated-reason-lines": "Zeilenanzahl überschreitet das Inline-Diff-Limit (2.500 Zeilen)",
+    "view-readonly-preview": "Schreibgeschützte Vorschau",
+    "hide-readonly-preview": "Vorschau ausblenden",
+    "view-on-github": "Auf GitHub ansehen",
+    "readonly-preview-region": "Schreibgeschützte Revisionsvorschau für {{name}}"
   },
   "gistTags": {
     "sidebar-title": "Tags",
@@ -245,7 +259,9 @@
     "export-progress-label": "Lade Inhalte {{completed}}/{{total}}",
     "export-cancelled": "Massenexport abgebrochen",
     "exported-partial-toast": "{{count}} exportiert ({{format}}), bei {{failed}} fehlgeschlagen (Raw-URLs beibehalten)",
-    "export-content-missing-notice": "// Inhalt konnte nicht geladen werden. Raw-Datei ansehen: {{rawUrl}}"
+    "export-content-missing-notice": "// Inhalt konnte nicht geladen werden. Raw-Datei ansehen: {{rawUrl}}",
+    "export-vscode-snippets": "Als VS Code / Cursor exportieren (.code-snippets)",
+    "export-raycast-snippets": "Als Raycast Snippets exportieren (.json)"
   },
   "gistTemplate": {
     "variables-heading": "Vorlagenvariablen ({{count}})",
@@ -310,5 +326,44 @@
     "not-found": "Gist nicht gefunden (404). Möglicherweise wurde er gelöscht oder ist privat ohne Leserechte.",
     "rate-limit": "GitHub-API-Ratenlimit erreicht (429). Bitte später erneut versuchen.",
     "network": "Verbindung zu GitHub fehlgeschlagen. Bitte Netzwerk- oder Proxy-Einstellungen prüfen."
+  },
+  "gistExport": {
+    "export-ide-snippet": "IDE-Snippet exportieren",
+    "vscode-snippets": "VS Code / Cursor-Snippets (.code-snippets)",
+    "raycast-snippets": "Raycast-Snippets (.json)",
+    "exported-file": "{{filename}} exportiert"
+  },
+  "gistInlineAI": {
+    "assistant-button": "AI-Assistent",
+    "drawer-title": "AI-Assistent",
+    "close-drawer": "AI-Assistent schließen",
+    "close-assistant": "AI-Hilfsbereich schließen",
+    "clear-chat": "Verlauf leeren",
+    "preset-explain": "Code erklären",
+    "preset-refactor": "Refaktorieren",
+    "preset-convert": "Sprache konvertieren",
+    "preset-examples": "Verwendungsbeispiele",
+    "convert-lang-placeholder": "Zielsprache (z. B. Python, Rust, Go)",
+    "target-language-label": "Zielsprache",
+    "convert-confirm": "Konvertieren",
+    "messages-region": "AI-Assistent-Unterhaltung",
+    "empty-hint": "Wählen Sie oben eine Schnellaktion oder stellen Sie eine Frage zu dieser Datei.",
+    "file-too-large": "Diese Datei überschreitet das 512-KB-Limit für die Inline-AI-Verarbeitung.",
+    "ai-not-configured": "Bitte richten Sie zuerst einen aktiven AI-Anbieter in den Einstellungen ein.",
+    "request-failed": "AI-Anfrage fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "generating": "Wird generiert...",
+    "stop-generating": "Generierung stoppen",
+    "stopped-badge": "Generierung gestoppt",
+    "copy-code": "Code kopieren",
+    "code-copied": "Code in die Zwischenablage kopiert",
+    "apply-in-editor": "Im Editor anwenden",
+    "input-placeholder": "Weitere Frage zu dieser Datei stellen...",
+    "send": "Senden",
+    "editor-assist-button": "AI-Hilfe",
+    "editor-prompt-placeholder": "Beschreiben Sie die gewünschte Änderung (z. B. Fehlerbehandlung hinzufügen)...",
+    "generate-rewrite": "Generieren",
+    "diff-preview-title": "Vorschau der AI-Änderungen",
+    "apply-changes": "Änderungen übernehmen",
+    "discard-changes": "Verwerfen"
   }
 }

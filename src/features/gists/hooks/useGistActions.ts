@@ -58,6 +58,7 @@ import {
   buildGistsExportPayload,
   gistNeedsContentHydration,
   isGistFileContentMissing,
+  type GistExportFormat,
 } from '../application/gistExport';
 
 const EXPORT_HYDRATION_CONCURRENCY = 3;
@@ -207,7 +208,9 @@ export const useGistActions = () => {
   const [isMutating, setIsMutating] = useState(false);
   const [bulkProgress, setBulkProgress] = useState<GistBulkOperationProgress | null>(null);
   const bulkControllerRef = useRef<AbortController | null>(null);
-  const commitsCacheRef = useRef<Map<string, GistRevisionSummary[]>>(new Map());
+  const commitsCacheRef = useRef<Map<string, { commits: GistRevisionSummary[]; hasMore: boolean }>>(
+    new Map(),
+  );
   const revisionCacheRef = useRef<Map<string, GistRevisionSnapshot>>(new Map());
   const currentAccountId = useAppStore((s) => accountIdKey(s.user));
   const [tagSnapshot, setTagSnapshot] = useState(() =>
@@ -804,13 +807,13 @@ export const useGistActions = () => {
     [state.githubToken],
   );
 
-  const fetchGistCommits = useCallback(
+  const fetchGistCommitsPage = useCallback(
     async (
       gistId: string,
       page: number = 1,
       signal?: AbortSignal,
       forceRefresh: boolean = false,
-    ): Promise<GistRevisionSummary[]> => {
+    ): Promise<{ commits: GistRevisionSummary[]; hasMore: boolean }> => {
       if (!state.githubToken) {
         const currentLanguage = useAppStore.getState().language;
         throw new Error(
@@ -823,18 +826,33 @@ export const useGistActions = () => {
         const cached = commitsCacheRef.current.get(cacheKey);
         if (cached) return cached;
       }
-      const commits = await createGitHubApiService(state.githubToken).getGistCommits(
-        gistId,
-        page,
-        30,
-        signal,
-      );
+      const api = createGitHubApiService(state.githubToken);
+      const pageResult =
+        typeof api.getGistCommitsPage === 'function'
+          ? await api.getGistCommitsPage(gistId, page, 30, signal)
+          : await api.getGistCommits(gistId, page, 30, signal).then((commits) => ({
+              commits,
+              hasMore: commits.length === 30,
+            }));
       if (!signal?.aborted && accountIdKey(useAppStore.getState().user) === originAccountId) {
-        commitsCacheRef.current.set(cacheKey, commits);
+        commitsCacheRef.current.set(cacheKey, pageResult);
       }
-      return commits;
+      return pageResult;
     },
     [state.githubToken],
+  );
+
+  const fetchGistCommits = useCallback(
+    async (
+      gistId: string,
+      page: number = 1,
+      signal?: AbortSignal,
+      forceRefresh: boolean = false,
+    ): Promise<GistRevisionSummary[]> => {
+      const { commits } = await fetchGistCommitsPage(gistId, page, signal, forceRefresh);
+      return commits;
+    },
+    [fetchGistCommitsPage],
   );
 
   const fetchGistRevision = useCallback(
@@ -1216,7 +1234,7 @@ export const useGistActions = () => {
   );
 
   const exportGists = useCallback(
-    async (targets: Gist[], format: 'markdown' | 'json'): Promise<void> => {
+    async (targets: Gist[], format: GistExportFormat): Promise<void> => {
       if (targets.length === 0) return;
 
       const originAccountId = accountIdKey(useAppStore.getState().user);
@@ -1702,6 +1720,7 @@ export const useGistActions = () => {
     deleteGist,
     fetchGistFileRaw,
     fetchGistCommits,
+    fetchGistCommitsPage,
     fetchGistRevision,
     addGistTag,
     removeGistTag,

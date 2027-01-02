@@ -153,7 +153,15 @@
     "unstarred-policy-archive": "نقلها إلى مجلد _archived/",
     "unstarred-policy-keep": "تركها دون تغيير",
     "obsidian-incremental-sync-success": "اكتملت مزامنة Obsidian: أُنشئت {{created}}، حُدّثت {{updated}}، تخطّيت {{skipped}}، أُرشفت {{archived}}",
-    "obsidian-last-sync-stats": "آخر مزامنة: {{created}} جديدة · {{updated}} محدّثة · {{skipped}} متخطاة · {{archived}} مؤرشفة"
+    "obsidian-last-sync-stats": "آخر مزامنة: {{created}} جديدة · {{updated}} محدّثة · {{skipped}} متخطاة · {{archived}} مؤرشفة",
+    "auto-sync-requires-dir": "قم بربط مجلد Vault أولاً قبل تفعيل المزامنة التزايدية التلقائية.",
+    "auto-sync-enabled-without-dir": "المزامنة التلقائية مفعلة، ولكن لم يتم ربط مجلد Vault بعد. اربط مجلداً لاستئناف المزامنة.",
+    "bind-directory-now": "ربط المجلد الآن",
+    "auto-sync-failed-title": "فشلت آخر مزامنة تلقائية",
+    "manual-sync-failed-title": "فشلت آخر مزامنة",
+    "retry-sync-now": "إعادة المحاولة الآن",
+    "obsidian-incremental-sync-success-with-moved": "اكتملت مزامنة Obsidian التزايدية: {{created}} جديد، {{updated}} محدّث، {{moved}} منقول، {{skipped}} متجاوز، {{archived}} مؤرشف",
+    "obsidian-last-sync-stats-with-moved": "آخر مزامنة: {{created}} جديد · {{updated}} محدّث · {{moved}} منقول · {{skipped}} متجاوز · {{archived}} مؤرشف"
   },
   "pluginPermissions": {
     "risk-high": "مخاطر عالية",
