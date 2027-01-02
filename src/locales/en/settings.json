@@ -435,6 +435,7 @@
     "conflict-option-pull-restore-desc": "Open the restore preview to compare local vs. remote counts before choosing merge or full replace.",
     "conflict-remote-encrypted-hint": "Remote backup is end-to-end encrypted. Enter the decryption passphrase before merging or pulling:",
     "conflict-local-encrypted-hint": "Local sync encryption is enabled. Enter the encryption passphrase before pushing or force overwriting:",
+    "conflict-local-encrypted-pull-hint": "Pulling this unencrypted remote backup requires no passphrase. Enter the local encryption passphrase only if you force overwrite the cloud:",
     "conflict-confirm-merge-push": "Merge & Push Now",
     "conflict-confirm-pull-restore": "Open Restore Preview",
     "conflict-force-overwrite-button": "Force Overwrite Remote",

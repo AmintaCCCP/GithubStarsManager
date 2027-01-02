@@ -1061,9 +1061,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
           conflictActionInFlight === 'merge' || conflictActionInFlight === 'pull';
         const isRemoteEncrypted = Boolean(gistSync.pendingConflict?.remoteEncrypted);
         const needsPassphraseInput = Boolean(
-          isRemoteEncrypted ||
-          (gistSync.config.encryptionEnabled &&
-            (conflictAction === 'merge-push' || isForceOverwriting)),
+          isRemoteEncrypted || gistSync.config.encryptionEnabled,
         );
 
         return (
@@ -1273,7 +1271,9 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                         <span>
                           {isRemoteEncrypted
                             ? t('settings:gistSync.conflict-remote-encrypted-hint')
-                            : t('settings:gistSync.conflict-local-encrypted-hint')}
+                            : conflictAction === 'pull-restore' && !isForceOverwriting
+                              ? t('settings:gistSync.conflict-local-encrypted-pull-hint')
+                              : t('settings:gistSync.conflict-local-encrypted-hint')}
                         </span>
                       </div>
                       <PasswordInput

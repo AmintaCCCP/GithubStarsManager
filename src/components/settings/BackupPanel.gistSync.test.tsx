@@ -594,7 +594,7 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
     expect(inlineError).toHaveTextContent('已开启同步口令加密，请先输入加密口令后再推送。');
   });
 
-  it('hides passphrase input for pull-restore when only local encryption is enabled, but shows it for merge-push, force-overwrite, and remote encryption', () => {
+  it('keeps passphrase input visible with adapted hint when only local encryption is enabled under pull-restore and allows force-overwrite after entering passphrase', () => {
     const config = createDefaultGistSyncConfig();
     config.manifestGistId = '8f3a9c2e99884b1d';
     config.ownerLogin = 'AmintaCCCP';
@@ -613,7 +613,9 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
         aiAnalyzedRepoCount: 6,
       },
       passphrase: '',
-      setPassphrase: mocks.setPassphrase,
+      setPassphrase: vi.fn((next: string) => {
+        hookState.passphrase = next;
+      }),
       setEncryptionEnabled: mocks.setEncryptionEnabled,
       isCreating: false,
       isBinding: false,
@@ -623,7 +625,7 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
       conflictActionInFlight: null as 'merge' | 'pull' | 'force-overwrite' | null,
       isResolvingConflict: false,
       isBusy: false,
-      lastError: null,
+      lastError: null as string | null,
       clearError: mocks.clearError,
       pendingInspection: null,
       pendingRestoreDiff: null,
@@ -652,35 +654,77 @@ describe('BackupPanel Secret Gist Cloud Sync', () => {
       cancelConflict: mocks.cancelConflict,
       resolveConflictMergeAndPush: mocks.resolveConflictMergeAndPush,
       resolveConflictPullRestore: mocks.resolveConflictPullRestore,
-      resolveConflictForceOverwrite: mocks.resolveConflictForceOverwrite,
+      resolveConflictForceOverwrite: vi.fn(async () => {
+        if (!hookState.passphrase.trim()) {
+          hookState.lastError = '已开启同步口令加密，请先输入加密口令后再推送。';
+          return false;
+        }
+        hookState.lastError = null;
+        return true;
+      }),
     };
     mocks.useGistSyncActions.mockReturnValue(hookState);
 
     const { rerender } = render(<BackupPanel t={t} />);
     const dialog = screen.getByTestId('gist-conflict-dialog');
 
-    // merge-push (default): local encryption passphrase input is shown
-    expect(within(dialog).getByLabelText('输入加密口令')).toBeInTheDocument();
-
-    // Switch to pull-restore with remoteEncrypted=false: passphrase input is hidden
-    fireEvent.click(within(dialog).getByDisplayValue('pull-restore'));
-    expect(within(dialog).queryByLabelText('输入加密口令')).toBeNull();
+    // merge-push (default): local encryption hint & passphrase input are shown
     expect(
-      within(dialog).queryByText('本地已启用同步加密，推送或强制覆盖前请输入加密口令：'),
-    ).toBeNull();
+      within(dialog).getByText('本地已启用同步加密，推送或强制覆盖前请输入加密口令：'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('输入加密口令')).toBeEnabled();
 
-    // When force-overwrite is in flight (even with pull-restore radio selected): passphrase input is shown & disabled
+    // Switch to pull-restore with remoteEncrypted=false: passphrase input stays visible with adapted hint
+    fireEvent.click(within(dialog).getByDisplayValue('pull-restore'));
+    expect(
+      within(dialog).getByText(
+        '拉取恢复未加密的远端备份无需口令；若要“强制以本地覆盖云端”，请先输入本地加密口令：',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('输入加密口令')).toBeEnabled();
+
+    // Clicking force-overwrite directly while pull-restore is selected and passphrase is empty shows inline error
+    const forceBtn = within(dialog).getByRole('button', { name: '强制以本地覆盖云端' });
+    fireEvent.click(forceBtn);
+    expect(hookState.resolveConflictForceOverwrite).toHaveBeenCalledTimes(1);
+    rerender(<BackupPanel t={t} />);
+    expect(screen.getByTestId('gist-conflict-error-notice')).toHaveTextContent(
+      '已开启同步口令加密，请先输入加密口令后再推送。',
+    );
+
+    // Without switching back to merge-push, user enters passphrase and completes force-overwrite
+    const passInput = within(dialog).getByLabelText('输入加密口令');
+    expect(passInput).toBeEnabled();
+    fireEvent.change(passInput, { target: { value: 'local-secret' } });
+    expect(hookState.setPassphrase).toHaveBeenCalledWith('local-secret');
+    rerender(<BackupPanel t={t} />);
+
+    fireEvent.click(forceBtn);
+    expect(hookState.resolveConflictForceOverwrite).toHaveBeenCalledTimes(2);
+    expect(hookState.lastError).toBeNull();
+    expect(within(dialog).getByDisplayValue('pull-restore')).toBeChecked();
+
+    // When force-overwrite is in flight under pull-restore: shows write hint and disables input
     hookState.conflictActionInFlight = 'force-overwrite';
     hookState.isResolvingConflict = true;
     rerender(<BackupPanel t={t} />);
+    expect(
+      within(dialog).getByText('本地已启用同步加密，推送或强制覆盖前请输入加密口令：'),
+    ).toBeInTheDocument();
     expect(within(dialog).getByLabelText('输入加密口令')).toBeDisabled();
 
-    // When remoteEncrypted is true (even with pull-restore selected & local encryption off): decryption passphrase input is always shown
+    // When remoteEncrypted is true (even with local encryption off): decryption passphrase input is always shown
     hookState.conflictActionInFlight = null;
     hookState.isResolvingConflict = false;
     hookState.config = { ...config, encryptionEnabled: false };
     hookState.pendingConflict = { ...hookState.pendingConflict, remoteEncrypted: true };
     rerender(<BackupPanel t={t} />);
     expect(within(dialog).getByLabelText('输入解密口令以读取远端加密备份')).toBeEnabled();
+
+    // When neither remote nor local encryption is enabled: passphrase input is hidden
+    hookState.pendingConflict = { ...hookState.pendingConflict, remoteEncrypted: false };
+    rerender(<BackupPanel t={t} />);
+    expect(within(dialog).queryByLabelText('输入加密口令')).toBeNull();
+    expect(within(dialog).queryByLabelText('输入解密口令以读取远端加密备份')).toBeNull();
   });
 });

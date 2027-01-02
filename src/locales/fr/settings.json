@@ -435,6 +435,7 @@
     "conflict-option-pull-restore-desc": "Ouvre l’aperçu de restauration pour comparer les volumes locaux et distants avant de choisir fusion ou remplacement.",
     "conflict-remote-encrypted-hint": "La sauvegarde distante est chiffrée de bout en bout. Saisissez la phrase secrète avant de fusionner ou restaurer :",
     "conflict-local-encrypted-hint": "Le chiffrement de synchronisation local est activé. Saisissez la phrase secrète avant de pousser ou d’écraser :",
+    "conflict-local-encrypted-pull-hint": "Aucune phrase secrète n’est requise pour récupérer cette sauvegarde distante non chiffrée. Saisissez-la uniquement pour écraser le cloud :",
     "conflict-confirm-merge-push": "Fusionner et pousser",
     "conflict-confirm-pull-restore": "Ouvrir l’aperçu",
     "conflict-force-overwrite-button": "Forcer l’écrasement distant",

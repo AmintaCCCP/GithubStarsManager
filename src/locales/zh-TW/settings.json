@@ -435,6 +435,7 @@
     "conflict-option-pull-restore-desc": "開啟雲端還原預覽視窗，先比對本機與雲端數量差異，再決定採用合併還原或全量覆蓋。",
     "conflict-remote-encrypted-hint": "遠端雲端備份已啟用端對端加密，執行「先合併再推送」或「拉取還原」前請先輸入解密口令：",
     "conflict-local-encrypted-hint": "本機已啟用同步加密，推送或強制覆寫前請輸入加密口令：",
+    "conflict-local-encrypted-pull-hint": "拉取還原未加密的遠端備份無需口令；若要「強制以本機覆蓋雲端」，請先輸入本機加密口令：",
     "conflict-confirm-merge-push": "確認合併並推送",
     "conflict-confirm-pull-restore": "檢視雲端還原預覽",
     "conflict-force-overwrite-button": "強制以本機覆蓋雲端",
