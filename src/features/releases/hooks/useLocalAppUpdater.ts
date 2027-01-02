@@ -173,7 +173,6 @@ export function useLocalAppUpdater(
         if (mountedRef.current) {
           setScannedApps(localAppScanCache.apps);
           setLastScannedAt(localAppScanCache.scannedAt);
-          setScanError(null);
         }
         return { apps: localAppScanCache.apps, didScan: false, scanError: null };
       }
@@ -706,7 +705,7 @@ export function useLocalAppUpdater(
                 expectedTeamId: res.expectedTeamId,
                 actualTeamId: res.actualTeamId,
                 installedVersion: res.installedVersion,
-                targetVersion: (res as { targetVersion?: string }).targetVersion,
+                targetVersion: res.targetVersion,
               },
               rawDetail: res.error,
             },

@@ -1510,7 +1510,7 @@ export const ReleaseTimeline: React.FC = () => {
                   expectedTeamId: result.expectedTeamId,
                   actualTeamId: result.actualTeamId,
                   installedVersion: result.installedVersion,
-                  targetVersion: (result as { targetVersion?: string }).targetVersion,
+                  targetVersion: result.targetVersion,
                 },
                 result.error,
                 t,
