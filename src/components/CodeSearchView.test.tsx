@@ -539,4 +539,186 @@ describe('CodeSearchView', () => {
     expect(screen.getByRole('link', { name: 'vitejs/vite' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /加载更多/ })).not.toBeInTheDocument();
   });
+
+  it('deterministically increments page (1 -> 2 -> 3) under React 18 async batching with deferred network resolution', async () => {
+    const createDeferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((res) => {
+        resolve = res;
+      });
+      return { promise, resolve };
+    };
+
+    const page1Deferred = createDeferred<GrepSearchResult>();
+    const page2Deferred = createDeferred<GrepSearchResult>();
+    const page3Deferred = createDeferred<GrepSearchResult>();
+
+    const page1Result: GrepSearchResult = {
+      ...mockResult,
+      total: 6,
+    };
+    const page2Result: GrepSearchResult = {
+      ...mockResult,
+      total: 6,
+      hits: [
+        {
+          repo: 'vercel/next.js',
+          branch: 'canary',
+          path: 'packages/next/index.ts',
+          language: 'TypeScript',
+          totalMatches: '2',
+          snippetHtml: '<pre><mark>hello</mark> next</pre>',
+        },
+        {
+          repo: 'vitejs/vite',
+          branch: 'main',
+          path: 'packages/vite/src/index.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> vite</pre>',
+        },
+      ],
+    };
+    const page3Result: GrepSearchResult = {
+      ...mockResult,
+      total: 6,
+      hits: [
+        {
+          repo: 'tailwindlabs/tailwindcss',
+          branch: 'main',
+          path: 'packages/tailwindcss/src/index.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> tailwind</pre>',
+        },
+        {
+          repo: 'pmndrs/zustand',
+          branch: 'main',
+          path: 'src/react.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> zustand</pre>',
+        },
+      ],
+    };
+
+    mockedSearch
+      .mockReturnValueOnce(page1Deferred.promise)
+      .mockReturnValueOnce(page2Deferred.promise)
+      .mockReturnValueOnce(page3Deferred.promise);
+
+    render(<CodeSearchView />);
+    const input = screen.getByLabelText('代码搜索关键词');
+    fireEvent.change(input, { target: { value: 'hello' } });
+    // Trigger page 1 immediately via Enter so timer batching is deterministic
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(1));
+    // Resolve outside React event handlers in a macrotask to exercise React 18 automatic batching
+    setTimeout(() => page1Deferred.resolve(page1Result), 0);
+
+    expect(await screen.findByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
+    const loadMorePage2 = await screen.findByRole('button', { name: /加载更多.*2.*6/ });
+    fireEvent.click(loadMorePage2);
+
+    await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(2));
+    setTimeout(() => page2Deferred.resolve(page2Result), 0);
+
+    expect(await screen.findByRole('link', { name: 'vercel/next.js' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'vitejs/vite' })).toBeInTheDocument();
+    const loadMorePage3 = await screen.findByRole('button', { name: /加载更多.*4.*6/ });
+    fireEvent.click(loadMorePage3);
+
+    await waitFor(() => expect(mockedSearch).toHaveBeenCalledTimes(3));
+    setTimeout(() => page3Deferred.resolve(page3Result), 0);
+
+    expect(
+      await screen.findByRole('link', { name: 'tailwindlabs/tailwindcss' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'pmndrs/zustand' })).toBeInTheDocument();
+
+    // Strict page progression 1 -> 2 -> 3 with zero duplicate page 2 requests
+    expect(mockedSearch.mock.calls.map(([params]) => params.page)).toEqual([1, 2, 3]);
+    expect(screen.getByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'other/repo' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'vercel/next.js' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'vitejs/vite' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /加载更多/ })).not.toBeInTheDocument();
+  });
+
+  it('advances from page 2 to page 3 after a failed page-2 load-more is retried and succeeds', async () => {
+    const page1Result: GrepSearchResult = { ...mockResult, total: 6 };
+    const page2Result: GrepSearchResult = {
+      ...mockResult,
+      total: 6,
+      hits: [
+        {
+          repo: 'vercel/next.js',
+          branch: 'canary',
+          path: 'packages/next/index.ts',
+          language: 'TypeScript',
+          totalMatches: '2',
+          snippetHtml: '<pre><mark>hello</mark> next</pre>',
+        },
+        {
+          repo: 'vitejs/vite',
+          branch: 'main',
+          path: 'packages/vite/src/index.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> vite</pre>',
+        },
+      ],
+    };
+    const page3Result: GrepSearchResult = {
+      ...mockResult,
+      total: 6,
+      hits: [
+        {
+          repo: 'tailwindlabs/tailwindcss',
+          branch: 'main',
+          path: 'packages/tailwindcss/src/index.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> tailwind</pre>',
+        },
+        {
+          repo: 'pmndrs/zustand',
+          branch: 'main',
+          path: 'src/react.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> zustand</pre>',
+        },
+      ],
+    };
+
+    mockedSearch
+      .mockResolvedValueOnce(page1Result)
+      .mockRejectedValueOnce(new Error('Transient page 2 error'))
+      .mockResolvedValueOnce(page2Result)
+      .mockResolvedValueOnce(page3Result);
+
+    render(<CodeSearchView />);
+    const input = screen.getByLabelText('代码搜索关键词');
+    fireEvent.change(input, { target: { value: 'hello' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(await screen.findByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /加载更多/ }));
+
+    // Page 2 fails -> retry in place
+    const retryButton = await screen.findByRole('button', { name: '重试' });
+    fireEvent.click(retryButton);
+
+    expect(await screen.findByRole('link', { name: 'vercel/next.js' })).toBeInTheDocument();
+    // Clicking Load More again must request page 3, not page 2
+    fireEvent.click(screen.getByRole('button', { name: /加载更多/ }));
+
+    expect(
+      await screen.findByRole('link', { name: 'tailwindlabs/tailwindcss' }),
+    ).toBeInTheDocument();
+    expect(mockedSearch.mock.calls.map(([params]) => params.page)).toEqual([1, 2, 2, 3]);
+    expect(screen.queryByRole('button', { name: /加载更多/ })).not.toBeInTheDocument();
+  });
 });

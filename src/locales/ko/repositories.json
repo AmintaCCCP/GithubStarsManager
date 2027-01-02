@@ -66,7 +66,8 @@
     "unsupported-url": "지원하지 않는 URL입니다. GitHub Star 목록, 사용자 Stars, 저장소 또는 Markdown URL을 입력하세요.",
     "list-not-found": "목록 또는 문서를 찾을 수 없습니다. URL에 접근 가능한지 확인하세요.",
     "empty-list": "가져올 수 있는 GitHub 저장소를 찾지 못했습니다.",
-    "fetch-failed": "목록 내용을 가져오지 못했습니다. 네트워크 연결이나 권한을 확인한 뒤 다시 시도하세요."
+    "fetch-failed": "목록 내용을 가져오지 못했습니다. 네트워크 연결이나 권한을 확인한 뒤 다시 시도하세요.",
+    "response-too-large": "원격 Markdown 파일이 10MB 제한을 초과하여 다운로드를 중단했습니다."
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "플러그인 결과를 적용할 수 없습니다.",

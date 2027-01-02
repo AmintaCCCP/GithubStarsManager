@@ -66,7 +66,8 @@
     "unsupported-url": "この URL は未対応です。GitHub Star リスト、ユーザーの Stars、リポジトリ、または Markdown URL を入力してください。",
     "list-not-found": "リストまたはドキュメントが見つかりません。URL にアクセスできるか確認してください。",
     "empty-list": "インポート可能な GitHub リポジトリが見つかりませんでした。",
-    "fetch-failed": "リストの取得に失敗しました。ネットワーク接続や権限を確認して再試行してください。"
+    "fetch-failed": "リストの取得に失敗しました。ネットワーク接続や権限を確認して再試行してください。",
+    "response-too-large": "リモートの Markdown ファイルが 10 MB の上限を超えたため、ダウンロードを中止しました。"
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "プラグインの結果を適用できません",

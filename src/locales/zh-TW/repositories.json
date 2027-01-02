@@ -66,7 +66,8 @@
     "unsupported-url": "暫不支援此連結，請輸入 GitHub Star 清單、使用者 Stars、儲存庫或 Markdown 連結。",
     "list-not-found": "找不到對應的清單或文件，請檢查連結是否可存取。",
     "empty-list": "該連結中找不到可匯入的 GitHub 儲存庫。",
-    "fetch-failed": "取得清單內容失敗，請檢查網路連線或權限後重試。"
+    "fetch-failed": "取得清單內容失敗，請檢查網路連線或權限後重試。",
+    "response-too-large": "遠端 Markdown 檔案過大（超過 10 MB 上限），已中止下載。"
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "無法應用插件結果",

@@ -66,7 +66,8 @@
     "unsupported-url": "Nicht unterstützte URL. Gib eine GitHub Star-Liste, Benutzer-Stars, ein Repository oder eine Markdown-URL ein.",
     "list-not-found": "Diese Liste oder dieses Dokument wurde nicht gefunden. Prüfe, ob die URL erreichbar ist.",
     "empty-list": "Unter dieser URL wurden keine importierbaren GitHub-Repositories gefunden.",
-    "fetch-failed": "Listeninhalt konnte nicht geladen werden. Prüfe Verbindung oder Berechtigungen und versuche es erneut."
+    "fetch-failed": "Listeninhalt konnte nicht geladen werden. Prüfe Verbindung oder Berechtigungen und versuche es erneut.",
+    "response-too-large": "Die entfernte Markdown-Datei überschreitet das 10-MB-Limit. Der Download wurde abgebrochen."
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "Plugin-Ergebnisse können nicht angewendet werden",

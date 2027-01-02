@@ -270,6 +270,7 @@ export function BatchStarImportDialog({
     'list-not-found': t('batchStar.list-not-found'),
     'empty-list': t('batchStar.empty-list'),
     'fetch-failed': t('batchStar.fetch-failed'),
+    'response-too-large': t('batchStar.response-too-large'),
   };
 
   const renderRow = (row: BatchStarRow, index: number) => {

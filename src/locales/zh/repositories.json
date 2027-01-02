@@ -66,7 +66,8 @@
     "unsupported-url": "暂不支持此链接，请输入 GitHub Star 列表、用户 Stars、仓库或 Markdown 链接。",
     "list-not-found": "未找到对应的列表或文档，请检查链接是否可访问。",
     "empty-list": "该链接中未找到可导入的 GitHub 仓库。",
-    "fetch-failed": "获取列表内容失败，请检查网络连接或权限后重试。"
+    "fetch-failed": "获取列表内容失败，请检查网络连接或权限后重试。",
+    "response-too-large": "远程 Markdown 文件过大（超过 10 MB 上限），已中止下载。"
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "无法应用插件结果",

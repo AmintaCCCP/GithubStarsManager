@@ -8,8 +8,13 @@ import {
 import { logger } from './logger';
 
 export const SHAREABLE_LIST_MAX_CANDIDATES = 500;
+export const SHAREABLE_LIST_MAX_MARKDOWN_BYTES = 10 * 1024 * 1024;
+export const SHAREABLE_LIST_MAX_BLOB_REF_CANDIDATES = 6;
 const USER_STARS_PER_PAGE = 100;
 const USER_STARS_MAX_PAGES = 5;
+
+export type ShareableListImportErrorCode =
+  'unsupported-url' | 'list-not-found' | 'empty-list' | 'fetch-failed' | 'response-too-large';
 
 export interface ShareableListImportResult {
   sourceType: Exclude<ImportSourceClassification['type'], 'unknown'>;
@@ -20,12 +25,9 @@ export interface ShareableListImportResult {
 }
 
 export class ShareableListImportError extends Error {
-  readonly code: 'unsupported-url' | 'list-not-found' | 'empty-list' | 'fetch-failed';
+  readonly code: ShareableListImportErrorCode;
 
-  constructor(
-    code: 'unsupported-url' | 'list-not-found' | 'empty-list' | 'fetch-failed',
-    message: string,
-  ) {
+  constructor(code: ShareableListImportErrorCode, message: string) {
     super(message);
     this.name = 'ShareableListImportError';
     this.code = code;
@@ -95,22 +97,130 @@ function isAbortError(error: unknown, signal?: AbortSignal): boolean {
   return false;
 }
 
+function encodeGitHubPathSegments(value: string): string {
+  return value.split('/').map(encodeURIComponent).join('/');
+}
+
+/**
+ * 为 `github.com/{owner}/{repo}/blob/{ref}/{path...}` 生成候选 `(ref, path)` 拆分列表。
+ * 首选单段 `ref`（如 `main`），当分支名包含 `/`（如 `feature/my-list`、`release/v2/docs`）时，
+ * 依次将路径前缀并入 `ref`，并在 `maxCandidates` 上限内完成消歧。
+ */
+export function buildBlobRefPathCandidates(
+  initialRef: string,
+  initialPath: string,
+  maxCandidates: number = SHAREABLE_LIST_MAX_BLOB_REF_CANDIDATES,
+): Array<{ ref: string; path: string }> {
+  const pathSegments = initialPath.split('/').filter(Boolean);
+  if (pathSegments.length === 0) {
+    return [{ ref: initialRef, path: initialPath }];
+  }
+
+  const limit = Math.max(1, Math.min(pathSegments.length, maxCandidates));
+  const candidates: Array<{ ref: string; path: string }> = [];
+
+  for (let i = 0; i < limit; i += 1) {
+    const ref = i === 0 ? initialRef : [initialRef, ...pathSegments.slice(0, i)].join('/');
+    const path = pathSegments.slice(i).join('/');
+    candidates.push({ ref, path });
+  }
+
+  return candidates;
+}
+
 /**
  * 拉取任意远程 Markdown 文本（纯本地客户端，不做任何 SSRF/IP/协议/重定向限制）。
+ * 通过预检 `Content-Length` 与流式 `ReadableStream.getReader()` 累计字节数，
+ * 在超过 `maxBytes` 硬性上限时立即取消流并中止请求，防止超大响应体导致内存膨胀或 OOM。
  */
-async function fetchRemoteMarkdownText(url: string, signal?: AbortSignal): Promise<string> {
-  const response = await fetch(url, {
-    method: 'GET',
-    redirect: 'follow',
-    signal,
-  });
-  if (!response.ok) {
-    throw new ShareableListImportError(
-      'fetch-failed',
-      `Failed to fetch Markdown (${response.status} ${response.statusText})`,
-    );
+async function fetchRemoteMarkdownText(
+  url: string,
+  signal?: AbortSignal,
+  maxBytes: number = SHAREABLE_LIST_MAX_MARKDOWN_BYTES,
+): Promise<string> {
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
   }
-  return await response.text();
+
+  const controller = new AbortController();
+  const handleExternalAbort = () => {
+    controller.abort();
+  };
+  signal?.addEventListener('abort', handleExternalAbort, { once: true });
+
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new ShareableListImportError(
+        'fetch-failed',
+        `Failed to fetch Markdown (${response.status} ${response.statusText})`,
+      );
+    }
+
+    const contentLengthHeader = response.headers?.get('content-length')?.trim();
+    if (contentLengthHeader && /^\d+$/.test(contentLengthHeader)) {
+      const declaredBytes = Number(contentLengthHeader);
+      if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+        await response.body?.cancel().catch(() => {});
+        controller.abort();
+        throw new ShareableListImportError(
+          'response-too-large',
+          `Remote Markdown exceeds the ${maxBytes} byte limit (Content-Length: ${declaredBytes}).`,
+        );
+      }
+    }
+
+    if (response.body && typeof response.body.getReader === 'function') {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      const chunks: string[] = [];
+      let totalBytes = 0;
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value || value.byteLength === 0) continue;
+
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel().catch(() => {});
+            controller.abort();
+            throw new ShareableListImportError(
+              'response-too-large',
+              `Remote Markdown exceeds the ${maxBytes} byte limit.`,
+            );
+          }
+
+          chunks.push(decoder.decode(value, { stream: true }));
+        }
+        chunks.push(decoder.decode());
+        return chunks.join('');
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch {
+          // ignore releaseLock errors when reader is already closed/canceled
+        }
+      }
+    }
+
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > maxBytes) {
+      throw new ShareableListImportError(
+        'response-too-large',
+        `Remote Markdown exceeds the ${maxBytes} byte limit.`,
+      );
+    }
+    return text;
+  } finally {
+    signal?.removeEventListener('abort', handleExternalAbort);
+  }
 }
 
 /**
@@ -229,35 +339,51 @@ export async function fetchShareableListCandidates(
     }
   } else if (classified.type === 'github-markdown-blob') {
     const api = createGitHubApiService(token);
+    const refPathCandidates = buildBlobRefPathCandidates(classified.ref, classified.path);
     sourceTitle = `${classified.owner}/${classified.repo}/${classified.path}`;
-    try {
-      markdown = await api.getRepositoryReadmeByPath(
-        classified.owner,
-        classified.repo,
-        classified.path,
-        signal,
-        classified.ref,
-      );
-    } catch (error) {
-      if (isAbortError(error, signal)) {
-        throw error;
+
+    for (let index = 0; index < refPathCandidates.length; index += 1) {
+      if (index > 0 && signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
       }
-      logger.warn(
-        'shareableListImport',
-        'Failed to fetch markdown blob via GitHub API, falling back to raw URL',
-        {
-          owner: classified.owner,
-          repo: classified.repo,
-          ref: classified.ref,
-          path: classified.path,
-          error: error instanceof Error ? error.message : String(error),
-        },
-      );
-      markdown = '';
+      const candidate = refPathCandidates[index];
+      try {
+        markdown =
+          (await api.getRepositoryReadmeByPath(
+            classified.owner,
+            classified.repo,
+            candidate.path,
+            signal,
+            candidate.ref,
+          )) ?? '';
+      } catch (error) {
+        if (isAbortError(error, signal)) {
+          throw error;
+        }
+        logger.warn(
+          'shareableListImport',
+          'Failed to fetch markdown blob via GitHub API, falling back to next candidate or raw URL',
+          {
+            owner: classified.owner,
+            repo: classified.repo,
+            ref: candidate.ref,
+            path: candidate.path,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        );
+        markdown = '';
+      }
+
+      if (markdown.trim()) {
+        sourceTitle = `${classified.owner}/${classified.repo}/${candidate.path}`;
+        break;
+      }
     }
+
     if (!markdown.trim()) {
-      const encodedPath = classified.path.split('/').map(encodeURIComponent).join('/');
-      const rawFallbackUrl = `https://raw.githubusercontent.com/${classified.owner}/${classified.repo}/${encodeURIComponent(classified.ref)}/${encodedPath}`;
+      const encodedRef = encodeGitHubPathSegments(classified.ref);
+      const encodedPath = encodeGitHubPathSegments(classified.path);
+      const rawFallbackUrl = `https://raw.githubusercontent.com/${classified.owner}/${classified.repo}/${encodedRef}/${encodedPath}`;
       markdown = await fetchRemoteMarkdownText(rawFallbackUrl, signal);
     }
   } else {
