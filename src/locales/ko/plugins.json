@@ -153,7 +153,15 @@
     "unstarred-policy-archive": "_archived/ 폴더로 이동",
     "unstarred-policy-keep": "변경하지 않음",
     "obsidian-incremental-sync-success": "Obsidian 증분 동기화 완료: 신규 {{created}}, 업데이트 {{updated}}, 건너뜀 {{skipped}}, 보관 {{archived}}",
-    "obsidian-last-sync-stats": "최근 동기화: 신규 {{created}} · 업데이트 {{updated}} · 건너뜀 {{skipped}} · 보관 {{archived}}"
+    "obsidian-last-sync-stats": "최근 동기화: 신규 {{created}} · 업데이트 {{updated}} · 건너뜀 {{skipped}} · 보관 {{archived}}",
+    "auto-sync-requires-dir": "자동 증분 내보내기를 켜려면 먼저 Vault 디렉터리를 연결하세요.",
+    "auto-sync-enabled-without-dir": "자동 동기화가 켜져 있지만 Vault 디렉터리가 연결되지 않았습니다. 동기화를 재개하려면 디렉터리를 연결하세요.",
+    "bind-directory-now": "지금 디렉터리 연결",
+    "auto-sync-failed-title": "마지막 자동 동기화 실패",
+    "manual-sync-failed-title": "마지막 동기화 실패",
+    "retry-sync-now": "지금 다시 시도",
+    "obsidian-incremental-sync-success-with-moved": "Obsidian 증분 동기화 완료: 생성 {{created}}, 업데이트 {{updated}}, 이동 {{moved}}, 건너뜀 {{skipped}}, 보관 {{archived}}",
+    "obsidian-last-sync-stats-with-moved": "마지막 동기화: 생성 {{created}} · 업데이트 {{updated}} · 이동 {{moved}} · 건너뜀 {{skipped}} · 보관 {{archived}}"
   },
   "pluginPermissions": {
     "risk-high": "높은 위험",

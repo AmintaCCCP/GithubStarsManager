@@ -200,7 +200,21 @@
     "col-left-line": "Previous line",
     "col-left-content": "Previous content",
     "col-right-line": "Current line",
-    "col-right-content": "Current content"
+    "col-right-content": "Current content",
+    "load-earlier": "Load earlier revisions",
+    "load-earlier-to-diff": "Load earlier revisions to compare diff",
+    "load-more-failed": "Failed to load earlier revisions",
+    "boundary-title": "Parent revision not loaded yet",
+    "boundary-desc": "This revision is at the end of the currently loaded page. Load earlier revisions to view the accurate diff against its parent.",
+    "raw-unavailable": "Raw file URL is unavailable for this revision",
+    "hydrate-failed": "Failed to load full revision content",
+    "truncated-reason-api": "GitHub API truncated this revision file due to size",
+    "truncated-reason-size": "File size exceeds inline diff limit (256 KB)",
+    "truncated-reason-lines": "Line count exceeds inline diff limit (2,500 lines)",
+    "view-readonly-preview": "Read-only preview",
+    "hide-readonly-preview": "Hide read-only preview",
+    "view-on-github": "View on GitHub",
+    "readonly-preview-region": "Read-only revision preview for {{name}}"
   },
   "gistTags": {
     "sidebar-title": "Tags",
@@ -245,7 +259,9 @@
     "export-progress-label": "Fetching content {{completed}}/{{total}}",
     "export-cancelled": "Bulk export cancelled",
     "exported-partial-toast": "Exported {{count}} ({{format}}), {{failed}} failed to fetch content (Raw URLs kept)",
-    "export-content-missing-notice": "// Content fetch failed. View raw file at: {{rawUrl}}"
+    "export-content-missing-notice": "// Content fetch failed. View raw file at: {{rawUrl}}",
+    "export-vscode-snippets": "Export as VS Code / Cursor (.code-snippets)",
+    "export-raycast-snippets": "Export as Raycast Snippets (.json)"
   },
   "gistTemplate": {
     "variables-heading": "Template variables ({{count}})",
@@ -310,5 +326,44 @@
     "not-found": "Gist not found (404). It may have been deleted, or it is secret and inaccessible to your token.",
     "rate-limit": "GitHub API rate limit exceeded (429). Please try again later.",
     "network": "Unable to reach GitHub. Check your network or proxy settings and try again."
+  },
+  "gistExport": {
+    "export-ide-snippet": "Export IDE Snippet",
+    "vscode-snippets": "VS Code / Cursor (.code-snippets)",
+    "raycast-snippets": "Raycast Snippets (.json)",
+    "exported-file": "Exported {{filename}}"
+  },
+  "gistInlineAI": {
+    "assistant-button": "AI Assistant",
+    "drawer-title": "AI Assistant",
+    "close-drawer": "Close AI assistant",
+    "close-assistant": "Close AI rewrite panel",
+    "clear-chat": "Clear conversation",
+    "preset-explain": "Explain code",
+    "preset-refactor": "Refactor",
+    "preset-convert": "Convert language",
+    "preset-examples": "Usage examples",
+    "convert-lang-placeholder": "Target language (e.g. Python, Rust, Go)",
+    "target-language-label": "Target language",
+    "convert-confirm": "Convert",
+    "messages-region": "AI assistant conversation",
+    "empty-hint": "Choose a quick action above or ask a question about this file.",
+    "file-too-large": "This file exceeds the 512 KB limit for inline AI processing.",
+    "ai-not-configured": "Please configure an active AI provider in Settings first.",
+    "request-failed": "AI request failed. Please try again.",
+    "generating": "Generating...",
+    "stop-generating": "Stop generating",
+    "stopped-badge": "Generation stopped",
+    "copy-code": "Copy code",
+    "code-copied": "Code copied to clipboard",
+    "apply-in-editor": "Apply in editor",
+    "input-placeholder": "Ask a follow-up question about this file...",
+    "send": "Send",
+    "editor-assist-button": "AI Assist",
+    "editor-prompt-placeholder": "Describe how to rewrite this file (e.g. add TypeScript types, improve error handling)...",
+    "generate-rewrite": "Generate",
+    "diff-preview-title": "AI Rewrite Diff Preview",
+    "apply-changes": "Apply changes",
+    "discard-changes": "Discard"
   }
 }

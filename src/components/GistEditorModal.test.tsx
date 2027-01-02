@@ -839,4 +839,45 @@ describe('GistEditorModal', () => {
     );
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
+
+  it('uses design system Select for folder tree with uncategorized sentinel and renders no native select', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi
+      .fn<(payload: { folderId?: string | null }) => Promise<GistSubmitResult>>()
+      .mockResolvedValue({ ok: true });
+    const folders = [
+      {
+        id: 'f-1',
+        name: 'DevOps',
+        parentId: null,
+        sortOrder: 0,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ];
+
+    const { container } = render(
+      <GistEditorModal
+        gist={null}
+        isOpen
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        folders={folders}
+        initialFolderId="f-1"
+      />,
+    );
+
+    expect(container.querySelector('select')).toBeNull();
+    const folderTrigger = screen.getByRole('combobox', { name: '所属文件夹' });
+    await user.click(folderTrigger);
+    await user.click(await screen.findByRole('option', { name: '未分类' }));
+
+    fireEvent.change(screen.getByLabelText('文件内容 1'), {
+      target: { value: 'echo ok' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0].folderId ?? null).toBeNull();
+  });
 });

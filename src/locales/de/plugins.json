@@ -153,7 +153,15 @@
     "unstarred-policy-archive": "In Ordner _archived/ verschieben",
     "unstarred-policy-keep": "Unverändert lassen",
     "obsidian-incremental-sync-success": "Obsidian-Sync abgeschlossen: {{created}} neu, {{updated}} aktualisiert, {{skipped}} übersprungen, {{archived}} archiviert",
-    "obsidian-last-sync-stats": "Letzter Sync: {{created}} neu · {{updated}} aktualisiert · {{skipped}} übersprungen · {{archived}} archiviert"
+    "obsidian-last-sync-stats": "Letzter Sync: {{created}} neu · {{updated}} aktualisiert · {{skipped}} übersprungen · {{archived}} archiviert",
+    "auto-sync-requires-dir": "Verknüpfen Sie zuerst ein Vault-Verzeichnis, um die automatische Synchronisierung zu aktivieren.",
+    "auto-sync-enabled-without-dir": "Automatische Synchronisierung ist aktiv, aber es ist kein Vault-Verzeichnis verknüpft.",
+    "bind-directory-now": "Verzeichnis verknüpfen",
+    "auto-sync-failed-title": "Letzte automatische Synchronisierung fehlgeschlagen",
+    "manual-sync-failed-title": "Letzte Synchronisierung fehlgeschlagen",
+    "retry-sync-now": "Jetzt erneut versuchen",
+    "obsidian-incremental-sync-success-with-moved": "Obsidian-Synchronisierung abgeschlossen: {{created}} erstellt, {{updated}} aktualisiert, {{moved}} verschoben, {{skipped}} übersprungen, {{archived}} archiviert",
+    "obsidian-last-sync-stats-with-moved": "Letzte Synchronisierung: {{created}} erstellt · {{updated}} aktualisiert · {{moved}} verschoben · {{skipped}} übersprungen · {{archived}} archiviert"
   },
   "pluginPermissions": {
     "risk-high": "Hohes Risiko",

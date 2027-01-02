@@ -15,6 +15,7 @@ import { useAppStore } from '../store/useAppStore';
 import { useBulkToolbarOffset } from '../hooks/useToastViewportOffset';
 import type { GistFolder } from '../types';
 import type { GistBulkOperationProgress } from '../types/gistExtensions';
+import type { GistExportFormat } from '../features/gists/application/gistExport';
 import { flattenFolderTreeOptions } from '../utils/gistFolderUtils';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -37,7 +38,7 @@ export interface GistBulkActionToolbarProps {
   onSelectAll: () => void;
   onClearSelection: () => void;
   onBulkAddTag: (tag: string) => void;
-  onBulkExport: (format: 'markdown' | 'json') => void | Promise<void>;
+  onBulkExport: (format: GistExportFormat) => void | Promise<void>;
   onBulkUnstar: () => Promise<void>;
   onBulkDelete: () => Promise<void>;
   onCancelBulk: () => void;
@@ -246,6 +247,13 @@ export const GistBulkActionToolbar: React.FC<GistBulkActionToolbarProps> = ({
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => void onBulkExport('json')}>
                   {t('gistBulk.export-json')}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => void onBulkExport('vscode-snippets')}>
+                  {t('gistBulk.export-vscode-snippets')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void onBulkExport('raycast-snippets')}>
+                  {t('gistBulk.export-raycast-snippets')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

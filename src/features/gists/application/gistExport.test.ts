@@ -3,6 +3,7 @@ import type { Gist } from '../../../types';
 import {
   buildGistsExportPayload,
   gistNeedsContentHydration,
+  inferVSCodeSnippetScope,
   isGistFileContentMissing,
 } from './gistExport';
 
@@ -191,5 +192,88 @@ describe('gistExport', () => {
     const parsed = JSON.parse(payload.content);
     expect(Object.hasOwn(parsed[0].files, '__proto__')).toBe(true);
     expect(parsed[0].files['__proto__'].content).toBe('safe');
+  });
+
+  it('infers VS Code snippet scopes from filename extensions and GitHub languages', () => {
+    expect(inferVSCodeSnippetScope('deploy.ts', 'TypeScript')).toBe('typescript');
+    expect(inferVSCodeSnippetScope('App.tsx', null)).toBe('typescriptreact');
+    expect(inferVSCodeSnippetScope('Dockerfile', null)).toBe('dockerfile');
+    expect(inferVSCodeSnippetScope('Makefile', 'Python')).toBe('python');
+    expect(inferVSCodeSnippetScope('README.unknown', null)).toBe('');
+  });
+
+  it('serializes multi-file Gists into VS Code .code-snippets with converted tabstops and unique keys', () => {
+    const multiGist = makeGist({
+      id: 'g-ide',
+      description: 'DB helper',
+      files: {
+        'connect.sh': {
+          filename: 'connect.sh',
+          type: 'application/x-sh',
+          language: 'Shell',
+          size: 40,
+          content: 'psql -h {{host:localhost}}\necho "$USER"',
+        },
+        'query.sql': {
+          filename: 'query.sql',
+          type: 'application/sql',
+          language: 'SQL',
+          size: 30,
+          content: 'SELECT * FROM {{table:users}};',
+        },
+      },
+    });
+
+    const payload = buildGistsExportPayload([multiGist], 'vscode-snippets', {
+      customTagsMap: {},
+      formatMissingNotice: (rawUrl) => rawUrl,
+      timestamp: '2026-12-26',
+    });
+
+    expect(payload.filename).toBe('gists-export-2026-12-26.code-snippets');
+    expect(payload.mimeType).toContain('application/json');
+    const parsed = JSON.parse(payload.content) as Record<
+      string,
+      { scope?: string; prefix: string; body: string[]; description: string }
+    >;
+    const entries = Object.values(parsed);
+    expect(entries).toHaveLength(2);
+    expect(entries[0].scope).toBe('shellscript');
+    expect(entries[0].body).toEqual(['psql -h ${1:localhost}', 'echo "\\$USER"']);
+    expect(entries[1].scope).toBe('sql');
+    expect(entries[1].body).toEqual(['SELECT * FROM ${1:users};']);
+    expect(entries[0].prefix).not.toBe(entries[1].prefix);
+  });
+
+  it('serializes Gists into Raycast Snippets JSON array with unique keywords', () => {
+    const gist = makeGist({
+      id: 'g-ray',
+      description: 'Quick curl',
+      files: {
+        'req.sh': {
+          filename: 'req.sh',
+          type: 'application/x-sh',
+          language: 'Shell',
+          size: 30,
+          content: 'curl https://{{domain:example.com}}',
+        },
+      },
+    });
+
+    const payload = buildGistsExportPayload([gist], 'raycast-snippets', {
+      customTagsMap: {},
+      formatMissingNotice: (rawUrl) => rawUrl,
+      timestamp: '2026-12-26',
+    });
+
+    expect(payload.filename).toBe('gists-raycast-snippets-2026-12-26.json');
+    const parsed = JSON.parse(payload.content) as Array<{
+      name: string;
+      text: string;
+      keyword: string;
+    }>;
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].text).toBe('curl https://{argument name="domain"}');
+    expect(parsed[0].keyword).toMatch(/^!/);
   });
 });

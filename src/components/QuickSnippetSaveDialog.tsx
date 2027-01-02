@@ -19,6 +19,7 @@ import {
 } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Switch } from './ui/switch';
 import { Textarea } from './ui/textarea';
 
@@ -319,19 +320,30 @@ export const QuickSnippetSaveDialog: React.FC<QuickSnippetSaveDialogProps> = ({
                 >
                   {t('quickSnippetDialog.select-file-label')}
                 </Label>
-                <select
-                  id="quick-snippet-file-select"
-                  value={selectedFileIndex}
-                  onChange={(event) => handleSelectFileChange(Number(event.target.value))}
+                <Select
+                  value={String(selectedFileIndex)}
+                  onValueChange={(value) => handleSelectFileChange(Number(value))}
                   disabled={loadingGist || saving}
-                  className="h-8 min-w-0 flex-1 rounded-md border border-default bg-paper px-2.5 font-mono text-label-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-solid"
                 >
-                  {gistFiles.map((file, index) => (
-                    <option key={`${file.filename}-${index}`} value={index}>
-                      {file.filename}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    id="quick-snippet-file-select"
+                    aria-label={t('quickSnippetDialog.select-file-label')}
+                    className="h-8 min-w-0 flex-1 bg-paper font-mono text-label-sm"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {gistFiles.map((file, index) => (
+                      <SelectItem
+                        key={`${file.filename}-${index}`}
+                        value={String(index)}
+                        className="font-mono text-label-sm"
+                      >
+                        {file.filename}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           )}
