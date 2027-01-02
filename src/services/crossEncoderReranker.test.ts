@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EmbeddingConfig, Repository } from '../types';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EmbeddingConfig, Repository, VectorSearchConfig } from '../types';
 import {
+  BuiltinOnnxCrossEncoderReranker,
   buildCrossEncoderDocument,
+  createCrossEncoderReranker,
   CrossEncoderReranker,
   deriveRepoKind,
 } from './crossEncoderReranker';
@@ -188,5 +190,109 @@ describe('CrossEncoderReranker', () => {
     });
 
     expect(document).toContain('Summary: An agent skill for README optimization');
+  });
+});
+
+describe('createCrossEncoderReranker', () => {
+  const originalElectronAPI = window.electronAPI;
+
+  const baseVectorConfig = (overrides: Partial<VectorSearchConfig> = {}): VectorSearchConfig => ({
+    enabled: true,
+    workerUrl: 'https://worker',
+    authToken: 'token',
+    embeddingConfigId: 'emb',
+    indexMode: 'description',
+    readmeMaxChars: 6000,
+    ...overrides,
+  });
+
+  afterEach(() => {
+    Object.defineProperty(window, 'electronAPI', {
+      value: originalElectronAPI,
+      writable: true,
+      configurable: true,
+    });
+  });
+
+  it('returns BuiltinOnnxCrossEncoderReranker when rerankEnabled is true even with external-api embedding', () => {
+    Object.defineProperty(window, 'electronAPI', {
+      value: {
+        onnxModels: {
+          rerank: vi.fn(),
+        },
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    const reranker = createCrossEncoderReranker(
+      baseVectorConfig({
+        embeddingProvider: 'external-api',
+        rerankEnabled: true,
+        rerankModelId: 'bge-reranker-base',
+      }),
+      config({ apiType: 'openai', baseUrl: 'https://api.openai.com' }),
+    );
+
+    expect(reranker).toBeInstanceOf(BuiltinOnnxCrossEncoderReranker);
+  });
+
+  it('falls back to SiliconFlow CrossEncoderReranker for external-api when local ONNX rerank is disabled', () => {
+    Object.defineProperty(window, 'electronAPI', {
+      value: undefined,
+      writable: true,
+      configurable: true,
+    });
+
+    const reranker = createCrossEncoderReranker(
+      baseVectorConfig({
+        embeddingProvider: 'external-api',
+        rerankEnabled: false,
+      }),
+      config({ apiType: 'siliconflow' }),
+    );
+
+    expect(reranker).toBeInstanceOf(CrossEncoderReranker);
+  });
+
+  it('returns undefined for builtin-onnx when rerankEnabled is false even if SiliconFlow config exists', () => {
+    Object.defineProperty(window, 'electronAPI', {
+      value: {
+        onnxModels: {
+          rerank: vi.fn(),
+        },
+      },
+      writable: true,
+      configurable: true,
+    });
+
+    const reranker = createCrossEncoderReranker(
+      baseVectorConfig({
+        embeddingProvider: 'builtin-onnx',
+        rerankEnabled: false,
+      }),
+      config({ apiType: 'siliconflow' }),
+    );
+
+    expect(reranker).toBeUndefined();
+  });
+
+  it('does not fall back to the remote SiliconFlow reranker when enableReranking is false', () => {
+    Object.defineProperty(window, 'electronAPI', {
+      value: undefined,
+      writable: true,
+      configurable: true,
+    });
+
+    const reranker = createCrossEncoderReranker(
+      baseVectorConfig({
+        embeddingProvider: 'external-api',
+        rerankEnabled: true,
+        enableReranking: false,
+      }),
+      config({ apiType: 'siliconflow' }),
+    );
+
+    expect(reranker).toBeUndefined();
   });
 });

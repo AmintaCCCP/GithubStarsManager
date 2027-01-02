@@ -51,30 +51,86 @@ function createLocalVectorStoreManager(options) {
     return `${safeId}::${modelFilter === null ? '*' : modelFilter}`;
   }
 
-  function getDb(profileId, modelId) {
+  function ensureCompositeSchema(db) {
+    const table = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'vectors'")
+      .get();
+
+    if (!table) {
+      db.exec(`
+        CREATE TABLE vectors (
+          repo_id TEXT NOT NULL,
+          vector BLOB NOT NULL,
+          dimensions INTEGER NOT NULL,
+          model_id TEXT NOT NULL DEFAULT '',
+          metadata_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (repo_id, model_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_vectors_model_id ON vectors(model_id);
+      `);
+      return;
+    }
+
+    const columns = db.prepare('PRAGMA table_info(vectors)').all();
+    const modelIdCol = columns.find((col) => String(col.name) === 'model_id');
+    const hasCompositePk = Boolean(modelIdCol && Number(modelIdCol.pk) > 0);
+    if (hasCompositePk) {
+      db.exec('CREATE INDEX IF NOT EXISTS idx_vectors_model_id ON vectors(model_id);');
+      return;
+    }
+
+    // Migrate legacy single-PK (repo_id) table to composite PK (repo_id, model_id) atomically.
+    db.exec('BEGIN');
+    try {
+      db.exec(`
+        CREATE TABLE vectors_v2 (
+          repo_id TEXT NOT NULL,
+          vector BLOB NOT NULL,
+          dimensions INTEGER NOT NULL,
+          model_id TEXT NOT NULL DEFAULT '',
+          metadata_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (repo_id, model_id)
+        );
+        INSERT OR REPLACE INTO vectors_v2 (repo_id, vector, dimensions, model_id, metadata_json, updated_at)
+        SELECT repo_id, vector, dimensions, COALESCE(model_id, ''), metadata_json, updated_at
+        FROM vectors;
+        DROP TABLE vectors;
+        ALTER TABLE vectors_v2 RENAME TO vectors;
+        CREATE INDEX IF NOT EXISTS idx_vectors_model_id ON vectors(model_id);
+      `);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  function getDb(profileId) {
     const safeId = sanitizeProfileId(profileId);
-    const modelFilter = normalizeModelFilter(modelId);
-    const key = makeCacheKey(safeId, modelFilter);
-    let entry = dbHandles.get(key);
+    let entry = dbHandles.get(safeId);
     if (entry) return entry;
 
     fs.mkdirSync(baseDir, { recursive: true });
     const dbPath = getDbPath(safeId);
     const db = new DatabaseSync(dbPath);
-    db.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA synchronous = NORMAL;
-      CREATE TABLE IF NOT EXISTS vectors (
-        repo_id TEXT PRIMARY KEY,
-        vector BLOB NOT NULL,
-        dimensions INTEGER NOT NULL,
-        model_id TEXT NOT NULL DEFAULT '',
-        metadata_json TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-    `);
-    entry = { db, dbPath, safeId, key };
-    dbHandles.set(key, entry);
+    try {
+      db.exec(`
+        PRAGMA journal_mode = WAL;
+        PRAGMA synchronous = NORMAL;
+      `);
+      ensureCompositeSchema(db);
+    } catch (err) {
+      try {
+        db.close();
+      } catch {
+        // Ignore close errors so the migration error surfaces unchanged.
+      }
+      throw err;
+    }
+    entry = { db, dbPath, safeId, key: safeId };
+    dbHandles.set(safeId, entry);
     return entry;
   }
 
@@ -95,16 +151,29 @@ function createLocalVectorStoreManager(options) {
     const existing = matrixCaches.get(key);
     if (existing) return existing;
 
-    const { db } = getDb(safeId, modelFilter);
-    const rows = modelFilter
+    const { db } = getDb(safeId);
+    const rawRows = modelFilter
       ? db
           .prepare(
-            "SELECT repo_id, vector, dimensions, model_id, metadata_json FROM vectors WHERE model_id = ? OR model_id = ''",
+            "SELECT repo_id, vector, dimensions, model_id, metadata_json FROM vectors WHERE model_id = ? OR model_id = '' ORDER BY CASE WHEN model_id = ? THEN 0 ELSE 1 END, updated_at DESC",
           )
-          .all(modelFilter)
+          .all(modelFilter, modelFilter)
       : db
-          .prepare('SELECT repo_id, vector, dimensions, model_id, metadata_json FROM vectors')
+          .prepare(
+            'SELECT repo_id, vector, dimensions, model_id, metadata_json FROM vectors ORDER BY updated_at DESC',
+          )
           .all();
+
+    // When both a model-specific row and a legacy empty-model_id row exist for the
+    // same repo_id, keep the higher-priority row (exact model_id match first).
+    const seenRepoIds = new Set();
+    const rows = [];
+    for (const row of rawRows) {
+      const repoId = String(row.repo_id);
+      if (modelFilter && seenRepoIds.has(repoId)) continue;
+      seenRepoIds.add(repoId);
+      rows.push(row);
+    }
 
     if (rows.length === 0) {
       const empty = {
@@ -167,14 +236,13 @@ function createLocalVectorStoreManager(options) {
       return { upserted: 0 };
     }
     const normalizedModelId = typeof modelId === 'string' ? modelId : '';
-    const { db } = getDb(profileId, normalizedModelId);
+    const { db } = getDb(profileId);
     const stmt = db.prepare(`
       INSERT INTO vectors (repo_id, vector, dimensions, model_id, metadata_json, updated_at)
       VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(repo_id) DO UPDATE SET
+      ON CONFLICT(repo_id, model_id) DO UPDATE SET
         vector = excluded.vector,
         dimensions = excluded.dimensions,
-        model_id = excluded.model_id,
         metadata_json = excluded.metadata_json,
         updated_at = excluded.updated_at
     `);
@@ -250,7 +318,7 @@ function createLocalVectorStoreManager(options) {
       return { deleted: 0 };
     }
     const modelFilter = normalizeModelFilter(modelId);
-    const { db } = getDb(profileId, modelFilter);
+    const { db } = getDb(profileId);
     const stmt = modelFilter
       ? db.prepare("DELETE FROM vectors WHERE repo_id = ? AND (model_id = ? OR model_id = '')")
       : db.prepare('DELETE FROM vectors WHERE repo_id = ?');
@@ -274,12 +342,12 @@ function createLocalVectorStoreManager(options) {
   function cleanup(profileId, keepIds, modelId) {
     const keepSet = new Set(Array.isArray(keepIds) ? keepIds.map(String) : []);
     const modelFilter = normalizeModelFilter(modelId);
-    const { db } = getDb(profileId, modelFilter);
+    const { db } = getDb(profileId);
     const existing = modelFilter
       ? db
-          .prepare("SELECT repo_id FROM vectors WHERE model_id = ? OR model_id = ''")
+          .prepare("SELECT DISTINCT repo_id FROM vectors WHERE model_id = ? OR model_id = ''")
           .all(modelFilter)
-      : db.prepare('SELECT repo_id FROM vectors').all();
+      : db.prepare('SELECT DISTINCT repo_id FROM vectors').all();
     const toDelete = [];
     for (const row of existing) {
       const id = String(row.repo_id);
@@ -295,7 +363,7 @@ function createLocalVectorStoreManager(options) {
 
   function clear(profileId, modelId) {
     const modelFilter = normalizeModelFilter(modelId);
-    const { db } = getDb(profileId, modelFilter);
+    const { db } = getDb(profileId);
     const result = modelFilter
       ? db.prepare("DELETE FROM vectors WHERE model_id = ? OR model_id = ''").run(modelFilter)
       : db.prepare('DELETE FROM vectors').run();
@@ -310,21 +378,34 @@ function createLocalVectorStoreManager(options) {
 
   function getStatus(profileId, modelId) {
     const modelFilter = normalizeModelFilter(modelId);
-    const { db, dbPath } = getDb(profileId, modelFilter);
+    const { db, dbPath } = getDb(profileId);
     const countRow = modelFilter
       ? db
-          .prepare("SELECT COUNT(*) AS count FROM vectors WHERE model_id = ? OR model_id = ''")
+          .prepare(
+            "SELECT COUNT(DISTINCT repo_id) AS count FROM vectors WHERE model_id = ? OR model_id = ''",
+          )
           .get(modelFilter)
       : db.prepare('SELECT COUNT(*) AS count FROM vectors').get();
+    const totalCountRow = db.prepare('SELECT COUNT(*) AS count FROM vectors').get();
     const sampleRow = modelFilter
       ? db
           .prepare(
-            "SELECT dimensions, model_id FROM vectors WHERE model_id = ? OR model_id = '' ORDER BY updated_at DESC LIMIT 1",
+            "SELECT dimensions, model_id FROM vectors WHERE model_id = ? OR model_id = '' ORDER BY CASE WHEN model_id = ? THEN 0 ELSE 1 END, updated_at DESC LIMIT 1",
           )
-          .get(modelFilter)
+          .get(modelFilter, modelFilter)
       : db
           .prepare('SELECT dimensions, model_id FROM vectors ORDER BY updated_at DESC LIMIT 1')
           .get();
+    const breakdownRows = db
+      .prepare(
+        'SELECT model_id, COUNT(*) AS vector_count, MAX(dimensions) AS dimensions FROM vectors GROUP BY model_id ORDER BY vector_count DESC, model_id ASC',
+      )
+      .all();
+    const modelBreakdown = breakdownRows.map((row) => ({
+      modelId: typeof row.model_id === 'string' ? row.model_id : '',
+      vectorCount: Number(row.vector_count || 0),
+      dimensions: Number(row.dimensions || 0),
+    }));
 
     let storageBytes = 0;
     for (const suffix of ['', '-wal', '-shm']) {
@@ -336,10 +417,17 @@ function createLocalVectorStoreManager(options) {
       }
     }
 
+    const resolvedModelId =
+      typeof sampleRow?.model_id === 'string' && sampleRow.model_id
+        ? sampleRow.model_id
+        : (modelFilter ?? '');
+
     return {
       vectorCount: Number(countRow?.count || 0),
+      totalVectorCount: Number(totalCountRow?.count || 0),
       dimensions: Number(sampleRow?.dimensions || 0),
-      modelId: typeof sampleRow?.model_id === 'string' ? sampleRow.model_id : '',
+      modelId: resolvedModelId,
+      modelBreakdown,
       storageBytes,
       dbPath,
       engine: 'sqlite',
@@ -386,6 +474,10 @@ function createLocalVectorStoreManager(options) {
     matrixCaches.clear();
   }
 
+  function getOpenHandleCount() {
+    return dbHandles.size;
+  }
+
   return {
     upsert,
     query,
@@ -396,6 +488,7 @@ function createLocalVectorStoreManager(options) {
     dropProfile,
     closeAll,
     getDbPath,
+    getOpenHandleCount,
   };
 }
 

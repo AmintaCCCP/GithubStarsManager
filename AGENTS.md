@@ -3,6 +3,7 @@
 Repository guidelines and local CI quality gates for contributors and coding agents working on **GitHub Stars Manager**.
 
 - **Runtime requirement:** **Node.js 26 LTS** (`>=26 <27`, enforced in `package.json` and `server/package.json`).
+- **Linux dependency install tip:** Local ONNX inference uses CPU only (`electron/onnxWorker.mjs`). On Linux, set `ONNXRUNTIME_NODE_INSTALL=skip` (matching all Linux CI workflows, `.github/actions/build-desktop-app/action.yml`, `Dockerfile`, and `Dockerfile.fullstack`) when running `npm ci` / `npm install` to skip `onnxruntime-node`'s ~245 MB CUDA NuGet postinstall download while retaining its bundled CPU binaries: `ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-audit --no-fund`.
 - **Architecture & CI docs:** [System Architecture](docs/architecture.md) · [CI/CD & Testing Guide](docs/ci-and-testing.md)
 
 ## Pre-Commit Hook Behavior

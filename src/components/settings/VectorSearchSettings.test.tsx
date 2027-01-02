@@ -24,7 +24,26 @@ const mocks = vi.hoisted(() => ({
     vectorCount: number;
     dimensions: number;
     engine?: string;
+    modelId?: string;
+    totalVectorCount?: number;
+    modelBreakdown?: Array<{ modelId: string; vectorCount: number; dimensions: number }>;
   } | null,
+  refreshLocalVectorStatus: vi.fn(),
+  clearLocalIndex: vi.fn().mockResolvedValue(0),
+  downloadOnnxModel: vi.fn().mockResolvedValue({ ok: true }),
+  cancelOnnxDownload: vi.fn().mockResolvedValue(undefined),
+  deleteOnnxModel: vi.fn().mockResolvedValue({ ok: true, freedBytes: 1024 }),
+  onnxDownloadProgress: {} as Record<
+    string,
+    {
+      modelId: string;
+      status: 'starting' | 'downloading' | 'verifying' | 'completed' | 'cancelled' | 'error';
+      file?: string;
+      downloadedBytes: number;
+      totalBytes: number;
+      error?: string;
+    }
+  >,
   rebuildIndex: vi.fn(),
   incrementalIndex: vi.fn(),
   abortIndexing: vi.fn(),
@@ -59,6 +78,12 @@ vi.mock('../../features/settings/hooks/useVectorSearchActions', () => ({
     syncingRemoteState: mocks.syncingRemoteState,
     remoteSyncResult: mocks.remoteSyncResult,
     localVectorStatus: mocks.localVectorStatus,
+    refreshLocalVectorStatus: mocks.refreshLocalVectorStatus,
+    clearLocalIndex: mocks.clearLocalIndex,
+    downloadOnnxModel: mocks.downloadOnnxModel,
+    cancelOnnxDownload: mocks.cancelOnnxDownload,
+    deleteOnnxModel: mocks.deleteOnnxModel,
+    onnxDownloadProgress: mocks.onnxDownloadProgress,
     incrementalTargetCount: mocks.incrementalTargetCount,
     unindexedRepoCount: mocks.incrementalTargetCount,
     testEmbedding: mocks.testEmbedding,
@@ -160,7 +185,13 @@ describe('VectorSearchSettings', () => {
     mocks.incrementalTargetCount = 3;
     mocks.onnxAvailable = false;
     mocks.onnxModels = [];
+    mocks.onnxDownloadProgress = {};
     mocks.localVectorStatus = null;
+    mocks.refreshLocalVectorStatus.mockReset();
+    mocks.clearLocalIndex.mockReset().mockResolvedValue(0);
+    mocks.downloadOnnxModel.mockReset().mockResolvedValue({ ok: true });
+    mocks.cancelOnnxDownload.mockReset().mockResolvedValue(undefined);
+    mocks.deleteOnnxModel.mockReset().mockResolvedValue({ ok: true, freedBytes: 1024 });
     mocks.findConflictingVectorProfile.mockReturnValue(null);
     mocks.testEmbedding.mockResolvedValue({ success: true, dimensions: 3072 });
     mocks.testWorker.mockResolvedValue({ success: true, vectorCount: 42, dimensions: 1536 });
@@ -778,8 +809,32 @@ describe('VectorSearchSettings', () => {
       screen.queryByText('vectorSearchSettings.dimension-mismatch-title'),
     ).not.toBeInTheDocument();
 
-    // Switching Embedding model to 384d (bge-small-en-v1.5) triggers dimension mismatch warning
+    // Switching Embedding model to unindexed 384d (bge-small-en-v1.5) must NOT inherit the 512d
+    // status of bge-small-zh-v1.5 or trigger a false dimension mismatch warning.
     await user.click(screen.getByRole('radio', { name: /BGE-Small-EN v1\.5/ }));
+    expect(
+      screen.queryByText('vectorSearchSettings.dimension-mismatch-title'),
+    ).not.toBeInTheDocument();
+
+    // When the target model's own index has mismatched dimensions, show the mismatch warning.
+    const enIdentity = resolveVectorIndexIdentity({
+      ...useAppStore.getState().vectorSearchConfig,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-en-v1.5',
+    });
+    act(() => {
+      useAppStore.getState().setVectorSearchStatus(
+        {
+          connected: true,
+          vectorCount: 30,
+          dimensions: 512,
+          backend: 'local',
+          modelId: 'bge-small-en-v1.5',
+        },
+        enIdentity,
+      );
+    });
     expect(screen.getByText('vectorSearchSettings.dimension-mismatch-title')).toBeInTheDocument();
   });
 
@@ -1174,5 +1229,233 @@ describe('VectorSearchSettings', () => {
     } finally {
       mocks.remoteSyncResult = null;
     }
+  });
+
+  it('isolates draft status when switching from local indexed config to unconfigured cloudflare draft and restores on discard', async () => {
+    const user = userEvent.setup();
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    const localIdentity = resolveVectorIndexIdentity({
+      ...useAppStore.getState().vectorSearchConfig,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-zh-v1.5',
+    });
+    useAppStore.setState({
+      vectorSearchStatus: {
+        connected: true,
+        vectorCount: 350,
+        dimensions: 512,
+        backend: 'local',
+        modelId: 'bge-small-zh-v1.5',
+      },
+      vectorSearchStatusByIdentity: {
+        [localIdentity]: {
+          connected: true,
+          vectorCount: 350,
+          dimensions: 512,
+          backend: 'local',
+          modelId: 'bge-small-zh-v1.5',
+        },
+      },
+    });
+    render(<VectorSearchSettings t={t} />);
+
+    expect(screen.getAllByText(/350/).length).toBeGreaterThan(0);
+    expect(screen.queryByText('vectorSearchSettings.unsaved-draft-badge')).not.toBeInTheDocument();
+
+    // Switch draft to Cloudflare (unconfigured) without saving
+    await user.click(
+      screen.getByRole('button', { name: /vectorSearchSettings\.storage-backend-cloudflare/ }),
+    );
+
+    // Unsaved draft badges appear; 350 local count must not leak; no false dimension mismatch
+    expect(screen.getAllByText('vectorSearchSettings.unsaved-draft-badge').length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.queryByText(/350/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('vectorSearchSettings.dimension-mismatch-title'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.worker-not-connected')).toBeInTheDocument();
+
+    // Discard changes restores saved local status
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.discard-changes' }));
+    expect(screen.queryByText('vectorSearchSettings.unsaved-draft-badge')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/350/).length).toBeGreaterThan(0);
+  });
+
+  it('calls refreshLocalVectorStatus on demand when switching local builtin model drafts', async () => {
+    const user = userEvent.setup();
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    render(<VectorSearchSettings t={t} />);
+
+    await waitFor(() => {
+      expect(mocks.refreshLocalVectorStatus).toHaveBeenCalledWith('builtin:bge-small-zh-v1.5');
+    });
+
+    await user.click(screen.getByRole('radio', { name: /BGE-Small-EN v1\.5/ }));
+    await waitFor(() => {
+      expect(mocks.refreshLocalVectorStatus).toHaveBeenCalledWith('builtin:bge-small-en-v1.5');
+    });
+  });
+
+  it('shows independent Result Reranking card for external-api with mirror selector and two-stage hint', async () => {
+    const user = userEvent.setup();
+    mocks.onnxAvailable = true;
+    mocks.onnxModels = [
+      { id: 'ms-marco-MiniLM-L-6-v2', task: 'rerank', downloaded: true },
+      { id: 'bge-reranker-base', task: 'rerank', downloaded: false },
+      { id: 'bge-reranker-v2-m3', task: 'rerank', downloaded: false },
+    ];
+    resetStore(true, { storageBackend: 'cloudflare', embeddingProvider: 'external-api' });
+    render(<VectorSearchSettings t={t} />);
+
+    // Result Reranking card is present for external-api
+    expect(screen.getByText('vectorSearchSettings.result-reranking-section')).toBeInTheDocument();
+    const rerankSwitch = screen.getByRole('switch', {
+      name: 'vectorSearchSettings.enable-local-onnx-rerank',
+    });
+    expect(rerankSwitch).toBeInTheDocument();
+
+    // Enable local ONNX rerank (while cloud AI rerank is already enabled in resetStore)
+    await user.click(rerankSwitch);
+
+    // Shows 3 rerank model presets, mirror selector for external-api, and two-stage hint
+    expect(screen.getByRole('radio', { name: /MS-MARCO MiniLM-L6-v2/ })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /BGE-Reranker-Base/ })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /BGE-Reranker-v2-M3/ })).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.model-download-mirror')).toBeInTheDocument();
+    expect(screen.getByText('vectorSearchSettings.rerank-two-stage-hint')).toBeInTheDocument();
+  });
+
+  it('supports scoped local index clearing and displays per-model breakdown badges', async () => {
+    const user = userEvent.setup();
+    mocks.confirm.mockResolvedValue(true);
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    mocks.localVectorStatus = {
+      vectorCount: 0,
+      dimensions: 0,
+      engine: 'sqlite',
+      modelId: 'builtin:bge-small-zh-v1.5',
+      totalVectorCount: 45,
+      modelBreakdown: [{ modelId: 'builtin:bge-small-en-v1.5', vectorCount: 45, dimensions: 384 }],
+    };
+    const { rerender } = render(<VectorSearchSettings t={t} />);
+
+    // Breakdown badge renders
+    expect(
+      screen.getByText(
+        /vectorSearchSettings\.local-model-breakdown-item\(model=.*45.*384|BGE-Small-EN v1\.5.*45/,
+      ),
+    ).toBeInTheDocument();
+
+    // Current model has 0 vectors -> clear current model is disabled, clear all local is enabled
+    const clearCurrentBtn = screen.getByRole('button', {
+      name: /vectorSearchSettings\.clear-current-model-index/,
+    });
+    const clearAllBtn = screen.getByRole('button', {
+      name: /vectorSearchSettings\.clear-local-index/,
+    });
+    expect(clearCurrentBtn).toBeDisabled();
+    expect(clearAllBtn).toBeEnabled();
+
+    await user.click(clearAllBtn);
+    await waitFor(() => {
+      expect(mocks.clearLocalIndex).toHaveBeenCalledWith(
+        expect.objectContaining({ scope: 'all-local' }),
+      );
+    });
+
+    // When current model has vectors, clear current model is enabled and passes scope: 'current-model'
+    mocks.localVectorStatus = {
+      vectorCount: 12,
+      dimensions: 512,
+      engine: 'sqlite',
+      modelId: 'builtin:bge-small-zh-v1.5',
+      totalVectorCount: 57,
+      modelBreakdown: [
+        { modelId: 'builtin:bge-small-zh-v1.5', vectorCount: 12, dimensions: 512 },
+        { modelId: 'builtin:bge-small-en-v1.5', vectorCount: 45, dimensions: 384 },
+      ],
+    };
+    rerender(<VectorSearchSettings t={t} />);
+    expect(clearCurrentBtn).toBeEnabled();
+
+    await user.click(clearCurrentBtn);
+    await waitFor(() => {
+      expect(mocks.clearLocalIndex).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scope: 'current-model',
+          modelId: 'builtin:bge-small-zh-v1.5',
+        }),
+      );
+    });
+  });
+
+  it('supports keyboard navigation in OnnxModelRadioGroup, accessible custom mirror label, delete spinner, and inline download error retry', async () => {
+    const user = userEvent.setup();
+    mocks.onnxAvailable = true;
+    mocks.onnxModels = [
+      { id: 'bge-small-zh-v1.5', task: 'embedding', downloaded: true, sizeBytes: 24 * 1024 * 1024 },
+      { id: 'bge-small-en-v1.5', task: 'embedding', downloaded: false },
+    ];
+    mocks.onnxDownloadProgress = {
+      'bge-small-en-v1.5': {
+        modelId: 'bge-small-en-v1.5',
+        status: 'error',
+        downloadedBytes: 0,
+        totalBytes: 0,
+        error: 'ECONNRESET',
+      },
+    };
+    resetStore(false, { storageBackend: 'local', embeddingProvider: 'builtin-onnx' });
+    render(<VectorSearchSettings t={t} />);
+
+    // 1. Keyboard navigation in OnnxModelRadioGroup (ArrowDown, Home, End)
+    const zhRadio = screen.getByRole('radio', { name: /BGE-Small-ZH v1\.5/ });
+    const enRadio = screen.getByRole('radio', { name: /BGE-Small-EN v1\.5/ });
+    expect(zhRadio).toHaveAttribute('tabindex', '0');
+    expect(enRadio).toHaveAttribute('tabindex', '-1');
+
+    zhRadio.focus();
+    fireEvent.keyDown(zhRadio, { key: 'ArrowDown' });
+    expect(enRadio).toHaveAttribute('aria-checked', 'true');
+    expect(enRadio).toHaveAttribute('tabindex', '0');
+
+    fireEvent.keyDown(enRadio, { key: 'Home' });
+    expect(zhRadio).toHaveAttribute('aria-checked', 'true');
+
+    // 2. Persistent inline error notice with role="alert" and Retry button
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('ECONNRESET');
+    const retryBtn = screen.getByRole('button', { name: /vectorSearchSettings\.retry-download/ });
+    await user.click(retryBtn);
+    expect(mocks.downloadOnnxModel).toHaveBeenCalledWith('bge-small-en-v1.5', undefined);
+
+    // 3. Explicit label for custom mirror URL input
+    await user.click(screen.getByRole('button', { name: 'vectorSearchSettings.mirror-custom' }));
+    expect(
+      screen.getByLabelText('vectorSearchSettings.mirror-custom-url-label'),
+    ).toBeInTheDocument();
+
+    // 4. Delete button shows spinning LoaderCircle while deleting
+    let resolveDelete!: (val: { ok: boolean; freedBytes?: number }) => void;
+    mocks.deleteOnnxModel.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+    mocks.confirm.mockResolvedValueOnce(true);
+    const deleteBtn = screen.getByRole('button', {
+      name: 'vectorSearchSettings.delete-model',
+    });
+    await user.click(deleteBtn);
+    await waitFor(() => {
+      expect(deleteBtn.querySelector('.animate-spin')).not.toBeNull();
+    });
+    await act(async () => {
+      resolveDelete({ ok: true, freedBytes: 1024 });
+    });
   });
 });

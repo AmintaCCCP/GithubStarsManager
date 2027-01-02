@@ -520,7 +520,10 @@
     "error-unknown": "Falha no envio. Expanda os detalhes para ver o erro original.",
     "show-error-details": "Ver detalhes",
     "hide-error-details": "Ocultar detalhes",
-    "action-required": "Ação necessária"
+    "action-required": "Ação necessária",
+    "partial-check-failed-title_one": "Falha ao verificar algumas fontes ({{count}} repositório)",
+    "partial-check-failed-title_other": "Falha ao verificar algumas fontes ({{count}} repositórios)",
+    "partial-check-failed-empty-desc": "Alguns repositórios inscritos não puderam ser verificados. Esta lista vazia não indica que tudo está atualizado ou lido — tente novamente as fontes com falha primeiro."
   },
   "forkSyncPr": {
     "create-sync-pr": "Criar PR de sincronização",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "Uma atualização ou reversão já está em andamento",
     "error-operation-in-progress-hint": "Aguarde a operação atual terminar antes de iniciar outra para este repositório.",
     "error-unknown": "Falha na atualização ou reversão local",
-    "error-unknown-hint": "Expanda os detalhes técnicos abaixo para investigar a causa."
+    "error-unknown-hint": "Expanda os detalhes técnicos abaixo para investigar a causa.",
+    "local-version-ahead-badge": "Versão local mais recente · {{installed}}",
+    "install-blocked-downgrade": "Downgrade bloqueado",
+    "error-downgrade-blocked": "Instalação de versão anterior bloqueada",
+    "error-downgrade-blocked-hint": "Uma versão mais recente já está instalada localmente. A substituição foi bloqueada por segurança; use Reverter versão anterior para restaurar um backup.",
+    "rescan-failed-toast": "Falha ao escanear aplicativos locais: {{error}}",
+    "rescan-success-changes-toast": "{{scanned}} aplicativos locais escaneados: {{updated}} vinculados ou atualizados, {{candidates}} aguardando confirmação",
+    "rescan-no-changes-toast": "{{scanned}} aplicativos locais escaneados sem novos vínculos ou alterações de versão ({{candidates}} aguardando confirmação)",
+    "scan-error-banner-title": "Falha ao escanear aplicativos locais",
+    "candidates-count-badge_one": "{{count}} candidato",
+    "candidates-count-badge_other": "{{count}} candidatos",
+    "expand-candidates-strip": "Expandir",
+    "collapse-candidates-strip": "Recolher",
+    "show-all-candidates": "Mostrar todos ({{count}} no total)",
+    "collapse-candidates": "Mostrar menos"
   }
 }

@@ -520,7 +520,10 @@
     "error-unknown": "Delivery failed. Expand details to inspect the raw error.",
     "show-error-details": "Show details",
     "hide-error-details": "Hide details",
-    "action-required": "Action needed"
+    "action-required": "Action needed",
+    "partial-check-failed-title_one": "Some release sources failed to check ({{count}} repository)",
+    "partial-check-failed-title_other": "Some release sources failed to check ({{count}} repositories)",
+    "partial-check-failed-empty-desc": "Some subscribed repositories could not be checked. This empty list does not mean everything is up to date or read—retry failed sources first."
   },
   "forkSyncPr": {
     "create-sync-pr": "Create Sync PR",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "An update or rollback is already in progress",
     "error-operation-in-progress-hint": "Wait for the current operation to finish before starting another one for this repository.",
     "error-unknown": "Local update or rollback failed",
-    "error-unknown-hint": "Expand technical details below to inspect the underlying error."
+    "error-unknown-hint": "Expand technical details below to inspect the underlying error.",
+    "local-version-ahead-badge": "Local ahead · {{installed}}",
+    "install-blocked-downgrade": "Downgrade blocked",
+    "error-downgrade-blocked": "Downgrade installation blocked",
+    "error-downgrade-blocked-hint": "A newer version is already installed locally. Replacement was blocked for safety; use Rollback Previous if you need to restore a backup.",
+    "rescan-failed-toast": "Failed to scan local apps: {{error}}",
+    "rescan-success-changes-toast": "Scanned {{scanned}} local apps: {{updated}} bound or refreshed, {{candidates}} pending confirmation",
+    "rescan-no-changes-toast": "Scanned {{scanned}} local apps with no new bindings or version changes ({{candidates}} pending confirmation)",
+    "scan-error-banner-title": "Local app scan failed",
+    "candidates-count-badge_one": "{{count}} item",
+    "candidates-count-badge_other": "{{count}} items",
+    "expand-candidates-strip": "Expand",
+    "collapse-candidates-strip": "Collapse",
+    "show-all-candidates": "Show all ({{count}} total)",
+    "collapse-candidates": "Show fewer"
   }
 }

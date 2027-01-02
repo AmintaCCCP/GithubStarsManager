@@ -26,7 +26,7 @@
     "duplicates_other": "{{count}} duplicate links skipped",
     "sign-in": "Sign in to GitHub first.",
     "no-repositories": "No GitHub repositories found.",
-    "too-many-repositories": "Please import at most 50 repositories at a time.",
+    "too-many-repositories": "Please import at most 500 repositories at a time.",
     "input-too-large": "The pasted text is too long.",
     "sync-failed": "Stars were saved to GitHub, but backend sync failed",
     "translate-descriptions": "Translate descriptions",
@@ -43,7 +43,30 @@
     "failed": "Star failed",
     "starred": "Starred",
     "check-name": "Check this name",
-    "no-description": "No description"
+    "no-description": "No description",
+    "mode-tabs-label": "Import source mode",
+    "tab-online-url": "Online List / Awesome URL",
+    "tab-paste-text": "Paste Text / Links",
+    "url-hint": "Supports GitHub Star Lists, public user Stars, Awesome repository READMEs, GitHub Markdown files, and raw Markdown URLs.",
+    "url-input-label": "Online list or Markdown URL",
+    "url-placeholder": "https://github.com/stars/user/lists/my-list or Awesome repo URL…",
+    "parse-url": "Parse list",
+    "cancel-parse": "Cancel parsing",
+    "resolving-progress": "Resolving repositories ({{resolved}} / {{total}})…",
+    "parsed-source-summary": "Source: {{title}} ({{count}})",
+    "filter-placeholder": "Filter by repository, description, or group…",
+    "only-unstarred": "Only unstarred",
+    "no-filtered-results": "No repositories match the current filter.",
+    "ungrouped-section": "Ungrouped",
+    "select-group": "Select group {{name}}",
+    "group-starable-count": "{{selected}} / {{total}} ready",
+    "target-category-label": "Target category",
+    "category-none": "No category",
+    "category-by-group": "Auto-assign by group (create missing categories)",
+    "unsupported-url": "Unsupported URL. Enter a GitHub Star List, user Stars, repository, or Markdown URL.",
+    "list-not-found": "Could not find that list or document. Check that the URL is accessible.",
+    "empty-list": "No importable GitHub repositories were found at that URL.",
+    "fetch-failed": "Failed to fetch list content. Check your connection or permissions and try again."
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "Failed to apply plugin result",
@@ -668,7 +691,12 @@
     "find-similar-repos": "Find Similar Repositories",
     "view-on-github": "View on GitHub",
     "view-on-github-repo": "View {{repo}} on GitHub",
-    "no-description": "No description"
+    "no-description": "No description",
+    "hygiene-retry-failed-cancelled": "Retry failed & cancelled ({{count}})",
+    "hygiene-initial-truncated": "{{initial}} items were passed in and automatically truncated to the first {{limit}} items.",
+    "expand-error": "Show details",
+    "collapse-error": "Hide details",
+    "open-safe-cleanup-selected": "Start safe cleanup ({{selected}} / {{limit}})"
   },
   "starGraph": {
     "loading": "Loading star relationship graph…",
@@ -1063,5 +1091,14 @@
   "sidebar": {
     "adoption-status-heading": "Adoption Status",
     "dedicated-workbench-heading": "Dedicated Workbench"
+  },
+  "forkHygiene": {
+    "retry-failed-cancelled": "Retry failed & cancelled ({{count}})",
+    "expand-error": "Show details",
+    "collapse-error": "Hide details"
+  },
+  "forkCloudSync": {
+    "copy-yaml-failed": "Failed to copy YAML. Check clipboard permissions or copy manually.",
+    "preview-tabs-label": "Workflow preview view"
   }
 }

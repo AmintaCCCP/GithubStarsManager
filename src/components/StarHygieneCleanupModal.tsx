@@ -9,6 +9,7 @@ import {
   ExternalLink,
   GitFork,
   LoaderCircle,
+  RotateCcw,
   Search,
   ShieldAlert,
   Sparkles,
@@ -38,6 +39,7 @@ import {
 } from '../features/repositories/hooks/useStarHygieneCleanup';
 
 const HYGIENE_PAGE_SIZE = 40;
+const LONG_ERROR_THRESHOLD = 100;
 
 export interface StarHygieneCleanupModalProps {
   isOpen: boolean;
@@ -64,6 +66,8 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
   const dialog = useOptionalDialog();
   const [preserveLocalNotes, setPreserveLocalNotes] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [truncatedInitialCount, setTruncatedInitialCount] = useState(0);
+  const [expandedErrorIds, setExpandedErrorIds] = useState<Set<number>>(new Set());
   const wasOpenRef = useRef(false);
 
   const phase: 'preview' | 'running' | 'summary' = runState.isRunning
@@ -75,6 +79,8 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
   useEffect(() => {
     if (!isOpen) {
       wasOpenRef.current = false;
+      setTruncatedInitialCount(0);
+      setExpandedErrorIds(new Set());
       return;
     }
     if (phase !== 'preview' || wasOpenRef.current) return;
@@ -83,8 +89,12 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
     const validCandidateIds = new Set(candidates.map((c) => c.repo.id));
     const validInitialIds = (initialSelectedIds ?? []).filter((id) => validCandidateIds.has(id));
     if (validInitialIds.length > 0) {
+      setTruncatedInitialCount(
+        validInitialIds.length > MAX_STAR_HYGIENE_BATCH_SIZE ? validInitialIds.length : 0,
+      );
       setSelectedIds(new Set(validInitialIds.slice(0, MAX_STAR_HYGIENE_BATCH_SIZE)));
     } else {
+      setTruncatedInitialCount(0);
       setSelectedIds(
         new Set(
           candidates
@@ -149,6 +159,13 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
   const successCount = runState.items.filter((i) => i.status === 'success').length;
   const failedCount = runState.items.filter((i) => i.status === 'failed').length;
   const cancelledCount = runState.items.filter((i) => i.status === 'cancelled').length;
+  const retryIds = useMemo(
+    () =>
+      runState.items
+        .filter((i) => i.status === 'failed' || i.status === 'cancelled')
+        .map((i) => i.repoId),
+    [runState.items],
+  );
 
   return (
     <Modal
@@ -203,9 +220,28 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
               </Button>
             )}
             {phase === 'summary' && (
-              <Button type="button" variant="primary" size="md" onClick={onClose}>
-                {t('starAnalytics.done')}
-              </Button>
+              <>
+                {retryIds.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    data-testid="star-hygiene-retry-btn"
+                    onClick={() => onStartCleanup(retryIds, runState.preserveLocalNotes)}
+                    className="gap-1.5"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {t('starAnalytics.hygiene-retry-failed-cancelled', {
+                        count: retryIds.length,
+                      })}
+                    </span>
+                  </Button>
+                )}
+                <Button type="button" variant="primary" size="md" onClick={onClose}>
+                  {t('starAnalytics.done')}
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -264,6 +300,22 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
                 : t('starAnalytics.select-all')}
             </Button>
           </div>
+
+          {truncatedInitialCount > 0 && (
+            <div
+              role="status"
+              data-testid="hygiene-initial-truncated-banner"
+              className="flex items-start gap-2 rounded-md border border-status-amber/40 bg-warning-tint/60 p-2.5 text-caption text-status-amber"
+            >
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {t('starAnalytics.hygiene-initial-truncated', {
+                  initial: truncatedInitialCount,
+                  limit: MAX_STAR_HYGIENE_BATCH_SIZE,
+                })}
+              </span>
+            </div>
+          )}
 
           {isAtBatchLimit && (
             <div
@@ -428,29 +480,68 @@ export const StarHygieneCleanupModal: React.FC<StarHygieneCleanupModalProps> = (
           )}
 
           <div className="max-h-80 space-y-1.5 overflow-y-auto pr-1">
-            {runState.items.map((item) => (
-              <div
-                key={item.repoId}
-                className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-label-sm"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-foreground">{item.fullName}</div>
-                  {item.errorReason && (
-                    <div className="truncate text-caption text-destructive">{item.errorReason}</div>
-                  )}
+            {runState.items.map((item) => {
+              const errorReason = item.errorReason;
+              const isLongError = Boolean(
+                errorReason &&
+                (errorReason.length > LONG_ERROR_THRESHOLD || errorReason.includes('\n')),
+              );
+              const isExpanded = expandedErrorIds.has(item.repoId);
+              return (
+                <div
+                  key={item.repoId}
+                  className="flex items-start justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-label-sm"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-mono text-foreground">{item.fullName}</div>
+                    {errorReason && (
+                      <div className="mt-0.5 space-y-1">
+                        <div
+                          title={errorReason}
+                          data-testid={`star-hygiene-error-${item.repoId}`}
+                          className={`break-words whitespace-pre-wrap text-caption leading-relaxed text-destructive ${
+                            isLongError && !isExpanded ? 'line-clamp-2' : ''
+                          }`}
+                        >
+                          {errorReason}
+                        </div>
+                        {isLongError && (
+                          <button
+                            type="button"
+                            data-testid={`star-hygiene-error-toggle-${item.repoId}`}
+                            onClick={() =>
+                              setExpandedErrorIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(item.repoId)) next.delete(item.repoId);
+                                else next.add(item.repoId);
+                                return next;
+                              })
+                            }
+                            className="rounded-xs text-caption font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                          >
+                            {isExpanded
+                              ? t('starAnalytics.collapse-error')
+                              : t('starAnalytics.expand-error')}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="mt-0.5 shrink-0">
+                    {item.status === 'running' && (
+                      <LoaderCircle className="size-4 animate-spin text-accent-text" />
+                    )}
+                    {item.status === 'success' && (
+                      <CircleCheck className="size-4 text-status-green" />
+                    )}
+                    {item.status === 'failed' && <CircleX className="size-4 text-destructive" />}
+                    {item.status === 'cancelled' && (
+                      <ShieldAlert className="size-4 text-tertiary" />
+                    )}
+                  </div>
                 </div>
-                <div className="shrink-0">
-                  {item.status === 'running' && (
-                    <LoaderCircle className="size-4 animate-spin text-accent-text" />
-                  )}
-                  {item.status === 'success' && (
-                    <CircleCheck className="size-4 text-status-green" />
-                  )}
-                  {item.status === 'failed' && <CircleX className="size-4 text-destructive" />}
-                  {item.status === 'cancelled' && <ShieldAlert className="size-4 text-tertiary" />}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -602,11 +693,13 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
     [analytics.monthlyGrowth],
   );
 
+  const isDrawerAtBatchLimit = selectedHygieneIds.size >= MAX_STAR_HYGIENE_BATCH_SIZE;
+
   const toggleHygieneSelection = (repoId: number) => {
     setSelectedHygieneIds((prev) => {
       const next = new Set(prev);
       if (next.has(repoId)) next.delete(repoId);
-      else next.add(repoId);
+      else if (next.size < MAX_STAR_HYGIENE_BATCH_SIZE) next.add(repoId);
       return next;
     });
   };
@@ -1088,10 +1181,30 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                         onOpenCleanupModal(ids.length > 0 ? ids : undefined);
                       }}
                     >
-                      {t('starAnalytics.open-safe-cleanup')}
+                      {selectedHygieneIds.size > 0
+                        ? t('starAnalytics.open-safe-cleanup-selected', {
+                            selected: selectedHygieneIds.size,
+                            limit: MAX_STAR_HYGIENE_BATCH_SIZE,
+                          })
+                        : t('starAnalytics.open-safe-cleanup')}
                     </Button>
                   )}
                 </div>
+
+                {isDrawerAtBatchLimit && (
+                  <div
+                    role="status"
+                    data-testid="drawer-hygiene-batch-limit-banner"
+                    className="flex items-start gap-2 rounded-md border border-status-amber/40 bg-warning-tint/60 p-2.5 text-caption text-status-amber"
+                  >
+                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {t('starAnalytics.batch-limit-reached', {
+                        limit: MAX_STAR_HYGIENE_BATCH_SIZE,
+                      })}
+                    </span>
+                  </div>
+                )}
 
                 {analytics.hygieneCandidates.length === 0 ? (
                   <div className="rounded-lg border border-dashed border-subtle p-4 text-center text-label-sm text-tertiary">
@@ -1100,17 +1213,33 @@ export const StarAnalyticsOverviewSheet: React.FC<StarAnalyticsOverviewSheetProp
                 ) : (
                   <div className="space-y-1.5">
                     {analytics.hygieneCandidates.slice(0, visibleHygieneCount).map((candidate) => {
+                      const checked = selectedHygieneIds.has(candidate.repo.id);
+                      const disabled = !checked && isDrawerAtBatchLimit;
                       const description = (candidate.repo.description ?? '').trim();
                       const githubUrl = resolveRepositoryGitHubUrl(candidate.repo);
                       return (
                         <div
                           key={candidate.repo.id}
                           data-testid={`hygiene-candidate-row-${candidate.repo.id}`}
-                          className="flex items-start justify-between gap-3 rounded-lg border border-subtle bg-raised px-3 py-2.5 transition-colors hover:bg-fill-hover"
+                          title={
+                            disabled
+                              ? t('starAnalytics.batch-limit-item-disabled', {
+                                  limit: MAX_STAR_HYGIENE_BATCH_SIZE,
+                                })
+                              : undefined
+                          }
+                          className={`flex items-start justify-between gap-3 rounded-lg border border-subtle bg-raised px-3 py-2.5 transition-colors ${
+                            disabled ? 'opacity-60' : 'hover:bg-fill-hover'
+                          }`}
                         >
-                          <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                          <label
+                            className={`flex min-w-0 flex-1 items-start gap-2.5 ${
+                              disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                            }`}
+                          >
                             <Checkbox
-                              checked={selectedHygieneIds.has(candidate.repo.id)}
+                              checked={checked}
+                              disabled={disabled}
                               onCheckedChange={() => toggleHygieneSelection(candidate.repo.id)}
                               aria-label={candidate.repo.full_name}
                               className="mt-0.5 shrink-0"

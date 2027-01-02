@@ -26,7 +26,7 @@
     "duplicates_other": "Пропущено повторных ссылок: {{count}}",
     "sign-in": "Сначала войдите в GitHub.",
     "no-repositories": "Репозитории GitHub не найдены.",
-    "too-many-repositories": "Импортируйте не более 50 репозиториев за раз.",
+    "too-many-repositories": "За один раз можно импортировать не более 500 репозиториев.",
     "input-too-large": "Вставленный текст слишком длинный.",
     "sync-failed": "Звёзды сохранены в GitHub, но синхронизация не удалась",
     "translate-descriptions": "Перевести описания",
@@ -43,7 +43,30 @@
     "failed": "Не удалось добавить звезду",
     "starred": "Звезда добавлена",
     "check-name": "Проверьте это имя",
-    "no-description": "Нет описания"
+    "no-description": "Нет описания",
+    "mode-tabs-label": "Режим источника импорта",
+    "tab-online-url": "Онлайн-список / ссылка Awesome",
+    "tab-paste-text": "Вставить текст / ссылки",
+    "url-hint": "Поддерживаются списки Stars на GitHub, публичные Stars пользователя, README репозиториев Awesome, Markdown-файлы GitHub и прямые URL Markdown.",
+    "url-input-label": "URL онлайн-списка или Markdown",
+    "url-placeholder": "https://github.com/stars/user/lists/my-list или URL репозитория Awesome…",
+    "parse-url": "Разобрать список",
+    "cancel-parse": "Отменить разбор",
+    "resolving-progress": "Проверка репозиториев ({{resolved}} / {{total}})…",
+    "parsed-source-summary": "Источник: {{title}} ({{count}})",
+    "filter-placeholder": "Фильтр по репозиторию, описанию или группе…",
+    "only-unstarred": "Только без Star",
+    "no-filtered-results": "Нет репозиториев, соответствующих фильтру.",
+    "ungrouped-section": "Без группы",
+    "select-group": "Выбрать группу {{name}}",
+    "group-starable-count": "{{selected}} / {{total}} доступно",
+    "target-category-label": "Целевая категория",
+    "category-none": "Без категории",
+    "category-by-group": "Автоматически по группам (создавать недостающие категории)",
+    "unsupported-url": "Неподдерживаемая ссылка. Введите ссылку на список Stars GitHub, Stars пользователя, репозиторий или Markdown.",
+    "list-not-found": "Список или документ не найден. Проверьте доступность ссылки.",
+    "empty-list": "По этой ссылке не найдено репозиториев GitHub для импорта.",
+    "fetch-failed": "Не удалось загрузить содержимое списка. Проверьте подключение или права доступа и повторите попытку."
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "Невозможно применить результаты плагина",
@@ -668,7 +691,12 @@
     "find-similar-repos": "Похожие репозитории",
     "view-on-github": "Открыть на GitHub",
     "view-on-github-repo": "Открыть {{repo}} на GitHub",
-    "no-description": "Нет описания"
+    "no-description": "Нет описания",
+    "hygiene-retry-failed-cancelled": "Повторить ошибки и отменённые ({{count}})",
+    "hygiene-initial-truncated": "Передано {{initial}} элементов; список автоматически ограничен первыми {{limit}}.",
+    "expand-error": "Показать подробности",
+    "collapse-error": "Скрыть подробности",
+    "open-safe-cleanup-selected": "Начать безопасную очистку ({{selected}} / {{limit}})"
   },
   "starGraph": {
     "loading": "Загрузка графа связей…",
@@ -1063,5 +1091,14 @@
   "sidebar": {
     "adoption-status-heading": "Статус использования",
     "dedicated-workbench-heading": "Специализированная среда"
+  },
+  "forkHygiene": {
+    "retry-failed-cancelled": "Повторить ошибки и отменённые ({{count}})",
+    "expand-error": "Показать подробности",
+    "collapse-error": "Скрыть подробности"
+  },
+  "forkCloudSync": {
+    "copy-yaml-failed": "Не удалось скопировать YAML. Проверьте права буфера обмена или скопируйте вручную.",
+    "preview-tabs-label": "Просмотр предпросмотра рабочего процесса"
   }
 }

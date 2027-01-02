@@ -520,7 +520,10 @@
     "error-unknown": "Zustellung fehlgeschlagen. Details öffnen, um den Originalfehler zu sehen.",
     "show-error-details": "Details anzeigen",
     "hide-error-details": "Details ausblenden",
-    "action-required": "Prüfen"
+    "action-required": "Prüfen",
+    "partial-check-failed-title_one": "Einige Release-Quellen konnten nicht geprüft werden ({{count}} Repository)",
+    "partial-check-failed-title_other": "Einige Release-Quellen konnten nicht geprüft werden ({{count}} Repositories)",
+    "partial-check-failed-empty-desc": "Einige abonnierte Repositories konnten nicht abgerufen werden. Eine leere Liste bedeutet daher nicht, dass alles aktuell oder gelesen ist – bitte fehlgeschlagene Quellen erneut prüfen."
   },
   "forkSyncPr": {
     "create-sync-pr": "Sync-PR erstellen",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "Ein Update oder Rollback läuft bereits",
     "error-operation-in-progress-hint": "Warten Sie, bis der aktuelle Vorgang abgeschlossen ist, bevor Sie für dieses Repository einen neuen starten.",
     "error-unknown": "Lokales Update oder Rollback fehlgeschlagen",
-    "error-unknown-hint": "Erweitern Sie die technischen Details unten, um die Ursache zu prüfen."
+    "error-unknown-hint": "Erweitern Sie die technischen Details unten, um die Ursache zu prüfen.",
+    "local-version-ahead-badge": "Lokal neuer · {{installed}}",
+    "install-blocked-downgrade": "Downgrade blockiert",
+    "error-downgrade-blocked": "Downgrade-Installation blockiert",
+    "error-downgrade-blocked-hint": "Lokal ist bereits eine neuere Version installiert. Das Überschreiben wurde aus Sicherheitsgründen blockiert; nutze „Auf vorherige Version zurücksetzen“ für ein Backup.",
+    "rescan-failed-toast": "Scannen lokaler Apps fehlgeschlagen: {{error}}",
+    "rescan-success-changes-toast": "{{scanned}} lokale Apps gescannt: {{updated}} verknüpft oder aktualisiert, {{candidates}} zur Bestätigung",
+    "rescan-no-changes-toast": "{{scanned}} lokale Apps gescannt, keine neuen Verknüpfungen oder Versionsänderungen ({{candidates}} zur Bestätigung)",
+    "scan-error-banner-title": "Scan lokaler Apps fehlgeschlagen",
+    "candidates-count-badge_one": "{{count}} Eintrag",
+    "candidates-count-badge_other": "{{count}} Einträge",
+    "expand-candidates-strip": "Aufklappen",
+    "collapse-candidates-strip": "Einklappen",
+    "show-all-candidates": "Alle anzeigen ({{count}} gesamt)",
+    "collapse-candidates": "Weniger anzeigen"
   }
 }

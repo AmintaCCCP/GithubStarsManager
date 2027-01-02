@@ -39,6 +39,10 @@ runs:
 
     - name: Install dependencies
       shell: bash
+      env:
+        # App inference runs on CPU only; skip onnxruntime-node's ~245 MB Linux
+        # CUDA NuGet postinstall download while retaining bundled CPU binaries.
+        ONNXRUNTIME_NODE_INSTALL: 'skip'
       run: npm ci --no-audit --no-fund
 
     - name: Prepare build resources

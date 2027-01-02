@@ -520,7 +520,10 @@
     "error-unknown": "Échec de l’envoi. Dépliez les détails pour voir l’erreur brute.",
     "show-error-details": "Afficher les détails",
     "hide-error-details": "Masquer les détails",
-    "action-required": "À traiter"
+    "action-required": "À traiter",
+    "partial-check-failed-title_one": "Échec de vérification de certaines sources ({{count}} dépôt)",
+    "partial-check-failed-title_other": "Échec de vérification de certaines sources ({{count}} dépôts)",
+    "partial-check-failed-empty-desc": "Certains dépôts suivis n’ont pas pu être vérifiés. Cette liste vide ne garantit pas que tout est à jour ou lu ; réessayez d’abord les sources en échec."
   },
   "forkSyncPr": {
     "create-sync-pr": "Créer une PR de synchro",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "Une mise à jour ou une restauration est déjà en cours",
     "error-operation-in-progress-hint": "Attendez la fin de l’opération en cours avant d’en lancer une autre pour ce dépôt.",
     "error-unknown": "Échec de la mise à jour ou de la restauration locale",
-    "error-unknown-hint": "Développez les détails techniques ci-dessous pour analyser l’erreur."
+    "error-unknown-hint": "Développez les détails techniques ci-dessous pour analyser l’erreur.",
+    "local-version-ahead-badge": "Version locale plus récente · {{installed}}",
+    "install-blocked-downgrade": "Rétrogradation bloquée",
+    "error-downgrade-blocked": "Installation d’une version antérieure bloquée",
+    "error-downgrade-blocked-hint": "Une version plus récente est déjà installée localement. Le remplacement a été refusé par sécurité ; utilisez la restauration de sauvegarde pour revenir en arrière.",
+    "rescan-failed-toast": "Échec de l’analyse des applications locales : {{error}}",
+    "rescan-success-changes-toast": "{{scanned}} applications locales analysées : {{updated}} associées ou actualisées, {{candidates}} en attente",
+    "rescan-no-changes-toast": "{{scanned}} applications locales analysées, aucune nouvelle association ni changement de version ({{candidates}} en attente)",
+    "scan-error-banner-title": "Échec de l’analyse des applications locales",
+    "candidates-count-badge_one": "{{count}} élément",
+    "candidates-count-badge_other": "{{count}} éléments",
+    "expand-candidates-strip": "Déplier",
+    "collapse-candidates-strip": "Replier",
+    "show-all-candidates": "Tout afficher ({{count}} au total)",
+    "collapse-candidates": "Réduire"
   }
 }

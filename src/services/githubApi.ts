@@ -2741,10 +2741,12 @@ export class GitHubApiService {
     repo: string,
     path: string,
     signal?: AbortSignal,
+    ref?: string,
   ): Promise<string> {
     try {
+      const refQuery = ref ? `?ref=${encodeURIComponent(ref)}` : '';
       const response = await this.makeRequest<GitHubContentResponse>(
-        `/repos/${owner}/${repo}/contents/${this.encodeContentPath(path)}`,
+        `/repos/${owner}/${repo}/contents/${this.encodeContentPath(path)}${refQuery}`,
         undefined,
         signal,
       );
