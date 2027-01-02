@@ -1337,3 +1337,93 @@ test('scanInstalledApps deduplicates Windows registry entries by display name ke
   assert.equal(wez.version, '2.1.0');
   assert.match(wez.registry_key, /\{NEW-GUID\}/);
 });
+
+test('applyDownloadedUpdate blocks macOS .app downgrade without touching target or creating backup', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-downgrade-mac-'));
+  try {
+    const appPath = path.join(tmpDir, 'Demo.app');
+    const backupRoot = path.join(tmpDir, 'backups');
+    const zipPath = path.join(tmpDir, 'Demo-v0.172.0.zip');
+    writeMacAppBundle(appPath, { bundleId: 'com.example.demo', version: '0.174.0-pre' });
+    fs.writeFileSync(zipPath, 'fake-zip');
+
+    const { execFn, calls } = createMacExecMock({
+      extractedBundle: { bundleId: 'com.example.demo', version: '0.172.0' },
+      running: true,
+    });
+
+    const res = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'zed-industries/zed',
+        tagName: 'v0.172.0',
+        finalPath: zipPath,
+        checksumStatus: 'verified',
+      },
+      rule: {
+        installed_version: 'v0.174.0-pre',
+        local_target: {
+          type: 'macos_app',
+          bundle_id: 'com.example.demo',
+          install_path: appPath,
+        },
+      },
+      backupRoot,
+      quitRunningApp: true,
+      platform: 'darwin',
+      execFn,
+    });
+
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'DOWNGRADE_BLOCKED');
+    assert.equal(res.installedVersion, '0.174.0-pre');
+    assert.equal(res.targetVersion, '0.172.0');
+    // Must not quit running app or touch installed app or create backup
+    assert.equal(
+      calls.some((c) => c.command === 'osascript'),
+      false,
+    );
+    assert.equal(fs.existsSync(backupRoot), false);
+    const plist = fs.readFileSync(path.join(appPath, 'Contents', 'Info.plist'), 'utf8');
+    assert.match(plist, /0\.174\.0-pre/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('applyDownloadedUpdate blocks portable executable downgrade without touching binary or creating backup', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-downgrade-bin-'));
+  try {
+    const installedBin = path.join(tmpDir, 'demo-cli');
+    const downloadedBin = path.join(tmpDir, 'demo-cli-v1.0.0');
+    const backupRoot = path.join(tmpDir, 'backups');
+    fs.writeFileSync(installedBin, 'binary-v2.0.0');
+    fs.writeFileSync(downloadedBin, 'binary-v1.0.0');
+
+    const res = await applyDownloadedUpdate({
+      task: {
+        repoFullName: 'owner/demo-cli',
+        tagName: 'v1.0.0',
+        finalPath: downloadedBin,
+        checksumStatus: 'verified',
+      },
+      rule: {
+        installed_version: 'v2.0.0',
+        local_target: {
+          type: 'executable',
+          install_path: installedBin,
+        },
+      },
+      backupRoot,
+      platform: 'linux',
+    });
+
+    assert.equal(res.ok, false);
+    assert.equal(res.errorCode, 'DOWNGRADE_BLOCKED');
+    assert.equal(res.installedVersion, 'v2.0.0');
+    assert.equal(res.targetVersion, 'v1.0.0');
+    assert.equal(fs.readFileSync(installedBin, 'utf8'), 'binary-v2.0.0');
+    assert.equal(fs.existsSync(backupRoot), false);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

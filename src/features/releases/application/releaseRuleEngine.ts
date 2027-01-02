@@ -350,6 +350,31 @@ export function compareReleaseVersions(
   return 0;
 }
 
+export type ReleaseVersionRelation = 'upgrade' | 'same' | 'downgrade' | 'unknown';
+
+/**
+ * Classify the version direction between a release tag and an installed local version.
+ * Returns:
+ * - `'upgrade'` when `releaseTag` is strictly newer than `installedVersion`
+ * - `'same'` when both versions are equal
+ * - `'downgrade'` when `releaseTag` is strictly older than `installedVersion`
+ * - `'unknown'` when either version is missing or cannot be parsed
+ */
+export function classifyReleaseVersionRelation(
+  releaseTag: string | null | undefined,
+  installedVersion: string | null | undefined,
+): ReleaseVersionRelation {
+  const release = typeof releaseTag === 'string' ? releaseTag.trim() : '';
+  const installed = typeof installedVersion === 'string' ? installedVersion.trim() : '';
+  if (!release || !installed) return 'unknown';
+
+  const compared = compareReleaseVersions(release, installed);
+  if (compared === null) return 'unknown';
+  if (compared > 0) return 'upgrade';
+  if (compared < 0) return 'downgrade';
+  return 'same';
+}
+
 /**
  * Returns true when `latestTag` is strictly newer than `installedVersion`.
  * Returns false when either version cannot be compared.
@@ -358,14 +383,5 @@ export function isReleaseNewerThanInstalled(
   latestTag: string | null | undefined,
   installedVersion: string | null | undefined,
 ): boolean {
-  const latest = typeof latestTag === 'string' ? latestTag.trim() : '';
-  const installed = typeof installedVersion === 'string' ? installedVersion.trim() : '';
-  if (!latest || !installed) return false;
-
-  const compared = compareReleaseVersions(latest, installed);
-  if (compared !== null) {
-    return compared > 0;
-  }
-
-  return false;
+  return classifyReleaseVersionRelation(latestTag, installedVersion) === 'upgrade';
 }
