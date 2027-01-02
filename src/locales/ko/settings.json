@@ -434,6 +434,8 @@
     "conflict-option-pull-restore-title": "원격 차이 확인 후 복원",
     "conflict-option-pull-restore-desc": "복원 미리보기를 열어 로컬과 원격 항목 수를 비교한 뒤 병합 복원 또는 전체 덮어쓰기를 선택합니다.",
     "conflict-remote-encrypted-hint": "원격 백업이 종단간 암호화되어 있습니다. 병합 또는 가져오기 전에 복호화 암호를 입력하세요:",
+    "conflict-local-encrypted-hint": "로컬 동기화 암호화가 활성화되어 있습니다. 푸시하거나 강제 덮어쓰기 전에 암호화 암호문을 입력하세요:",
+    "conflict-local-encrypted-pull-hint": "암호화되지 않은 원격 백업을 불러올 때는 암호문이 필요하지 않습니다. 강제 덮어쓰기를 실행할 경우에만 로컬 암호화 암호문을 입력하세요:",
     "conflict-confirm-merge-push": "병합 후 푸시",
     "conflict-confirm-pull-restore": "복원 미리보기 열기",
     "conflict-force-overwrite-button": "원격 강제 덮어쓰기",

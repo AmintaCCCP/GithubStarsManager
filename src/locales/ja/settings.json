@@ -434,6 +434,8 @@
     "conflict-option-pull-restore-title": "リモート差分を確認して復元",
     "conflict-option-pull-restore-desc": "復元プレビューを開き、ローカルとリモートの件数を比較してからマージ復元または全上書きを選択します。",
     "conflict-remote-encrypted-hint": "リモートバックアップは暗号化されています。マージまたはプルを実行する前に復号パスフレーズを入力してください：",
+    "conflict-local-encrypted-hint": "ローカルの同期暗号化が有効です。プッシュまたは強制上書きの前に暗号化パスフレーズを入力してください：",
+    "conflict-local-encrypted-pull-hint": "暗号化されていないリモートバックアップの取得にはパスフレーズ不要です。強制上書きする場合のみローカル暗号化パスフレーズを入力してください：",
     "conflict-confirm-merge-push": "マージしてプッシュ",
     "conflict-confirm-pull-restore": "復元プレビューを開く",
     "conflict-force-overwrite-button": "リモートを強制上書き",

@@ -367,7 +367,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                 ? t('localRules.error-name-required')
                 : undefined
             }
-            errorClassName="text-[11px] text-danger"
+            errorClassName="text-[11px] text-destructive"
             className="space-y-1"
           >
             {(controlProps) => (
@@ -376,7 +376,9 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                 value={draft.name}
                 onChange={(event) => setDraft((prev) => ({ ...prev, name: event.target.value }))}
                 placeholder={t('localRules.rule-name-placeholder')}
-                className={submitAttempted && validation.nameError ? 'border-danger' : undefined}
+                className={
+                  submitAttempted && validation.nameError ? 'border-destructive' : undefined
+                }
                 data-testid="local-rule-name-input"
               />
             )}
@@ -505,7 +507,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                             aria-invalid={showPrimaryError || undefined}
                             className={cn(
                               'h-8 flex-1 bg-raised px-2 text-caption',
-                              showPrimaryError && 'border-danger',
+                              showPrimaryError && 'border-destructive',
                             )}
                             data-testid={`local-rule-cond-value-${idx}`}
                           >
@@ -540,7 +542,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                               : t('localRules.condition-value-label')
                           }
                           aria-invalid={showPrimaryError}
-                          className={`h-8 flex-1 text-caption ${showPrimaryError ? 'border-danger' : ''}`}
+                          className={`h-8 flex-1 text-caption ${showPrimaryError ? 'border-destructive' : ''}`}
                           data-testid={`local-rule-cond-value-${idx}`}
                         />
                       ))}
@@ -554,7 +556,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                         placeholder={t('localRules.stars-max-placeholder')}
                         aria-label={t('localRules.stars-max-label')}
                         aria-invalid={showSecondaryError}
-                        className={`h-8 w-28 text-caption ${showSecondaryError ? 'border-danger' : ''}`}
+                        className={`h-8 w-28 text-caption ${showSecondaryError ? 'border-destructive' : ''}`}
                         data-testid={`local-rule-cond-secondary-${idx}`}
                       />
                     )}
@@ -579,7 +581,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                           ? `local-rule-regex-error-${idx}`
                           : `local-rule-cond-error-${idx}`
                       }
-                      className="flex items-center gap-1 text-[11px] text-danger"
+                      className="flex items-center gap-1 text-[11px] text-destructive"
                     >
                       <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
                       <span>{renderConditionErrorText(condErr.primary)}</span>
@@ -589,7 +591,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
                   {showSecondaryError && condErr?.secondary && (
                     <p
                       data-testid={`local-rule-cond-secondary-error-${idx}`}
-                      className="flex items-center gap-1 text-[11px] text-danger"
+                      className="flex items-center gap-1 text-[11px] text-destructive"
                     >
                       <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
                       <span>{renderConditionErrorText(condErr.secondary)}</span>
@@ -604,7 +606,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
         {/* Actions */}
         <div
           className={`space-y-3 rounded-lg border bg-paper p-3 ${
-            submitAttempted && validation.actionError ? 'border-danger/60' : 'border-subtle'
+            submitAttempted && validation.actionError ? 'border-destructive/60' : 'border-subtle'
           }`}
         >
           <span className="block text-caption font-semibold text-foreground">
@@ -748,7 +750,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
           {submitAttempted && validation.actionError && (
             <p
               data-testid="local-rule-action-error"
-              className="flex items-center gap-1 text-[11px] text-danger"
+              className="flex items-center gap-1 text-[11px] text-destructive"
             >
               <TriangleAlert className="size-3 shrink-0" aria-hidden="true" />
               <span>{t('localRules.error-action-required')}</span>
@@ -757,7 +759,7 @@ export const LocalRuleEditorModal: React.FC<LocalRuleEditorModalProps> = ({
         </div>
 
         {submitAttempted && validation.hasErrors && (
-          <div className="rounded-md border border-danger/30 bg-danger-tint/40 px-3 py-2 text-caption text-danger">
+          <div className="rounded-md border border-destructive/30 bg-destructive-tint/40 px-3 py-2 text-caption text-destructive">
             {t('localRules.validation-failed')}
           </div>
         )}

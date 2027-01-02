@@ -434,6 +434,8 @@
     "conflict-option-pull-restore-title": "查看云端差异并恢复",
     "conflict-option-pull-restore-desc": "打开云端恢复预览窗口，先对比本地与云端数量差异，再决定采用合并恢复或全量覆盖。",
     "conflict-remote-encrypted-hint": "远端云端备份已启用端到端加密，执行“先合并再推送”或“拉取恢复”前请先输入解密口令：",
+    "conflict-local-encrypted-hint": "本地已启用同步加密，推送或强制覆盖前请输入加密口令：",
+    "conflict-local-encrypted-pull-hint": "拉取恢复未加密的远端备份无需口令；若要“强制以本地覆盖云端”，请先输入本地加密口令：",
     "conflict-confirm-merge-push": "确认合并并推送",
     "conflict-confirm-pull-restore": "查看云端恢复预览",
     "conflict-force-overwrite-button": "强制以本地覆盖云端",

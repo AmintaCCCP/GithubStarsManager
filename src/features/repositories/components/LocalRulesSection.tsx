@@ -360,7 +360,7 @@ export const LocalRulesSection: React.FC<LocalRulesSectionProps> = ({ categories
                     onClick={() => void handleDeleteRule(rule)}
                     aria-label={t('localRules.delete-rule')}
                   >
-                    <Trash2 className="size-3.5 text-danger" aria-hidden="true" />
+                    <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
                   </Button>
                 </div>
               </div>

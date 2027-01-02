@@ -127,10 +127,10 @@ export const ReleasePeriodicDigestDrawer: React.FC<ReleasePeriodicDigestDrawerPr
                   </div>
                 </div>
                 <div className="rounded-lg border border-warning/35 bg-warning-tint/25 px-3 py-2.5">
-                  <div className="text-caption text-warning-text">
+                  <div className="text-caption text-warning">
                     {t('periodicDigest.stat-breaking')}
                   </div>
-                  <div className="mt-0.5 text-title-sm font-semibold text-warning-text tabular-nums">
+                  <div className="mt-0.5 text-title-sm font-semibold text-warning tabular-nums">
                     {digest.stats.breakingChangeCount}
                   </div>
                 </div>
@@ -190,7 +190,7 @@ export const ReleasePeriodicDigestDrawer: React.FC<ReleasePeriodicDigestDrawerPr
                               </span>
                             )}
                             {entry.hasBreakingChange && (
-                              <span className="inline-flex items-center gap-0.5 rounded-xs bg-warning-tint px-1.5 py-0.5 text-caption font-medium text-warning-text">
+                              <span className="inline-flex items-center gap-0.5 rounded-xs bg-warning-tint px-1.5 py-0.5 text-caption font-medium text-warning">
                                 <AlertTriangle className="size-3" aria-hidden="true" />
                                 {t('releaseRisk.breaking-change')}
                               </span>

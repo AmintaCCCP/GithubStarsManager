@@ -826,7 +826,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                         <td className="px-3 py-1.5 text-right text-secondary">
                           {gistSync.pendingRestoreDiff.remoteCustomCategoryCount}
                         </td>
-                        <td className="px-3 py-1.5 text-right font-medium text-brand">
+                        <td className="px-3 py-1.5 text-right font-medium text-accent-text">
                           {gistSync.pendingRestoreDiff.localOnlyCustomCategoryCount > 0
                             ? `+${gistSync.pendingRestoreDiff.localOnlyCustomCategoryCount}`
                             : '0'}
@@ -842,7 +842,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                         <td className="px-3 py-1.5 text-right text-secondary">
                           {gistSync.pendingRestoreDiff.remoteReleaseSubscriptionCount}
                         </td>
-                        <td className="px-3 py-1.5 text-right font-medium text-brand">
+                        <td className="px-3 py-1.5 text-right font-medium text-accent-text">
                           {gistSync.pendingRestoreDiff.localOnlyReleaseSubscriptionCount > 0
                             ? `+${gistSync.pendingRestoreDiff.localOnlyReleaseSubscriptionCount}`
                             : '0'}
@@ -858,7 +858,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                         <td className="px-3 py-1.5 text-right text-secondary">
                           {gistSync.pendingRestoreDiff.remoteAnnotatedRepoCount}
                         </td>
-                        <td className="px-3 py-1.5 text-right font-medium text-brand">
+                        <td className="px-3 py-1.5 text-right font-medium text-accent-text">
                           {gistSync.pendingRestoreDiff.localOnlyAnnotatedRepoCount > 0
                             ? `+${gistSync.pendingRestoreDiff.localOnlyAnnotatedRepoCount}`
                             : '0'}
@@ -874,7 +874,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                         <td className="px-3 py-1.5 text-right text-secondary">
                           {gistSync.pendingRestoreDiff.remoteAiAnalyzedRepoCount}
                         </td>
-                        <td className="px-3 py-1.5 text-right font-medium text-brand">
+                        <td className="px-3 py-1.5 text-right font-medium text-accent-text">
                           {gistSync.pendingRestoreDiff.localOnlyAiAnalyzedRepoCount > 0
                             ? `+${gistSync.pendingRestoreDiff.localOnlyAiAnalyzedRepoCount}`
                             : '0'}
@@ -893,7 +893,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                 <label
                   className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors ${
                     gistRestoreMode === 'merge'
-                      ? 'border-brand bg-brand-tint/40 ring-1 ring-brand/40'
+                      ? 'border-accent-solid bg-accent-tint/40 ring-1 ring-accent-solid/40'
                       : 'border-subtle bg-raised hover:bg-sunken/50'
                   }`}
                 >
@@ -903,7 +903,7 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
                     value="merge"
                     checked={gistRestoreMode === 'merge'}
                     onChange={() => setGistRestoreMode('merge')}
-                    className="mt-1 accent-brand"
+                    className="mt-1 accent-accent-solid"
                     data-testid="gist-restore-mode-merge"
                   />
                   <div className="min-w-0 flex-1">
@@ -1052,262 +1052,315 @@ export const BackupPanel: React.FC<BackupPanelProps> = ({ t }) => {
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={Boolean(gistSync.pendingConflict)}
-        onOpenChange={(open) => {
-          if (!open && !gistSync.isResolvingConflict) {
-            gistSync.cancelConflict();
-          }
-        }}
-      >
-        <DialogContent className="max-w-xl" data-testid="gist-conflict-dialog">
-          <DialogHeader>
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
-                <GitMerge className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <DialogTitle>{t('settings:gistSync.conflict-dialog-title')}</DialogTitle>
-                <DialogDescription className="mt-1">
-                  {t('settings:gistSync.conflict-dialog-desc', {
-                    remoteTime: (() => {
-                      const d = parseValidDate(gistSync.pendingConflict?.remoteUpdatedAt);
-                      return d
-                        ? formatDate(d, language, { dateStyle: 'medium', timeStyle: 'short' })
-                        : (gistSync.pendingConflict?.remoteUpdatedAt ?? '');
-                    })(),
-                  })}
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
+      {(() => {
+        const conflictActionInFlight =
+          gistSync.conflictActionInFlight ?? (gistSync.isResolvingConflict ? 'merge' : null);
+        const isConflictLocked = Boolean(conflictActionInFlight) || gistSync.isResolvingConflict;
+        const isForceOverwriting = conflictActionInFlight === 'force-overwrite';
+        const isPrimaryConflictBusy =
+          conflictActionInFlight === 'merge' || conflictActionInFlight === 'pull';
+        const isRemoteEncrypted = Boolean(gistSync.pendingConflict?.remoteEncrypted);
+        const needsPassphraseInput = Boolean(
+          isRemoteEncrypted || gistSync.config.encryptionEnabled,
+        );
 
-          {gistSync.pendingConflict && (
-            <div className="space-y-4">
-              <div className="overflow-hidden rounded-lg border border-subtle bg-sunken/60">
-                <table className="w-full border-collapse text-left text-label-sm">
-                  <thead>
-                    <tr className="border-b border-subtle bg-sunken text-xs text-secondary">
-                      <th className="px-3.5 py-2 font-medium">
-                        {t('settings:gistSync.compare-col-type')}
-                      </th>
-                      <th className="px-3.5 py-2 text-right font-medium">
-                        {t('settings:gistSync.compare-col-local')}
-                      </th>
-                      <th className="px-3.5 py-2 text-right font-medium">
-                        {t('settings:gistSync.compare-col-remote')}
-                      </th>
-                      <th className="px-3.5 py-2 text-right font-medium">
-                        {t('settings:gistSync.compare-col-local-only')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-subtle tabular-nums">
-                    <tr>
-                      <td className="px-3.5 py-2 font-medium text-foreground">
-                        {t('settings:gistSync.compare-row-categories')}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-foreground">
-                        {gistSync.localStats.customCategoryCount}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-secondary">
-                        {gistSync.pendingConflict.remoteSummary.customCategoryCount ?? '—'}
-                      </td>
-                      <td className="px-3.5 py-2 text-right font-medium text-brand">
-                        {gistSync.pendingConflict.diff
-                          ? gistSync.pendingConflict.diff.localOnlyCustomCategoryCount > 0
-                            ? `+${gistSync.pendingConflict.diff.localOnlyCustomCategoryCount}`
-                            : '0'
-                          : '—'}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="px-3.5 py-2 font-medium text-foreground">
-                        {t('settings:gistSync.compare-row-subscriptions')}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-foreground">
-                        {gistSync.localStats.releaseSubscriptionCount}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-secondary">
-                        {gistSync.pendingConflict.remoteSummary.releaseSubscriptionCount ?? '—'}
-                      </td>
-                      <td className="px-3.5 py-2 text-right font-medium text-brand">
-                        {gistSync.pendingConflict.diff
-                          ? gistSync.pendingConflict.diff.localOnlyReleaseSubscriptionCount > 0
-                            ? `+${gistSync.pendingConflict.diff.localOnlyReleaseSubscriptionCount}`
-                            : '0'
-                          : '—'}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="px-3.5 py-2 font-medium text-foreground">
-                        {t('settings:gistSync.compare-row-annotations')}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-foreground">
-                        {gistSync.localStats.annotatedRepoCount}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-secondary">
-                        {gistSync.pendingConflict.remoteSummary.annotatedRepoCount}
-                      </td>
-                      <td className="px-3.5 py-2 text-right font-medium text-brand">
-                        {gistSync.pendingConflict.diff
-                          ? gistSync.pendingConflict.diff.localOnlyAnnotatedRepoCount > 0
-                            ? `+${gistSync.pendingConflict.diff.localOnlyAnnotatedRepoCount}`
-                            : '0'
-                          : '—'}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="px-3.5 py-2 font-medium text-foreground">
-                        {t('settings:gistSync.compare-row-ai')}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-foreground">
-                        {gistSync.localStats.aiAnalyzedRepoCount}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-secondary">
-                        {gistSync.pendingConflict.remoteSummary.aiAnalyzedRepoCount}
-                      </td>
-                      <td className="px-3.5 py-2 text-right font-medium text-brand">
-                        {gistSync.pendingConflict.diff
-                          ? gistSync.pendingConflict.diff.localOnlyAiAnalyzedRepoCount > 0
-                            ? `+${gistSync.pendingConflict.diff.localOnlyAiAnalyzedRepoCount}`
-                            : '0'
-                          : '—'}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+        return (
+          <Dialog
+            open={Boolean(gistSync.pendingConflict)}
+            onOpenChange={(open) => {
+              if (!open && !isConflictLocked) {
+                gistSync.cancelConflict();
+              }
+            }}
+          >
+            <DialogContent
+              className="flex max-h-[85vh] max-w-xl flex-col gap-3 overflow-hidden"
+              showClose={!isConflictLocked}
+              data-testid="gist-conflict-dialog"
+            >
+              <DialogHeader className="shrink-0">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-accent-text">
+                    <GitMerge className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <DialogTitle>{t('settings:gistSync.conflict-dialog-title')}</DialogTitle>
+                    <DialogDescription className="mt-1">
+                      {t('settings:gistSync.conflict-dialog-desc', {
+                        remoteTime: (() => {
+                          const d = parseValidDate(gistSync.pendingConflict?.remoteUpdatedAt);
+                          return d
+                            ? formatDate(d, language, { dateStyle: 'medium', timeStyle: 'short' })
+                            : (gistSync.pendingConflict?.remoteUpdatedAt ?? '');
+                        })(),
+                      })}
+                    </DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
 
-              <div
-                className="space-y-2.5"
-                role="radiogroup"
-                aria-label={t('settings:gistSync.conflict-dialog-title')}
-              >
-                <label
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
-                    conflictAction === 'merge-push'
-                      ? 'border-brand bg-brand-tint/40 ring-1 ring-brand/40'
-                      : 'border-subtle bg-raised hover:bg-sunken/50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="gist_conflict_action"
-                    value="merge-push"
-                    checked={conflictAction === 'merge-push'}
-                    onChange={() => setConflictAction('merge-push')}
-                    className="mt-1 accent-brand"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-label-sm font-semibold text-foreground">
-                      {t('settings:gistSync.conflict-option-merge-push-title')}
+              {gistSync.pendingConflict && (
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+                  <div className="overflow-hidden rounded-lg border border-subtle bg-sunken/60">
+                    <table className="w-full border-collapse text-left text-label-sm">
+                      <thead>
+                        <tr className="border-b border-subtle bg-sunken text-xs text-secondary">
+                          <th className="px-3.5 py-2 font-medium">
+                            {t('settings:gistSync.compare-col-type')}
+                          </th>
+                          <th className="px-3.5 py-2 text-right font-medium">
+                            {t('settings:gistSync.compare-col-local')}
+                          </th>
+                          <th className="px-3.5 py-2 text-right font-medium">
+                            {t('settings:gistSync.compare-col-remote')}
+                          </th>
+                          <th className="px-3.5 py-2 text-right font-medium">
+                            {t('settings:gistSync.compare-col-local-only')}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-subtle tabular-nums">
+                        <tr>
+                          <td className="px-3.5 py-2 font-medium text-foreground">
+                            {t('settings:gistSync.compare-row-categories')}
+                          </td>
+                          <td className="px-3.5 py-2 text-right text-foreground">
+                            {gistSync.localStats.customCategoryCount}
+                          </td>
+                          <td className="px-3.5 py-2 text-right text-secondary">
+                            {gistSync.pendingConflict.remoteSummary.customCategoryCount ?? '—'}
+                          </td>
+                          <td className="px-3.5 py-2 text-right font-medium text-accent-text">
+                            {gistSync.pendingConflict.diff
+                              ? gistSync.pendingConflict.diff.localOnlyCustomCategoryCount > 0
+                                ? `+${gistSync.pendingConflict.diff.localOnlyCustomCategoryCount}`
+                                : '0'
+                              : '—'}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="px-3.5 py-2 font-medium text-foreground">
+                            {t('settings:gistSync.compare-row-subscriptions')}
+                          </td>
+                          <td className="px-3.5 py-2 text-right text-foreground">
+                            {gistSync.localStats.releaseSubscriptionCount}
+                          </td>
+                          <td className="px-3.5 py-2 text-right text-secondary">
+                            {gistSync.pendingConflict.remoteSummary.releaseSubscriptionCount ?? '—'}
+                          </td>
+                          <td className="px-3.5 py-2 text-right font-medium text-accent-text">
+                            {gistSync.pendingConflict.diff
+                              ? gistSync.pendingConflict.diff.localOnlyReleaseSubscriptionCount > 0
+                                ? `+${gistSync.pendingConflict.diff.localOnlyReleaseSubscriptionCount}`
+                                : '0'
+                              : '—'}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="px-3.5 py-2 font-medium text-foreground">
+                            {t('settings:gistSync.compare-row-annotations')}
+                          </td>
+                          <td className="px-3.5 py-2 text-right text-foreground">
+                            {gistSync.localStats.annotatedRepoCount}
+                          </td>
+                          <td className="px-3.5 py-2 text-right text-secondary">
+                            {gistSync.pendingConflict.remoteSummary.annotatedRepoCount}
+                          </td>
+                          <td className="px-3.5 py-2 text-right font-medium text-accent-text">
+                            {gistSync.pendingConflict.diff
+                              ? gistSync.pendingConflict.diff.localOnlyAnnotatedRepoCount > 0
+                                ? `+${gistSync.pendingConflict.diff.localOnlyAnnotatedRepoCount}`
+                                : '0'
+                              : '—'}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="px-3.5 py-2 font-medium text-foreground">
+                            {t('settings:gistSync.compare-row-ai')}
+                          </td>
+                          <td className="px-3.5 py-2 text-right text-foreground">
+                            {gistSync.localStats.aiAnalyzedRepoCount}
+                          </td>
+                          <td className="px-3.5 py-2 text-right text-secondary">
+                            {gistSync.pendingConflict.remoteSummary.aiAnalyzedRepoCount}
+                          </td>
+                          <td className="px-3.5 py-2 text-right font-medium text-accent-text">
+                            {gistSync.pendingConflict.diff
+                              ? gistSync.pendingConflict.diff.localOnlyAiAnalyzedRepoCount > 0
+                                ? `+${gistSync.pendingConflict.diff.localOnlyAiAnalyzedRepoCount}`
+                                : '0'
+                              : '—'}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div
+                    className="space-y-2.5"
+                    role="radiogroup"
+                    aria-label={t('settings:gistSync.conflict-dialog-title')}
+                  >
+                    <label
+                      className={`flex items-start gap-3 rounded-lg border p-3.5 transition-colors ${
+                        isConflictLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                      } ${
+                        conflictAction === 'merge-push'
+                          ? 'border-accent-solid bg-accent-tint/40 ring-1 ring-accent-solid/40'
+                          : 'border-subtle bg-raised hover:bg-sunken/50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="gist_conflict_action"
+                        value="merge-push"
+                        checked={conflictAction === 'merge-push'}
+                        onChange={() => setConflictAction('merge-push')}
+                        disabled={isConflictLocked}
+                        className="mt-1 accent-accent-solid"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-label-sm font-semibold text-foreground">
+                          {t('settings:gistSync.conflict-option-merge-push-title')}
+                        </div>
+                        <p className="mt-0.5 text-xs text-secondary">
+                          {gistSync.pendingConflict.diff
+                            ? t('settings:gistSync.conflict-option-merge-push-desc-with-diff', {
+                                annotations:
+                                  gistSync.pendingConflict.diff.localOnlyAnnotatedRepoCount,
+                                ai: gistSync.pendingConflict.diff.localOnlyAiAnalyzedRepoCount,
+                              })
+                            : t('settings:gistSync.conflict-option-merge-push-desc')}
+                        </p>
+                      </div>
+                    </label>
+
+                    <label
+                      className={`flex items-start gap-3 rounded-lg border p-3.5 transition-colors ${
+                        isConflictLocked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                      } ${
+                        conflictAction === 'pull-restore'
+                          ? 'border-accent-solid bg-accent-tint/40 ring-1 ring-accent-solid/40'
+                          : 'border-subtle bg-raised hover:bg-sunken/50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="gist_conflict_action"
+                        value="pull-restore"
+                        checked={conflictAction === 'pull-restore'}
+                        onChange={() => setConflictAction('pull-restore')}
+                        disabled={isConflictLocked}
+                        className="mt-1 accent-accent-solid"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-label-sm font-semibold text-foreground">
+                          {t('settings:gistSync.conflict-option-pull-restore-title')}
+                        </div>
+                        <p className="mt-0.5 text-xs text-secondary">
+                          {t('settings:gistSync.conflict-option-pull-restore-desc')}
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+
+                  {needsPassphraseInput && (
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-accent-solid/30 bg-accent-tint/30 p-3">
+                      <div className="flex items-start gap-2 text-xs text-foreground">
+                        <Lock className="mt-0.5 size-4 shrink-0 text-accent-text" />
+                        <span>
+                          {isRemoteEncrypted
+                            ? t('settings:gistSync.conflict-remote-encrypted-hint')
+                            : conflictAction === 'pull-restore' && !isForceOverwriting
+                              ? t('settings:gistSync.conflict-local-encrypted-pull-hint')
+                              : t('settings:gistSync.conflict-local-encrypted-hint')}
+                        </span>
+                      </div>
+                      <PasswordInput
+                        value={gistSync.passphrase}
+                        onChange={(event) => gistSync.setPassphrase(event.target.value)}
+                        placeholder={
+                          isRemoteEncrypted
+                            ? t('settings:gistSync.decryption-passphrase-placeholder')
+                            : t('settings:gistSync.passphrase-placeholder')
+                        }
+                        aria-label={
+                          isRemoteEncrypted
+                            ? t('settings:gistSync.decryption-passphrase-placeholder')
+                            : t('settings:gistSync.passphrase-placeholder')
+                        }
+                        disabled={isConflictLocked}
+                        className="w-48 shrink-0"
+                      />
                     </div>
-                    <p className="mt-0.5 text-xs text-secondary">
-                      {gistSync.pendingConflict.diff
-                        ? t('settings:gistSync.conflict-option-merge-push-desc-with-diff', {
-                            annotations: gistSync.pendingConflict.diff.localOnlyAnnotatedRepoCount,
-                            ai: gistSync.pendingConflict.diff.localOnlyAiAnalyzedRepoCount,
-                          })
-                        : t('settings:gistSync.conflict-option-merge-push-desc')}
-                    </p>
-                  </div>
-                </label>
+                  )}
 
-                <label
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors ${
-                    conflictAction === 'pull-restore'
-                      ? 'border-brand bg-brand-tint/40 ring-1 ring-brand/40'
-                      : 'border-subtle bg-raised hover:bg-sunken/50'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="gist_conflict_action"
-                    value="pull-restore"
-                    checked={conflictAction === 'pull-restore'}
-                    onChange={() => setConflictAction('pull-restore')}
-                    className="mt-1 accent-brand"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-label-sm font-semibold text-foreground">
-                      {t('settings:gistSync.conflict-option-pull-restore-title')}
-                    </div>
-                    <p className="mt-0.5 text-xs text-secondary">
-                      {t('settings:gistSync.conflict-option-pull-restore-desc')}
-                    </p>
-                  </div>
-                </label>
-              </div>
-
-              {gistSync.pendingConflict.remoteEncrypted && (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-tint/30 p-3">
-                  <div className="flex items-start gap-2 text-xs text-foreground">
-                    <Lock className="mt-0.5 size-4 shrink-0 text-brand" />
-                    <span>{t('settings:gistSync.conflict-remote-encrypted-hint')}</span>
-                  </div>
-                  <PasswordInput
-                    value={gistSync.passphrase}
-                    onChange={(event) => gistSync.setPassphrase(event.target.value)}
-                    placeholder={t('settings:gistSync.decryption-passphrase-placeholder')}
-                    aria-label={t('settings:gistSync.decryption-passphrase-placeholder')}
-                    disabled={gistSync.isResolvingConflict}
-                    className="w-48 shrink-0"
-                  />
+                  {gistSync.lastError && (
+                    <SettingsNotice
+                      tone="destructive"
+                      icon={<CircleAlert />}
+                      role="alert"
+                      data-testid="gist-conflict-error-notice"
+                    >
+                      <p className="text-foreground">{gistSync.lastError}</p>
+                    </SettingsNotice>
+                  )}
                 </div>
               )}
-            </div>
-          )}
 
-          <DialogFooter className="flex items-center justify-between sm:justify-between">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => void gistSync.resolveConflictForceOverwrite()}
-              disabled={gistSync.isResolvingConflict}
-              className="text-destructive hover:bg-destructive-tint hover:text-destructive"
-            >
-              {t('settings:gistSync.conflict-force-overwrite-button')}
-            </Button>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={gistSync.cancelConflict}
-                disabled={gistSync.isResolvingConflict}
-              >
-                {t('settings:gistSync.cancel')}
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => {
-                  const effectivePass = gistSync.passphrase.trim() || undefined;
-                  if (conflictAction === 'merge-push') {
-                    void gistSync.resolveConflictMergeAndPush(effectivePass);
-                  } else {
-                    void gistSync.resolveConflictPullRestore(effectivePass);
-                  }
-                }}
-                disabled={gistSync.isResolvingConflict}
-                aria-busy={gistSync.isResolvingConflict}
-              >
-                {gistSync.isResolvingConflict ? (
-                  <RefreshCw className="size-4 animate-spin" />
-                ) : (
-                  <GitMerge className="size-4" />
-                )}
-                <span>
-                  {conflictAction === 'merge-push'
-                    ? t('settings:gistSync.conflict-confirm-merge-push')
-                    : t('settings:gistSync.conflict-confirm-pull-restore')}
-                </span>
-              </Button>
-            </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              <DialogFooter className="flex shrink-0 items-center justify-between sm:justify-between">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void gistSync.resolveConflictForceOverwrite()}
+                  disabled={isConflictLocked}
+                  aria-busy={isForceOverwriting}
+                  className="text-destructive hover:bg-destructive-tint hover:text-destructive"
+                >
+                  {isForceOverwriting && <RefreshCw className="size-4 animate-spin" />}
+                  <span>{t('settings:gistSync.conflict-force-overwrite-button')}</span>
+                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={gistSync.cancelConflict}
+                    disabled={isConflictLocked}
+                  >
+                    {t('settings:gistSync.cancel')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => {
+                      const effectivePass = gistSync.passphrase.trim() || undefined;
+                      if (conflictAction === 'merge-push') {
+                        void gistSync.resolveConflictMergeAndPush(effectivePass);
+                      } else {
+                        void gistSync.resolveConflictPullRestore(effectivePass);
+                      }
+                    }}
+                    disabled={isConflictLocked}
+                    aria-busy={isPrimaryConflictBusy}
+                  >
+                    {isPrimaryConflictBusy ? (
+                      <RefreshCw className="size-4 animate-spin" />
+                    ) : (
+                      <GitMerge className="size-4" />
+                    )}
+                    <span>
+                      {conflictAction === 'merge-push'
+                        ? t('settings:gistSync.conflict-confirm-merge-push')
+                        : t('settings:gistSync.conflict-confirm-pull-restore')}
+                    </span>
+                  </Button>
+                </div>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
 
       <BackupSnapshotPickerModal
         open={pickerOpen}

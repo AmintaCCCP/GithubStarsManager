@@ -420,7 +420,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
           <div
             role="alert"
             data-testid="local-workspace-inline-error"
-            className="flex items-center gap-2 rounded-md border border-danger/30 bg-danger-tint/40 px-3 py-2 text-caption text-danger"
+            className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive-tint/40 px-3 py-2 text-caption text-destructive"
           >
             <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{inlineError}</span>
@@ -510,7 +510,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                         ) : (
                           <span
                             data-testid="local-workspace-root-invalid"
-                            className="inline-flex h-5 items-center rounded-xs bg-danger-tint px-1.5 text-[11px] font-medium text-danger"
+                            className="inline-flex h-5 items-center rounded-xs bg-destructive-tint px-1.5 text-[11px] font-medium text-destructive"
                           >
                             {status.reason === 'not_directory'
                               ? t('localWorkspace.root-status-not-dir')
@@ -527,7 +527,7 @@ export const LocalWorkspaceConfigModal: React.FC = () => {
                         onClick={() => handleRemoveRoot(dir)}
                         aria-label={t('localWorkspace.remove-folder')}
                       >
-                        <Trash2 className="size-3.5 text-danger" aria-hidden="true" />
+                        <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
                       </Button>
                     </div>
                   </li>

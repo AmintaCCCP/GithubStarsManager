@@ -875,4 +875,216 @@ describe('useGistSyncActions', () => {
     expect(mocks.pushGistSync).toHaveBeenCalledTimes(1);
     expect(result.current.pendingConflict).not.toBeNull();
   });
+
+  it('sets conflictActionInFlight="pull" and locks conflict dialog while preparePull is in flight', async () => {
+    const bound = makeBoundConfig();
+    const initialBundle = buildGistSyncBundle(
+      {
+        ...useAppStore.getState(),
+        customCategories: [makeCategory('remote-initial')],
+      },
+      '2026-12-30T10:00:00Z',
+    );
+    const { result } = renderHook(() => useGistSyncActions());
+    await openPushConflict(
+      result.current,
+      makeRemoteInspection(initialBundle, { manifestUpdatedAt: '2026-12-30T10:00:00Z' }),
+      bound,
+    );
+
+    let finishPull!: (inspection: RemoteGistSyncInspection) => void;
+    let notifyPullStarted!: () => void;
+    const pullStarted = new Promise<void>((resolve) => {
+      notifyPullStarted = resolve;
+    });
+    const pullGate = new Promise<RemoteGistSyncInspection>((resolve) => {
+      finishPull = resolve;
+    });
+    mocks.inspectRemoteGistSync.mockImplementationOnce(async () => {
+      notifyPullStarted();
+      return await pullGate;
+    });
+
+    let pendingPromise!: Promise<boolean>;
+    act(() => {
+      pendingPromise = result.current.resolveConflictPullRestore('my-pass');
+    });
+    await pullStarted;
+
+    expect(result.current.conflictActionInFlight).toBe('pull');
+    expect(result.current.isResolvingConflict).toBe(true);
+    expect(result.current.isPulling).toBe(true);
+    expect(result.current.isBusy).toBe(true);
+
+    // Concurrent conflict resolution call is blocked while pull is in flight
+    let concurrentResult = true;
+    await act(async () => {
+      concurrentResult = await result.current.resolveConflictMergeAndPush();
+    });
+    expect(concurrentResult).toBe(false);
+
+    const freshBundle = buildGistSyncBundle(
+      {
+        ...useAppStore.getState(),
+        customCategories: [makeCategory('remote-fresh')],
+      },
+      '2026-12-30T11:00:00Z',
+    );
+    let resolved = false;
+    await act(async () => {
+      finishPull(makeRemoteInspection(freshBundle, { manifestUpdatedAt: '2026-12-30T11:00:00Z' }));
+      resolved = await pendingPromise;
+    });
+
+    expect(resolved).toBe(true);
+    expect(result.current.conflictActionInFlight).toBeNull();
+    expect(result.current.isResolvingConflict).toBe(false);
+    expect(result.current.isPulling).toBe(false);
+    expect(result.current.pendingConflict).toBeNull();
+    expect(result.current.pendingInspection?.manifestUpdatedAt).toBe('2026-12-30T11:00:00Z');
+  });
+
+  it('resets conflictActionInFlight to null and records lastError when pull restore fails', async () => {
+    const bound = makeBoundConfig();
+    const initialBundle = buildGistSyncBundle(
+      {
+        ...useAppStore.getState(),
+        customCategories: [makeCategory('remote-initial')],
+      },
+      '2026-12-30T10:00:00Z',
+    );
+    const { result } = renderHook(() => useGistSyncActions());
+    await openPushConflict(
+      result.current,
+      makeRemoteInspection(initialBundle, { manifestUpdatedAt: '2026-12-30T10:00:00Z' }),
+      bound,
+    );
+
+    mocks.inspectRemoteGistSync.mockRejectedValueOnce(
+      new GistSyncError('decryption_failed', 'Bad passphrase'),
+    );
+
+    let resolved = true;
+    await act(async () => {
+      resolved = await result.current.resolveConflictPullRestore('wrong-pass');
+    });
+
+    expect(resolved).toBe(false);
+    expect(result.current.conflictActionInFlight).toBeNull();
+    expect(result.current.isResolvingConflict).toBe(false);
+    expect(result.current.pendingConflict).not.toBeNull();
+    expect(result.current.lastError).toContain('解密失败');
+  });
+
+  it('sets conflictActionInFlight="force-overwrite" only during force overwrite push and resets in finally', async () => {
+    const bound = makeBoundConfig();
+    const initialBundle = buildGistSyncBundle(
+      {
+        ...useAppStore.getState(),
+        customCategories: [makeCategory('remote-initial')],
+      },
+      '2026-12-30T10:00:00Z',
+    );
+    const { result } = renderHook(() => useGistSyncActions());
+    await openPushConflict(
+      result.current,
+      makeRemoteInspection(initialBundle, { manifestUpdatedAt: '2026-12-30T10:00:00Z' }),
+      bound,
+    );
+
+    let finishOverwrite!: (res: GistSyncPushResult) => void;
+    let notifyOverwriteStarted!: () => void;
+    const overwriteStarted = new Promise<void>((resolve) => {
+      notifyOverwriteStarted = resolve;
+    });
+    const overwriteGate = new Promise<GistSyncPushResult>((resolve) => {
+      finishOverwrite = resolve;
+    });
+    mocks.pushGistSync.mockImplementationOnce(async () => {
+      notifyOverwriteStarted();
+      return await overwriteGate;
+    });
+
+    let pendingPromise!: Promise<boolean>;
+    await act(async () => {
+      pendingPromise = result.current.resolveConflictForceOverwrite();
+      await overwriteStarted;
+    });
+
+    expect(result.current.conflictActionInFlight).toBe('force-overwrite');
+    expect(result.current.isResolvingConflict).toBe(true);
+
+    let resolved = false;
+    await act(async () => {
+      finishOverwrite({
+        config: makeBoundConfig({ lastManifestUpdatedAt: '2026-12-30T12:00:00Z' }),
+        updatedModules: ['settings'],
+        skippedModules: ['annotations', 'aiAnalysis'],
+        manifestUpdated: true,
+      });
+      resolved = await pendingPromise;
+    });
+
+    expect(resolved).toBe(true);
+    expect(result.current.conflictActionInFlight).toBeNull();
+    expect(result.current.isResolvingConflict).toBe(false);
+    expect(result.current.pendingConflict).toBeNull();
+  });
+
+  it('sets conflictActionInFlight="merge" while merge-and-push is in flight', async () => {
+    const bound = makeBoundConfig();
+    const initialBundle = buildGistSyncBundle(
+      {
+        ...useAppStore.getState(),
+        customCategories: [makeCategory('remote-initial')],
+      },
+      '2026-12-30T10:00:00Z',
+    );
+    const { result } = renderHook(() => useGistSyncActions());
+    await openPushConflict(
+      result.current,
+      makeRemoteInspection(initialBundle, { manifestUpdatedAt: '2026-12-30T10:00:00Z' }),
+      bound,
+    );
+
+    let finishInspect!: (inspection: RemoteGistSyncInspection) => void;
+    let notifyInspectStarted!: () => void;
+    const inspectStarted = new Promise<void>((resolve) => {
+      notifyInspectStarted = resolve;
+    });
+    const inspectGate = new Promise<RemoteGistSyncInspection>((resolve) => {
+      finishInspect = resolve;
+    });
+    mocks.inspectRemoteGistSync.mockImplementationOnce(async () => {
+      notifyInspectStarted();
+      return await inspectGate;
+    });
+    mocks.pushGistSync.mockResolvedValueOnce({
+      config: makeBoundConfig({ lastManifestUpdatedAt: '2026-12-30T12:00:00Z' }),
+      updatedModules: ['settings'],
+      skippedModules: [],
+      manifestUpdated: true,
+    });
+
+    let pendingPromise!: Promise<boolean>;
+    act(() => {
+      pendingPromise = result.current.resolveConflictMergeAndPush();
+    });
+    await inspectStarted;
+
+    expect(result.current.conflictActionInFlight).toBe('merge');
+    expect(result.current.isResolvingConflict).toBe(true);
+
+    let resolved = false;
+    await act(async () => {
+      finishInspect(
+        makeRemoteInspection(initialBundle, { manifestUpdatedAt: '2026-12-30T11:00:00Z' }),
+      );
+      resolved = await pendingPromise;
+    });
+
+    expect(resolved).toBe(true);
+    expect(result.current.conflictActionInFlight).toBeNull();
+    expect(result.current.isResolvingConflict).toBe(false);
+  });
 });
