@@ -198,6 +198,7 @@ describe('MCP tool registration', () => {
       (result as { content: Array<{ text: string }> }).content[0].text,
     ) as {
       version: string;
+      supportedWritePolicies?: string[];
       toolsNote: string;
       availableTools: string[];
       conditionalTools: string[];
@@ -205,6 +206,7 @@ describe('MCP tool registration', () => {
 
     expect(MCP_SERVER_VERSION).toBe(rootPackage.version);
     expect(payload.version).toBe(rootPackage.version);
+    expect(payload.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
     expect(payload.toolsNote).toBe(
       'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled; localWorkspace domain is desktop Electron-only',
     );
@@ -343,10 +345,49 @@ describe('MCP tool registration', () => {
     expect(mocks.updateRepoCuration).not.toHaveBeenCalled();
   });
 
-  it('refuses direct SQLite writes when writePolicy is confirm and executes only under safe_auto', async () => {
+  it('omits write tools from registration and gsm_status when legacy writePolicy is confirm', async () => {
     settingsMocks.domains.curationWrite = true;
     settingsMocks.writePolicy = 'confirm';
+
+    const registrations = captureRegistrations(true);
+    const registeredNames = registrations.map((tool) => tool.name);
+    expect(registeredNames).not.toContain('gsm_update_repo_curation');
+    expect(registeredNames).not.toContain('gsm_save_local_snippet');
+
+    const status = registrations.find((tool) => tool.name === 'gsm_status');
+    const result = await status!.handler({});
+    const payload = JSON.parse(
+      (result as { content: Array<{ text: string }> }).content[0].text,
+    ) as {
+      writePolicy: string;
+      supportedWritePolicies: string[];
+      enabledDomains: string[];
+      availableTools: string[];
+    };
+
+    expect(payload.writePolicy).toBe('confirm');
+    expect(payload.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
+    expect(payload.enabledDomains).not.toContain('curationWrite');
+    expect(payload.availableTools).not.toContain('gsm_update_repo_curation');
+    expect(payload.availableTools).not.toContain('gsm_save_local_snippet');
+    expect(payload.availableTools).toEqual(registeredNames);
+  });
+
+  it('refuses direct SQLite writes when an active session switches to confirm and executes only under safe_auto', async () => {
+    settingsMocks.domains.curationWrite = true;
+    settingsMocks.writePolicy = 'safe_auto';
     const tools = new Map(captureRegistrations(true).map((tool) => [tool.name, tool]));
+
+    // Simulate legacy/dynamic flip to confirm on an already-registered session
+    settingsMocks.writePolicy = 'confirm';
+
+    const statusRes = await tools.get('gsm_status')!.handler({});
+    const statusPayload = JSON.parse(
+      (statusRes as { content: Array<{ text: string }> }).content[0].text,
+    ) as { enabledDomains: string[]; availableTools: string[] };
+    expect(statusPayload.enabledDomains).not.toContain('curationWrite');
+    expect(statusPayload.availableTools).not.toContain('gsm_update_repo_curation');
+    expect(statusPayload.availableTools).not.toContain('gsm_save_local_snippet');
 
     const curationRes = (await tools
       .get('gsm_update_repo_curation')!
@@ -378,8 +419,16 @@ describe('MCP tool registration', () => {
     });
     expect(mocks.saveLocalSnippet).not.toHaveBeenCalled();
 
-    // Switching to safe_auto permits execution
+    // Switching to safe_auto permits execution and re-exposes write tools in gsm_status
     settingsMocks.writePolicy = 'safe_auto';
+    const safeAutoStatusRes = await tools.get('gsm_status')!.handler({});
+    const safeAutoStatusPayload = JSON.parse(
+      (safeAutoStatusRes as { content: Array<{ text: string }> }).content[0].text,
+    ) as { enabledDomains: string[]; availableTools: string[] };
+    expect(safeAutoStatusPayload.enabledDomains).toContain('curationWrite');
+    expect(safeAutoStatusPayload.availableTools).toContain('gsm_update_repo_curation');
+    expect(safeAutoStatusPayload.availableTools).toContain('gsm_save_local_snippet');
+
     mocks.updateRepoCuration.mockReturnValue({ ok: true, applied: true });
     mocks.saveLocalSnippet.mockReturnValue({ ok: true, applied: true });
 

@@ -15,6 +15,19 @@ export type McpToolDomain = 'repos' | 'releases' | 'snippets' | 'localWorkspace'
 
 export type McpWriteApprovalPolicy = 'disabled' | 'confirm' | 'safe_auto';
 
+export type BackendMcpWriteApprovalPolicy = 'disabled' | 'safe_auto';
+
+export const SUPPORTED_BACKEND_MCP_WRITE_POLICIES: readonly BackendMcpWriteApprovalPolicy[] = [
+  'disabled',
+  'safe_auto',
+] as const;
+
+export function isBackendSupportedMcpWritePolicy(
+  policy: unknown,
+): policy is BackendMcpWriteApprovalPolicy {
+  return policy === 'disabled' || policy === 'safe_auto';
+}
+
 export interface McpToolDomainConfig {
   repos: boolean;
   releases: boolean;
@@ -132,15 +145,18 @@ export function setMcpDomains(partial: Partial<McpToolDomainConfig>): McpToolDom
 
 export function getMcpWritePolicy(): McpWriteApprovalPolicy {
   const raw = getSettingRawSafe(MCP_SETTING_WRITE_POLICY);
+  // Preserve legacy persisted 'confirm' so status UI can warn and runtime tools still refuse writes safely.
   if (raw === 'disabled' || raw === 'confirm' || raw === 'safe_auto') {
     return raw;
   }
   return DEFAULT_MCP_WRITE_POLICY;
 }
 
-export function setMcpWritePolicy(policy: McpWriteApprovalPolicy): void {
-  if (policy !== 'disabled' && policy !== 'confirm' && policy !== 'safe_auto') {
-    return;
+export function setMcpWritePolicy(policy: BackendMcpWriteApprovalPolicy): void {
+  if (!isBackendSupportedMcpWritePolicy(policy)) {
+    throw new Error(
+      `Unsupported backend MCP writePolicy "${String(policy)}". Supported values are "disabled" and "safe_auto".`,
+    );
   }
   setSettingRaw(MCP_SETTING_WRITE_POLICY, policy);
 }

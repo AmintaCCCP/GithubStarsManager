@@ -159,7 +159,7 @@ describeIfDb('MCP admin + transport auth', () => {
     expect(res.body.token).not.toBe(before);
   });
 
-  it('persists redactSensitive (default true), domains, and writePolicy via GET/PUT', async () => {
+  it('persists redactSensitive (default true), domains, and supported writePolicy via GET/PUT', async () => {
     const initial = await request(app)
       .get('/api/mcp/status')
       .set('Authorization', 'Bearer test-api-secret');
@@ -173,6 +173,7 @@ describeIfDb('MCP admin + transport auth', () => {
       curationWrite: false,
     });
     expect(initial.body.writePolicy).toBe('disabled');
+    expect(initial.body.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
 
     const updated = await request(app)
       .put('/api/mcp/config')
@@ -180,13 +181,14 @@ describeIfDb('MCP admin + transport auth', () => {
       .send({
         redactSensitive: false,
         domains: { releases: false, curationWrite: true },
-        writePolicy: 'confirm',
+        writePolicy: 'safe_auto',
       });
     expect(updated.status).toBe(200);
     expect(updated.body.redactSensitive).toBe(false);
     expect(updated.body.domains.releases).toBe(false);
     expect(updated.body.domains.curationWrite).toBe(true);
-    expect(updated.body.writePolicy).toBe('confirm');
+    expect(updated.body.writePolicy).toBe('safe_auto');
+    expect(updated.body.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
 
     const reloaded = await request(app)
       .get('/api/mcp/status')
@@ -195,7 +197,8 @@ describeIfDb('MCP admin + transport auth', () => {
     expect(reloaded.body.redactSensitive).toBe(false);
     expect(reloaded.body.domains.releases).toBe(false);
     expect(reloaded.body.domains.curationWrite).toBe(true);
-    expect(reloaded.body.writePolicy).toBe('confirm');
+    expect(reloaded.body.writePolicy).toBe('safe_auto');
+    expect(reloaded.body.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
 
     // Restore defaults for subsequent tests
     await request(app)
@@ -206,6 +209,74 @@ describeIfDb('MCP admin + transport auth', () => {
         domains: { repos: true, releases: true, snippets: true, curationWrite: false },
         writePolicy: 'disabled',
       });
+  });
+
+  it('rejects unsupported writePolicy "confirm" and invalid values without mutating other fields', async () => {
+    const confirmRes = await request(app)
+      .put('/api/mcp/config')
+      .set('Authorization', 'Bearer test-api-secret')
+      .send({
+        redactSensitive: false,
+        domains: { curationWrite: true },
+        writePolicy: 'confirm',
+      });
+    expect(confirmRes.status).toBe(400);
+    expect(confirmRes.body.code).toBe('MCP_WRITE_POLICY_UNSUPPORTED');
+    expect(confirmRes.body.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
+
+    const invalidRes = await request(app)
+      .put('/api/mcp/config')
+      .set('Authorization', 'Bearer test-api-secret')
+      .send({
+        redactSensitive: false,
+        writePolicy: 'always_allow',
+      });
+    expect(invalidRes.status).toBe(400);
+    expect(invalidRes.body.code).toBe('MCP_WRITE_POLICY_INVALID');
+    expect(invalidRes.body.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
+
+    // Ensure neither rejected request mutated existing settings
+    const afterRejected = await request(app)
+      .get('/api/mcp/status')
+      .set('Authorization', 'Bearer test-api-secret');
+    expect(afterRejected.status).toBe(200);
+    expect(afterRejected.body.redactSensitive).toBe(true);
+    expect(afterRejected.body.domains.curationWrite).toBe(false);
+    expect(afterRejected.body.writePolicy).toBe('disabled');
+  });
+
+  it('safely reads legacy persisted writePolicy "confirm" and allows switching to a supported policy', async () => {
+    const settings = await import('../../src/mcp/settings.js');
+    // Simulate historical row written to SQLite before backend rejected "confirm"
+    settings.setSettingRaw(settings.MCP_SETTING_WRITE_POLICY, 'confirm');
+
+    const status = await request(app)
+      .get('/api/mcp/status')
+      .set('Authorization', 'Bearer test-api-secret');
+    expect(status.status).toBe(200);
+    expect(status.body.writePolicy).toBe('confirm');
+    expect(status.body.supportedWritePolicies).toEqual(['disabled', 'safe_auto']);
+
+    // Direct setMcpWritePolicy guard rejects unsupported policy
+    expect(() => settings.setMcpWritePolicy('confirm' as never)).toThrow(
+      /Unsupported backend MCP writePolicy/,
+    );
+
+    // Updating an unrelated field does not crash or silently upgrade confirm -> safe_auto
+    const unrelated = await request(app)
+      .put('/api/mcp/config')
+      .set('Authorization', 'Bearer test-api-secret')
+      .send({ redactSensitive: false });
+    expect(unrelated.status).toBe(200);
+    expect(unrelated.body.writePolicy).toBe('confirm');
+
+    // User can migrate legacy "confirm" to "disabled" or "safe_auto"
+    const migrated = await request(app)
+      .put('/api/mcp/config')
+      .set('Authorization', 'Bearer test-api-secret')
+      .send({ redactSensitive: true, writePolicy: 'disabled' });
+    expect(migrated.status).toBe(200);
+    expect(migrated.body.writePolicy).toBe('disabled');
   });
 });
 

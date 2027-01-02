@@ -1464,6 +1464,7 @@ class BackendAdapter {
     redactSensitive?: boolean;
     domains?: import('../types').McpToolDomainConfig;
     writePolicy?: import('../types').McpWriteApprovalPolicy;
+    supportedWritePolicies?: import('../types').BackendMcpWriteApprovalPolicy[];
     endpoints: { streamableHttp: string; sse: string; messages: string };
     vectorAvailable: boolean;
     vectorReason: string | null;
@@ -1481,13 +1482,14 @@ class BackendAdapter {
     resetToken?: boolean;
     redactSensitive?: boolean;
     domains?: Partial<import('../types').McpToolDomainConfig>;
-    writePolicy?: import('../types').McpWriteApprovalPolicy;
+    writePolicy?: import('../types').BackendMcpWriteApprovalPolicy;
   }): Promise<{
     enabled: boolean;
     token: string;
     redactSensitive?: boolean;
     domains?: import('../types').McpToolDomainConfig;
     writePolicy?: import('../types').McpWriteApprovalPolicy;
+    supportedWritePolicies?: import('../types').BackendMcpWriteApprovalPolicy[];
     endpoints: { streamableHttp: string; sse: string; messages: string };
   }> {
     if (!this._backendUrl) throw new Error('Backend not available');

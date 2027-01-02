@@ -70,6 +70,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     runtimeState,
     domains: activeDomains,
     writePolicy = 'disabled',
+    supportedWritePolicies,
     pendingApprovals = [],
     curationHistory = [],
     clients = [],
@@ -131,6 +132,15 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
   const isElectronApp = isElectron();
   const isLocalElectronMode = isElectronApp && !backendMode;
   const canPersistMcpSettings = isLocalElectronMode || backendMode;
+  const effectiveSupportedWritePolicies: readonly McpWriteApprovalPolicy[] =
+    supportedWritePolicies ??
+    (backendMode ? ['disabled', 'safe_auto'] : ['disabled', 'confirm', 'safe_auto']);
+  const isConfirmPolicySupported =
+    !backendMode && effectiveSupportedWritePolicies.includes('confirm');
+  const isLegacyConfirmWritePolicy =
+    backendMode &&
+    writePolicy === 'confirm' &&
+    !effectiveSupportedWritePolicies.includes('confirm');
 
   useEffect(() => {
     setHostInput(mcpConfig.host || MCP_DEFAULT_HOST);
@@ -561,7 +571,9 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                   {
                     value: 'confirm' as McpWriteApprovalPolicy,
                     label: t('settings:mcpSettingsPanel.write-policy-confirm'),
-                    hint: t('settings:mcpSettingsPanel.write-policy-confirm-hint'),
+                    hint: isConfirmPolicySupported
+                      ? t('settings:mcpSettingsPanel.write-policy-confirm-hint')
+                      : t('settings:mcpSettingsPanel.write-policy-confirm-backend-hint'),
                   },
                   {
                     value: 'safe_auto' as McpWriteApprovalPolicy,
@@ -571,13 +583,18 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                 ] as const
               ).map((option) => {
                 const selected = writePolicy === option.value;
+                const supported =
+                  option.value === 'confirm'
+                    ? isConfirmPolicySupported
+                    : effectiveSupportedWritePolicies.includes(option.value);
+                const showDesktopOnlyBadge = option.value === 'confirm' && !supported;
                 return (
                   <button
                     key={option.value}
                     type="button"
                     role="radio"
                     aria-checked={selected}
-                    disabled={saving || loading || !canPersistMcpSettings}
+                    disabled={saving || loading || !canPersistMcpSettings || !supported}
                     onClick={() => void handleWritePolicy?.(option.value)}
                     data-testid={`mcp-write-policy-${option.value}`}
                     className={`flex flex-col items-start rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -586,12 +603,29 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                         : 'border-subtle bg-paper text-foreground hover:bg-fill-hover'
                     }`}
                   >
-                    <span className="text-label-sm font-medium">{option.label}</span>
+                    <span className="inline-flex flex-wrap items-center gap-1.5 text-label-sm font-medium">
+                      <span>{option.label}</span>
+                      {showDesktopOnlyBadge && (
+                        <Badge variant="outline" className="text-caption text-secondary">
+                          {t('settings:mcpSettingsPanel.domain-desktop-only-badge')}
+                        </Badge>
+                      )}
+                    </span>
                     <span className="mt-0.5 text-caption text-secondary">{option.hint}</span>
                   </button>
                 );
               })}
             </div>
+            {isLegacyConfirmWritePolicy && (
+              <SettingsNotice
+                tone="warning"
+                live={false}
+                icon={<CircleAlert />}
+                data-testid="mcp-write-policy-legacy-confirm-notice"
+              >
+                {t('settings:mcpSettingsPanel.write-policy-legacy-confirm-notice')}
+              </SettingsNotice>
+            )}
           </div>
         </SettingsCard>
 

@@ -680,4 +680,142 @@ describe('McpSettingsPanel', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(clearPreview).not.toHaveBeenCalled();
   });
+
+  it('disables confirm write policy with desktop-only badge in backend mode while allowing disabled and safe_auto', () => {
+    const setWritePolicy = vi.fn().mockResolvedValue(undefined);
+    mocks.isElectron.mockReturnValue(false);
+    mocks.mcpConfig = { ...mocks.mcpConfig, enabled: true };
+    mocks.actions = {
+      ...mocks.actions,
+      backendMode: true,
+      backendUrl: 'http://localhost:3000/api',
+      writePolicy: 'disabled',
+      supportedWritePolicies: ['disabled', 'safe_auto'],
+      setWritePolicy,
+    };
+
+    try {
+      render(<McpSettingsPanel t={mockT} />);
+
+      const confirmBtn = screen.getByTestId('mcp-write-policy-confirm');
+      const disabledBtn = screen.getByTestId('mcp-write-policy-disabled');
+      const safeAutoBtn = screen.getByTestId('mcp-write-policy-safe_auto');
+
+      expect(confirmBtn).toBeDisabled();
+      expect(confirmBtn).toHaveTextContent('settings:mcpSettingsPanel.domain-desktop-only-badge');
+      expect(confirmBtn).toHaveTextContent(
+        'settings:mcpSettingsPanel.write-policy-confirm-backend-hint',
+      );
+      expect(disabledBtn).not.toBeDisabled();
+      expect(safeAutoBtn).not.toBeDisabled();
+      expect(screen.queryByTestId('mcp-write-policy-legacy-confirm-notice')).toBeNull();
+
+      fireEvent.click(confirmBtn);
+      expect(setWritePolicy).not.toHaveBeenCalled();
+
+      fireEvent.click(safeAutoBtn);
+      expect(setWritePolicy).toHaveBeenCalledWith('safe_auto');
+    } finally {
+      mocks.isElectron.mockReturnValue(true);
+    }
+  });
+
+  it('shows warning notice for legacy persisted confirm write policy in backend mode and allows switching away', () => {
+    const setWritePolicy = vi.fn().mockResolvedValue(undefined);
+    mocks.isElectron.mockReturnValue(false);
+    mocks.mcpConfig = { ...mocks.mcpConfig, enabled: true };
+    mocks.actions = {
+      ...mocks.actions,
+      backendMode: true,
+      backendUrl: 'http://localhost:3000/api',
+      writePolicy: 'confirm',
+      supportedWritePolicies: ['disabled', 'safe_auto'],
+      setWritePolicy,
+    };
+
+    try {
+      render(<McpSettingsPanel t={mockT} />);
+
+      const confirmBtn = screen.getByTestId('mcp-write-policy-confirm');
+      expect(confirmBtn).toBeDisabled();
+      expect(confirmBtn).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByTestId('mcp-write-policy-legacy-confirm-notice')).toHaveTextContent(
+        'settings:mcpSettingsPanel.write-policy-legacy-confirm-notice',
+      );
+
+      fireEvent.click(screen.getByTestId('mcp-write-policy-disabled'));
+      expect(setWritePolicy).toHaveBeenCalledWith('disabled');
+    } finally {
+      mocks.isElectron.mockReturnValue(true);
+    }
+  });
+
+  it('keeps confirm write policy enabled without desktop-only badge in Electron local mode', () => {
+    const setWritePolicy = vi.fn().mockResolvedValue(undefined);
+    mocks.isElectron.mockReturnValue(true);
+    mocks.mcpConfig = { ...mocks.mcpConfig, enabled: true };
+    mocks.actions = {
+      ...mocks.actions,
+      backendMode: false,
+      writePolicy: 'disabled',
+      supportedWritePolicies: ['disabled', 'confirm', 'safe_auto'],
+      setWritePolicy,
+    };
+
+    render(<McpSettingsPanel t={mockT} />);
+
+    const confirmBtn = screen.getByTestId('mcp-write-policy-confirm');
+    expect(confirmBtn).not.toBeDisabled();
+    expect(confirmBtn).toHaveTextContent('settings:mcpSettingsPanel.write-policy-confirm-hint');
+    expect(confirmBtn).not.toHaveTextContent('settings:mcpSettingsPanel.domain-desktop-only-badge');
+    expect(screen.queryByTestId('mcp-write-policy-legacy-confirm-notice')).toBeNull();
+
+    fireEvent.click(confirmBtn);
+    expect(setWritePolicy).toHaveBeenCalledWith('confirm');
+  });
+
+  it('disables safe_auto when backend supportedWritePolicies only allows disabled, without desktop-only badge or confirm warning', () => {
+    const setWritePolicy = vi.fn().mockResolvedValue(undefined);
+    mocks.isElectron.mockReturnValue(false);
+    mocks.mcpConfig = { ...mocks.mcpConfig, enabled: true };
+    mocks.actions = {
+      ...mocks.actions,
+      backendMode: true,
+      backendUrl: 'http://localhost:3000/api',
+      writePolicy: 'safe_auto',
+      supportedWritePolicies: ['disabled'],
+      setWritePolicy,
+    };
+
+    try {
+      render(<McpSettingsPanel t={mockT} />);
+
+      const disabledBtn = screen.getByTestId('mcp-write-policy-disabled');
+      const confirmBtn = screen.getByTestId('mcp-write-policy-confirm');
+      const safeAutoBtn = screen.getByTestId('mcp-write-policy-safe_auto');
+
+      expect(disabledBtn).not.toBeDisabled();
+      expect(confirmBtn).toBeDisabled();
+      expect(confirmBtn).toHaveTextContent('settings:mcpSettingsPanel.domain-desktop-only-badge');
+      expect(confirmBtn).toHaveTextContent(
+        'settings:mcpSettingsPanel.write-policy-confirm-backend-hint',
+      );
+      expect(safeAutoBtn).toBeDisabled();
+      expect(safeAutoBtn).not.toHaveTextContent(
+        'settings:mcpSettingsPanel.domain-desktop-only-badge',
+      );
+      expect(safeAutoBtn).toHaveTextContent(
+        'settings:mcpSettingsPanel.write-policy-safe-auto-hint',
+      );
+      expect(screen.queryByTestId('mcp-write-policy-legacy-confirm-notice')).toBeNull();
+
+      fireEvent.click(safeAutoBtn);
+      expect(setWritePolicy).not.toHaveBeenCalled();
+
+      fireEvent.click(disabledBtn);
+      expect(setWritePolicy).toHaveBeenCalledWith('disabled');
+    } finally {
+      mocks.isElectron.mockReturnValue(true);
+    }
+  });
 });
