@@ -1147,6 +1147,7 @@ export async function findSimilarRepositories(
 const RELEASE_BODY_MAX_CHARS = 8000;
 const LOCAL_SNIPPETS_SETTING_KEY = 'mcp_local_snippets';
 const GITHUB_GISTS_SETTING_KEY = 'mcp_github_gists';
+const MCP_SNIPPET_CONTENT_MAX_CHARS = 16000;
 
 export interface McpSnippetFileRecord {
   filename: string;
@@ -1416,7 +1417,16 @@ export function getSnippet(id: string) {
   if (!match) {
     return { error: 'not_found', id: key };
   }
-  return match;
+  // Cap total returned content to match the Electron server's snippet code limit.
+  let remaining = MCP_SNIPPET_CONTENT_MAX_CHARS;
+  const files = match.files.map((file) => {
+    if (typeof file.content !== 'string') return file;
+    const content =
+      file.content.length > remaining ? `${file.content.slice(0, remaining)}…` : file.content;
+    remaining = Math.max(0, remaining - content.length);
+    return { ...file, content };
+  });
+  return { ...match, files };
 }
 
 export function updateRepoCuration(args: {

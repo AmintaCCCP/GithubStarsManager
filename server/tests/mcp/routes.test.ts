@@ -220,13 +220,16 @@ describe('MCP pure units always run', () => {
 
   it('redactMcpPayload masks sensitive keys, inline secrets, and URL credentials', async () => {
     const { redactMcpPayload } = await import('../../src/mcp/redact.js');
+    const providerKey = ['sk', 'proj', 'abcdefghijkl', 'mnopqrstuvwx'].join('-');
     const redacted = redactMcpPayload({
       note: 'connect https://alice:s3cr3t@example.com/db with password=my-pass-123',
+      notes: `upstream rejected ${providerKey}`,
       api_key: 'demo_key_value_9999',
       safe: 'normal text',
     }) as Record<string, unknown>;
     expect(String(redacted.note)).not.toContain('s3cr3t');
     expect(String(redacted.note)).not.toContain('my-pass-123');
+    expect(String(redacted.notes)).not.toContain(providerKey);
     expect(redacted.api_key).not.toBe('demo_key_value_9999');
     expect(redacted.safe).toBe('normal text');
   });

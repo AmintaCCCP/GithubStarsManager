@@ -14,6 +14,7 @@ const AWS_ACCESS_KEY_RE = /\b(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z])/g;
 const GOOGLE_API_KEY_RE = /\bAIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g;
 const GITHUB_TOKEN_INLINE_RE = /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g;
 const GSM_MCP_TOKEN_INLINE_RE = /\bgsm_mcp_[A-Za-z0-9_-]{12,}\b/g;
+const OPENAI_STYLE_KEY_INLINE_RE = /\bsk-[A-Za-z0-9_-]{16,}\b/g;
 const BEARER_INLINE_RE = /\b(Bearer\s+)([A-Za-z0-9._~+/=-]{8,})/gi;
 const BASIC_INLINE_RE = /\b(Basic\s+)([A-Za-z0-9+/=]{8,})/gi;
 const EMAIL_INLINE_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
@@ -26,6 +27,7 @@ export function redactMcpInline(text: string): string {
       return part
         .replace(GITHUB_TOKEN_INLINE_RE, (match) => maskSecret(match))
         .replace(GSM_MCP_TOKEN_INLINE_RE, (match) => maskSecret(match))
+        .replace(OPENAI_STYLE_KEY_INLINE_RE, (match) => maskSecret(match))
         .replace(
           BEARER_INLINE_RE,
           (_match, prefix: string, token: string) => `${prefix}${maskSecret(token)}`,
