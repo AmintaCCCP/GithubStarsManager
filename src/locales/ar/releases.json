@@ -520,7 +520,10 @@
     "error-unknown": "فشل الإرسال. اعرض التفاصيل للاطلاع على الخطأ الأصلي.",
     "show-error-details": "عرض التفاصيل",
     "hide-error-details": "إخفاء التفاصيل",
-    "action-required": "يتطلب إجراء"
+    "action-required": "يتطلب إجراء",
+    "partial-check-failed-title_one": "فشل فحص بعض مصادر الإصدارات (مستودع واحد {{count}})",
+    "partial-check-failed-title_other": "فشل فحص بعض مصادر الإصدارات ({{count}} مستودعات)",
+    "partial-check-failed-empty-desc": "تعذر فحص بعض المستودعات المشترك بها. القائمة الفارغة لا تعني أن جميع التطبيقات محدثة أو مقروءة — أعد محاولة المصادر الفاشلة أولاً."
   },
   "forkSyncPr": {
     "create-sync-pr": "إنشاء PR للمزامنة",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "هناك تحديث أو رجوع قيد التنفيذ بالفعل",
     "error-operation-in-progress-hint": "انتظر انتهاء العملية الحالية قبل بدء عملية أخرى لهذا المستودع.",
     "error-unknown": "فشل التحديث أو التراجع المحلي",
-    "error-unknown-hint": "افتح التفاصيل التقنية أدناه لمعرفة السبب الدقيق."
+    "error-unknown-hint": "افتح التفاصيل التقنية أدناه لمعرفة السبب الدقيق.",
+    "local-version-ahead-badge": "الإصدار المحلي أحدث · {{installed}}",
+    "install-blocked-downgrade": "تم حظر الرجوع لإصدار أقدم",
+    "error-downgrade-blocked": "تم حظر تثبيت إصدار أقدم",
+    "error-downgrade-blocked-hint": "يتوفر إصدار أحدث مثبت محلياً بالفعل. تم رفض الاستبدال للحماية؛ استخدم «الرجوع للإصدار السابق» لاستعادة نسخة احتياطية.",
+    "rescan-failed-toast": "فشل فحص التطبيقات المحلية: {{error}}",
+    "rescan-success-changes-toast": "تم فحص {{scanned}} تطبيقاً محلياً: تم ربط أو تحديث {{updated}}، بانتظار التأكيد {{candidates}}",
+    "rescan-no-changes-toast": "تم فحص {{scanned}} تطبيقاً محلياً دون روابط جديدة أو تغييرات في الإصدار (بانتظار التأكيد {{candidates}})",
+    "scan-error-banner-title": "فشل فحص التطبيقات المحلية",
+    "candidates-count-badge_one": "عنصر واحد ({{count}})",
+    "candidates-count-badge_other": "{{count}} عناصر",
+    "expand-candidates-strip": "توسيع",
+    "collapse-candidates-strip": "طي",
+    "show-all-candidates": "عرض الكل (الإجمالي {{count}})",
+    "collapse-candidates": "عرض أقل"
   }
 }

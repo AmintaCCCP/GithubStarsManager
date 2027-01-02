@@ -30,6 +30,7 @@ import {
   RotateCcw,
   LayoutGrid,
   ChevronDown,
+  ChevronUp,
   CircleCheckBig,
   Check,
   Inbox,
@@ -66,6 +67,7 @@ import {
 } from '../features/releases/application/localAppMatcher';
 import { formatLocalAppUpdateError } from '../features/releases/application/localAppUpdaterErrors';
 import {
+  classifyReleaseVersionRelation,
   compareReleaseVersions,
   hasCustomRepoRule,
   isReleaseNewerThanInstalled,
@@ -467,6 +469,11 @@ export const ReleaseTimeline: React.FC = () => {
   const [downloadDirInfo, setDownloadDirInfo] = useState<DesktopDownloadDirInfo | null>(null);
   const [ruleModalRepo, setRuleModalRepo] = useState<string | null>(null);
   const [showOnlyErrorSources, setShowOnlyErrorSources] = useState(false);
+  const [failedSourcesBannerExpanded, setFailedSourcesBannerExpanded] = useState(false);
+  const [candidatesExpandedOverride, setCandidatesExpandedOverride] = useState<boolean | null>(
+    null,
+  );
+  const [showAllCandidates, setShowAllCandidates] = useState(false);
   const [unsubscribeTarget, setUnsubscribeTarget] =
     useState<ResolvedReleaseSourceRepository | null>(null);
   const [releaseSourceRepoFilter, setReleaseSourceRepoFilter] = useState<string | null>(null);
@@ -479,6 +486,7 @@ export const ReleaseTimeline: React.FC = () => {
   const sourceSettingsButtonRef = useRef<HTMLButtonElement | null>(null);
   const device = useDeviceTarget();
   const tApp = useT('app');
+  const t = useT('releases');
   const hintsCacheRef = useRef<HintsCache | null>(null);
   const systemEvaluationCacheRef = useRef(new Map<number, SystemEvaluationCacheEntry>());
 
@@ -552,14 +560,45 @@ export const ReleaseTimeline: React.FC = () => {
     [isDesktopLocalUpdater, scannedApps, resolvedReleaseSources.repositories, effectiveRepoRules],
   );
 
-  const handleManualRescanLocalApps = useCallback(() => {
+  const handleManualRescanLocalApps = useCallback(async () => {
     if (!isDesktopLocalUpdater || resolvedReleaseSources.repositories.length === 0) return;
-    void syncLocalAppsInBackground(
+    const result = await syncLocalAppsInBackground(
       resolvedReleaseSources.repositories,
       effectiveRepoRulesRef.current,
       { force: true },
     );
-  }, [isDesktopLocalUpdater, resolvedReleaseSources.repositories, syncLocalAppsInBackground]);
+    if (!result) return;
+    if (result.scanError) {
+      toast(t('localUpdater.rescan-failed-toast', { error: result.scanError }), 'error');
+      return;
+    }
+    const updatedCount = result.appliedRepoKeys.length + result.refreshedRepoKeys.length;
+    const candidateCount = result.matchResult.reviewCandidates.length;
+    if (updatedCount > 0) {
+      toast(
+        t('localUpdater.rescan-success-changes-toast', {
+          scanned: result.apps.length,
+          updated: updatedCount,
+          candidates: candidateCount,
+        }),
+        'success',
+      );
+      return;
+    }
+    toast(
+      t('localUpdater.rescan-no-changes-toast', {
+        scanned: result.apps.length,
+        candidates: candidateCount,
+      }),
+      'info',
+    );
+  }, [
+    isDesktopLocalUpdater,
+    resolvedReleaseSources.repositories,
+    syncLocalAppsInBackground,
+    toast,
+    t,
+  ]);
 
   const handleConfirmCandidateMatch = useCallback(
     (candidate: LocalAppMatchCandidate) => {
@@ -579,14 +618,26 @@ export const ReleaseTimeline: React.FC = () => {
     [effectiveRepoRules, handleSaveRepoRule],
   );
 
-  const errorSourceCount = useMemo(
+  const failedSourceItems = useMemo(
     () =>
-      resolvedReleaseSources.entries.filter(
-        (entry) =>
-          repoHealth[normalizeRepoKey(entry.repository.full_name)]?.monitor_status === 'error',
-      ).length,
-    [resolvedReleaseSources.entries, repoHealth],
+      resolvedReleaseSources.entries
+        .map((entry) => {
+          const repoKey = normalizeRepoKey(entry.repository.full_name);
+          const health = repoHealth[repoKey];
+          if (health?.monitor_status !== 'error') return null;
+          const rawMessage = (health.last_error_message || '').trim().replace(/\s+/g, ' ');
+          return {
+            repoKey,
+            repoFullName: entry.repository.full_name,
+            errorMessage: rawMessage || t('releaseMonitor.status-error'),
+          };
+        })
+        .filter((item): item is { repoKey: string; repoFullName: string; errorMessage: string } =>
+          Boolean(item),
+        ),
+    [resolvedReleaseSources.entries, repoHealth, t],
   );
+  const errorSourceCount = failedSourceItems.length;
 
   const filteredReleaseSourceEntries = useMemo(() => {
     const normalizedQuery = sourceSearchQuery.trim().toLowerCase();
@@ -1339,8 +1390,6 @@ export const ReleaseTimeline: React.FC = () => {
     }
   };
 
-  const t = useT('releases');
-
   const handleMarkInstalled = useCallback(
     (repoFullName: string, version: string) => {
       const repoKey = normalizeRepoKey(repoFullName);
@@ -1460,6 +1509,8 @@ export const ReleaseTimeline: React.FC = () => {
                   actualBundleId: result.actualBundleId,
                   expectedTeamId: result.expectedTeamId,
                   actualTeamId: result.actualTeamId,
+                  installedVersion: result.installedVersion,
+                  targetVersion: result.targetVersion,
                 },
                 result.error,
                 t,
@@ -1970,7 +2021,7 @@ export const ReleaseTimeline: React.FC = () => {
         <Button
           type="button"
           variant="outline"
-          onClick={handleManualRescanLocalApps}
+          onClick={() => void handleManualRescanLocalApps()}
           disabled={localUpdater.scanningApps}
           className="gap-1.5"
           title={t('localUpdater.rescan-local-apps')}
@@ -2765,6 +2816,75 @@ export const ReleaseTimeline: React.FC = () => {
     </>
   );
 
+  const renderPartialFailureEmptyState = (extraClassName = '') => (
+    <div
+      className={`ui-empty-state app-empty-state border-0 ${extraClassName}`.trim()}
+      data-testid="release-partial-failure-empty-state"
+    >
+      <TriangleAlert className="size-10 stroke-[1.5] text-destructive" aria-hidden="true" />
+      <div className="app-empty-copy">
+        <h2 className="app-empty-title">
+          {t('releaseMonitor.partial-check-failed-title', {
+            count: errorSourceCount,
+          })}
+        </h2>
+        <p className="app-empty-description">
+          {t('releaseMonitor.partial-check-failed-empty-desc')}
+        </p>
+      </div>
+      <div
+        className="mt-3 w-full max-w-xl space-y-1.5 rounded-lg border border-destructive/30 bg-destructive-tint/40 p-3 text-left"
+        data-testid="partial-failure-empty-list"
+      >
+        {failedSourceItems.map((item) => (
+          <div key={item.repoKey} className="flex items-center gap-2 text-caption text-destructive">
+            <span className="shrink-0 font-mono font-medium">{item.repoFullName}</span>
+            <span className="opacity-70" aria-hidden="true">
+              —
+            </span>
+            <span className="truncate">{item.errorMessage}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <Button
+          type="button"
+          variant="primary"
+          disabled={releaseIsRefreshing}
+          onClick={() => void retryFailedRepos()}
+          className="gap-1.5"
+          data-testid="empty-retry-failed-sources-btn"
+        >
+          <RefreshCw
+            className={`size-3.5 ${releaseIsRefreshing ? 'animate-spin' : ''}`}
+            aria-hidden="true"
+          />
+          <span>{t('releaseMonitor.retry-failed')}</span>
+        </Button>
+        {releaseShowMode === 'updatable' &&
+          isDesktopLocalUpdater &&
+          activeReleaseRepoCount > 0 &&
+          !hasMarkReadScopeFilter &&
+          updatableCount === 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={localUpdater.scanningApps}
+              onClick={() => void handleManualRescanLocalApps()}
+              className="gap-1.5"
+              data-testid="empty-rescan-local-apps-btn"
+            >
+              <RefreshCw
+                className={`size-3.5 ${localUpdater.scanningApps ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{t('localUpdater.rescan-local-apps')}</span>
+            </Button>
+          )}
+      </div>
+    </div>
+  );
+
   const renderRefreshProgress = () => {
     const total = refreshProgress?.total ?? activeReleaseRepoCount;
     const completed = Math.min(refreshProgress?.completed ?? 0, total);
@@ -2872,6 +2992,8 @@ export const ReleaseTimeline: React.FC = () => {
             <div className={isMobile ? 'px-3 pt-2.5 pb-4' : undefined}>
               {releaseIsRefreshing ? (
                 renderRefreshProgress()
+              ) : subscribedRepoCount > 0 && errorSourceCount > 0 ? (
+                renderPartialFailureEmptyState('bg-paper shadow-elev-0')
               ) : (
                 <div className="ui-empty-state app-empty-state border-0 bg-paper shadow-elev-0">
                   <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
@@ -2987,9 +3109,11 @@ export const ReleaseTimeline: React.FC = () => {
     const truncatedBody = releasesTruncatedBody.get(release.id) || release.body || '';
     const repoKey = normalizeRepoKey(release.repository.full_name);
     const repoRule = effectiveRepoRules[repoKey];
-    const isUpdatable =
-      Boolean(repoRule?.installed_version) &&
-      isReleaseNewerThanInstalled(release.tag_name, repoRule?.installed_version);
+    const versionRelation = classifyReleaseVersionRelation(
+      release.tag_name,
+      repoRule?.installed_version,
+    );
+    const isUpdatable = Boolean(repoRule?.installed_version) && versionRelation === 'upgrade';
     const repoBackups = localUpdater.backupsByRepo[repoKey] ?? [];
     const hasRollbackBackup = repoBackups.length > 0;
     const latestRollbackVersion = repoBackups[0]?.previousVersion?.trim() || undefined;
@@ -3019,6 +3143,7 @@ export const ReleaseTimeline: React.FC = () => {
         formatFileSize={formatFileSize}
         repoRule={repoRule}
         isUpdatable={isUpdatable}
+        versionRelation={versionRelation}
         isDesktopApp={localUpdater.isDesktop}
         hasRollbackBackup={hasRollbackBackup}
         latestRollbackVersion={latestRollbackVersion}
@@ -3291,221 +3416,408 @@ export const ReleaseTimeline: React.FC = () => {
 
             {/* Releases List */}
             {releaseIsRefreshing && renderRefreshProgress()}
-            <div className="app-flat-list app-release-list">
-              {visibleResultCount === 0 && releaseIsRefreshing ? null : visibleResultCount === 0 ? (
-                <div className="ui-empty-state app-empty-state border-0">
-                  <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
-                  <div className="app-empty-copy">
-                    <h2 className="app-empty-title">
-                      {releaseShowMode === 'unread' && unreadCount === 0
-                        ? t('releaseTimeline.no-unread-releases')
-                        : releaseShowMode === 'updatable' &&
-                            !hasMarkReadScopeFilter &&
-                            updatableCount === 0
-                          ? localAppMatchResult.reviewCandidates.length > 0
-                            ? t('localUpdater.confirm-candidates-title')
-                            : isDesktopLocalUpdater
-                              ? t('localUpdater.no-updatable-releases')
-                              : t('releaseTimeline.no-matching-results')
-                          : t('releaseTimeline.no-matching-results')}
+            {visibleResultCount > 0 && errorSourceCount > 0 && (
+              <section
+                className="mb-3 rounded-lg border border-destructive/30 bg-destructive-tint/40 px-4 py-3"
+                data-testid="release-failed-sources-banner"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <TriangleAlert
+                      className="size-4 shrink-0 text-destructive"
+                      aria-hidden="true"
+                    />
+                    <h2 className="truncate text-label-lg font-semibold text-destructive">
+                      {t('releaseMonitor.partial-check-failed-title', {
+                        count: errorSourceCount,
+                      })}
                     </h2>
-                    <p className="app-empty-description">
-                      {releaseShowMode === 'unread' && unreadCount === 0
-                        ? t('releaseTimeline.all-releases-have-been-marked-as-read')
-                        : releaseShowMode === 'updatable' &&
-                            !hasMarkReadScopeFilter &&
-                            updatableCount === 0
-                          ? localAppMatchResult.reviewCandidates.length > 0
-                            ? t('localUpdater.confirm-candidates-hint')
-                            : isDesktopLocalUpdater
-                              ? t('localUpdater.no-updatable-releases-hint')
-                              : t('localUpdater.no-updatable-releases-web-hint')
-                          : deviceEmptyState
-                            ? t('releaseTimeline.no-assets-for-device', {
-                                device: currentSystemFilter.label,
-                              })
-                            : hasRiskFilter
-                              ? t('releaseTimeline.no-releases-match-risk-filters')
-                              : effectiveFilterIds.length > 0
-                                ? t(
-                                    'releaseTimeline.no-assets-match-the-current-filters-try-differen',
-                                  )
-                                : t('releaseTimeline.no-matching-releases-found')}
-                    </p>
                   </div>
-                  {releaseShowMode === 'updatable' &&
-                    isDesktopLocalUpdater &&
-                    !hasMarkReadScopeFilter &&
-                    updatableCount === 0 &&
-                    localAppMatchResult.reviewCandidates.length > 0 && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={releaseIsRefreshing}
+                      onClick={() => void retryFailedRepos()}
+                      data-testid="failed-sources-retry-btn"
+                    >
+                      {t('releaseMonitor.retry-failed')}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setFailedSourcesBannerExpanded((prev) => !prev)}
+                      aria-expanded={failedSourcesBannerExpanded}
+                      className="text-destructive hover:bg-destructive-tint/60 hover:text-destructive"
+                      data-testid="failed-sources-toggle-btn"
+                    >
+                      {failedSourcesBannerExpanded
+                        ? t('releaseMonitor.hide-error-details')
+                        : t('releaseMonitor.show-error-details')}
+                    </Button>
+                  </div>
+                </div>
+                {failedSourcesBannerExpanded && (
+                  <div
+                    className="mt-2.5 space-y-1.5 border-t border-destructive/20 pt-2.5"
+                    data-testid="failed-sources-banner-details"
+                  >
+                    {failedSourceItems.map((item) => (
                       <div
-                        className="mt-3 w-full max-w-lg space-y-1.5 text-left"
-                        data-testid="updatable-empty-candidates"
+                        key={item.repoKey}
+                        className="flex items-center gap-2 text-caption text-destructive"
                       >
-                        {localAppMatchResult.reviewCandidates.slice(0, 5).map((candidate) => (
-                          <div
-                            key={`${candidate.repoKey}:${getStableLocalAppKey(candidate.app)}`}
-                            className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-paper px-3 py-2 text-caption"
-                          >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate font-mono font-medium text-foreground">
-                                  {candidate.repoFullName}
-                                </span>
-                                <span className="shrink-0 rounded-xs bg-fill-hover px-1 py-px text-[10px] text-secondary">
-                                  {candidate.confidence === 'conflict'
-                                    ? t('localUpdater.conflict-badge')
-                                    : t('localUpdater.low-confidence-badge')}
-                                </span>
+                        <span className="shrink-0 font-mono font-medium">{item.repoFullName}</span>
+                        <span className="opacity-70" aria-hidden="true">
+                          —
+                        </span>
+                        <span className="truncate">{item.errorMessage}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+            {isDesktopLocalUpdater &&
+              releaseShowMode === 'updatable' &&
+              Boolean(localUpdater.scanError) && (
+                <section
+                  className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive-tint/40 px-4 py-2.5"
+                  data-testid="local-app-scan-error-banner"
+                >
+                  <div className="flex min-w-0 items-center gap-2 text-caption text-destructive">
+                    <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <span className="font-semibold">
+                        {t('localUpdater.scan-error-banner-title')}
+                      </span>
+                      <span className="mx-1.5 opacity-70" aria-hidden="true">
+                        —
+                      </span>
+                      <span className="break-words">{localUpdater.scanError}</span>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={localUpdater.scanningApps}
+                    onClick={() => void handleManualRescanLocalApps()}
+                    className="shrink-0 gap-1.5"
+                    data-testid="scan-error-retry-btn"
+                  >
+                    <RefreshCw
+                      className={`size-3.5 ${localUpdater.scanningApps ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>{t('localUpdater.rescan-local-apps')}</span>
+                  </Button>
+                </section>
+              )}
+            {isDesktopLocalUpdater &&
+              releaseShowMode === 'updatable' &&
+              !hasMarkReadScopeFilter &&
+              localAppMatchResult.reviewCandidates.length > 0 &&
+              (() => {
+                const reviewCandidates = localAppMatchResult.reviewCandidates;
+                const isCandidatesExpanded = candidatesExpandedOverride ?? updatableCount === 0;
+                const visibleCandidates = showAllCandidates
+                  ? reviewCandidates
+                  : reviewCandidates.slice(0, 5);
+                return (
+                  <section
+                    className="mb-3 rounded-lg border border-subtle bg-paper px-4 py-3"
+                    data-testid="updatable-review-candidates-strip"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <h2 className="truncate text-label-lg font-semibold text-foreground">
+                          {t('localUpdater.confirm-candidates-title')}
+                        </h2>
+                        <span className="shrink-0 rounded-full bg-accent-tint px-2 py-0.5 text-caption font-medium text-accent-text tabular-nums">
+                          {t('localUpdater.candidates-count-badge', {
+                            count: reviewCandidates.length,
+                          })}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setCandidatesExpandedOverride((prev) =>
+                            prev === null ? !isCandidatesExpanded : !prev,
+                          )
+                        }
+                        aria-expanded={isCandidatesExpanded}
+                        className="shrink-0 gap-1 text-secondary hover:text-foreground"
+                        data-testid="review-candidates-toggle-btn"
+                      >
+                        <span>
+                          {isCandidatesExpanded
+                            ? t('localUpdater.collapse-candidates-strip')
+                            : t('localUpdater.expand-candidates-strip')}
+                        </span>
+                        {isCandidatesExpanded ? (
+                          <ChevronUp className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <ChevronDown className="size-3.5" aria-hidden="true" />
+                        )}
+                      </Button>
+                    </div>
+                    {isCandidatesExpanded && (
+                      <div className="mt-2.5 space-y-2 border-t border-subtle pt-2.5">
+                        <p className="text-caption text-secondary">
+                          {t('localUpdater.confirm-candidates-hint')}
+                        </p>
+                        <div
+                          className="space-y-1.5 text-left"
+                          data-testid="updatable-empty-candidates"
+                        >
+                          {visibleCandidates.map((candidate) => (
+                            <div
+                              key={`${candidate.repoKey}:${getStableLocalAppKey(candidate.app)}`}
+                              className="flex items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-caption"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate font-mono font-medium text-foreground">
+                                    {candidate.repoFullName}
+                                  </span>
+                                  <span className="shrink-0 rounded-xs bg-fill-hover px-1 py-px text-[10px] text-secondary">
+                                    {candidate.confidence === 'conflict'
+                                      ? t('localUpdater.conflict-badge')
+                                      : t('localUpdater.low-confidence-badge')}
+                                  </span>
+                                </div>
+                                <div className="truncate text-tertiary">
+                                  {candidate.app.display_name}
+                                  {candidate.app.version ? ` (${candidate.app.version})` : ''}
+                                </div>
                               </div>
-                              <div className="truncate text-tertiary">
-                                {candidate.app.display_name}
-                                {candidate.app.version ? ` (${candidate.app.version})` : ''}
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  className="h-7 px-2 text-caption"
+                                  onClick={() => handleConfirmCandidateMatch(candidate)}
+                                  aria-label={`${t('localUpdater.confirm-bind')}: ${
+                                    candidate.repoFullName
+                                  } (${candidate.app.display_name})`}
+                                  data-testid={`confirm-candidate-bind-${candidate.repoKey}`}
+                                >
+                                  {t('localUpdater.confirm-bind')}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 px-2 text-caption"
+                                  onClick={() => setRuleModalRepo(candidate.repoFullName)}
+                                  aria-label={`${t('localUpdater.bind-local-app-action')}: ${
+                                    candidate.repoFullName
+                                  }`}
+                                >
+                                  {t('localUpdater.bind-local-app-action')}
+                                </Button>
                               </div>
                             </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
+                          ))}
+                        </div>
+                        {reviewCandidates.length > 5 && (
+                          <div className="pt-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setShowAllCandidates((prev) => !prev)}
+                              className="h-7 px-2 text-caption text-accent-text hover:text-accent-text"
+                              data-testid="review-candidates-show-all-btn"
+                            >
+                              {showAllCandidates
+                                ? t('localUpdater.collapse-candidates')
+                                : t('localUpdater.show-all-candidates', {
+                                    count: reviewCandidates.length,
+                                  })}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                );
+              })()}
+            <div className="app-flat-list app-release-list">
+              {visibleResultCount === 0 && releaseIsRefreshing ? null : visibleResultCount === 0 ? (
+                errorSourceCount > 0 &&
+                ((releaseShowMode === 'unread' && unreadCount === 0) ||
+                  (releaseShowMode === 'updatable' &&
+                    !hasMarkReadScopeFilter &&
+                    updatableCount === 0) ||
+                  (releaseShowMode === 'all' &&
+                    !hasMarkReadScopeFilter &&
+                    !deviceEmptyState &&
+                    !hasRiskFilter &&
+                    effectiveFilterIds.length === 0 &&
+                    !searchQuery.trim())) ? (
+                  renderPartialFailureEmptyState()
+                ) : (
+                  <div className="ui-empty-state app-empty-state border-0">
+                    <Package className="size-10 stroke-[1.5] text-tertiary" aria-hidden="true" />
+                    <div className="app-empty-copy">
+                      <h2 className="app-empty-title">
+                        {releaseShowMode === 'unread' && unreadCount === 0
+                          ? t('releaseTimeline.no-unread-releases')
+                          : releaseShowMode === 'updatable' &&
+                              !hasMarkReadScopeFilter &&
+                              updatableCount === 0
+                            ? localAppMatchResult.reviewCandidates.length > 0
+                              ? t('localUpdater.confirm-candidates-title')
+                              : isDesktopLocalUpdater
+                                ? t('localUpdater.no-updatable-releases')
+                                : t('releaseTimeline.no-matching-results')
+                            : t('releaseTimeline.no-matching-results')}
+                      </h2>
+                      <p className="app-empty-description">
+                        {releaseShowMode === 'unread' && unreadCount === 0
+                          ? t('releaseTimeline.all-releases-have-been-marked-as-read')
+                          : releaseShowMode === 'updatable' &&
+                              !hasMarkReadScopeFilter &&
+                              updatableCount === 0
+                            ? localAppMatchResult.reviewCandidates.length > 0
+                              ? t('localUpdater.confirm-candidates-hint')
+                              : isDesktopLocalUpdater
+                                ? t('localUpdater.no-updatable-releases-hint')
+                                : t('localUpdater.no-updatable-releases-web-hint')
+                            : deviceEmptyState
+                              ? t('releaseTimeline.no-assets-for-device', {
+                                  device: currentSystemFilter.label,
+                                })
+                              : hasRiskFilter
+                                ? t('releaseTimeline.no-releases-match-risk-filters')
+                                : effectiveFilterIds.length > 0
+                                  ? t(
+                                      'releaseTimeline.no-assets-match-the-current-filters-try-differen',
+                                    )
+                                  : t('releaseTimeline.no-matching-releases-found')}
+                      </p>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                      {releaseShowMode === 'updatable' &&
+                        isDesktopLocalUpdater &&
+                        activeReleaseRepoCount > 0 &&
+                        !hasMarkReadScopeFilter &&
+                        updatableCount === 0 && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={localUpdater.scanningApps}
+                            onClick={() => void handleManualRescanLocalApps()}
+                            className="gap-1.5"
+                            data-testid="empty-rescan-local-apps-btn"
+                          >
+                            <RefreshCw
+                              className={`size-3.5 ${localUpdater.scanningApps ? 'animate-spin' : ''}`}
+                              aria-hidden="true"
+                            />
+                            <span>{t('localUpdater.rescan-local-apps')}</span>
+                          </Button>
+                        )}
+                      {hasRiskFilter ? (
+                        <>
+                          {hasNonRiskFilter || deviceEmptyState ? (
+                            <>
                               <Button
                                 type="button"
                                 variant="primary"
-                                size="sm"
-                                className="h-7 px-2 text-caption"
-                                onClick={() => handleConfirmCandidateMatch(candidate)}
-                                aria-label={`${t('localUpdater.confirm-bind')}: ${
-                                  candidate.repoFullName
-                                } (${candidate.app.display_name})`}
-                                data-testid={`confirm-candidate-bind-${candidate.repoKey}`}
+                                onClick={handleResetAllFilters}
+                                data-testid="empty-clear-all-filters-btn"
                               >
-                                {t('localUpdater.confirm-bind')}
+                                {t('releaseTimeline.clear-all-filters')}
                               </Button>
                               <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                className="h-7 px-2 text-caption"
-                                onClick={() => setRuleModalRepo(candidate.repoFullName)}
-                                aria-label={`${t('localUpdater.bind-local-app-action')}: ${
-                                  candidate.repoFullName
-                                }`}
+                                onClick={handleClearRiskFilters}
+                                data-testid="empty-clear-risk-filters-btn"
                               >
-                                {t('localUpdater.bind-local-app-action')}
+                                {t('releaseTimeline.clear-risk-filters-only')}
                               </Button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-                    {releaseShowMode === 'updatable' &&
-                      isDesktopLocalUpdater &&
-                      activeReleaseRepoCount > 0 &&
-                      !hasMarkReadScopeFilter &&
-                      updatableCount === 0 && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={localUpdater.scanningApps}
-                          onClick={handleManualRescanLocalApps}
-                          className="gap-1.5"
-                          data-testid="empty-rescan-local-apps-btn"
-                        >
-                          <RefreshCw
-                            className={`size-3.5 ${localUpdater.scanningApps ? 'animate-spin' : ''}`}
-                            aria-hidden="true"
-                          />
-                          <span>{t('localUpdater.rescan-local-apps')}</span>
-                        </Button>
-                      )}
-                    {hasRiskFilter ? (
-                      <>
-                        {hasNonRiskFilter || deviceEmptyState ? (
-                          <>
+                            </>
+                          ) : (
                             <Button
                               type="button"
                               variant="primary"
-                              onClick={handleResetAllFilters}
-                              data-testid="empty-clear-all-filters-btn"
-                            >
-                              {t('releaseTimeline.clear-all-filters')}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
                               onClick={handleClearRiskFilters}
                               data-testid="empty-clear-risk-filters-btn"
                             >
-                              {t('releaseTimeline.clear-risk-filters-only')}
-                            </Button>
-                          </>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="primary"
-                            onClick={handleClearRiskFilters}
-                            data-testid="empty-clear-risk-filters-btn"
-                          >
-                            {t('releaseTimeline.clear-risk-filters')}
-                          </Button>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {deviceEmptyState && (
-                          <Button
-                            type="button"
-                            variant={
-                              releaseShowMode === 'unread' && unreadCount > 0
-                                ? 'primary'
-                                : 'secondary'
-                            }
-                            onClick={() => handleFilterToggle(BUILTIN_CURRENT_SYSTEM_FILTER_ID)}
-                          >
-                            {t('releaseTimeline.disable-current-system-filter')}
-                          </Button>
-                        )}
-                        {effectiveFilterIds.length > 0 && !deviceEmptyState && (
-                          <Button
-                            type="button"
-                            variant={
-                              releaseShowMode === 'unread' && unreadCount > 0
-                                ? 'primary'
-                                : 'secondary'
-                            }
-                            onClick={
-                              Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)
-                                ? handleResetAllFilters
-                                : handleClearFilters
-                            }
-                          >
-                            {t('releaseTimeline.clear-filters')}
-                          </Button>
-                        )}
-                        {effectiveFilterIds.length === 0 &&
-                          !deviceEmptyState &&
-                          (Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)) &&
-                          (releaseShowMode !== 'unread' || unreadCount > 0) && (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              onClick={handleClearSearchOrRepoFilter}
-                            >
-                              {releaseSourceRepoFilter
-                                ? t('releaseTimeline.clear-filters')
-                                : t('releaseTimeline.clear-search')}
+                              {t('releaseTimeline.clear-risk-filters')}
                             </Button>
                           )}
-                      </>
-                    )}
-                    {(releaseShowMode === 'unread' || releaseShowMode === 'updatable') && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        onClick={() => handleShowModeChange('all')}
-                      >
-                        {t('releaseTimeline.show-all-2')}
-                      </Button>
-                    )}
+                        </>
+                      ) : (
+                        <>
+                          {deviceEmptyState && (
+                            <Button
+                              type="button"
+                              variant={
+                                releaseShowMode === 'unread' && unreadCount > 0
+                                  ? 'primary'
+                                  : 'secondary'
+                              }
+                              onClick={() => handleFilterToggle(BUILTIN_CURRENT_SYSTEM_FILTER_ID)}
+                            >
+                              {t('releaseTimeline.disable-current-system-filter')}
+                            </Button>
+                          )}
+                          {effectiveFilterIds.length > 0 && !deviceEmptyState && (
+                            <Button
+                              type="button"
+                              variant={
+                                releaseShowMode === 'unread' && unreadCount > 0
+                                  ? 'primary'
+                                  : 'secondary'
+                              }
+                              onClick={
+                                Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)
+                                  ? handleResetAllFilters
+                                  : handleClearFilters
+                              }
+                            >
+                              {t('releaseTimeline.clear-filters')}
+                            </Button>
+                          )}
+                          {effectiveFilterIds.length === 0 &&
+                            !deviceEmptyState &&
+                            (Boolean(searchQuery.trim()) || Boolean(releaseSourceRepoFilter)) &&
+                            (releaseShowMode !== 'unread' || unreadCount > 0) && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={handleClearSearchOrRepoFilter}
+                              >
+                                {releaseSourceRepoFilter
+                                  ? t('releaseTimeline.clear-filters')
+                                  : t('releaseTimeline.clear-search')}
+                              </Button>
+                            )}
+                        </>
+                      )}
+                      {(releaseShowMode === 'unread' || releaseShowMode === 'updatable') && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => handleShowModeChange('all')}
+                        >
+                          {t('releaseTimeline.show-all-2')}
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )
               ) : viewMode === 'timeline' ? (
                 // 按日期排序视图
                 paginatedReleases.map((item) => renderReleaseCard(item, 'h2'))

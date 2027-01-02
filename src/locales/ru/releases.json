@@ -520,7 +520,10 @@
     "error-unknown": "Ошибка отправки. Раскройте подробности, чтобы увидеть исходную ошибку.",
     "show-error-details": "Подробнее",
     "hide-error-details": "Скрыть",
-    "action-required": "Требует внимания"
+    "action-required": "Требует внимания",
+    "partial-check-failed-title_one": "Не удалось проверить часть источников ({{count}} репозиторий)",
+    "partial-check-failed-title_other": "Не удалось проверить часть источников ({{count}} репозиториев)",
+    "partial-check-failed-empty-desc": "Некоторые отслеживаемые репозитории не удалось проверить. Пустой список не означает, что всё обновлено или прочитано — сначала повторите проверку проблемных источников."
   },
   "forkSyncPr": {
     "create-sync-pr": "Создать Sync PR",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "Обновление или откат уже выполняется",
     "error-operation-in-progress-hint": "Дождитесь завершения текущей операции, прежде чем запускать новую для этого репозитория.",
     "error-unknown": "Ошибка локального обновления или отката",
-    "error-unknown-hint": "Раскройте технические детали ниже, чтобы узнать точную причину."
+    "error-unknown-hint": "Раскройте технические детали ниже, чтобы узнать точную причину.",
+    "local-version-ahead-badge": "Локальная версия новее · {{installed}}",
+    "install-blocked-downgrade": "Откат версии заблокирован",
+    "error-downgrade-blocked": "Установка более старой версии заблокирована",
+    "error-downgrade-blocked-hint": "На устройстве уже установлена более новая версия. Замена заблокирована для безопасности; используйте «Откатить предыдущую версию» для восстановления из резервной копии.",
+    "rescan-failed-toast": "Ошибка сканирования локальных приложений: {{error}}",
+    "rescan-success-changes-toast": "Просканировано локальных приложений: {{scanned}}, привязано или обновлено: {{updated}}, ожидают подтверждения: {{candidates}}",
+    "rescan-no-changes-toast": "Просканировано локальных приложений: {{scanned}}, новых привязок и изменений версий нет (ожидают подтверждения: {{candidates}})",
+    "scan-error-banner-title": "Ошибка сканирования локальных приложений",
+    "candidates-count-badge_one": "{{count}} шт.",
+    "candidates-count-badge_other": "{{count}} шт.",
+    "expand-candidates-strip": "Развернуть",
+    "collapse-candidates-strip": "Свернуть",
+    "show-all-candidates": "Показать все (всего {{count}})",
+    "collapse-candidates": "Свернуть часть"
   }
 }

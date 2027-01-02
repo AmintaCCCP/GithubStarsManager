@@ -134,6 +134,7 @@ export interface ElectronLocalAppApplyResult {
   ok: boolean;
   mode?: 'macos_app_replaced' | 'installer_launched' | 'portable_replaced' | 'file_opened';
   installedVersion?: string;
+  targetVersion?: string;
   backupId?: string;
   targetPath?: string;
   launchedPath?: string;

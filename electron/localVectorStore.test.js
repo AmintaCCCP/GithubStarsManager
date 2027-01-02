@@ -251,4 +251,186 @@ describe('electron/localVectorStore', () => {
     assert.equal(manager.getStatus('drop-me').vectorCount, 0);
     assert.equal(manager.getStatus('keep-me', 'model-a').vectorCount, 1);
   });
+
+  it('stores same repo_id under multiple models independently, reuses a single DB handle, and reports modelBreakdown', () => {
+    const { manager } = makeManager();
+
+    manager.upsert(
+      'multi-model',
+      [makeVector('repo-1', [1, 0, 0, 0]), makeVector('repo-2', [0, 1, 0, 0])],
+      'builtin:bge-small-zh-v1.5',
+    );
+    manager.upsert(
+      'multi-model',
+      [makeVector('repo-1', [0, 1, 0]), makeVector('repo-2', [1, 0, 0])],
+      'builtin:bge-small-en-v1.5',
+    );
+
+    // Switching back to model A keeps full count, dimensions, and query recall
+    const statusA = manager.getStatus('multi-model', 'builtin:bge-small-zh-v1.5');
+    assert.equal(statusA.vectorCount, 2);
+    assert.equal(statusA.totalVectorCount, 4);
+    assert.equal(statusA.dimensions, 4);
+    assert.equal(statusA.modelId, 'builtin:bge-small-zh-v1.5');
+    assert.equal(statusA.modelBreakdown.length, 2);
+
+    const statusB = manager.getStatus('multi-model', 'builtin:bge-small-en-v1.5');
+    assert.equal(statusB.vectorCount, 2);
+    assert.equal(statusB.totalVectorCount, 4);
+    assert.equal(statusB.dimensions, 3);
+
+    const statusEmpty = manager.getStatus('multi-model', 'builtin:unindexed-model');
+    assert.equal(statusEmpty.vectorCount, 0);
+    assert.equal(statusEmpty.totalVectorCount, 4);
+    assert.equal(statusEmpty.modelId, 'builtin:unindexed-model');
+
+    const matchesA = manager.query('multi-model', [1, 0, 0, 0], {
+      topK: 5,
+      threshold: 0.9,
+      modelId: 'builtin:bge-small-zh-v1.5',
+    }).matches;
+    assert.deepEqual(
+      matchesA.map((m) => m.id),
+      ['repo-1'],
+    );
+
+    const matchesB = manager.query('multi-model', [1, 0, 0], {
+      topK: 5,
+      threshold: 0.9,
+      modelId: 'builtin:bge-small-en-v1.5',
+    }).matches;
+    assert.deepEqual(
+      matchesB.map((m) => m.id),
+      ['repo-2'],
+    );
+
+    // Single DatabaseSync handle per profile regardless of how many models were queried
+    assert.equal(manager.getOpenHandleCount(), 1);
+
+    // Clearing model A preserves model B
+    assert.equal(manager.clear('multi-model', 'builtin:bge-small-zh-v1.5').deleted, 2);
+    assert.equal(manager.getStatus('multi-model', 'builtin:bge-small-zh-v1.5').vectorCount, 0);
+    assert.equal(manager.getStatus('multi-model', 'builtin:bge-small-en-v1.5').vectorCount, 2);
+    assert.equal(manager.getStatus('multi-model', 'builtin:bge-small-en-v1.5').totalVectorCount, 2);
+  });
+
+  it('migrates a legacy v1 single-PK SQLite table to composite PK (repo_id, model_id) without data loss', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-local-vector-v1-'));
+    tempDirs.push(dir);
+    const dbPath = path.join(dir, 'legacy-profile.sqlite');
+
+    const legacyDb = new DatabaseSync(dbPath);
+    legacyDb.exec(`
+      CREATE TABLE vectors (
+        repo_id TEXT PRIMARY KEY,
+        vector BLOB NOT NULL,
+        dimensions INTEGER NOT NULL,
+        model_id TEXT NOT NULL DEFAULT '',
+        metadata_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+    const blob = Buffer.from(new Float32Array([1, 0, 0]).buffer);
+    legacyDb
+      .prepare(
+        'INSERT INTO vectors (repo_id, vector, dimensions, model_id, metadata_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        'repo-legacy',
+        blob,
+        3,
+        'model-a',
+        JSON.stringify({
+          full_name: 'org/legacy',
+          description: '',
+          language: '',
+          stars: 1,
+          tags: [],
+        }),
+        '2025-01-01T00:00:00.000Z',
+      );
+    legacyDb.close();
+
+    const manager = createLocalVectorStoreManager({ baseDir: dir });
+    managers.push(manager);
+
+    // Existing row is preserved
+    assert.equal(manager.getStatus('legacy-profile', 'model-a').vectorCount, 1);
+
+    // Upserting the same repo_id under model-b does NOT overwrite model-a
+    manager.upsert('legacy-profile', [makeVector('repo-legacy', [0, 1, 0, 0])], 'model-b');
+    assert.equal(manager.getStatus('legacy-profile', 'model-a').vectorCount, 1);
+    assert.equal(manager.getStatus('legacy-profile', 'model-b').vectorCount, 1);
+    assert.equal(manager.getStatus('legacy-profile', 'model-a').totalVectorCount, 2);
+
+    // Reopening an already-migrated database is a safe no-op
+    manager.closeAll();
+    const reopened = createLocalVectorStoreManager({ baseDir: dir });
+    managers.push(reopened);
+    assert.equal(reopened.getStatus('legacy-profile', 'model-a').vectorCount, 1);
+    assert.equal(reopened.getStatus('legacy-profile', 'model-b').vectorCount, 1);
+  });
+
+  it('rolls back a failed v1 migration, preserves legacy rows, and closes the failed handle', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsm-local-vector-migrate-fail-'));
+    tempDirs.push(dir);
+    const dbPath = path.join(dir, 'legacy-conflict.sqlite');
+
+    const legacyDb = new DatabaseSync(dbPath);
+    legacyDb.exec(`
+      CREATE TABLE vectors (
+        repo_id TEXT PRIMARY KEY,
+        vector BLOB NOT NULL,
+        dimensions INTEGER NOT NULL,
+        model_id TEXT NOT NULL DEFAULT '',
+        metadata_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE vectors_v2 (sentinel TEXT);
+    `);
+    const blob = Buffer.from(new Float32Array([1, 0, 0]).buffer);
+    legacyDb
+      .prepare(
+        'INSERT INTO vectors (repo_id, vector, dimensions, model_id, metadata_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        'repo-legacy',
+        blob,
+        3,
+        'model-a',
+        JSON.stringify({
+          full_name: 'org/legacy',
+          description: '',
+          language: '',
+          stars: 1,
+          tags: [],
+        }),
+        '2025-01-01T00:00:00.000Z',
+      );
+    legacyDb.close();
+
+    const manager = createLocalVectorStoreManager({ baseDir: dir });
+    managers.push(manager);
+
+    assert.throws(() => manager.getStatus('legacy-conflict', 'model-a'), /vectors_v2/);
+    assert.equal(manager.getOpenHandleCount(), 0);
+
+    const verifyDb = new DatabaseSync(dbPath);
+    const columns = verifyDb.prepare('PRAGMA table_info(vectors)').all();
+    const rows = verifyDb.prepare('SELECT repo_id FROM vectors').all();
+    verifyDb.exec('DROP TABLE vectors_v2');
+    verifyDb.close();
+    assert.equal(columns.find((col) => col.name === 'repo_id').pk, 1);
+    assert.equal(columns.find((col) => col.name === 'model_id').pk, 0);
+    assert.deepEqual(
+      rows.map((row) => row.repo_id),
+      ['repo-legacy'],
+    );
+
+    // Retrying after the conflict is removed completes the migration without loss
+    assert.equal(manager.getStatus('legacy-conflict', 'model-a').vectorCount, 1);
+    assert.equal(manager.getStatus('legacy-conflict', 'model-a').totalVectorCount, 1);
+  });
 });

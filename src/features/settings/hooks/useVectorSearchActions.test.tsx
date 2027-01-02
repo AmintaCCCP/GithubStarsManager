@@ -1059,4 +1059,152 @@ describe('useVectorSearchActions', () => {
       error: 'Worker 502',
     });
   });
+
+  it('drops stale refreshLocalVectorStatus responses when a newer model request resolves first', async () => {
+    let resolveSlow!: (status: {
+      vectorCount: number;
+      dimensions: number;
+      engine: 'indexeddb';
+      modelId: string;
+    }) => void;
+    let resolveFast!: (status: {
+      vectorCount: number;
+      dimensions: number;
+      engine: 'indexeddb';
+      modelId: string;
+    }) => void;
+
+    mocks.localGetStatus
+      .mockResolvedValueOnce({
+        vectorCount: 10,
+        dimensions: 512,
+        engine: 'indexeddb',
+        modelId: 'builtin:bge-small-zh-v1.5',
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSlow = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFast = resolve;
+          }),
+      );
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    await waitFor(() => {
+      expect(mocks.localGetStatus).toHaveBeenCalledTimes(1);
+    });
+
+    let slowPromise!: Promise<unknown>;
+    let fastPromise!: Promise<unknown>;
+    act(() => {
+      slowPromise = result.current.refreshLocalVectorStatus('builtin:bge-small-en-v1.5');
+      fastPromise = result.current.refreshLocalVectorStatus('builtin:bge-m3');
+    });
+
+    await act(async () => {
+      resolveFast({
+        vectorCount: 5,
+        dimensions: 1024,
+        engine: 'indexeddb',
+        modelId: 'builtin:bge-m3',
+      });
+      await fastPromise;
+    });
+    expect(result.current.localVectorStatus?.modelId).toBe('builtin:bge-m3');
+    expect(result.current.localVectorStatus?.vectorCount).toBe(5);
+
+    await act(async () => {
+      resolveSlow({
+        vectorCount: 99,
+        dimensions: 384,
+        engine: 'indexeddb',
+        modelId: 'builtin:bge-small-en-v1.5',
+      });
+      await slowPromise;
+    });
+    expect(result.current.localVectorStatus?.modelId).toBe('builtin:bge-m3');
+    expect(result.current.localVectorStatus?.vectorCount).toBe(5);
+  });
+
+  it('clears only the target model identity when clearLocalIndex uses scope current-model', async () => {
+    const zhIdentity = JSON.stringify({
+      v: 1,
+      storageBackend: 'local',
+      workerUrl: '',
+      embeddingProvider: 'builtin-onnx',
+      modelId: 'builtin:bge-small-zh-v1.5',
+      dimensions: 512,
+      externalEndpoint: '',
+    });
+    const enIdentity = JSON.stringify({
+      v: 1,
+      storageBackend: 'local',
+      workerUrl: '',
+      embeddingProvider: 'builtin-onnx',
+      modelId: 'builtin:bge-small-en-v1.5',
+      dimensions: 384,
+      externalEndpoint: '',
+    });
+    storeState.vectorSearchConfig = {
+      enabled: true,
+      embeddingFormatVersion: 3,
+      storageBackend: 'local',
+      embeddingProvider: 'builtin-onnx',
+      builtinModelId: 'bge-small-zh-v1.5',
+      workerUrl: '',
+      authToken: '',
+      embeddingConfigId: '',
+      indexMode: 'readme',
+      readmeMaxChars: 6000,
+    } as typeof storeState.vectorSearchConfig;
+    storeState.repositories = [
+      {
+        ...repository,
+        vector_indexed_at: '2026-08-01T00:00:00.000Z',
+        vector_indexed_identity: zhIdentity,
+        vector_index_states: {
+          [zhIdentity]: { indexedAt: '2026-08-01T00:00:00.000Z', license: null, formatVersion: 3 },
+          [enIdentity]: { indexedAt: '2026-08-02T00:00:00.000Z', license: null, formatVersion: 3 },
+        },
+      } as Repository,
+    ];
+    mocks.localClear.mockResolvedValue(1);
+    mocks.localGetStatus.mockResolvedValue({
+      vectorCount: 0,
+      dimensions: 0,
+      engine: 'indexeddb',
+      modelId: 'builtin:bge-small-zh-v1.5',
+      totalVectorCount: 1,
+    });
+
+    const { result } = renderHook(() => useVectorSearchActions());
+    await act(async () => {
+      await result.current.clearLocalIndex({
+        scope: 'current-model',
+        modelId: 'builtin:bge-small-zh-v1.5',
+        identity: zhIdentity,
+      });
+    });
+
+    expect(mocks.localClear).toHaveBeenCalledTimes(1);
+    expect(mocks.updateRepositoriesMetadata).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: 1,
+        patch: expect.objectContaining({
+          vector_index_states: {
+            [enIdentity]: {
+              indexedAt: '2026-08-02T00:00:00.000Z',
+              license: null,
+              formatVersion: 3,
+            },
+          },
+        }),
+      }),
+    ]);
+  });
 });
