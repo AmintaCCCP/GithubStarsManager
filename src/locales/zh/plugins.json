@@ -153,7 +153,15 @@
     "unstarred-policy-archive": "移入 _archived/ 归档目录",
     "unstarred-policy-keep": "保持原样不改动",
     "obsidian-incremental-sync-success": "Obsidian 增量同步完成：新增 {{created}}，更新 {{updated}}，未变跳过 {{skipped}}，归档 {{archived}}",
-    "obsidian-last-sync-stats": "上次同步：新增 {{created}} · 更新 {{updated}} · 跳过 {{skipped}} · 归档 {{archived}}"
+    "obsidian-last-sync-stats": "上次同步：新增 {{created}} · 更新 {{updated}} · 跳过 {{skipped}} · 归档 {{archived}}",
+    "auto-sync-requires-dir": "请先绑定目标 Vault 目录，才能开启自动增量导出。",
+    "auto-sync-enabled-without-dir": "已开启自动同步，但尚未绑定目标 Vault 目录，请先绑定目录以恢复同步。",
+    "bind-directory-now": "立即绑定目录",
+    "auto-sync-failed-title": "上次自动同步失败",
+    "manual-sync-failed-title": "上次同步失败",
+    "retry-sync-now": "立即重试",
+    "obsidian-incremental-sync-success-with-moved": "Obsidian 增量同步完成：新增 {{created}}，更新 {{updated}}，迁移 {{moved}}，跳过 {{skipped}}，归档 {{archived}}",
+    "obsidian-last-sync-stats-with-moved": "上次同步：新增 {{created}} · 更新 {{updated}} · 迁移 {{moved}} · 跳过 {{skipped}} · 归档 {{archived}}"
   },
   "pluginPermissions": {
     "risk-high": "高风险",

@@ -520,7 +520,10 @@
     "error-unknown": "推送失败，请展开详情查看原始错误信息",
     "show-error-details": "展开详情",
     "hide-error-details": "收起详情",
-    "action-required": "需处理"
+    "action-required": "需处理",
+    "partial-check-failed-title_one": "部分发布源检查失败（{{count}} 个仓库）",
+    "partial-check-failed-title_other": "部分发布源检查失败（{{count}} 个仓库）",
+    "partial-check-failed-empty-desc": "部分订阅仓库未能完成检查，当前空列表不代表所有应用均已最新或已读，请先重试失败源。"
   },
   "forkSyncPr": {
     "create-sync-pr": "创建同步 PR",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "已有更新或回滚正在进行",
     "error-operation-in-progress-hint": "请等待当前操作完成后再对此仓库发起新的操作。",
     "error-unknown": "本机更新或回滚失败",
-    "error-unknown-hint": "请展开下方技术详情排查具体原因。"
+    "error-unknown-hint": "请展开下方技术详情排查具体原因。",
+    "local-version-ahead-badge": "本地版本领先 · 已装 {{installed}}",
+    "install-blocked-downgrade": "已阻止降级覆盖",
+    "error-downgrade-blocked": "已阻止旧版本降级覆盖",
+    "error-downgrade-blocked-hint": "本机已安装更新版本，为防止误降级已拒绝替换。如需回退更新前的版本，请使用「回滚上一版本」。",
+    "rescan-failed-toast": "扫描本机应用失败：{{error}}",
+    "rescan-success-changes-toast": "已扫描 {{scanned}} 个本机应用，自动绑定或刷新 {{updated}} 项，待确认 {{candidates}} 项",
+    "rescan-no-changes-toast": "已扫描 {{scanned}} 个本机应用，暂无新增绑定或版本变化，待确认 {{candidates}} 项",
+    "scan-error-banner-title": "本机应用扫描失败",
+    "candidates-count-badge_one": "{{count}} 项",
+    "candidates-count-badge_other": "{{count}} 项",
+    "expand-candidates-strip": "展开",
+    "collapse-candidates-strip": "收起",
+    "show-all-candidates": "展开全部 (共 {{count}} 项)",
+    "collapse-candidates": "收起部分"
   }
 }

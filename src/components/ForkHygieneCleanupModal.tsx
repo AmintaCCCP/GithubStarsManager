@@ -4,6 +4,7 @@ import {
   CircleCheck,
   CircleX,
   LoaderCircle,
+  RotateCcw,
   ShieldAlert,
   Trash2,
   TriangleAlert,
@@ -18,6 +19,8 @@ import type {
   ForkHygieneActionMode,
   HygieneCleanupRunState,
 } from '../features/forks/hooks/useForkTimelineActions';
+
+const LONG_ERROR_THRESHOLD = 100;
 
 export interface ForkHygieneCleanupModalProps {
   isOpen: boolean;
@@ -41,6 +44,7 @@ export const ForkHygieneCleanupModal: React.FC<ForkHygieneCleanupModalProps> = (
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [deleteAcknowledged, setDeleteAcknowledged] = useState(false);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [expandedErrorIds, setExpandedErrorIds] = useState<Set<number>>(new Set());
 
   const phase: 'preview' | 'running' | 'summary' = runState.isRunning
     ? 'running'
@@ -53,6 +57,7 @@ export const ForkHygieneCleanupModal: React.FC<ForkHygieneCleanupModalProps> = (
   useEffect(() => {
     if (!isOpen) {
       wasOpenRef.current = false;
+      setExpandedErrorIds(new Set());
       return;
     }
     if (phase !== 'preview' || wasOpenRef.current) return;
@@ -133,6 +138,13 @@ export const ForkHygieneCleanupModal: React.FC<ForkHygieneCleanupModalProps> = (
   const failedCount = runState.items.filter((i) => i.status === 'failed').length;
   const cancelledCount = runState.items.filter((i) => i.status === 'cancelled').length;
   const hasPermissionError = runState.items.some((i) => i.permissionMissing);
+  const retryIds = useMemo(
+    () =>
+      runState.items
+        .filter((i) => i.status === 'failed' || i.status === 'cancelled')
+        .map((i) => i.forkId),
+    [runState.items],
+  );
 
   return (
     <Modal
@@ -192,9 +204,27 @@ export const ForkHygieneCleanupModal: React.FC<ForkHygieneCleanupModalProps> = (
               </Button>
             )}
             {phase === 'summary' && (
-              <Button type="button" variant="primary" onClick={onClose}>
-                {t('forkHygiene.done')}
-              </Button>
+              <>
+                {retryIds.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    data-testid="fork-hygiene-retry-btn"
+                    onClick={() => onStartCleanup(retryIds, runState.mode)}
+                    className="gap-1.5"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {t('repositories:forkHygiene.retry-failed-cancelled', {
+                        count: retryIds.length,
+                      })}
+                    </span>
+                  </Button>
+                )}
+                <Button type="button" variant="primary" onClick={onClose}>
+                  {t('forkHygiene.done')}
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -375,38 +405,74 @@ export const ForkHygieneCleanupModal: React.FC<ForkHygieneCleanupModalProps> = (
           )}
 
           <div className="max-h-80 overflow-y-auto rounded-lg border border-subtle bg-sunken divide-y divide-subtle">
-            {runState.items.map((item) => (
-              <div
-                key={item.forkId}
-                className="flex items-center justify-between gap-3 px-3.5 py-2.5"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-label-sm text-foreground">
-                    {item.fullName}
+            {runState.items.map((item) => {
+              const errorText = item.error;
+              const isLongError = Boolean(
+                errorText && (errorText.length > LONG_ERROR_THRESHOLD || errorText.includes('\n')),
+              );
+              const isExpanded = expandedErrorIds.has(item.forkId);
+              return (
+                <div
+                  key={item.forkId}
+                  className="flex items-start justify-between gap-3 px-3.5 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-mono text-label-sm text-foreground">
+                      {item.fullName}
+                    </div>
+                    {errorText && (
+                      <div className="mt-0.5 space-y-1">
+                        <div
+                          title={errorText}
+                          data-testid={`fork-hygiene-error-${item.forkId}`}
+                          className={`break-words whitespace-pre-wrap text-caption leading-relaxed text-destructive ${
+                            isLongError && !isExpanded ? 'line-clamp-2' : ''
+                          }`}
+                        >
+                          {errorText}
+                        </div>
+                        {isLongError && (
+                          <button
+                            type="button"
+                            data-testid={`fork-hygiene-error-toggle-${item.forkId}`}
+                            onClick={() =>
+                              setExpandedErrorIds((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(item.forkId)) next.delete(item.forkId);
+                                else next.add(item.forkId);
+                                return next;
+                              })
+                            }
+                            className="rounded-xs text-caption font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                          >
+                            {isExpanded
+                              ? t('repositories:forkHygiene.collapse-error')
+                              : t('repositories:forkHygiene.expand-error')}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  {item.error && (
-                    <div className="truncate text-caption text-destructive">{item.error}</div>
-                  )}
+                  <div className="mt-0.5 shrink-0">
+                    {item.status === 'running' && (
+                      <LoaderCircle className="size-4 animate-spin text-accent-text" />
+                    )}
+                    {item.status === 'success' && <CircleCheck className="size-4 text-success" />}
+                    {item.status === 'failed' && <CircleX className="size-4 text-destructive" />}
+                    {item.status === 'cancelled' && (
+                      <Badge variant="outline" className="text-[10px]">
+                        {t('forkHygiene.status-cancelled')}
+                      </Badge>
+                    )}
+                    {item.status === 'pending' && (
+                      <Badge variant="secondary" className="text-[10px]">
+                        {t('forkHygiene.status-pending')}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
-                <div className="shrink-0">
-                  {item.status === 'running' && (
-                    <LoaderCircle className="size-4 animate-spin text-accent-text" />
-                  )}
-                  {item.status === 'success' && <CircleCheck className="size-4 text-success" />}
-                  {item.status === 'failed' && <CircleX className="size-4 text-destructive" />}
-                  {item.status === 'cancelled' && (
-                    <Badge variant="outline" className="text-[10px]">
-                      {t('forkHygiene.status-cancelled')}
-                    </Badge>
-                  )}
-                  {item.status === 'pending' && (
-                    <Badge variant="secondary" className="text-[10px]">
-                      {t('forkHygiene.status-pending')}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

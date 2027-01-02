@@ -200,7 +200,21 @@
     "col-left-line": "左側行號",
     "col-left-content": "左側內容",
     "col-right-line": "右側行號",
-    "col-right-content": "右側內容"
+    "col-right-content": "右側內容",
+    "load-earlier": "載入更早版本",
+    "load-earlier-to-diff": "載入更早版本以對比差異",
+    "load-more-failed": "載入更早版本失敗",
+    "boundary-title": "父版本尚未載入",
+    "boundary-desc": "此版本位於目前已載入分頁的末尾，載入更早版本後即可檢視與上一版本的準確差異。",
+    "raw-unavailable": "無法取得此版本的原始檔案位址",
+    "hydrate-failed": "擷取此版本完整內容失敗",
+    "truncated-reason-api": "此版本檔案因體積過大被 GitHub API 截斷",
+    "truncated-reason-size": "檔案大小超過內嵌差異對比上限（256 KB）",
+    "truncated-reason-lines": "檔案行數超過內嵌差異對比上限（2,500 行）",
+    "view-readonly-preview": "唯讀檢視此版本",
+    "hide-readonly-preview": "收合唯讀預覽",
+    "view-on-github": "在 GitHub 檢視此版本",
+    "readonly-preview-region": "{{name}} 的歷史版本唯讀預覽"
   },
   "gistTags": {
     "sidebar-title": "標籤",
@@ -245,7 +259,9 @@
     "export-progress-label": "正在擷取內容 {{completed}}/{{total}}",
     "export-cancelled": "已取消批次匯出",
     "exported-partial-toast": "已匯出 {{count}} 個 Gist（{{format}}），其中 {{failed}} 個內容擷取失敗，已保留原始連結",
-    "export-content-missing-notice": "// 檔案內容擷取失敗，請透過原始連結檢視：{{rawUrl}}"
+    "export-content-missing-notice": "// 檔案內容擷取失敗，請透過原始連結檢視：{{rawUrl}}",
+    "export-vscode-snippets": "匯出為 VS Code / Cursor (.code-snippets)",
+    "export-raycast-snippets": "匯出為 Raycast Snippets (.json)"
   },
   "gistTemplate": {
     "variables-heading": "範本變數 ({{count}})",
@@ -310,5 +326,44 @@
     "not-found": "找不到此 Gist（404），可能已被刪除，或屬於私密 Gist 且目前 Token 無讀取權限。",
     "rate-limit": "GitHub API 請求頻率已達上限（429），請稍後再試。",
     "network": "無法連線至 GitHub，請檢查網路連線或代理設定後重試。"
+  },
+  "gistExport": {
+    "export-ide-snippet": "匯出 IDE 片段",
+    "vscode-snippets": "VS Code / Cursor 程式碼片段 (.code-snippets)",
+    "raycast-snippets": "Raycast 程式碼片段 (.json)",
+    "exported-file": "已匯出 {{filename}}"
+  },
+  "gistInlineAI": {
+    "assistant-button": "AI 助理",
+    "drawer-title": "AI 助理",
+    "close-drawer": "關閉 AI 助理",
+    "close-assistant": "關閉 AI 輔助面板",
+    "clear-chat": "清除對話",
+    "preset-explain": "解釋程式碼",
+    "preset-refactor": "重構最佳化",
+    "preset-convert": "轉換語言",
+    "preset-examples": "產生用法範例",
+    "convert-lang-placeholder": "目標語言（例如 Python、Rust、Go）",
+    "target-language-label": "目標語言",
+    "convert-confirm": "開始轉換",
+    "messages-region": "AI 助理對話內容",
+    "empty-hint": "點選上方快速指令，或在下方輸入問題，讓 AI 針對目前程式碼檔案提供解答。",
+    "file-too-large": "目前檔案超過 512 KB，暫不支援 AI 輔助處理。",
+    "ai-not-configured": "請先在設定中設定並啟用 AI 服務。",
+    "request-failed": "AI 請求失敗，請稍後重試。",
+    "generating": "正在產生...",
+    "stop-generating": "停止產生",
+    "stopped-badge": "已停止產生",
+    "copy-code": "複製程式碼",
+    "code-copied": "程式碼已複製到剪貼簿",
+    "apply-in-editor": "在編輯器中套用",
+    "input-placeholder": "針對目前檔案繼續提問...",
+    "send": "傳送",
+    "editor-assist-button": "AI 輔助",
+    "editor-prompt-placeholder": "描述如何改寫此檔案（例如補充錯誤處理、轉換為 TypeScript）...",
+    "generate-rewrite": "產生改寫",
+    "diff-preview-title": "AI 改寫差異預覽",
+    "apply-changes": "套用變更",
+    "discard-changes": "捨棄"
   }
 }

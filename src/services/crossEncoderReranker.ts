@@ -306,15 +306,20 @@ export function createCrossEncoderReranker(
   embeddingConfig?: EmbeddingConfig | null,
   options?: { onMissingModel?: (modelId: string) => void },
 ): Reranker | undefined {
-  const provider = resolveEmbeddingProvider(vectorConfig);
-  if (provider === 'builtin-onnx') {
-    if (!vectorConfig.rerankEnabled) return undefined;
-    const reranker = new BuiltinOnnxCrossEncoderReranker({
+  if (vectorConfig.rerankEnabled) {
+    const localReranker = new BuiltinOnnxCrossEncoderReranker({
       modelId: vectorConfig.rerankModelId || DEFAULT_BUILTIN_RERANK_MODEL_ID,
       enabled: true,
       onMissingModel: options?.onMissingModel,
     });
-    return reranker.isAvailable() ? reranker : undefined;
+    if (localReranker.isAvailable()) {
+      return localReranker;
+    }
+  }
+
+  const provider = resolveEmbeddingProvider(vectorConfig);
+  if (provider === 'builtin-onnx' || vectorConfig.enableReranking === false) {
+    return undefined;
   }
 
   if (!embeddingConfig) return undefined;

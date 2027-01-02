@@ -19,12 +19,16 @@ import {
   OBSIDIAN_EXPORTER_PLUGIN_ID,
   buildKnowledgeBaseAccountKey,
   buildKnowledgeBaseExporterKey,
+  clearLastKnowledgeBaseSyncError,
   loadKnowledgeBaseSyncPreferences,
+  loadLastKnowledgeBaseSyncError,
   loadLastKnowledgeBaseSyncSummary,
   resolveObsidianExporter,
   saveKnowledgeBaseSyncPreferences,
+  saveLastKnowledgeBaseSyncError,
   saveLastKnowledgeBaseSyncSummary,
   subscribeKnowledgeBaseSyncState,
+  type KnowledgeBaseLastSyncError,
   type KnowledgeBaseLastSyncSummary,
   type KnowledgeBaseSyncPreferences,
 } from '../application/knowledgeBaseSyncConfig';
@@ -79,6 +83,9 @@ export function useKnowledgeBaseSync(options: {
   const [lastSyncSummary, setLastSyncSummary] = useState<KnowledgeBaseLastSyncSummary | null>(() =>
     loadLastKnowledgeBaseSyncSummary(accountKey),
   );
+  const [lastSyncError, setLastSyncError] = useState<KnowledgeBaseLastSyncError | null>(() =>
+    loadLastKnowledgeBaseSyncError(accountKey),
+  );
   const [rememberedDir, setRememberedDir] = useState<string | null>(null);
   const [isSyncingObsidian, setIsSyncingObsidian] = useState(false);
   const [isExportingObsidianZip, setIsExportingObsidianZip] = useState(false);
@@ -93,10 +100,12 @@ export function useKnowledgeBaseSync(options: {
   useEffect(() => {
     setPrefs(loadKnowledgeBaseSyncPreferences(accountKey));
     setLastSyncSummary(loadLastKnowledgeBaseSyncSummary(accountKey));
+    setLastSyncError(loadLastKnowledgeBaseSyncError(accountKey));
     return subscribeKnowledgeBaseSyncState(() => {
       const currentAccountKey = accountKeyRef.current;
       setPrefs(loadKnowledgeBaseSyncPreferences(currentAccountKey));
       setLastSyncSummary(loadLastKnowledgeBaseSyncSummary(currentAccountKey));
+      setLastSyncError(loadLastKnowledgeBaseSyncError(currentAccountKey));
     });
   }, [accountKey]);
 
@@ -181,6 +190,19 @@ export function useKnowledgeBaseSync(options: {
           useWikilinks: prefs.useWikilinks,
         });
         if (!operation.success) {
+          if (accountKeyRef.current === syncAccountKey) {
+            const persistedError = saveLastKnowledgeBaseSyncError(
+              {
+                errorCode: operation.error.code || 'PLUGIN_EXPORT_WRITE_FAILED',
+                failedAt: new Date().toISOString(),
+                trigger: 'manual',
+                targetDir: rememberedDir,
+                message: operation.error.message,
+              },
+              syncAccountKey,
+            );
+            setLastSyncError(persistedError);
+          }
           toast(t(resolvePluginExportErrorKey(operation.error.code)), 'error');
           return;
         }
@@ -192,12 +214,28 @@ export function useKnowledgeBaseSync(options: {
         });
         if (delivery.status === 'canceled') return;
         if (delivery.status === 'error') {
+          if (accountKeyRef.current === syncAccountKey) {
+            const persistedError = saveLastKnowledgeBaseSyncError(
+              {
+                errorCode: delivery.errorCode || 'PLUGIN_EXPORT_WRITE_FAILED',
+                failedAt: new Date().toISOString(),
+                trigger: 'manual',
+                targetDir: rememberedDir,
+                message: delivery.errorMessage,
+              },
+              syncAccountKey,
+            );
+            setLastSyncError(persistedError);
+          }
           toast(t(resolvePluginExportErrorKey(delivery.errorCode)), 'error');
           return;
         }
         if (delivery.status === 'saved-directory') {
           if (accountKeyRef.current !== syncAccountKey) return;
           setRememberedDir(delivery.targetDir);
+          clearLastKnowledgeBaseSyncError(syncAccountKey);
+          setLastSyncError(null);
+          const movedCount = Number.isFinite(delivery.movedCount) ? Number(delivery.movedCount) : 0;
           const summary = saveLastKnowledgeBaseSyncSummary(
             {
               targetDir: delivery.targetDir,
@@ -206,6 +244,7 @@ export function useKnowledgeBaseSync(options: {
               updatedCount: delivery.updatedCount,
               skippedCount: delivery.skippedCount,
               archivedCount: delivery.archivedCount,
+              movedCount,
               syncedAt: new Date().toISOString(),
               trigger: 'manual',
             },
@@ -213,16 +252,37 @@ export function useKnowledgeBaseSync(options: {
           );
           setLastSyncSummary(summary);
           toast(
-            t('plugins:knowledgeBaseExport.obsidian-incremental-sync-success', {
-              created: delivery.createdCount,
-              updated: delivery.updatedCount,
-              skipped: delivery.skippedCount,
-              archived: delivery.archivedCount,
-            }),
+            movedCount > 0
+              ? t('plugins:knowledgeBaseExport.obsidian-incremental-sync-success-with-moved', {
+                  created: delivery.createdCount,
+                  updated: delivery.updatedCount,
+                  moved: movedCount,
+                  skipped: delivery.skippedCount,
+                  archived: delivery.archivedCount,
+                })
+              : t('plugins:knowledgeBaseExport.obsidian-incremental-sync-success', {
+                  created: delivery.createdCount,
+                  updated: delivery.updatedCount,
+                  skipped: delivery.skippedCount,
+                  archived: delivery.archivedCount,
+                }),
             'success',
           );
         }
-      } catch {
+      } catch (error) {
+        if (accountKeyRef.current === syncAccountKey) {
+          const persistedError = saveLastKnowledgeBaseSyncError(
+            {
+              errorCode: 'PLUGIN_EXPORT_WRITE_FAILED',
+              failedAt: new Date().toISOString(),
+              trigger: 'manual',
+              targetDir: rememberedDir,
+              message: error instanceof Error ? error.message : undefined,
+            },
+            syncAccountKey,
+          );
+          setLastSyncError(persistedError);
+        }
         toast(t('plugins:knowledgeBaseExport.export-failed'), 'error');
       } finally {
         setIsSyncingObsidian(false);
@@ -359,6 +419,8 @@ export function useKnowledgeBaseSync(options: {
     updatePrefs,
     rememberedDir,
     lastSyncSummary,
+    lastSyncError,
+    lastSyncErrorKey: lastSyncError ? resolvePluginExportErrorKey(lastSyncError.errorCode) : null,
     isSyncingObsidian,
     isExportingObsidianZip,
     isSelectingDir,
@@ -452,6 +514,18 @@ export function useKnowledgeBaseAutoSync(): void {
         useWikilinks: prefsRef.current.useWikilinks,
       });
       if (!operation.success) {
+        if (accountKeyRef.current === flightAccountKey) {
+          saveLastKnowledgeBaseSyncError(
+            {
+              errorCode: operation.error.code || 'PLUGIN_EXPORT_WRITE_FAILED',
+              failedAt: new Date().toISOString(),
+              trigger: 'auto',
+              targetDir: rememberedDir,
+              message: operation.error.message,
+            },
+            flightAccountKey,
+          );
+        }
         logger.warn('plugins', 'Auto Obsidian incremental sync failed in plugin worker', {
           error: operation.error,
         });
@@ -463,7 +537,28 @@ export function useKnowledgeBaseAutoSync(): void {
         promptForDirectory: false,
         unstarredPolicy: prefsRef.current.unstarredPolicy,
       });
+      if (delivery.status === 'error') {
+        if (accountKeyRef.current === flightAccountKey) {
+          saveLastKnowledgeBaseSyncError(
+            {
+              errorCode: delivery.errorCode || 'PLUGIN_EXPORT_WRITE_FAILED',
+              failedAt: new Date().toISOString(),
+              trigger: 'auto',
+              targetDir: rememberedDir,
+              message: delivery.errorMessage,
+            },
+            flightAccountKey,
+          );
+        }
+        logger.warn('plugins', 'Auto Obsidian incremental sync failed to write directory', {
+          errorCode: delivery.errorCode,
+          errorMessage: delivery.errorMessage,
+        });
+        return;
+      }
       if (delivery.status === 'saved-directory' && accountKeyRef.current === flightAccountKey) {
+        clearLastKnowledgeBaseSyncError(flightAccountKey);
+        const movedCount = Number.isFinite(delivery.movedCount) ? Number(delivery.movedCount) : 0;
         saveLastKnowledgeBaseSyncSummary(
           {
             targetDir: delivery.targetDir,
@@ -472,6 +567,7 @@ export function useKnowledgeBaseAutoSync(): void {
             updatedCount: delivery.updatedCount,
             skippedCount: delivery.skippedCount,
             archivedCount: delivery.archivedCount,
+            movedCount,
             syncedAt: new Date().toISOString(),
             trigger: 'auto',
           },
@@ -480,11 +576,24 @@ export function useKnowledgeBaseAutoSync(): void {
         logger.info('plugins', 'Auto Obsidian incremental sync completed', {
           created: delivery.createdCount,
           updated: delivery.updatedCount,
+          moved: movedCount,
           skipped: delivery.skippedCount,
           archived: delivery.archivedCount,
         });
       }
     } catch (error) {
+      if (accountKeyRef.current === flightAccountKey) {
+        saveLastKnowledgeBaseSyncError(
+          {
+            errorCode: 'PLUGIN_EXPORT_WRITE_FAILED',
+            failedAt: new Date().toISOString(),
+            trigger: 'auto',
+            targetDir: null,
+            message: error instanceof Error ? error.message : undefined,
+          },
+          flightAccountKey,
+        );
+      }
       logger.warn('plugins', 'Auto Obsidian incremental sync threw unexpected error', {
         error,
       });

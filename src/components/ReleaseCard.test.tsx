@@ -1335,4 +1335,73 @@ describe('ReleaseCard asset updated indicator', () => {
       }
     });
   });
+
+  it('shows local-version-ahead badge and hides Update Local App button when installed version is newer than release', async () => {
+    const { computeRpcDownloadKey } = await import('../hooks/useReleaseArtifactActions');
+    const release = makeRelease(9201, {
+      tag_name: 'v0.172.0',
+      name: 'v0.172.0',
+      repository: {
+        id: 77,
+        name: 'zed',
+        full_name: 'zed-industries/zed',
+      },
+    });
+    const dmgLink = {
+      name: 'Zed-aarch64.dmg',
+      url: 'https://github.com/zed-industries/zed/releases/download/v0.172.0/Zed-aarch64.dmg',
+      size: 142800000,
+      downloadCount: 10,
+    };
+    const taskKey = computeRpcDownloadKey(dmgLink);
+    const prevSupported = desktopDownloadMock.supported;
+    const prevRpcConfig = storeState.rpcDownloadConfig;
+    storeState.rpcDownloadConfig = { enabled: false, host: '', port: 6800 };
+    desktopDownloadMock.supported = true;
+    desktopDownloadMock.tasksByKey.set(taskKey, {
+      id: 'dl-zed-1',
+      url: dmgLink.url,
+      fileName: dmgLink.name,
+      filePath: '/tmp/Zed-aarch64.dmg',
+      repoFullName: 'zed-industries/zed',
+      tagName: 'v0.172.0',
+      status: 'completed',
+      receivedBytes: 1000,
+      totalBytes: 1000,
+      speedBytesPerSec: 0,
+      checksumStatus: 'verified',
+    });
+
+    try {
+      renderCard({
+        release,
+        isAssetsExpanded: true,
+        isDesktopApp: true,
+        isUpdatable: false,
+        repoRule: {
+          prerelease_mode: 'inherit',
+          version_include_regex: '',
+          version_exclude_regex: '',
+          installed_version: 'v0.174.0-pre',
+          local_target: {
+            type: 'macos_app',
+            display_name: 'Zed',
+            install_path: '/Applications/Zed.app',
+          },
+        },
+        downloadLinks: [dmgLink],
+        onInstallAsset: vi.fn(),
+      });
+
+      expect(screen.getByTestId('release-local-ahead-badge')).toHaveTextContent('v0.174.0-pre');
+      expect(screen.queryByTestId('release-installed-vs-latest-badge')).toBeNull();
+      expect(screen.queryByTestId('desktop-download-install-btn')).toBeNull();
+      expect(screen.getByTestId('desktop-download-downgrade-blocked')).toBeInTheDocument();
+      expect(screen.getByTestId('desktop-download-reveal-btn')).toBeInTheDocument();
+    } finally {
+      storeState.rpcDownloadConfig = prevRpcConfig;
+      desktopDownloadMock.supported = prevSupported;
+      desktopDownloadMock.tasksByKey.delete(taskKey);
+    }
+  });
 });

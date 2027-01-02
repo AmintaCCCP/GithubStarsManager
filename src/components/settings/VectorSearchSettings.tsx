@@ -28,12 +28,12 @@ import {
   Cloud,
   Cpu,
   Globe,
-  Download,
   Trash2,
   PauseCircle,
   AlertTriangle,
   Sparkles,
 } from 'lucide-react';
+import { OnnxModelRadioGroup } from './OnnxModelRadioGroup';
 import {
   SettingsCard,
   SettingsDisclosure,
@@ -58,6 +58,7 @@ import {
   DEFAULT_BUILTIN_RERANK_MODEL_ID,
   MODEL_DOWNLOAD_MIRROR_PRESETS,
   getBuiltinEmbeddingPreset,
+  resolveEmbeddingModelId,
   resolveEmbeddingProvider,
   resolveVectorIndexIdentity,
   resolveVectorStorageBackend,
@@ -155,7 +156,6 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
   } = actions;
 
   const activeConfig = embeddingConfigs.find((config) => config.id === activeEmbeddingConfig);
-  const vectorLastSyncDate = parseValidDate(vectorSearchStatus?.lastSyncAt);
   const savedEnabled = Boolean(vectorSearchConfig.enabled);
   const savedStorageBackend: VectorStorageBackend = resolveVectorStorageBackend(vectorSearchConfig);
   const savedEmbeddingProvider: EmbeddingProviderType =
@@ -491,7 +491,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
         modelId: localStatus?.modelId,
         ...(localLastSyncAt ? { lastSyncAt: localLastSyncAt } : {}),
       });
-      void refreshLocalVectorStatus?.();
+      void refreshLocalVectorStatus?.(resolveEmbeddingModelId(nextVectorConfig, configData));
     } else {
       const trimmedWorkerUrl = formWorkerUrl.trim();
       const trimmedAuthToken = formAuthToken.trim();
@@ -725,17 +725,33 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     }
   };
 
-  const handleClearLocalIndex = async () => {
+  const handleClearLocalIndex = async (scope: 'current-model' | 'all-local') => {
     if (!clearLocalIndex) return;
+    const isCurrentModel = scope === 'current-model';
     const confirmed = await confirm(
-      t('vectorSearchSettings.clear-local-index'),
-      t('vectorSearchSettings.clear-local-index-confirm'),
+      isCurrentModel
+        ? t('vectorSearchSettings.clear-current-model-index')
+        : t('vectorSearchSettings.clear-local-index'),
+      isCurrentModel
+        ? t('vectorSearchSettings.clear-current-model-index-confirm', {
+            model: activeModelLabel || draftModelId,
+          })
+        : t('vectorSearchSettings.clear-local-index-confirm'),
       { type: 'danger' },
     );
     if (!confirmed) return;
     try {
-      await clearLocalIndex();
-      toast(t('vectorSearchSettings.local-index-cleared'), 'info');
+      await clearLocalIndex({
+        scope,
+        modelId: draftModelId,
+        identity: draftIdentity,
+      });
+      toast(
+        isCurrentModel
+          ? t('vectorSearchSettings.current-model-index-cleared')
+          : t('vectorSearchSettings.local-index-cleared'),
+        'info',
+      );
     } catch (error) {
       logger.error('VectorSearchSettings', 'Failed to clear local vector index', error);
       toast(t('vectorSearchSettings.clear-local-index-failed'), 'error');
@@ -873,23 +889,141 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
     }
   }
 
-  const activeIndexedCount =
-    formStorageBackend === 'local'
-      ? (localVectorStatus?.vectorCount ??
-        (vectorSearchStatus?.backend === 'local' ? vectorSearchStatus.vectorCount : 0) ??
-        0)
-      : (vectorSearchStatus?.vectorCount ?? 0);
-  const activeIndexedDimensions =
-    formStorageBackend === 'local'
-      ? (localVectorStatus?.dimensions ??
-        (vectorSearchStatus?.backend === 'local' ? vectorSearchStatus.dimensions : 0) ??
-        0)
-      : (vectorSearchStatus?.dimensions ?? 0);
+  const draftConfig = {
+    ...vectorSearchConfig,
+    enabled: formEnabled,
+    storageBackend: formStorageBackend,
+    embeddingProvider: formEmbeddingProvider,
+    builtinModelId: formBuiltinModelId,
+    rerankEnabled: formRerankEnabled,
+    rerankModelId: formRerankModelId,
+    modelDownloadMirror: formMirrorUrl.trim(),
+    workerUrl: formWorkerUrl,
+    authToken: formAuthToken,
+  };
+  const draftEmbeddingConfig = {
+    apiType: formApiType,
+    baseUrl: formBaseUrl,
+    model: formModel,
+    dimensions: activeModelDimensions,
+  };
+  const savedIdentity = resolveVectorIndexIdentity(vectorSearchConfig, activeConfig);
+  const draftIdentity = resolveVectorIndexIdentity(draftConfig, draftEmbeddingConfig);
+  const draftModelId = resolveEmbeddingModelId(draftConfig, draftEmbeddingConfig);
+  const isDraftIdentityChanged = draftIdentity !== savedIdentity;
+
+  React.useEffect(() => {
+    if (formStorageBackend === 'local') {
+      void refreshLocalVectorStatus?.(draftModelId);
+    }
+  }, [formStorageBackend, draftModelId, refreshLocalVectorStatus]);
+
+  const cachedDraftStatus = (() => {
+    const candidate = vectorSearchStatusByIdentity?.[draftIdentity];
+    if (!candidate) return null;
+    return candidate.backend === formStorageBackend ? candidate : null;
+  })();
+
+  const localStatusMatchesDraft = Boolean(
+    localVectorStatus &&
+    (localVectorStatus.modelId === draftModelId ||
+      (!isDraftIdentityChanged && !localVectorStatus.modelId)),
+  );
+
+  const draftDisplayStatus = (() => {
+    if (formStorageBackend === 'cloudflare') {
+      const trimmedWorkerUrl = formWorkerUrl.trim();
+      const trimmedAuthToken = formAuthToken.trim();
+      if (
+        lastSuccessfulWorkerTest &&
+        lastSuccessfulWorkerTest.workerUrl === trimmedWorkerUrl &&
+        lastSuccessfulWorkerTest.authToken === trimmedAuthToken
+      ) {
+        const preservedLastSyncAt =
+          cachedDraftStatus?.lastSyncAt ??
+          (!isDraftIdentityChanged && vectorSearchStatus?.backend === 'cloudflare'
+            ? vectorSearchStatus.lastSyncAt
+            : undefined);
+        return {
+          connected: true,
+          vectorCount: lastSuccessfulWorkerTest.vectorCount,
+          dimensions: lastSuccessfulWorkerTest.dimensions,
+          backend: 'cloudflare' as const,
+          engine: 'cloudflare' as const,
+          ...(preservedLastSyncAt ? { lastSyncAt: preservedLastSyncAt } : {}),
+        };
+      }
+      if (cachedDraftStatus) {
+        return cachedDraftStatus;
+      }
+      if (!isDraftIdentityChanged && vectorSearchStatus?.backend === 'cloudflare') {
+        return vectorSearchStatus;
+      }
+      return {
+        connected: false,
+        vectorCount: 0,
+        dimensions: 0,
+        backend: 'cloudflare' as const,
+        engine: 'cloudflare' as const,
+      };
+    }
+
+    const preservedLocalLastSyncAt =
+      cachedDraftStatus?.lastSyncAt ??
+      (!isDraftIdentityChanged && vectorSearchStatus?.backend === 'local'
+        ? vectorSearchStatus.lastSyncAt
+        : undefined);
+    if (localStatusMatchesDraft && localVectorStatus) {
+      return {
+        connected: true,
+        vectorCount: localVectorStatus.vectorCount,
+        dimensions: localVectorStatus.dimensions,
+        backend: 'local' as const,
+        engine: localVectorStatus.engine,
+        storageBytes: localVectorStatus.storageBytes,
+        dbPath: localVectorStatus.dbPath,
+        modelId: localVectorStatus.modelId,
+        ...(preservedLocalLastSyncAt ? { lastSyncAt: preservedLocalLastSyncAt } : {}),
+      };
+    }
+    if (cachedDraftStatus) {
+      return cachedDraftStatus;
+    }
+    if (!isDraftIdentityChanged && vectorSearchStatus?.backend === 'local') {
+      return vectorSearchStatus;
+    }
+    return {
+      connected: true,
+      vectorCount: 0,
+      dimensions: 0,
+      backend: 'local' as const,
+      engine: localVectorStatus?.engine,
+      storageBytes: localVectorStatus?.storageBytes,
+      dbPath: localVectorStatus?.dbPath,
+    };
+  })();
+
+  const vectorLastSyncDate = parseValidDate(draftDisplayStatus.lastSyncAt);
+  const activeIndexedCount = draftDisplayStatus.vectorCount ?? 0;
+  const activeIndexedDimensions = draftDisplayStatus.dimensions ?? 0;
+  const localTotalVectorCount = localVectorStatus?.totalVectorCount ?? activeIndexedCount;
+  const localModelBreakdown = localVectorStatus?.modelBreakdown ?? [];
   const hasDimensionMismatch =
     activeIndexedCount > 0 &&
     activeIndexedDimensions > 0 &&
     activeModelDimensions > 0 &&
     activeIndexedDimensions !== activeModelDimensions;
+
+  const formatBreakdownModelLabel = (modelId: string): string => {
+    if (!modelId) return t('vectorSearchSettings.legacy-untagged-model');
+    if (modelId.startsWith('builtin:')) {
+      const presetId = modelId.slice('builtin:'.length);
+      const preset = BUILTIN_EMBEDDING_PRESETS.find((item) => item.id === presetId);
+      if (preset) return preset.displayName;
+      return presetId;
+    }
+    return modelId;
+  };
 
   const isPresetMirror = MODEL_DOWNLOAD_MIRROR_PRESETS.some(
     (preset) => preset.url === formMirrorUrl,
@@ -914,144 +1048,71 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       `${activePhase || t('vectorSearchSettings.preparing')} ${current}/${total} (${percent}%)`,
   });
 
-  const renderOnnxModelCard = (
-    preset: {
-      id: string;
-      displayName: string;
-      dimensions?: number;
-      sizeMB: number;
-      recommended?: boolean;
-      languagesKey: string;
-      descriptionKey: string;
-    },
-    isSelected: boolean,
-    onSelect: () => void,
-    radioGroupName: string,
-  ) => {
-    const status = onnxModelById.get(preset.id);
-    const downloaded = Boolean(status?.downloaded);
-    const progress = onnxDownloadProgress[preset.id];
-    const isDownloading =
-      progress && (progress.status === 'downloading' || progress.status === 'verifying');
-    const isBusy = busyModelId === preset.id;
-
-    return (
-      <div
-        key={preset.id}
-        className={`rounded-md p-3 transition-[background-color,box-shadow] duration-micro ease-out-subtle ${
-          isSelected
-            ? 'bg-fill-selected shadow-elev-0 ring-1 ring-primary/40'
-            : 'bg-sunken/60 shadow-elev-0 hover:bg-fill-hover/60'
-        }`}
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={isSelected}
-            name={radioGroupName}
-            onClick={onSelect}
-            className="flex min-w-0 flex-1 flex-col items-start text-left"
-          >
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-label font-medium text-foreground">{preset.displayName}</span>
-              {preset.recommended && (
-                <Badge variant="secondary">{t('vectorSearchSettings.recommended')}</Badge>
-              )}
-              {preset.dimensions ? (
-                <Badge variant="outline" className="tabular-nums">
-                  {preset.dimensions}d
-                </Badge>
-              ) : null}
-              <Badge variant="outline" className="tabular-nums">
-                ~{preset.sizeMB} MB
-              </Badge>
-              {downloaded ? (
-                <Badge variant="secondary" className="text-status-green">
-                  <CircleCheckBig className="mr-1 size-3" aria-hidden="true" />
-                  {t('vectorSearchSettings.model-downloaded')}
-                </Badge>
-              ) : (
-                <Badge variant="outline">{t('vectorSearchSettings.model-not-downloaded')}</Badge>
-              )}
-            </div>
-            <p className="mt-1 text-label-sm text-secondary">
-              {t(`vectorSearchSettings.${preset.languagesKey}`)} ·{' '}
-              {t(`vectorSearchSettings.${preset.descriptionKey}`)}
-            </p>
-          </button>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            {isDownloading ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => cancelOnnxDownload?.(preset.id)}
-              >
-                <Square className="size-3.5" aria-hidden="true" />
-                <span>{t('vectorSearchSettings.cancel-download')}</span>
-              </Button>
-            ) : downloaded ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isBusy || !onnxAvailable}
-                onClick={() => void handleDeleteOnnxModel(preset.id)}
-              >
-                <Trash2 className="size-3.5" aria-hidden="true" />
-                <span>{t('vectorSearchSettings.delete-model')}</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isBusy || !onnxAvailable}
-                onClick={() => void handleDownloadOnnxModel(preset.id)}
-              >
-                {isBusy ? (
-                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Download className="size-3.5" aria-hidden="true" />
-                )}
-                <span>{t('vectorSearchSettings.download-model')}</span>
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {isDownloading && progress && (
-          <div className="mt-2.5 space-y-1">
-            <div className="flex items-center justify-between text-label-sm text-secondary">
-              <span className="truncate">
-                {progress.status === 'verifying'
-                  ? t('vectorSearchSettings.verifying-model-checksum')
-                  : `${progress.file} (${progress.fileIndex}/${progress.totalFiles})`}
-              </span>
-              <span className="tabular-nums text-tertiary">{progress.percent}%</span>
-            </div>
-            <ProgressBar
-              value={progress.percent}
-              max={100}
-              mode="scale"
-              ariaLabel={preset.displayName}
-              ariaValueText={`${preset.displayName} ${progress.percent}%`}
-            />
-          </div>
-        )}
-
-        {downloaded && status && status.diskBytes > 0 && (
-          <p className="mt-1.5 text-label-sm text-tertiary tabular-nums">
-            {t('vectorSearchSettings.model-disk-usage', {
-              size: formatDiskBytes(status.diskBytes),
-            })}
-          </p>
-        )}
+  const renderMirrorSelector = (customInputId: string, headingId: string) => (
+    <div className="space-y-2">
+      <SettingsSubheading id={headingId} className="block">
+        {t('vectorSearchSettings.model-download-mirror')}
+      </SettingsSubheading>
+      <p className="text-label-sm text-secondary">
+        {t('vectorSearchSettings.model-download-mirror-desc')}
+      </p>
+      <div role="group" aria-labelledby={headingId} className="flex flex-wrap gap-1.5">
+        {MODEL_DOWNLOAD_MIRROR_PRESETS.map((preset) => {
+          const isSelected = selectedMirrorMode === preset.url;
+          return (
+            <Button
+              key={preset.id}
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={isSelected}
+              onClick={() => setFormMirrorUrl(preset.url)}
+              className={
+                isSelected
+                  ? 'border-primary/50 bg-fill-selected text-accent-text hover:bg-fill-selected'
+                  : undefined
+              }
+            >
+              {t(`vectorSearchSettings.${preset.labelKey}`)}
+            </Button>
+          );
+        })}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-pressed={selectedMirrorMode === '__custom__'}
+          onClick={() => {
+            if (isPresetMirror) setFormMirrorUrl('https://');
+          }}
+          className={
+            selectedMirrorMode === '__custom__'
+              ? 'border-primary/50 bg-fill-selected text-accent-text hover:bg-fill-selected'
+              : undefined
+          }
+        >
+          {t('vectorSearchSettings.mirror-custom')}
+        </Button>
       </div>
-    );
-  };
+      {selectedMirrorMode === '__custom__' && (
+        <div className="space-y-1">
+          <label
+            htmlFor={customInputId}
+            className="block text-label-sm font-medium text-foreground"
+          >
+            {t('vectorSearchSettings.mirror-custom-url-label')}
+          </label>
+          <Input
+            id={customInputId}
+            type="text"
+            value={formMirrorUrl}
+            onChange={(e) => setFormMirrorUrl(e.target.value)}
+            placeholder="https://hf-mirror.com"
+          />
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <SettingsPageStack>
@@ -1100,6 +1161,15 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                   ? t('vectorSearchSettings.provider-builtin-onnx')
                   : t('vectorSearchSettings.provider-external-api')}
               </Badge>
+              {isDraftIdentityChanged && (
+                <Badge
+                  variant="secondary"
+                  className="border-warning/40 bg-warning/15 text-warning"
+                  data-testid="index-management-draft-badge"
+                >
+                  {t('vectorSearchSettings.unsaved-draft-badge')}
+                </Badge>
+              )}
               {isIndexing && pausedForQuery && (
                 <Badge variant="secondary" className="border-warning/40 bg-warning/15 text-warning">
                   <PauseCircle className="mr-1 size-3" aria-hidden="true" />
@@ -1401,65 +1471,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 </SettingsNotice>
               )}
 
-              <div className="space-y-2">
-                <SettingsSubheading id="onnx-download-mirror-label" className="block">
-                  {t('vectorSearchSettings.model-download-mirror')}
-                </SettingsSubheading>
-                <p className="text-label-sm text-secondary">
-                  {t('vectorSearchSettings.model-download-mirror-desc')}
-                </p>
-                <div
-                  role="group"
-                  aria-labelledby="onnx-download-mirror-label"
-                  className="flex flex-wrap gap-1.5"
-                >
-                  {MODEL_DOWNLOAD_MIRROR_PRESETS.map((preset) => {
-                    const isSelected = selectedMirrorMode === preset.url;
-                    return (
-                      <Button
-                        key={preset.id}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        aria-pressed={isSelected}
-                        onClick={() => setFormMirrorUrl(preset.url)}
-                        className={
-                          isSelected
-                            ? 'border-primary/50 bg-fill-selected text-accent-text hover:bg-fill-selected'
-                            : undefined
-                        }
-                      >
-                        {t(`vectorSearchSettings.${preset.labelKey}`)}
-                      </Button>
-                    );
-                  })}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={selectedMirrorMode === '__custom__'}
-                    onClick={() => {
-                      if (isPresetMirror) setFormMirrorUrl('https://');
-                    }}
-                    className={
-                      selectedMirrorMode === '__custom__'
-                        ? 'border-primary/50 bg-fill-selected text-accent-text hover:bg-fill-selected'
-                        : undefined
-                    }
-                  >
-                    {t('vectorSearchSettings.mirror-custom')}
-                  </Button>
-                </div>
-                {selectedMirrorMode === '__custom__' && (
-                  <Input
-                    id="onnx-custom-mirror-url"
-                    type="text"
-                    value={formMirrorUrl}
-                    onChange={(e) => setFormMirrorUrl(e.target.value)}
-                    placeholder="https://hf-mirror.com"
-                  />
-                )}
-              </div>
+              {renderMirrorSelector('onnx-custom-mirror-url', 'onnx-download-mirror-label')}
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -1473,63 +1485,22 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                     />
                   )}
                 </div>
-                <div
-                  role="radiogroup"
-                  aria-labelledby="builtin-embedding-models-label"
-                  className="space-y-2"
-                >
-                  {BUILTIN_EMBEDDING_PRESETS.map((preset) =>
-                    renderOnnxModelCard(
-                      preset,
-                      formBuiltinModelId === preset.id,
-                      () => setFormBuiltinModelId(preset.id),
-                      'builtin-embedding-model',
-                    ),
-                  )}
-                </div>
-              </div>
-
-              <SettingsDivider />
-
-              <div className="space-y-3">
-                <SettingsRow
-                  icon={<Sparkles />}
-                  title={t('vectorSearchSettings.enable-local-onnx-rerank')}
-                  description={t('vectorSearchSettings.enable-local-onnx-rerank-desc')}
-                >
-                  <Switch
-                    checked={formRerankEnabled}
-                    onCheckedChange={setFormRerankEnabled}
-                    aria-label={t('vectorSearchSettings.enable-local-onnx-rerank')}
-                  />
-                </SettingsRow>
-
-                {formRerankEnabled && (
-                  <div className="space-y-2">
-                    <SettingsNotice tone="neutral">
-                      {t('vectorSearchSettings.rerank-no-rebuild-hint')}
-                    </SettingsNotice>
-                    <div
-                      role="radiogroup"
-                      aria-label={t('vectorSearchSettings.builtin-rerank-models')}
-                      className="space-y-2"
-                    >
-                      {BUILTIN_RERANK_PRESETS.map((preset) =>
-                        renderOnnxModelCard(
-                          preset,
-                          formRerankModelId === preset.id,
-                          () => setFormRerankModelId(preset.id),
-                          'builtin-rerank-model',
-                        ),
-                      )}
-                    </div>
-                    {onnxAvailable && !selectedRerankOnnxStatus?.downloaded && (
-                      <SettingsNotice tone="warning">
-                        {t('vectorSearchSettings.rerank-model-not-downloaded-hint')}
-                      </SettingsNotice>
-                    )}
-                  </div>
-                )}
+                <OnnxModelRadioGroup
+                  presets={BUILTIN_EMBEDDING_PRESETS}
+                  selectedModelId={formBuiltinModelId}
+                  onSelect={setFormBuiltinModelId}
+                  radioGroupName="builtin-embedding-model"
+                  ariaLabelledBy="builtin-embedding-models-label"
+                  onnxModels={onnxModels}
+                  onnxDownloadProgress={onnxDownloadProgress}
+                  busyModelId={busyModelId}
+                  onnxAvailable={onnxAvailable}
+                  onDownload={(modelId) => void handleDownloadOnnxModel(modelId)}
+                  onCancelDownload={(modelId) => void cancelOnnxDownload?.(modelId)}
+                  onDelete={(modelId) => void handleDeleteOnnxModel(modelId)}
+                  formatDiskBytes={formatDiskBytes}
+                  t={t}
+                />
               </div>
             </div>
           ) : (
@@ -1825,13 +1796,13 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                     {localVectorStatus?.engine === 'sqlite' ? 'SQLite' : 'IndexedDB'}
                   </Badge>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     disabled={loadingLocalStatus}
-                    onClick={() => void refreshLocalVectorStatus?.()}
+                    onClick={() => void refreshLocalVectorStatus?.(draftModelId)}
                   >
                     <RefreshCw
                       className={`size-3.5 ${loadingLocalStatus ? 'animate-spin' : ''}`}
@@ -1844,7 +1815,21 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                     variant="outline"
                     size="sm"
                     disabled={clearingLocalIndex || isIndexing || activeIndexedCount === 0}
-                    onClick={() => void handleClearLocalIndex()}
+                    onClick={() => void handleClearLocalIndex('current-model')}
+                  >
+                    {clearingLocalIndex ? (
+                      <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Trash2 className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span>{t('vectorSearchSettings.clear-current-model-index')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={clearingLocalIndex || isIndexing || localTotalVectorCount === 0}
+                    onClick={() => void handleClearLocalIndex('all-local')}
                   >
                     {clearingLocalIndex ? (
                       <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
@@ -1856,13 +1841,21 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 text-label-sm text-secondary sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2 text-label-sm text-secondary sm:grid-cols-4">
                 <div>
                   <span className="text-tertiary">
-                    {t('vectorSearchSettings.indexed-vectors')}:
+                    {t('vectorSearchSettings.current-model-vectors')}:
                   </span>{' '}
                   <span className="font-medium text-foreground tabular-nums">
-                    {formatNumber(localVectorStatus?.vectorCount ?? 0, language)}
+                    {formatNumber(activeIndexedCount, language)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-tertiary">
+                    {t('vectorSearchSettings.total-local-vectors')}:
+                  </span>{' '}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatNumber(localTotalVectorCount, language)}
                   </span>
                 </div>
                 <div>
@@ -1870,7 +1863,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                     {t('vectorSearchSettings.vector-dimensions-2')}:
                   </span>{' '}
                   <span className="font-medium text-foreground tabular-nums">
-                    {formatNumber(localVectorStatus?.dimensions ?? 0, language)}
+                    {formatNumber(activeIndexedDimensions, language)}
                   </span>
                 </div>
                 <div>
@@ -1878,18 +1871,44 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
                     {t('vectorSearchSettings.local-storage-size')}:
                   </span>{' '}
                   <span className="font-medium text-foreground tabular-nums">
-                    {formatDiskBytes(localVectorStatus?.storageBytes)}
+                    {formatDiskBytes(
+                      draftDisplayStatus.storageBytes ?? localVectorStatus?.storageBytes,
+                    )}
                   </span>
                 </div>
               </div>
 
-              {localVectorStatus?.dbPath && (
+              {localModelBreakdown.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-label-sm text-tertiary">
+                    {t('vectorSearchSettings.stored-models-breakdown')}:
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {localModelBreakdown.map((item) => {
+                      const isCurrent = item.modelId === draftModelId;
+                      return (
+                        <Badge
+                          key={item.modelId || '__legacy__'}
+                          variant={isCurrent ? 'secondary' : 'outline'}
+                          className="tabular-nums"
+                        >
+                          {formatBreakdownModelLabel(item.modelId)} ·{' '}
+                          {formatNumber(item.vectorCount, language)}
+                          {item.dimensions > 0 ? ` (${item.dimensions}d)` : ''}
+                        </Badge>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {(draftDisplayStatus.dbPath || localVectorStatus?.dbPath) && (
                 <div className="text-label-sm text-secondary">
                   <span className="text-tertiary">
                     {t('vectorSearchSettings.local-storage-path')}:
                   </span>{' '}
                   <code className="break-all font-mono text-mono-ui text-foreground">
-                    {localVectorStatus.dbPath}
+                    {draftDisplayStatus.dbPath || localVectorStatus?.dbPath}
                   </code>
                 </div>
               )}
@@ -1986,9 +2005,23 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
       {/* 5. Status */}
       <SettingsSection title={t('vectorSearchSettings.status')}>
         <SettingsCard>
+          {isDraftIdentityChanged && (
+            <>
+              <div
+                className="flex flex-wrap items-center gap-2 px-3.5 py-2 text-label-sm text-secondary"
+                data-testid="status-card-draft-banner"
+              >
+                <Badge variant="secondary" className="border-warning/40 bg-warning/15 text-warning">
+                  {t('vectorSearchSettings.unsaved-draft-badge')}
+                </Badge>
+                <span>{t('vectorSearchSettings.unsaved-draft-preview-hint')}</span>
+              </div>
+              <SettingsDivider />
+            </>
+          )}
           <SettingsRow
             icon={
-              formStorageBackend === 'local' || vectorSearchStatus?.connected ? (
+              draftDisplayStatus.connected ? (
                 <CircleCheckBig className="text-status-green" />
               ) : (
                 <CircleX className="text-tertiary" />
@@ -1997,7 +2030,7 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
             title={
               formStorageBackend === 'local'
                 ? t('vectorSearchSettings.local-store-ready')
-                : vectorSearchStatus?.connected
+                : draftDisplayStatus.connected
                   ? t('vectorSearchSettings.worker-connected')
                   : t('vectorSearchSettings.worker-not-connected')
             }
@@ -2172,17 +2205,6 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           </SettingsRow>
           <SettingsDivider />
           <SettingsRow
-            title={t('vectorSearchSettings.llm-semantic-reranking')}
-            description={t('vectorSearchSettings.llm-reranks-vector-results-by-semantic-relevance')}
-          >
-            <Switch
-              checked={formEnableReranking}
-              onCheckedChange={setFormEnableReranking}
-              aria-label={t('vectorSearchSettings.llm-semantic-reranking')}
-            />
-          </SettingsRow>
-          <SettingsDivider />
-          <SettingsRow
             icon={<ShieldCheck aria-hidden="true" />}
             title={
               <label htmlFor="vector-privacy-exclude-personal-notes" className="cursor-pointer">
@@ -2204,6 +2226,103 @@ export const VectorSearchSettings: React.FC<VectorSearchSettingsProps> = ({ t })
           {excludePersonalNotes && activeIndexedCount > 0 && (
             <div className="px-3.5 pb-3 text-label-sm text-secondary">
               {t('ai:privacy.exclude-personal-notes-rebuild-hint')}
+            </div>
+          )}
+        </SettingsCard>
+
+        {/* Independent Result Reranking Card */}
+        <SettingsCard>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+            <SettingsSubheading id="result-reranking-heading">
+              {t('vectorSearchSettings.result-reranking-section')}
+            </SettingsSubheading>
+            <span className="text-label-sm text-tertiary">
+              {t('vectorSearchSettings.result-reranking-independent-hint')}
+            </span>
+          </div>
+          <SettingsDivider />
+
+          <SettingsRow
+            icon={<Sparkles />}
+            title={
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span>{t('vectorSearchSettings.enable-local-onnx-rerank')}</span>
+                {formRerankEnabled &&
+                  (onnxAvailable && selectedRerankOnnxStatus?.downloaded ? (
+                    <Badge variant="secondary" className="text-status-green">
+                      <CircleCheckBig className="mr-1 size-3" aria-hidden="true" />
+                      {t('vectorSearchSettings.rerank-status-ready')}
+                    </Badge>
+                  ) : onnxAvailable ? (
+                    <Badge variant="outline" className="text-warning">
+                      {t('vectorSearchSettings.model-not-downloaded')}
+                    </Badge>
+                  ) : null)}
+              </span>
+            }
+            description={t('vectorSearchSettings.enable-local-onnx-rerank-desc')}
+          >
+            <Switch
+              checked={formRerankEnabled}
+              onCheckedChange={setFormRerankEnabled}
+              aria-label={t('vectorSearchSettings.enable-local-onnx-rerank')}
+            />
+          </SettingsRow>
+
+          {formRerankEnabled && (
+            <div className="space-y-3 px-3.5 pb-3.5">
+              {!onnxAvailable && (
+                <SettingsNotice tone="warning">
+                  {t('vectorSearchSettings.onnx-desktop-only-notice')}
+                </SettingsNotice>
+              )}
+              <SettingsNotice tone="neutral">
+                {t('vectorSearchSettings.rerank-no-rebuild-hint')}
+              </SettingsNotice>
+              {formEmbeddingProvider === 'external-api' &&
+                renderMirrorSelector('onnx-custom-mirror-url', 'onnx-rerank-download-mirror-label')}
+              <OnnxModelRadioGroup
+                presets={BUILTIN_RERANK_PRESETS}
+                selectedModelId={formRerankModelId}
+                onSelect={setFormRerankModelId}
+                radioGroupName="builtin-rerank-model"
+                ariaLabel={t('vectorSearchSettings.builtin-rerank-models')}
+                onnxModels={onnxModels}
+                onnxDownloadProgress={onnxDownloadProgress}
+                busyModelId={busyModelId}
+                onnxAvailable={onnxAvailable}
+                onDownload={(modelId) => void handleDownloadOnnxModel(modelId)}
+                onCancelDownload={(modelId) => void cancelOnnxDownload?.(modelId)}
+                onDelete={(modelId) => void handleDeleteOnnxModel(modelId)}
+                formatDiskBytes={formatDiskBytes}
+                t={t}
+              />
+              {onnxAvailable && !selectedRerankOnnxStatus?.downloaded && (
+                <SettingsNotice tone="warning">
+                  {t('vectorSearchSettings.rerank-model-not-downloaded-hint')}
+                </SettingsNotice>
+              )}
+            </div>
+          )}
+
+          <SettingsDivider />
+
+          <SettingsRow
+            title={t('vectorSearchSettings.llm-semantic-reranking')}
+            description={t('vectorSearchSettings.llm-reranks-vector-results-by-semantic-relevance')}
+          >
+            <Switch
+              checked={formEnableReranking}
+              onCheckedChange={setFormEnableReranking}
+              aria-label={t('vectorSearchSettings.llm-semantic-reranking')}
+            />
+          </SettingsRow>
+
+          {formRerankEnabled && formEnableReranking && (
+            <div className="px-3.5 pb-3">
+              <SettingsNotice tone="neutral">
+                {t('vectorSearchSettings.rerank-two-stage-hint')}
+              </SettingsNotice>
             </div>
           )}
         </SettingsCard>

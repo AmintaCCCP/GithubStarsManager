@@ -5,10 +5,13 @@ import {
   OBSIDIAN_EXPORTER_PLUGIN_ID,
   buildKnowledgeBaseAccountKey,
   buildKnowledgeBaseExporterKey,
+  clearLastKnowledgeBaseSyncError,
   loadKnowledgeBaseSyncPreferences,
+  loadLastKnowledgeBaseSyncError,
   loadLastKnowledgeBaseSyncSummary,
   resolveObsidianExporter,
   saveKnowledgeBaseSyncPreferences,
+  saveLastKnowledgeBaseSyncError,
   saveLastKnowledgeBaseSyncSummary,
 } from './knowledgeBaseSyncConfig';
 
@@ -76,5 +79,47 @@ describe('knowledgeBaseSyncConfig', () => {
     const exporterKeyB = buildKnowledgeBaseExporterKey(accountB, exporter);
     expect(exporterKeyA).not.toBe(exporterKeyB);
     expect(exporterKeyA).toContain(`${OBSIDIAN_EXPORTER_PLUGIN_ID}:${OBSIDIAN_EXPORTER_ID}`);
+  });
+
+  it('persists, isolates, and clears per-account last sync errors and supports movedCount', () => {
+    const accountA = buildKnowledgeBaseAccountKey({ id: 10 }, 'default');
+    const accountB = buildKnowledgeBaseAccountKey({ id: 20 }, 'default');
+
+    saveLastKnowledgeBaseSyncError(
+      {
+        errorCode: 'PLUGIN_EXPORT_INVALID_DIRECTORY',
+        failedAt: '2026-06-01T12:00:00.000Z',
+        targetDir: null,
+        trigger: 'auto',
+      },
+      accountA,
+    );
+
+    expect(loadLastKnowledgeBaseSyncError(accountA)).toEqual({
+      errorCode: 'PLUGIN_EXPORT_INVALID_DIRECTORY',
+      failedAt: '2026-06-01T12:00:00.000Z',
+      targetDir: null,
+      trigger: 'auto',
+    });
+    expect(loadLastKnowledgeBaseSyncError(accountB)).toBeNull();
+
+    clearLastKnowledgeBaseSyncError(accountA);
+    expect(loadLastKnowledgeBaseSyncError(accountA)).toBeNull();
+
+    saveLastKnowledgeBaseSyncSummary(
+      {
+        targetDir: '/vault/moved',
+        fileCount: 3,
+        createdCount: 1,
+        updatedCount: 1,
+        movedCount: 2,
+        skippedCount: 0,
+        archivedCount: 0,
+        syncedAt: '2026-06-01T12:05:00.000Z',
+        trigger: 'manual',
+      },
+      accountA,
+    );
+    expect(loadLastKnowledgeBaseSyncSummary(accountA)?.movedCount).toBe(2);
   });
 });

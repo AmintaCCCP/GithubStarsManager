@@ -517,4 +517,167 @@ describe('McpSettingsPanel', () => {
     });
     expect(copySseBtn.querySelector('.text-status-green')).not.toBeNull();
   });
+
+  it('disables redactSensitive toggle with hint when neither desktop local nor backend mode is active', () => {
+    mocks.isElectron.mockReturnValue(false);
+    mocks.actions.backendMode = false;
+    try {
+      render(<McpSettingsPanel t={mockT} />);
+
+      const redactSwitch = screen.getByRole('switch', {
+        name: 'settings:mcpSettingsPanel.redact-sensitive-title',
+      });
+      expect(redactSwitch).toBeDisabled();
+      expect(
+        screen.getByText('settings:mcpSettingsPanel.redact-sensitive-unavailable-hint'),
+      ).toBeInTheDocument();
+    } finally {
+      mocks.isElectron.mockReturnValue(true);
+    }
+  });
+
+  it('renders tool domain switches, write policy radiogroup, pending approvals, and undoable history', () => {
+    const setDomainEnabled = vi.fn().mockResolvedValue(undefined);
+    const setWritePolicy = vi.fn().mockResolvedValue(undefined);
+    const approvePendingRequest = vi.fn().mockResolvedValue(undefined);
+    const rejectPendingRequest = vi.fn().mockResolvedValue(undefined);
+    const undoCurationHistory = vi.fn().mockResolvedValue(undefined);
+
+    mocks.mcpConfig = {
+      ...mocks.mcpConfig,
+      enabled: true,
+    };
+    mocks.actions = {
+      ...mocks.actions,
+      runtimeState: { status: 'running', url: 'http://127.0.0.1:3927/mcp', error: null },
+      domains: {
+        repos: true,
+        releases: true,
+        snippets: true,
+        localWorkspace: true,
+        curationWrite: true,
+      },
+      writePolicy: 'confirm',
+      setDomainEnabled,
+      setWritePolicy,
+      approvePendingRequest,
+      rejectPendingRequest,
+      undoCurationHistory,
+      pendingApprovals: [
+        {
+          id: 'appr-1',
+          tool: 'gsm_update_repo_curation',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          targetId: '1',
+          targetLabel: 'acme/demo',
+          summary: 'Update custom notes',
+          diff: [{ field: 'custom_notes', before: 'old', after: 'new' }],
+        },
+      ],
+      curationHistory: [
+        {
+          id: 'hist-1',
+          tool: 'gsm_update_repo_curation',
+          appliedAt: '2026-01-01T00:05:00.000Z',
+          targetId: '1',
+          targetLabel: 'acme/demo',
+          summary: 'Applied notes update',
+          diff: [{ field: 'custom_notes', before: 'old', after: 'new' }],
+          undone: false,
+        },
+      ],
+    };
+
+    render(<McpSettingsPanel t={mockT} />);
+
+    // Toggle releases domain off
+    const releasesSwitch = screen.getByTestId('mcp-domain-switch-releases');
+    fireEvent.click(releasesSwitch);
+    expect(setDomainEnabled).toHaveBeenCalledWith('releases', false);
+
+    // Switch write policy to safe_auto
+    fireEvent.click(screen.getByTestId('mcp-write-policy-safe_auto'));
+    expect(setWritePolicy).toHaveBeenCalledWith('safe_auto');
+
+    // Approve & reject pending write
+    fireEvent.click(screen.getByTestId('mcp-approve-btn-appr-1'));
+    expect(approvePendingRequest).toHaveBeenCalledWith('appr-1');
+    fireEvent.click(screen.getByTestId('mcp-reject-btn-appr-1'));
+    expect(rejectPendingRequest).toHaveBeenCalledWith('appr-1');
+
+    // Open history list and undo history item
+    fireEvent.click(screen.getByTestId('mcp-curation-history-toggle'));
+    fireEvent.click(screen.getByTestId('mcp-undo-btn-hist-1'));
+    expect(undoCurationHistory).toHaveBeenCalledWith('hist-1');
+  });
+
+  it('ignores Enter on hostInput during IME composition and commits on normal Enter', () => {
+    const invalidateBridgeTestResult = vi.fn();
+    mocks.mcpConfig = { ...mocks.mcpConfig, host: 'localhost' };
+    mocks.actions.invalidateBridgeTestResult = invalidateBridgeTestResult;
+
+    render(<McpSettingsPanel t={mockT} />);
+    const hostInput = screen.getByDisplayValue('localhost');
+    fireEvent.change(hostInput, { target: { value: '127.0.0.1' } });
+
+    // During IME composition: should NOT commit
+    fireEvent.keyDown(hostInput, { key: 'Enter', isComposing: true });
+    expect(mocks.setMcpConfig).not.toHaveBeenCalled();
+
+    // Normal Enter: commits host and invalidates bridge test result
+    fireEvent.keyDown(hostInput, { key: 'Enter', isComposing: false });
+    expect(mocks.setMcpConfig).toHaveBeenCalledWith({ host: '127.0.0.1' });
+    expect(invalidateBridgeTestResult).toHaveBeenCalled();
+  });
+
+  it('deduplicates readinessHint in local Electron mode and hides token-reset prompt for url-only outdated clients', () => {
+    mocks.mcpConfig = { ...mocks.mcpConfig, enabled: false };
+    mocks.actions = {
+      ...mocks.actions,
+      backendMode: false,
+      runtimeState: { status: 'stopped', url: null, error: null },
+      tokenJustReset: true,
+      clients: [
+        {
+          id: 'cursor',
+          name: 'Cursor',
+          installed: true,
+          configPath: '/tmp/cursor.json',
+          configDir: '/tmp',
+          recommendedTransport: 'stdio',
+          status: 'token_outdated',
+          outdatedReasons: ['url'],
+        },
+      ],
+    };
+
+    render(<McpSettingsPanel t={mockT} />);
+    // Only the wizard readiness notice is rendered (not duplicated in Connection section)
+    expect(screen.getAllByText('settings:mcpSettingsPanel.ready-hint-not-running')).toHaveLength(1);
+    // Token-reset prompt is NOT shown because outdatedReasons only contains 'url'
+    expect(screen.queryByText('settings:mcpSettingsPanel.token-reset-sync-prompt')).toBeNull();
+  });
+
+  it('locks diff preview modal close and Cancel button while applying client config', () => {
+    const clearPreview = vi.fn();
+    mocks.actions = {
+      ...mocks.actions,
+      clearPreview,
+      applyingClientIds: new Set(['cursor']),
+      previewData: {
+        ok: true,
+        clientId: 'cursor',
+        clientName: 'Cursor',
+        configPath: '/tmp/cursor.json',
+        diffLines: [{ type: 'added', text: '"mcpServers": {}' }],
+      },
+    };
+
+    render(<McpSettingsPanel t={mockT} />);
+    const cancelBtn = screen.getByRole('button', { name: 'common:githubStatus.cancel' });
+    expect(cancelBtn).toBeDisabled();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(clearPreview).not.toHaveBeenCalled();
+  });
 });

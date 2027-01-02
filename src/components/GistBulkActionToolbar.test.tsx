@@ -70,4 +70,40 @@ describe('GistBulkActionToolbar', () => {
     fireEvent.keyDown(input, { key: 'Enter', isComposing: false });
     expect(onBulkAddTag).toHaveBeenCalledWith('shell');
   });
+
+  it('offers VS Code and Raycast snippet export options in bulk export dropdown', async () => {
+    const onBulkExport = vi.fn();
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    render(
+      <GistBulkActionToolbar
+        isVisible
+        selectedCount={2}
+        totalVisibleCount={5}
+        ownedSelectedCount={2}
+        starredSelectedCount={1}
+        bulkProgress={null}
+        onSelectAll={vi.fn()}
+        onClearSelection={vi.fn()}
+        onBulkAddTag={vi.fn()}
+        onBulkExport={onBulkExport}
+        onBulkUnstar={vi.fn().mockResolvedValue(undefined)}
+        onBulkDelete={vi.fn().mockResolvedValue(undefined)}
+        onCancelBulk={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Export as VS Code / Cursor (.code-snippets)' }),
+    );
+    expect(onBulkExport).toHaveBeenCalledWith('vscode-snippets');
+
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Export as Raycast Snippets (.json)' }),
+    );
+    expect(onBulkExport).toHaveBeenCalledWith('raycast-snippets');
+  });
 });

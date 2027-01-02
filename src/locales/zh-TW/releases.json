@@ -520,7 +520,10 @@
     "error-unknown": "推送失敗，請展開詳情查看原始錯誤訊息",
     "show-error-details": "展開詳情",
     "hide-error-details": "收合詳情",
-    "action-required": "待處理"
+    "action-required": "待處理",
+    "partial-check-failed-title_one": "部分發佈來源檢查失敗（{{count}} 個儲存庫）",
+    "partial-check-failed-title_other": "部分發佈來源檢查失敗（{{count}} 個儲存庫）",
+    "partial-check-failed-empty-desc": "部分訂閱儲存庫未能完成檢查，目前空清單不代表所有應用程式均已最新或已讀，請先重試失敗來源。"
   },
   "forkSyncPr": {
     "create-sync-pr": "建立同步 PR",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "已有更新或還原正在進行",
     "error-operation-in-progress-hint": "請等待目前操作完成後，再對此儲存庫發起新的操作。",
     "error-unknown": "本機更新或還原失敗",
-    "error-unknown-hint": "請展開下方技術詳細資訊以排查具體原因。"
+    "error-unknown-hint": "請展開下方技術詳細資訊以排查具體原因。",
+    "local-version-ahead-badge": "本機版本領先 · 已裝 {{installed}}",
+    "install-blocked-downgrade": "已阻止降級覆蓋",
+    "error-downgrade-blocked": "已阻止舊版本降級覆蓋",
+    "error-downgrade-blocked-hint": "本機已安裝較新版本，為防止誤降級已拒絕替換。如需還原更新前版本，請使用「回復上一版本」。",
+    "rescan-failed-toast": "掃描本機應用程式失敗：{{error}}",
+    "rescan-success-changes-toast": "已掃描 {{scanned}} 個本機應用程式，自動綁定或更新 {{updated}} 項，待確認 {{candidates}} 項",
+    "rescan-no-changes-toast": "已掃描 {{scanned}} 個本機應用程式，暫無新增綁定或版本變更，待確認 {{candidates}} 項",
+    "scan-error-banner-title": "本機應用程式掃描失敗",
+    "candidates-count-badge_one": "{{count}} 項",
+    "candidates-count-badge_other": "{{count}} 項",
+    "expand-candidates-strip": "展開",
+    "collapse-candidates-strip": "收合",
+    "show-all-candidates": "展開全部 (共 {{count}} 項)",
+    "collapse-candidates": "收合部分"
   }
 }

@@ -167,19 +167,28 @@ describe('buildMcpDataSnapshot', () => {
       {
         id: 10,
         repo_id: 1,
+        repo_full_name: 'acme/alpha',
         tag_name: 'v1.0.0',
         name: 'Release 1.0.0',
         html_url: 'https://github.com/acme/alpha/releases/tag/v1.0.0',
         published_at: '2026-02-01T00:00:00.000Z',
         prerelease: false,
         draft: false,
+        body: releaseWithDraft.body,
+        assets: [
+          {
+            id: 101,
+            name: 'alpha-linux-x64.tar.gz',
+            size: 2048000,
+            download_count: 42,
+            content_type: 'application/gzip',
+          },
+        ],
       },
     ]);
 
     const projectedRelease = snapshot.releases[0] as unknown as Record<string, unknown>;
     for (const strippedKey of [
-      'body',
-      'assets',
       'zipball_url',
       'tarball_url',
       'updated_asset_ids',
@@ -273,7 +282,81 @@ describe('buildMcpDataSnapshot', () => {
       snapshotAt: first.snapshotAt,
     }).length;
     const slimBytes = JSON.stringify(first).length;
-    expect(slimBytes).toBeLessThan(rawBytes * 0.4);
+    expect(slimBytes).toBeLessThan(rawBytes);
+  });
+
+  it('projects repo curation fields, bounded release body, and gists/localSnippets', () => {
+    const hugeBody = 'A'.repeat(12000);
+    const snapshot = buildMcpDataSnapshot(
+      {
+        repositories: [
+          {
+            ...repository,
+            custom_notes: 'Internal note',
+            custom_alias: 'alpha-cli',
+            adoption_status: 'in_use',
+          },
+        ],
+        customCategories: [],
+        releases: [{ ...release, body: hugeBody }],
+        gists: [
+          {
+            id: 'g-1',
+            description: 'Gist 1',
+            public: false,
+            html_url: 'https://gist.github.com/g-1',
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-02T00:00:00.000Z',
+            comments: 0,
+            owner: null,
+            files: {
+              'a.ts': {
+                filename: 'a.ts',
+                type: 'text/plain',
+                language: 'TypeScript',
+                raw_url: '',
+                size: 12,
+                content: 'const a = 1;',
+              },
+            },
+          },
+        ],
+        localSnippets: [
+          {
+            id: 'loc-1',
+            description: 'Local 1',
+            public: false,
+            html_url: '',
+            created_at: '2026-01-01T00:00:00.000Z',
+            updated_at: '2026-01-02T00:00:00.000Z',
+            comments: 0,
+            owner: null,
+            storageScope: 'local',
+            files: {
+              'b.sh': {
+                filename: 'b.sh',
+                type: 'text/plain',
+                language: 'Shell',
+                raw_url: '',
+                size: 7,
+                content: 'echo hi',
+              },
+            },
+          },
+        ],
+        vectorSearchConfig,
+        embeddingConfigs: [embedding],
+        activeEmbeddingConfig: 'embedding-1',
+      },
+      '2026-09-05T00:00:00.000Z',
+    );
+
+    expect(snapshot.repositories[0].custom_notes).toBe('Internal note');
+    expect(snapshot.repositories[0].custom_alias).toBe('alpha-cli');
+    expect(snapshot.repositories[0].adoption_status).toBe('in_use');
+    expect((snapshot.releases[0].body ?? '').length).toBeLessThanOrEqual(8001);
+    expect(snapshot.gists?.length).toBe(1);
+    expect(snapshot.localSnippets?.length).toBe(1);
   });
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_VERSION_REGEX_LENGTH,
+  classifyReleaseVersionRelation,
   compareReleaseVersions,
   evaluateReleaseAgainstRule,
   hasCustomRepoRule,
@@ -182,5 +183,21 @@ describe('releaseRuleEngine', () => {
     expect(isReleaseNewerThanInstalled('20240203-110809-5046fc22', '20240203')).toBe(false);
     expect(isReleaseNewerThanInstalled('2024.02.03', '20240203')).toBe(false);
     expect(isReleaseNewerThanInstalled('20240901-120000-abcdef12', '20240203')).toBe(true);
+  });
+
+  it('classifies upgrade, same, downgrade, prerelease, and unknown version relations', () => {
+    expect(classifyReleaseVersionRelation('v2.1.0', 'v2.0.0')).toBe('upgrade');
+    expect(classifyReleaseVersionRelation('v2.0.0', 'v2.0.0')).toBe('same');
+    expect(classifyReleaseVersionRelation('v1.9.0', 'v2.0.0')).toBe('downgrade');
+    expect(classifyReleaseVersionRelation('v0.172.0', 'v0.174.0-pre')).toBe('downgrade');
+    expect(classifyReleaseVersionRelation('v1.2.3-beta.1', 'v1.2.3')).toBe('downgrade');
+    expect(classifyReleaseVersionRelation('v1.2.3-alpha.1', 'v1.2.3-beta.1')).toBe('downgrade');
+    expect(classifyReleaseVersionRelation('v1.2.3', 'v1.2.3-beta.1')).toBe('upgrade');
+    expect(classifyReleaseVersionRelation('v1.2.3', '1.2.3-arm64')).toBe('same');
+    expect(classifyReleaseVersionRelation('20240203', '20240901')).toBe('downgrade');
+    expect(classifyReleaseVersionRelation('nightly', 'v2.0.0')).toBe('unknown');
+    expect(classifyReleaseVersionRelation('v2.0.0', 'latest')).toBe('unknown');
+    expect(classifyReleaseVersionRelation('v2.0.0', '')).toBe('unknown');
+    expect(classifyReleaseVersionRelation(undefined, 'v2.0.0')).toBe('unknown');
   });
 });

@@ -6,25 +6,42 @@ import { Button } from './ui/button';
 import { IconTooltipButton } from './ui/icon-tooltip';
 import { Checkbox } from './ui/checkbox';
 import { DocumentSkeleton } from './ui/skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { ScrollableRegion } from './ui/scrollable-region';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Check,
   CircleAlert,
   CircleCheck,
   Cloud,
   Folder,
   HardDrive,
+  LoaderCircle,
   Plus,
   RefreshCw,
+  Sparkles,
+  Square,
   Trash2,
   TriangleAlert,
+  X,
 } from 'lucide-react';
 import { Modal } from './Modal';
+import { AISetupIndicatorDot, AISetupPopover } from './AISetupPopover';
 import type { Gist, GistFile, GistFolder, GistStorageScope } from '../types';
 import type { GistSubmitInput, GistSubmitResult } from '../features/gists/hooks/useGistActions';
 import { isLocalGist } from '../utils/gistUtils';
 import { flattenFolderTreeOptions } from '../utils/gistFolderUtils';
+import { computeLineDiff } from '../utils/gistDiff';
 import { createSecureId } from '../utils/cryptoRandom';
 import { isAbortError, useUserFacingError } from '../utils/userFacingError';
+import { useAIConfigStatus } from '../hooks/useAIConfigStatus';
+import { MAX_TEMPLATE_CONTENT_LENGTH } from '../features/gists/application/gistTemplate';
+import {
+  extractCodeBlockFromAIResponse,
+  useGistInlineAI,
+} from '../features/gists/hooks/useGistInlineAI';
+
+const UNCATEGORIZED_FOLDER_VALUE = '__uncategorized__';
 
 /** Safe in-browser edit size limit (2 MB) to avoid freezing the editor on huge truncated files. */
 export const MAX_EDITABLE_GIST_FILE_BYTES = 2 * 1024 * 1024;
@@ -168,6 +185,10 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
     !hasGitHubToken ? 'local' : defaultStorageScope,
   );
   const [folderId, setFolderId] = useState<string | null>(initialFolderId);
+  const [aiRewriteFileId, setAiRewriteFileId] = useState<string | null>(null);
+  const [aiCustomPrompt, setAiCustomPrompt] = useState('');
+  const [aiConvertLang, setAiConvertLang] = useState('TypeScript');
+  const aiConfigStatus = useAIConfigStatus();
   const [files, setFiles] = useState<EditableFile[]>([createEmptyFile()]);
   const folderOptions = useMemo(() => flattenFolderTreeOptions(folders), [folders]);
   const [initialSnapshot, setInitialSnapshot] = useState('');
@@ -469,6 +490,34 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
   };
 
   const visibleFiles = useMemo(() => files.filter((file) => !file.deleted), [files]);
+  const aiRewriteFile = useMemo(
+    () => (aiRewriteFileId ? (visibleFiles.find((f) => f.id === aiRewriteFileId) ?? null) : null),
+    [aiRewriteFileId, visibleFiles],
+  );
+  const editorInlineAI = useGistInlineAI({
+    fileKey: aiRewriteFile ? `${gist?.id ?? 'new'}:${aiRewriteFile.id}` : null,
+    filename: aiRewriteFile?.filename ?? '',
+    content: aiRewriteFile?.content ?? '',
+    gistDescription: description,
+    rewriteOnly: true,
+  });
+
+  useEffect(() => {
+    if (!isOpen) {
+      setAiRewriteFileId(null);
+      setAiCustomPrompt('');
+    }
+  }, [isOpen]);
+
+  const proposedRewriteCode = useMemo(() => {
+    const raw = editorInlineAI.latestAssistantMessage?.content ?? '';
+    return extractCodeBlockFromAIResponse(raw, true);
+  }, [editorInlineAI.latestAssistantMessage?.content]);
+
+  const rewriteDiff = useMemo(() => {
+    if (!aiRewriteFile || proposedRewriteCode === null) return null;
+    return computeLineDiff(aiRewriteFile.content, proposedRewriteCode);
+  }, [aiRewriteFile, proposedRewriteCode]);
 
   const duplicateFilenames = useMemo(() => {
     const counts = new Map<string, number>();
@@ -845,21 +894,32 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
                 <Folder className="size-3.5 text-tertiary" aria-hidden="true" />
                 {t('gistFolders.folder-label')}
               </label>
-              <select
-                id="gist-folder-select"
-                value={folderId ?? ''}
-                onChange={(event) => setFolderId(event.target.value || null)}
-                className="h-control w-full rounded-md border border-default bg-sunken px-3 text-label text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <Select
+                value={folderId ?? UNCATEGORIZED_FOLDER_VALUE}
+                onValueChange={(value) =>
+                  setFolderId(value === UNCATEGORIZED_FOLDER_VALUE ? null : value)
+                }
               >
-                <option value="">{t('gistFolders.uncategorized')}</option>
-                {folderOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {'\u00A0\u00A0'.repeat(option.depth)}
-                    {option.depth > 0 ? '└ ' : ''}
-                    {option.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  id="gist-folder-select"
+                  aria-label={t('gistFolders.folder-label')}
+                  className="h-control w-full bg-sunken px-3 text-label"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={UNCATEGORIZED_FOLDER_VALUE}>
+                    {t('gistFolders.uncategorized')}
+                  </SelectItem>
+                  {folderOptions.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {'\u00A0\u00A0'.repeat(option.depth)}
+                      {option.depth > 0 ? '└ ' : ''}
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 
@@ -986,6 +1046,57 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
                         className="min-w-0 flex-1 font-mono"
                         placeholder={`file-${index + 1}.txt`}
                       />
+                      {(() => {
+                        const isTooLargeForAI = file.content.length > MAX_TEMPLATE_CONTENT_LENGTH;
+                        const isAiOpen = aiRewriteFileId === file.id;
+                        if (!aiConfigStatus.isConfigured) {
+                          return (
+                            <AISetupPopover reason={aiConfigStatus.reason} align="end">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="h-8 shrink-0 gap-1.5 text-caption text-secondary hover:text-foreground"
+                              >
+                                <Sparkles className="size-3.5" aria-hidden="true" />
+                                <span>{t('gistInlineAI.editor-assist-button')}</span>
+                                <AISetupIndicatorDot />
+                              </Button>
+                            </AISetupPopover>
+                          );
+                        }
+                        return (
+                          <Button
+                            type="button"
+                            variant={isAiOpen ? 'secondary' : 'outline'}
+                            size="sm"
+                            disabled={isTooLargeForAI}
+                            title={
+                              isTooLargeForAI
+                                ? t('gistInlineAI.file-too-large')
+                                : t('gistInlineAI.editor-assist-button')
+                            }
+                            aria-expanded={isAiOpen}
+                            onClick={() => {
+                              if (isAiOpen) {
+                                editorInlineAI.reset();
+                                setAiRewriteFileId(null);
+                              } else {
+                                setAiRewriteFileId(file.id);
+                                setAiCustomPrompt('');
+                              }
+                            }}
+                            className={`h-8 shrink-0 gap-1.5 text-caption ${
+                              isAiOpen
+                                ? 'border-accent-solid/40 bg-accent-tint text-accent-text'
+                                : ''
+                            }`}
+                          >
+                            <Sparkles className="size-3.5" aria-hidden="true" />
+                            <span>{t('gistInlineAI.editor-assist-button')}</span>
+                          </Button>
+                        );
+                      })()}
                       <IconTooltipButton
                         label={t('gistEditorModal.delete-file')}
                         variant="ghost"
@@ -1003,6 +1114,209 @@ export const GistEditorModal: React.FC<GistEditorModalProps> = ({
                       </p>
                     )}
                   </div>
+
+                  {aiRewriteFileId === file.id && (
+                    <div
+                      data-testid={`gist-editor-ai-panel-${file.id}`}
+                      className="space-y-2.5 rounded-md border border-accent-solid/30 bg-sunken/70 p-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={editorInlineAI.isStreaming || !file.content.trim()}
+                            onClick={() => void editorInlineAI.runPreset('refactor')}
+                            className="h-7 gap-1 px-2 text-caption"
+                          >
+                            <Sparkles className="size-3" aria-hidden="true" />
+                            {t('gistInlineAI.preset-refactor')}
+                          </Button>
+                          <div className="inline-flex items-center gap-1">
+                            <Input
+                              value={aiConvertLang}
+                              onChange={(event) => setAiConvertLang(event.target.value)}
+                              aria-label={t('gistInlineAI.target-language-label')}
+                              placeholder="TypeScript"
+                              className="h-7 w-28 px-2 text-caption"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={editorInlineAI.isStreaming || !file.content.trim()}
+                              onClick={() =>
+                                void editorInlineAI.runPreset('convert', aiConvertLang)
+                              }
+                              className="h-7 px-2 text-caption"
+                            >
+                              {t('gistInlineAI.preset-convert')}
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {editorInlineAI.isStreaming && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => editorInlineAI.stop()}
+                              className="h-7 gap-1 px-2 text-caption text-destructive"
+                            >
+                              <Square className="size-3" aria-hidden="true" />
+                              {t('gistInlineAI.stop-generating')}
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t('gistInlineAI.close-assistant')}
+                            onClick={() => {
+                              editorInlineAI.reset();
+                              setAiRewriteFileId(null);
+                            }}
+                            className="size-7 text-tertiary hover:text-foreground"
+                          >
+                            <X className="size-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={aiCustomPrompt}
+                          onChange={(event) => setAiCustomPrompt(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (
+                              event.key === 'Enter' &&
+                              !event.nativeEvent.isComposing &&
+                              aiCustomPrompt.trim() &&
+                              !editorInlineAI.isStreaming
+                            ) {
+                              event.preventDefault();
+                              void editorInlineAI.askCustom(aiCustomPrompt);
+                            }
+                          }}
+                          placeholder={t('gistInlineAI.editor-prompt-placeholder')}
+                          aria-label={t('gistInlineAI.editor-prompt-placeholder')}
+                          className="h-8 flex-1 text-caption"
+                        />
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          disabled={editorInlineAI.isStreaming || !aiCustomPrompt.trim()}
+                          onClick={() => void editorInlineAI.askCustom(aiCustomPrompt)}
+                          className="h-8 shrink-0 gap-1.5 px-3 text-caption"
+                        >
+                          {editorInlineAI.isStreaming ? (
+                            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Sparkles className="size-3.5" aria-hidden="true" />
+                          )}
+                          {t('gistInlineAI.generate-rewrite')}
+                        </Button>
+                      </div>
+
+                      {editorInlineAI.error && (
+                        <div
+                          role="alert"
+                          className="rounded-sm border border-destructive/30 bg-destructive-tint px-2.5 py-1.5 text-caption text-destructive"
+                        >
+                          {editorInlineAI.error}
+                        </div>
+                      )}
+
+                      {proposedRewriteCode !== null && rewriteDiff && (
+                        <div
+                          data-testid="gist-editor-ai-diff-preview"
+                          className="space-y-2 rounded-md border border-subtle bg-raised p-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-caption">
+                              <span className="font-medium text-foreground">
+                                {t('gistInlineAI.diff-preview-title')}
+                              </span>
+                              {!rewriteDiff.truncated && (
+                                <span className="tabular-nums">
+                                  <span className="text-success">+{rewriteDiff.additions}</span>{' '}
+                                  <span className="text-destructive">-{rewriteDiff.deletions}</span>
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={editorInlineAI.isStreaming}
+                                onClick={() => {
+                                  editorInlineAI.reset();
+                                  setAiRewriteFileId(null);
+                                }}
+                                className="h-7 px-2.5 text-caption"
+                              >
+                                {t('gistInlineAI.discard-changes')}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                disabled={editorInlineAI.isStreaming}
+                                onClick={() => {
+                                  markTouched(contentKey);
+                                  updateFile(file.id, { content: proposedRewriteCode });
+                                  editorInlineAI.reset();
+                                  setAiRewriteFileId(null);
+                                }}
+                                className="h-7 gap-1 px-2.5 text-caption"
+                              >
+                                <Check className="size-3.5" aria-hidden="true" />
+                                {t('gistInlineAI.apply-changes')}
+                              </Button>
+                            </div>
+                          </div>
+
+                          {rewriteDiff.truncated ? (
+                            <p className="text-caption text-secondary">
+                              {t('gistHistory.diff-truncated')}
+                            </p>
+                          ) : (
+                            <ScrollableRegion
+                              aria-label={t('gistInlineAI.diff-preview-title')}
+                              className="max-h-56 overflow-auto rounded-sm border border-subtle bg-sunken font-mono text-caption leading-5"
+                            >
+                              {rewriteDiff.unified.map((line, lineIdx) => (
+                                <div
+                                  key={lineIdx}
+                                  className={`flex px-2 ${
+                                    line.type === 'added'
+                                      ? 'bg-success-tint/50 text-foreground'
+                                      : line.type === 'removed'
+                                        ? 'bg-destructive-tint/50 text-foreground'
+                                        : 'text-secondary'
+                                  }`}
+                                >
+                                  <span className="w-5 shrink-0 select-none text-tertiary">
+                                    {line.type === 'added'
+                                      ? '+'
+                                      : line.type === 'removed'
+                                        ? '-'
+                                        : ' '}
+                                  </span>
+                                  <span className="whitespace-pre-wrap wrap-anywhere">
+                                    {line.content}
+                                  </span>
+                                </div>
+                              ))}
+                            </ScrollableRegion>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="space-y-1">
                     <Textarea

@@ -153,7 +153,15 @@
     "unstarred-policy-archive": "Переместить в папку _archived/",
     "unstarred-policy-keep": "Оставить без изменений",
     "obsidian-incremental-sync-success": "Синхронизация Obsidian завершена: создано {{created}}, обновлено {{updated}}, пропущено {{skipped}}, в архиве {{archived}}",
-    "obsidian-last-sync-stats": "Последняя синхронизация: создано {{created}} · обновлено {{updated}} · пропущено {{skipped}} · в архиве {{archived}}"
+    "obsidian-last-sync-stats": "Последняя синхронизация: создано {{created}} · обновлено {{updated}} · пропущено {{skipped}} · в архиве {{archived}}",
+    "auto-sync-requires-dir": "Сначала привяжите папку Vault, чтобы включить автоматическую инкрементальную синхронизацию.",
+    "auto-sync-enabled-without-dir": "Автосинхронизация включена, но папка Vault не привязана. Привяжите папку для продолжения.",
+    "bind-directory-now": "Привязать папку",
+    "auto-sync-failed-title": "Последняя автосинхронизация завершилась ошибкой",
+    "manual-sync-failed-title": "Последняя синхронизация завершилась ошибкой",
+    "retry-sync-now": "Повторить сейчас",
+    "obsidian-incremental-sync-success-with-moved": "Инкрементальная синхронизация Obsidian завершена: создано {{created}}, обновлено {{updated}}, перемещено {{moved}}, пропущено {{skipped}}, в архиве {{archived}}",
+    "obsidian-last-sync-stats-with-moved": "Последняя синхронизация: создано {{created}} · обновлено {{updated}} · перемещено {{moved}} · пропущено {{skipped}} · в архиве {{archived}}"
   },
   "pluginPermissions": {
     "risk-high": "Высокий риск",

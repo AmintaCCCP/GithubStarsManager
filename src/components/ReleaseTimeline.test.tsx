@@ -3434,4 +3434,420 @@ describe('ReleaseTimeline filter-aware batch mark-read and empty-state recovery'
       localStorage.clear();
     }
   });
+
+  it('shows honest partial-failure empty state in updatable and unread modes and retries failed repos', async () => {
+    localStorage.clear();
+    const getMultipleRepositoryReleases = vi.fn().mockResolvedValue({
+      releases: [],
+      latestReleases: [],
+      failedRepos: [],
+      repoHealthUpdates: {},
+    });
+    vi.mocked(GitHubApiService).mockReset();
+    vi.mocked(GitHubApiService).mockImplementation(function MockGitHubApiService() {
+      return { getMultipleRepositoryReleases } as unknown as GitHubApiService;
+    });
+
+    const failedRepo = makeRepo(901, 'uv', 'astral-sh/uv');
+    storeState = createStoreState({
+      repositories: [failedRepo],
+      releases: [],
+      releaseSubscriptions: new Set([failedRepo.id]),
+    });
+    (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+      'updatable';
+    updateRepoMonitorHealthBatch(null, {
+      'astral-sh/uv': {
+        monitor_status: 'error',
+        last_error_message: 'GitHub API 请求超时，请稍后重试',
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      const { rerender } = render(<ReleaseTimeline />);
+
+      expect(screen.getByTestId('release-partial-failure-empty-state')).toBeInTheDocument();
+      expect(screen.getByTestId('release-partial-failure-empty-state')).toHaveTextContent(
+        '部分发布源检查失败（1 个仓库）',
+      );
+      expect(screen.getByTestId('partial-failure-empty-list')).toHaveTextContent('astral-sh/uv');
+      expect(screen.getByTestId('partial-failure-empty-list')).toHaveTextContent(
+        'GitHub API 请求超时，请稍后重试',
+      );
+      expect(screen.queryByText('暂无待更新的本机应用')).not.toBeInTheDocument();
+
+      await user.click(screen.getByTestId('empty-retry-failed-sources-btn'));
+      await waitFor(() => {
+        expect(getMultipleRepositoryReleases).toHaveBeenCalledTimes(1);
+      });
+
+      // Also verify unread empty state shows honest partial-failure card instead of "all read"
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'unread';
+      rerender(<ReleaseTimeline />);
+      expect(screen.getByTestId('release-partial-failure-empty-state')).toBeInTheDocument();
+      expect(screen.queryByText('所有 Release 都已标记为已读')).not.toBeInTheDocument();
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  it('shows collapsible top failed-sources banner when list is non-empty and retries failed repos', async () => {
+    localStorage.clear();
+    const getMultipleRepositoryReleases = vi.fn().mockResolvedValue({
+      releases: [],
+      latestReleases: [],
+      failedRepos: [],
+      repoHealthUpdates: {},
+    });
+    vi.mocked(GitHubApiService).mockReset();
+    vi.mocked(GitHubApiService).mockImplementation(function MockGitHubApiService() {
+      return { getMultipleRepositoryReleases } as unknown as GitHubApiService;
+    });
+
+    const okRepo = makeRepo(902, 'neovim', 'neovim/neovim');
+    const failedRepo = makeRepo(903, 'bun', 'oven-sh/bun');
+    storeState = createStoreState({
+      repositories: [okRepo, failedRepo],
+      releases: [{ ...makeRepoRelease(9021, okRepo, ['nvim.tar.gz']), tag_name: 'v0.11.0' }],
+      releaseSubscriptions: new Set([okRepo.id, failedRepo.id]),
+      releaseShowMode: 'all',
+    });
+    updateRepoMonitorHealthBatch(null, {
+      'oven-sh/bun': {
+        monitor_status: 'error',
+        last_error_message: 'HTTP 403 rate limit',
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      render(<ReleaseTimeline />);
+
+      expect(screen.getByTestId('release-failed-sources-banner')).toBeInTheDocument();
+      expect(screen.getByTestId('release-failed-sources-banner')).toHaveTextContent(
+        '部分发布源检查失败（1 个仓库）',
+      );
+      expect(screen.queryByTestId('failed-sources-banner-details')).not.toBeInTheDocument();
+
+      await user.click(screen.getByTestId('failed-sources-toggle-btn'));
+      expect(screen.getByTestId('failed-sources-banner-details')).toHaveTextContent('oven-sh/bun');
+      expect(screen.getByTestId('failed-sources-banner-details')).toHaveTextContent(
+        'HTTP 403 rate limit',
+      );
+
+      await user.click(screen.getByTestId('failed-sources-retry-btn'));
+      await waitFor(() => {
+        expect(getMultipleRepositoryReleases).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  it('shows success, info, and error toasts plus inline retry banner when clicking Rescan Local Apps', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+    toastMock.mockClear();
+
+    const scanMock = vi
+      .fn()
+      // Initial mount scan: empty
+      .mockResolvedValueOnce({ ok: true, apps: [] })
+      // 1st manual rescan: finds high-confidence Alpha -> auto-binds (success toast)
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '0.9.0',
+          },
+        ],
+      })
+      // 2nd manual rescan: same app, no changes (info toast)
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '0.9.0',
+          },
+        ],
+      })
+      // 3rd manual rescan: fails (error toast + inline error banner)
+      .mockResolvedValueOnce({
+        ok: false,
+        apps: [],
+        error: 'Scan permission denied',
+      })
+      // 4th retry from inline banner: succeeds and clears banner
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app' as const,
+            display_name: 'Alpha',
+            bundle_id: 'com.owner.alpha',
+            install_path: '/Applications/Alpha.app',
+            version: '0.9.0',
+          },
+        ],
+      });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+        'updatable';
+      render(<ReleaseTimeline />);
+
+      await waitFor(() => {
+        expect(scanMock).toHaveBeenCalledTimes(1);
+      });
+
+      // 1st manual rescan -> success toast
+      await user.click(screen.getByTestId('rescan-local-apps-btn'));
+      await waitFor(() => {
+        expect(toastMock).toHaveBeenCalledWith(expect.any(String), 'success');
+      });
+
+      // 2nd manual rescan -> info toast (no changes)
+      await user.click(screen.getByTestId('rescan-local-apps-btn'));
+      await waitFor(() => {
+        expect(toastMock).toHaveBeenCalledWith(expect.any(String), 'info');
+      });
+
+      // 3rd manual rescan -> error toast + inline error banner
+      await user.click(screen.getByTestId('rescan-local-apps-btn'));
+      await waitFor(() => {
+        expect(toastMock).toHaveBeenCalledWith(
+          expect.stringContaining('Scan permission denied'),
+          'error',
+        );
+      });
+      expect(screen.getByTestId('local-app-scan-error-banner')).toHaveTextContent(
+        'Scan permission denied',
+      );
+
+      // Retry from inline error banner -> clears banner
+      await user.click(screen.getByTestId('scan-error-retry-btn'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('local-app-scan-error-banner')).not.toBeInTheDocument();
+      });
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('keeps collapsible review candidates strip visible when updatableCount > 0 and expands beyond 5 items', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const updatableRepo = makeRepo(950, 'alpha', 'owner/alpha');
+    const candidateRepos = Array.from({ length: 7 }, (_, i) =>
+      makeRepo(951 + i, `tool${i + 1}`, `owner/tool${i + 1}`),
+    );
+    storeState = createStoreState({
+      repositories: [updatableRepo, ...candidateRepos],
+      releases: [
+        { ...makeRepoRelease(9501, updatableRepo, ['alpha.dmg']), tag_name: 'v2.0.0' },
+        ...candidateRepos.map((repo, i) => ({
+          ...makeRepoRelease(9511 + i, repo, [`tool${i + 1}.dmg`]),
+          tag_name: 'v2.0.0',
+        })),
+      ],
+      releaseSubscriptions: new Set([updatableRepo.id, ...candidateRepos.map((r) => r.id)]),
+    });
+    (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+      'updatable';
+
+    // Pre-bind owner/alpha so updatableCount > 0
+    saveRepoReleaseRule(null, 'owner/alpha', {
+      prerelease_mode: 'inherit',
+      version_include_regex: '',
+      version_exclude_regex: '',
+      installed_version: 'v1.0.0',
+      local_target: {
+        type: 'macos_app',
+        display_name: 'Alpha',
+        bundle_id: 'com.owner.alpha',
+        install_path: '/Applications/Alpha.app',
+      },
+    });
+
+    // Each tool1..tool7 has a low-confidence companion app match so all 7 become reviewCandidates
+    const scannedApps = candidateRepos.map((_, i) => ({
+      type: 'macos_app' as const,
+      display_name: `Tool${i + 1} Companion`,
+      bundle_id: `org.other.companion${i + 1}`,
+      install_path: `/Applications/Tool${i + 1} Companion.app`,
+      version: '1.0.0',
+    }));
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({ ok: true, apps: scannedApps })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const user = userEvent.setup();
+      render(<ReleaseTimeline />);
+
+      // Persistent strip is visible above the updatable release and collapsed by default
+      await waitFor(() => {
+        expect(screen.getByTestId('updatable-review-candidates-strip')).toBeInTheDocument();
+      });
+      expect(screen.getByTestId('updatable-review-candidates-strip')).toHaveTextContent('7 项');
+      expect(screen.queryByTestId('updatable-empty-candidates')).not.toBeInTheDocument();
+
+      // Expand the strip -> initially shows 5 candidates + "Show all" button
+      await user.click(screen.getByTestId('review-candidates-toggle-btn'));
+      expect(screen.getByTestId('updatable-empty-candidates')).toBeInTheDocument();
+      expect(screen.getByTestId('review-candidates-show-all-btn')).toBeInTheDocument();
+      expect(screen.queryByTestId('confirm-candidate-bind-owner/tool7')).not.toBeInTheDocument();
+
+      // Click "Show all" -> reveals candidates 6 and 7
+      await user.click(screen.getByTestId('review-candidates-show-all-btn'));
+      expect(screen.getByTestId('confirm-candidate-bind-owner/tool6')).toBeInTheDocument();
+      expect(screen.getByTestId('confirm-candidate-bind-owner/tool7')).toBeInTheDocument();
+
+      // Confirm binding candidate 7 -> removes it from pending review candidates
+      await user.click(screen.getByTestId('confirm-candidate-bind-owner/tool7'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('confirm-candidate-bind-owner/tool7')).not.toBeInTheDocument();
+      });
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
+
+  it('renders English singular and plural forms for partial-check-failed-title and candidates-count-badge', async () => {
+    const originalElectronAPI = window.electronAPI;
+    localStorage.clear();
+    resetLocalAppScanCacheForTests();
+
+    const failedRepo1 = makeRepo(961, 'uv', 'astral-sh/uv');
+    const failedRepo2 = makeRepo(962, 'bun', 'oven-sh/bun');
+    const candidateRepo = makeRepo(963, 'tool1', 'owner/tool1');
+    storeState = createStoreState({
+      language: 'en' as 'zh',
+      repositories: [failedRepo1, failedRepo2, candidateRepo],
+      releases: [{ ...makeRepoRelease(9631, candidateRepo, ['tool1.dmg']), tag_name: 'v2.0.0' }],
+      releaseSubscriptions: new Set([failedRepo1.id, failedRepo2.id, candidateRepo.id]),
+    });
+    (storeState as { releaseShowMode: 'all' | 'unread' | 'updatable' }).releaseShowMode =
+      'updatable';
+    updateRepoMonitorHealthBatch(null, {
+      'astral-sh/uv': { monitor_status: 'error', last_error_message: 'timeout' },
+    });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: vi.fn(async () => ({
+            ok: true,
+            apps: [
+              {
+                type: 'macos_app' as const,
+                display_name: 'Tool1 Companion',
+                bundle_id: 'org.other.companion1',
+                install_path: '/Applications/Tool1 Companion.app',
+                version: '1.0.0',
+              },
+            ],
+          })),
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    try {
+      const { unmount } = render(<ReleaseTimeline />);
+
+      // Singular: 1 failed repository + 1 review candidate item
+      await waitFor(() => {
+        expect(screen.getByTestId('updatable-review-candidates-strip')).toHaveTextContent('1 item');
+      });
+      expect(screen.getByTestId('release-partial-failure-empty-state')).toHaveTextContent(
+        'Some release sources failed to check (1 repository)',
+      );
+
+      // Plural: 2 failed repositories
+      unmount();
+      updateRepoMonitorHealthBatch(null, {
+        'oven-sh/bun': { monitor_status: 'error', last_error_message: 'rate limit' },
+      });
+      render(<ReleaseTimeline />);
+      await waitFor(() => {
+        expect(screen.getByTestId('release-partial-failure-empty-state')).toHaveTextContent(
+          'Some release sources failed to check (2 repositories)',
+        );
+      });
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        writable: true,
+        value: originalElectronAPI,
+      });
+      resetLocalAppScanCacheForTests();
+      localStorage.clear();
+    }
+  });
 });

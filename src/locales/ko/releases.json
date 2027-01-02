@@ -520,7 +520,10 @@
     "error-unknown": "전송에 실패했습니다. 세부 정보를 펼쳐 원본 오류를 확인하세요.",
     "show-error-details": "세부 정보 보기",
     "hide-error-details": "세부 정보 숨기기",
-    "action-required": "조치 필요"
+    "action-required": "조치 필요",
+    "partial-check-failed-title_one": "일부 릴리스 소스 확인 실패({{count}}개 저장소)",
+    "partial-check-failed-title_other": "일부 릴리스 소스 확인 실패({{count}}개 저장소)",
+    "partial-check-failed-empty-desc": "일부 구독 저장소를 확인하지 못했습니다. 빈 목록이 모든 앱이 최신이거나 읽음 상태임을 의미하지 않으므로 먼저 실패한 소스를 다시 시도하세요."
   },
   "forkSyncPr": {
     "create-sync-pr": "동기화 PR 생성",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "업데이트 또는 롤백이 이미 진행 중입니다",
     "error-operation-in-progress-hint": "현재 작업이 끝난 뒤 이 저장소에서 새 작업을 시작하세요.",
     "error-unknown": "로컬 업데이트 또는 롤백 실패",
-    "error-unknown-hint": "아래 기술 세부 정보를 펼쳐 정확한 원인을 확인하세요."
+    "error-unknown-hint": "아래 기술 세부 정보를 펼쳐 정확한 원인을 확인하세요.",
+    "local-version-ahead-badge": "로컬 버전이 더 높음 · {{installed}}",
+    "install-blocked-downgrade": "다운그레이드 덮어쓰기 차단됨",
+    "error-downgrade-blocked": "이전 버전 다운그레이드 차단됨",
+    "error-downgrade-blocked-hint": "더 최신 버전이 이미 로컬에 설치되어 있어 교체가 차단되었습니다. 이전 백업으로 돌아가려면 이전 버전으로 롤백을 사용하세요.",
+    "rescan-failed-toast": "로컬 앱 스캔 실패: {{error}}",
+    "rescan-success-changes-toast": "로컬 앱 {{scanned}}개 스캔 완료: {{updated}}개 연결 또는 갱신됨, 확인 대기 {{candidates}}개",
+    "rescan-no-changes-toast": "로컬 앱 {{scanned}}개 스캔 완료, 새 연결이나 버전 변경 없음(확인 대기 {{candidates}}개)",
+    "scan-error-banner-title": "로컬 앱 스캔 실패",
+    "candidates-count-badge_one": "{{count}}개",
+    "candidates-count-badge_other": "{{count}}개",
+    "expand-candidates-strip": "펼치기",
+    "collapse-candidates-strip": "접기",
+    "show-all-candidates": "모두 펼치기 (총 {{count}}개)",
+    "collapse-candidates": "일부 접기"
   }
 }

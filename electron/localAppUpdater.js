@@ -182,6 +182,99 @@ function parseComparableVersionForScan(version) {
   return null;
 }
 
+function normalizeComparablePrerelease(rawPrerelease) {
+  if (!rawPrerelease) return [];
+  const rawParts = rawPrerelease.split('.').filter(Boolean);
+  if (rawParts.length === 0) return [];
+  const normalizedTokens = rawParts.flatMap((part) =>
+    part.toLowerCase().split('-').filter(Boolean),
+  );
+  if (
+    normalizedTokens.length > 0 &&
+    normalizedTokens.every((token) => isNonPrereleaseSuffixToken(token))
+  ) {
+    return [];
+  }
+  return rawParts.map((part) =>
+    /^\d+$/.test(part) ? Number.parseInt(part, 10) : part.toLowerCase(),
+  );
+}
+
+function parseComparableReleaseVersion(input) {
+  if (typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(
+    /(?:^|[^0-9A-Za-z])[vV]?(\d+(?:\.\d+){1,3})(?:-([0-9A-Za-z._-]+))?(?:\+[0-9A-Za-z._-]+)?/,
+  );
+  if (match) {
+    const core = match[1].split('.').map((segment) => Number.parseInt(segment, 10));
+    if (core.some((part) => !Number.isFinite(part))) return null;
+    return { core, prerelease: normalizeComparablePrerelease(match[2]) };
+  }
+  const calverMatch = trimmed.match(
+    /(?:^|[^0-9A-Za-z])[vV]?(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:$|[^0-9])/,
+  );
+  if (!calverMatch) return null;
+  const year = Number.parseInt(calverMatch[1], 10);
+  const month = Number.parseInt(calverMatch[2], 10);
+  const day = Number.parseInt(calverMatch[3], 10);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  return { core: [year, month, day], prerelease: [] };
+}
+
+function compareReleaseVersions(a, b) {
+  const parsedA = parseComparableReleaseVersion(a);
+  const parsedB = parseComparableReleaseVersion(b);
+  if (!parsedA || !parsedB) return null;
+
+  const maxLen = Math.max(parsedA.core.length, parsedB.core.length);
+  for (let i = 0; i < maxLen; i += 1) {
+    const left = parsedA.core[i] ?? 0;
+    const right = parsedB.core[i] ?? 0;
+    if (left !== right) return left > right ? 1 : -1;
+  }
+
+  const aPre = parsedA.prerelease;
+  const bPre = parsedB.prerelease;
+  if (aPre.length === 0 && bPre.length === 0) return 0;
+  if (aPre.length === 0) return 1;
+  if (bPre.length === 0) return -1;
+
+  const maxPre = Math.max(aPre.length, bPre.length);
+  for (let i = 0; i < maxPre; i += 1) {
+    const left = aPre[i];
+    const right = bPre[i];
+    if (left === undefined) return -1;
+    if (right === undefined) return 1;
+    if (left === right) continue;
+    if (typeof left === 'number' && typeof right === 'number') {
+      return left > right ? 1 : -1;
+    }
+    if (typeof left === 'number') return -1;
+    if (typeof right === 'number') return 1;
+    return left < right ? -1 : 1;
+  }
+  return 0;
+}
+
+function checkDowngradeBlock(targetVersion, installedVersion) {
+  const target = typeof targetVersion === 'string' ? targetVersion.trim() : '';
+  const installed = typeof installedVersion === 'string' ? installedVersion.trim() : '';
+  if (!target || !installed) return null;
+  const compared = compareReleaseVersions(target, installed);
+  if (compared !== null && compared < 0) {
+    return {
+      ok: false,
+      errorCode: 'DOWNGRADE_BLOCKED',
+      installedVersion: installed,
+      targetVersion: target,
+      error: `Downgrade blocked: installed version (${installed}) is newer than target version (${target})`,
+    };
+  }
+  return null;
+}
+
 function compareScannedVersions(a, b) {
   const parsedA = parseComparableVersionForScan(a);
   const parsedB = parseComparableVersionForScan(b);
@@ -781,6 +874,14 @@ async function applyDownloadedUpdateUnlocked({
         }
       }
 
+      // Hard guardrail: refuse to overwrite a newer installed .app with an older version
+      const installedVersionForCheck = currentInfo?.version || rule?.installed_version || '';
+      const targetVersionForCheck = nextInfo?.version || task.tagName || '';
+      const downgradeBlock = checkDowngradeBlock(targetVersionForCheck, installedVersionForCheck);
+      if (downgradeBlock) {
+        return downgradeBlock;
+      }
+
       // Require explicit confirmation when Team ID changes or signature is missing
       const expectedTeamId = target.team_id || currentInfo?.team_id || '';
       const nextTeamId = nextInfo.team_id || '';
@@ -887,6 +988,12 @@ async function applyDownloadedUpdateUnlocked({
     target.install_path &&
     !NON_PORTABLE_REPLACE_EXTENSIONS.has(ext)
   ) {
+    // Hard guardrail: refuse to overwrite a newer installed binary with an older version
+    const downgradeBlock = checkDowngradeBlock(task.tagName || '', rule?.installed_version || '');
+    if (downgradeBlock) {
+      return downgradeBlock;
+    }
+
     const backup = fs.existsSync(target.install_path)
       ? await createTargetBackup({
           backupRoot,
@@ -1245,6 +1352,7 @@ function buildMacQuitAppArgs(appPath) {
 module.exports = {
   applyDownloadedUpdate,
   buildMacQuitAppArgs,
+  compareReleaseVersions,
   extractVersionFromOutput,
   isMacAppRunning,
   listAllBackups,

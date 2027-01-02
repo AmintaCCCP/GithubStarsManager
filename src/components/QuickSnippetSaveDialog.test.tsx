@@ -160,18 +160,20 @@ describe('QuickSnippetSaveDialog', () => {
     const multiBar = await screen.findByTestId('quick-snippet-multi-file-bar');
     expect(within(multiBar).getByText(/2 个文件/)).toBeInTheDocument();
 
-    const select = screen.getByLabelText('选择要保存的文件');
+    const select = screen.getByRole('combobox', { name: '选择要保存的文件' });
     const filenameInput = screen.getByLabelText('文件名');
     const contentArea = screen.getByLabelText('代码内容');
 
     // Unedited switch updates immediately
-    await user.selectOptions(select, '1');
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: 'second.py' }));
     expect(filenameInput).toHaveValue('second.py');
     expect(contentArea).toHaveValue('print(2)');
 
     // Manually edit content, then try switching back to file 0 -> shows overwrite confirmation
     await user.type(contentArea, '\n# user edit');
-    await user.selectOptions(select, '0');
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: 'first.sh' }));
 
     const confirmBar = await screen.findByTestId('quick-snippet-overwrite-confirm');
     expect(contentArea).toHaveValue('print(2)\n# user edit');
@@ -182,7 +184,8 @@ describe('QuickSnippetSaveDialog', () => {
     expect(contentArea).toHaveValue('print(2)\n# user edit');
 
     // Confirming overwrites with selected file
-    await user.selectOptions(select, '0');
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: 'first.sh' }));
     const confirmBar2 = await screen.findByTestId('quick-snippet-overwrite-confirm');
     await user.click(within(confirmBar2).getByRole('button', { name: '确认覆盖' }));
     expect(filenameInput).toHaveValue('first.sh');

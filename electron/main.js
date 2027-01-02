@@ -4229,6 +4229,7 @@ handleTrustedIpc('plugins:saveExporterBundle', async (_event, request) => {
       updatedCount: written.updatedCount,
       skippedCount: written.skippedCount,
       archivedCount: written.archivedCount,
+      movedCount: written.movedCount,
       totalBytes: written.totalBytes,
     };
   } catch (error) {

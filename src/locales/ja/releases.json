@@ -520,7 +520,10 @@
     "error-unknown": "送信に失敗しました。詳細を展開してエラー内容を確認してください。",
     "show-error-details": "詳細を表示",
     "hide-error-details": "詳細を隠す",
-    "action-required": "要対応"
+    "action-required": "要対応",
+    "partial-check-failed-title_one": "一部のリリースソースのチェックに失敗しました（{{count}} 件）",
+    "partial-check-failed-title_other": "一部のリリースソースのチェックに失敗しました（{{count}} 件）",
+    "partial-check-failed-empty-desc": "一部の購読リポジトリを確認できませんでした。空のリストはすべて最新または既読であることを意味しません。まず失敗したソースを再試行してください。"
   },
   "forkSyncPr": {
     "create-sync-pr": "同期PRを作成",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "更新またはロールバックが進行中です",
     "error-operation-in-progress-hint": "現在の操作が完了してから、このリポジトリで新しい操作を開始してください。",
     "error-unknown": "ローカル更新またはロールバックに失敗しました",
-    "error-unknown-hint": "下の技術詳細を展開して原因を確認してください。"
+    "error-unknown-hint": "下の技術詳細を展開して原因を確認してください。",
+    "local-version-ahead-badge": "ローカルが新しい · {{installed}}",
+    "install-blocked-downgrade": "ダウングレードをブロック済み",
+    "error-downgrade-blocked": "古いバージョンへのダウングレードをブロックしました",
+    "error-downgrade-blocked-hint": "より新しいバージョンが既にインストールされているため、上書きを拒否しました。元に戻すには「前のバージョンにロールバック」を使用してください。",
+    "rescan-failed-toast": "ローカルアプリのスキャンに失敗しました: {{error}}",
+    "rescan-success-changes-toast": "{{scanned}} 件のローカルアプリをスキャンしました（{{updated}} 件更新・紐付け、{{candidates}} 件確認待ち）",
+    "rescan-no-changes-toast": "{{scanned}} 件のローカルアプリをスキャンしましたが変更はありません（{{candidates}} 件確認待ち）",
+    "scan-error-banner-title": "ローカルアプリのスキャンに失敗しました",
+    "candidates-count-badge_one": "{{count}} 件",
+    "candidates-count-badge_other": "{{count}} 件",
+    "expand-candidates-strip": "展開",
+    "collapse-candidates-strip": "折りたたむ",
+    "show-all-candidates": "すべて表示（全 {{count}} 件）",
+    "collapse-candidates": "一部を折りたたむ"
   }
 }

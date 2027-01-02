@@ -2213,18 +2213,34 @@ export class GitHubApiService {
     );
   }
 
+  async getGistCommitsPage(
+    gistId: string,
+    page = 1,
+    perPage = 30,
+    signal?: AbortSignal,
+  ): Promise<{ commits: GistRevisionSummary[]; hasMore: boolean }> {
+    const { data, headers } = await this.makeRequestWithHeaders<GistRevisionSummary[] | null>(
+      `/gists/${encodeURIComponent(gistId)}/commits?page=${page}&per_page=${perPage}`,
+      {},
+      signal,
+    );
+    const commits = Array.isArray(data) ? data : [];
+    const linkHeader = headers?.link ?? null;
+    const hasMore =
+      typeof linkHeader === 'string' && linkHeader.trim().length > 0
+        ? /<[^>]+>\s*;\s*rel="next"/i.test(linkHeader)
+        : commits.length === perPage;
+    return { commits, hasMore };
+  }
+
   async getGistCommits(
     gistId: string,
     page = 1,
     perPage = 30,
     signal?: AbortSignal,
   ): Promise<GistRevisionSummary[]> {
-    const commits = await this.makeRequest<GistRevisionSummary[] | null>(
-      `/gists/${encodeURIComponent(gistId)}/commits?page=${page}&per_page=${perPage}`,
-      {},
-      signal,
-    );
-    return Array.isArray(commits) ? commits : [];
+    const { commits } = await this.getGistCommitsPage(gistId, page, perPage, signal);
+    return commits;
   }
 
   async getGistRevision(
@@ -2725,10 +2741,12 @@ export class GitHubApiService {
     repo: string,
     path: string,
     signal?: AbortSignal,
+    ref?: string,
   ): Promise<string> {
     try {
+      const refQuery = ref ? `?ref=${encodeURIComponent(ref)}` : '';
       const response = await this.makeRequest<GitHubContentResponse>(
-        `/repos/${owner}/${repo}/contents/${this.encodeContentPath(path)}`,
+        `/repos/${owner}/${repo}/contents/${this.encodeContentPath(path)}${refQuery}`,
         undefined,
         signal,
       );
