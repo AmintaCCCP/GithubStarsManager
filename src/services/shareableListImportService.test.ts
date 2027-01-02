@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   getUserLists: vi.fn(),
   getUserStarredWithTimestamps: vi.fn(),
   getRepositoryReadme: vi.fn(),
-  getRepositoryFileContent: vi.fn(),
+  getRepositoryReadmeByPath: vi.fn(),
 }));
 
 vi.mock('./githubApiFactory', () => ({
@@ -18,7 +18,7 @@ vi.mock('./githubApiFactory', () => ({
   createGitHubApiService: () => ({
     getUserStarredWithTimestamps: mocks.getUserStarredWithTimestamps,
     getRepositoryReadme: mocks.getRepositoryReadme,
-    getRepositoryFileContent: mocks.getRepositoryFileContent,
+    getRepositoryReadmeByPath: mocks.getRepositoryReadmeByPath,
   }),
 }));
 
@@ -31,7 +31,7 @@ describe('shareableListImportService', () => {
     mocks.getUserLists.mockReset();
     mocks.getUserStarredWithTimestamps.mockReset();
     mocks.getRepositoryReadme.mockReset();
-    mocks.getRepositoryFileContent.mockReset();
+    mocks.getRepositoryReadmeByPath.mockReset();
   });
 
   afterEach(() => {
@@ -141,6 +141,54 @@ describe('shareableListImportService', () => {
       repositoryFullName: 'foo/bar',
       groupName: 'Local List',
     });
+  });
+
+  it('falls back to rawFallbackUrl when getRepositoryReadmeByPath throws a non-abort error', async () => {
+    mocks.getRepositoryReadmeByPath.mockRejectedValueOnce(new Error('404 Not Found'));
+    fetchMock.mockResolvedValueOnce(
+      new Response('## Feature Branch\n- [Vite](https://github.com/vitejs/vite)\n', {
+        status: 200,
+      }),
+    );
+
+    const result = await fetchShareableListCandidates(
+      'https://github.com/octocat/awesome-lists/blob/feature-branch/docs/tools.md',
+      'ghp_test',
+    );
+
+    expect(mocks.getRepositoryReadmeByPath).toHaveBeenCalledWith(
+      'octocat',
+      'awesome-lists',
+      'docs/tools.md',
+      undefined,
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://raw.githubusercontent.com/octocat/awesome-lists/feature-branch/docs/tools.md',
+      expect.objectContaining({ method: 'GET', redirect: 'follow' }),
+    );
+    expect(result.sourceType).toBe('github-markdown-blob');
+    expect(result.sourceTitle).toBe('octocat/awesome-lists/docs/tools.md');
+    expect(result.candidates[0]).toMatchObject({
+      repositoryFullName: 'vitejs/vite',
+      groupName: 'Feature Branch',
+    });
+  });
+
+  it('rethrows abort errors from getRepositoryReadmeByPath without falling back to raw URL', async () => {
+    const controller = new AbortController();
+    const abortError = new DOMException('Aborted', 'AbortError');
+    controller.abort();
+    mocks.getRepositoryReadmeByPath.mockRejectedValueOnce(abortError);
+
+    await expect(
+      fetchShareableListCandidates(
+        'https://github.com/octocat/awesome-lists/blob/feature-branch/docs/tools.md',
+        'ghp_test',
+        controller.signal,
+      ),
+    ).rejects.toBe(abortError);
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('throws unsupported-url for non-supported URLs', async () => {

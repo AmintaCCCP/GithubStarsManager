@@ -64,7 +64,7 @@ vi.mock('../features/repositories/hooks/useBatchStarImport', () => ({
 }));
 vi.mock('../i18n/useT', () => ({
   useT: () => (key: string, params?: Record<string, unknown>) =>
-    `${key}${params?.name ? ` ${params.name}` : ''}`,
+    `${key}${params?.name ? ` ${params.name}` : ''}${params?.title ? ` ${params.title}` : ''}`,
 }));
 
 const row = (overrides: Record<string, unknown> = {}) => ({
@@ -528,6 +528,20 @@ describe('BatchStarImportDialog', () => {
     expect(mocks.previewFromUrl).toHaveBeenCalledWith(
       'https://github.com/stars/octocat/lists/ai-tools',
     );
+  });
+
+  it('renders parsed sourceTitle in online URL mode summary using title interpolation key', async () => {
+    const user = userEvent.setup();
+    mocks.sourceTitle = 'Awesome AI Tools';
+    mocks.rows = [row()];
+
+    render(<BatchStarImportDialog isOpen onClose={vi.fn()} />);
+
+    await user.click(screen.getByRole('tab', { name: 'batchStar.tab-online-url' }));
+
+    expect(
+      screen.getByText('batchStar.parsed-source-summary Awesome AI Tools'),
+    ).toBeInTheDocument();
   });
 
   it('renders grouped preview rows, filters by search and only-unstarred, and passes target category strategy', async () => {

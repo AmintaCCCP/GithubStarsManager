@@ -88,6 +88,13 @@ function buildCandidatesFromFullNames(entries: Array<{ fullName: string; groupNa
   return { candidates, duplicates, groups: Array.from(groupSet) };
 }
 
+function isAbortError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  if (error instanceof DOMException && error.name === 'AbortError') return true;
+  if (error instanceof Error && error.name === 'AbortError') return true;
+  return false;
+}
+
 /**
  * 拉取任意远程 Markdown 文本（纯本地客户端，不做任何 SSRF/IP/协议/重定向限制）。
  */
@@ -223,12 +230,30 @@ export async function fetchShareableListCandidates(
   } else if (classified.type === 'github-markdown-blob') {
     const api = createGitHubApiService(token);
     sourceTitle = `${classified.owner}/${classified.repo}/${classified.path}`;
-    markdown = await api.getRepositoryReadmeByPath(
-      classified.owner,
-      classified.repo,
-      classified.path,
-      signal,
-    );
+    try {
+      markdown = await api.getRepositoryReadmeByPath(
+        classified.owner,
+        classified.repo,
+        classified.path,
+        signal,
+      );
+    } catch (error) {
+      if (isAbortError(error, signal)) {
+        throw error;
+      }
+      logger.warn(
+        'shareableListImport',
+        'Failed to fetch markdown blob via GitHub API, falling back to raw URL',
+        {
+          owner: classified.owner,
+          repo: classified.repo,
+          ref: classified.ref,
+          path: classified.path,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
+      markdown = '';
+    }
     if (!markdown.trim()) {
       const rawFallbackUrl = `https://raw.githubusercontent.com/${classified.owner}/${classified.repo}/${classified.ref}/${classified.path}`;
       markdown = await fetchRemoteMarkdownText(rawFallbackUrl, signal);

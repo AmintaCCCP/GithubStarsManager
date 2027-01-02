@@ -639,7 +639,7 @@ export function BatchStarImportDialog({
           <p className="mt-2 text-label-sm text-tertiary tabular-nums">
             {sourceTitle && (
               <span>
-                {t('batchStar.parsed-source-summary', { source: sourceTitle, count: rows.length })}
+                {t('batchStar.parsed-source-summary', { title: sourceTitle, count: rows.length })}
               </span>
             )}
             {sourceTitle && duplicateCount > 0 ? ' · ' : ''}
