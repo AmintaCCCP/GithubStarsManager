@@ -434,6 +434,7 @@
     "conflict-option-pull-restore-title": "Unterschiede prüfen & wiederherstellen",
     "conflict-option-pull-restore-desc": "Öffnet die Wiederherstellungsvorschau zum Vergleich lokaler und entfernter Daten vor dem Zusammenführen oder Ersetzen.",
     "conflict-remote-encrypted-hint": "Das Remote-Backup ist Ende-zu-Ende-verschlüsselt. Geben Sie vor dem Zusammenführen oder Pullen die Passphrase ein:",
+    "conflict-local-encrypted-hint": "Die lokale Synchronisierungsverschlüsselung ist aktiviert. Gib vor dem Pushen oder Überschreiben die Passphrase ein:",
     "conflict-confirm-merge-push": "Zusammenführen & Pushen",
     "conflict-confirm-pull-restore": "Vorschau öffnen",
     "conflict-force-overwrite-button": "Remote überschreiben erzwingen",

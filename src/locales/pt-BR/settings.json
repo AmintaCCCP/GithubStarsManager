@@ -434,6 +434,7 @@
     "conflict-option-pull-restore-title": "Inspecionar diferenças e restaurar",
     "conflict-option-pull-restore-desc": "Abre a prévia de restauração para comparar volumes locais e remotos antes de escolher mesclar ou substituir.",
     "conflict-remote-encrypted-hint": "O backup remoto está criptografado de ponta a ponta. Informe a frase secreta antes de mesclar ou restaurar:",
+    "conflict-local-encrypted-hint": "A criptografia de sincronização local está ativada. Digite a frase secreta antes de enviar ou sobrescrever:",
     "conflict-confirm-merge-push": "Mesclar e enviar agora",
     "conflict-confirm-pull-restore": "Abrir prévia de restauração",
     "conflict-force-overwrite-button": "Forçar sobrescrita remota",

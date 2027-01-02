@@ -434,6 +434,7 @@
     "conflict-option-pull-restore-title": "معاينة الفروقات والاستعادة",
     "conflict-option-pull-restore-desc": "يفتح نافذة معاينة الاستعادة لمقارنة الأعداد المحلية والسحابية قبل اختيار الدمج أو الاستبدال الكامل.",
     "conflict-remote-encrypted-hint": "النسخة السحابية مشفّرة من طرف إلى طرف. أدخل عبارة فك التشفير قبل الدمج أو الاستعادة:",
+    "conflict-local-encrypted-hint": "تم تفعيل تشفير المزامنة المحلي. أدخل عبارة التشفير قبل الدفع أو الاستبدال القسري:",
     "conflict-confirm-merge-push": "تأكيد الدمج والدفع",
     "conflict-confirm-pull-restore": "فتح معاينة الاستعادة",
     "conflict-force-overwrite-button": "الكتابة الإجبارية فوق السحابة",

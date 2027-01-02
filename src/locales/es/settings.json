@@ -434,6 +434,7 @@
     "conflict-option-pull-restore-title": "Inspeccionar diferencias y restaurar",
     "conflict-option-pull-restore-desc": "Abre la vista previa de restauración para comparar cantidades locales y remotas antes de elegir combinar o reemplazar.",
     "conflict-remote-encrypted-hint": "La copia remota está cifrada de extremo a extremo. Introduce la frase de descifrado antes de combinar o restaurar:",
+    "conflict-local-encrypted-hint": "El cifrado de sincronización local está habilitado. Introduce la frase de cifrado antes de subir o sobrescribir:",
     "conflict-confirm-merge-push": "Combinar y subir ahora",
     "conflict-confirm-pull-restore": "Abrir vista previa",
     "conflict-force-overwrite-button": "Forzar sobrescritura remota",

@@ -433,7 +433,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                   )}
                   {isUpdatable && !isLocalVersionAhead && repoRule?.installed_version && (
                     <span
-                      className="inline-flex shrink-0 items-center gap-1 rounded-xs border border-warning/40 bg-warning-tint/70 px-1.5 py-0.5 font-mono text-caption font-medium text-warning-text tabular-nums"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xs border border-warning/40 bg-warning-tint/70 px-1.5 py-0.5 font-mono text-caption font-medium text-warning tabular-nums"
                       data-testid="release-installed-vs-latest-badge"
                     >
                       {t('localUpdater.installed-vs-latest-badge', {
@@ -558,7 +558,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         <button
                           type="button"
                           onClick={(e) => e.stopPropagation()}
-                          className="relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xs border border-warning/40 bg-warning-tint/60 px-1.5 py-0.5 text-caption font-medium text-warning-text transition-colors hover:bg-warning-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xs border border-warning/40 bg-warning-tint/60 px-1.5 py-0.5 text-caption font-medium text-warning transition-colors hover:bg-warning-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           title={t('releaseRisk.breaking-change')}
                           aria-label={t('releaseRisk.breaking-badge-aria', {
                             count: riskSignals.breakingChanges.length,
@@ -579,7 +579,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         className="w-[min(24rem,calc(100vw-2rem))] max-h-72 overflow-y-auto overflow-x-hidden space-y-2 p-3"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex items-center gap-1.5 text-label-sm font-semibold text-warning-text">
+                        <div className="flex items-center gap-1.5 text-label-sm font-semibold text-warning">
                           <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
                           <span>{t('releaseRisk.breaking-popover-title')}</span>
                         </div>

@@ -35,6 +35,8 @@ export interface GistSyncLocalStats {
   aiAnalyzedRepoCount: number;
 }
 
+export type GistConflictActionInFlight = 'merge' | 'pull' | 'force-overwrite' | null;
+
 export interface PendingGistConflict {
   remoteUpdatedAt: string;
   localUpdatedAt: string | null;
@@ -97,6 +99,7 @@ export interface UseGistSyncActionsReturn {
   isPushing: boolean;
   isPulling: boolean;
   isRestoring: boolean;
+  conflictActionInFlight: GistConflictActionInFlight;
   isResolvingConflict: boolean;
   isBusy: boolean;
   lastError: string | null;
@@ -198,7 +201,9 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
   const [isPushing, setIsPushing] = useState(false);
   const [isPulling, setIsPulling] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
-  const [isResolvingConflict, setIsResolvingConflict] = useState(false);
+  const [conflictActionInFlight, setConflictActionInFlight] =
+    useState<GistConflictActionInFlight>(null);
+  const isResolvingConflict = conflictActionInFlight !== null;
   const [lastError, setLastError] = useState<string | null>(null);
   const [pendingInspection, setPendingInspection] = useState<RemoteGistSyncInspection | null>(null);
   const [pendingConflict, setPendingConflict] = useState<PendingGistConflict | null>(null);
@@ -688,7 +693,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       const effectivePassphrase = (overridePassphrase ?? passphrase).trim();
 
       inFlightRef.current = true;
-      setIsResolvingConflict(true);
+      setConflictActionInFlight('merge');
       setLastError(null);
       try {
         const inspection = await inspectRemoteGistSync(
@@ -805,7 +810,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
         return false;
       } finally {
         inFlightRef.current = false;
-        setIsResolvingConflict(false);
+        setConflictActionInFlight(null);
       }
     },
     [
@@ -827,13 +832,18 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       if (!auth) return false;
       const session = captureAuthSession(auth);
       const expectedManifestGistId = auth.latestState.gistSyncConfig.manifestGistId;
-      const inspection = await preparePull(overridePassphrase);
-      if (!inspection) return false;
-      if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
-        return false;
+      setConflictActionInFlight('pull');
+      try {
+        const inspection = await preparePull(overridePassphrase);
+        if (!inspection) return false;
+        if (!isAuthSessionCurrent(session) || !isGistBindingCurrent(expectedManifestGistId)) {
+          return false;
+        }
+        setPendingConflict(null);
+        return true;
+      } finally {
+        setConflictActionInFlight(null);
       }
-      setPendingConflict(null);
-      return true;
     },
     [pendingConflict, preparePull, requireGitHubClient],
   );
@@ -867,7 +877,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
     }
 
     inFlightRef.current = true;
-    setIsResolvingConflict(true);
+    setConflictActionInFlight('force-overwrite');
     setLastError(null);
     try {
       const result = await executePushWithDowngradeGuard(auth, { forceOverwrite: true });
@@ -900,7 +910,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
       return false;
     } finally {
       inFlightRef.current = false;
-      setIsResolvingConflict(false);
+      setConflictActionInFlight(null);
     }
   }, [
     confirm,
@@ -934,6 +944,7 @@ export const useGistSyncActions = (): UseGistSyncActionsReturn => {
     isPushing,
     isPulling,
     isRestoring,
+    conflictActionInFlight,
     isResolvingConflict,
     isBusy,
     lastError,

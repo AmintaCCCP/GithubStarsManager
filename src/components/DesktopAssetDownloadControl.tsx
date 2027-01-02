@@ -506,7 +506,7 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
       if (updateLog.kind === 'installer_launched') {
         return (
           <div
-            className="w-full max-w-md rounded-md border border-warning/30 bg-warning-tint/50 px-2.5 py-1.5 text-left text-caption text-warning-text"
+            className="w-full max-w-md rounded-md border border-warning/30 bg-warning-tint/50 px-2.5 py-1.5 text-left text-caption text-warning"
             data-testid="desktop-download-update-log"
           >
             <div className="font-medium">{t('localUpdater.installer-launched-notice')}</div>
@@ -557,7 +557,7 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
           <div
             className={`w-full max-w-md rounded-md border px-2.5 py-2 text-left text-caption ${
               updateLog.status === 'warning'
-                ? 'border-warning/30 bg-warning-tint/50 text-warning-text'
+                ? 'border-warning/30 bg-warning-tint/50 text-warning'
                 : 'border-destructive/30 bg-destructive-tint/50 text-destructive'
             }`}
             data-testid="desktop-download-update-log"
@@ -617,7 +617,7 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
           className={`w-full max-w-md rounded-md border px-2.5 py-1.5 text-left text-caption ${
             updateLog.status === 'success'
               ? 'border-success/30 bg-success-tint/50 text-success'
-              : 'border-warning/30 bg-warning-tint/50 text-warning-text'
+              : 'border-warning/30 bg-warning-tint/50 text-warning'
           }`}
           data-testid="desktop-download-update-log"
         >

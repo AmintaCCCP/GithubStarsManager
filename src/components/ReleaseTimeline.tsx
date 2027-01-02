@@ -2392,7 +2392,7 @@ export const ReleaseTimeline: React.FC = () => {
             className="app-side-item justify-between"
           >
             <span className="app-side-item-label">
-              <TriangleAlert className="h-4 w-4 text-warning-text" aria-hidden="true" />
+              <TriangleAlert className="h-4 w-4 text-warning" aria-hidden="true" />
               <span>{t('releaseRisk.breaking-change')}</span>
             </span>
             <span className="app-side-count">{riskSignalCounts.breaking}</span>
