@@ -246,7 +246,7 @@ export default defineConfig([
   },
   {
     extends: [js.configs.recommended],
-    files: ['*.js', 'scripts/**/*.mjs', 'cloudflare-worker/deploy.mjs'],
+    files: ['*.js', 'electron/**/*.mjs', 'scripts/**/*.mjs', 'cloudflare-worker/deploy.mjs'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',
