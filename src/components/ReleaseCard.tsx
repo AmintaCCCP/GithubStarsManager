@@ -21,6 +21,7 @@ import {
   Sparkles,
   RefreshCw,
   RotateCcw,
+  Shield,
   ShieldAlert,
   AlertTriangle,
 } from 'lucide-react';
@@ -62,6 +63,10 @@ import type { InstallablePlatform } from '../types/installableAsset';
 import type { RepoReleaseRule } from '../types/releaseMonitor';
 import type { LocalAppUpdateLog } from '../features/releases/hooks/useLocalAppUpdater';
 import { resolveAssetLocalUpdateCapability } from '../features/releases/application/localAppUpdaterErrors';
+import {
+  classifyReleaseVersionRelation,
+  type ReleaseVersionRelation,
+} from '../features/releases/application/releaseRuleEngine';
 
 interface DownloadLink {
   name: string;
@@ -121,6 +126,7 @@ interface ReleaseCardProps {
   riskSignals?: ReleaseRiskSignals;
   repoRule?: RepoReleaseRule;
   isUpdatable?: boolean;
+  versionRelation?: ReleaseVersionRelation;
   isDesktopApp?: boolean;
   hasRollbackBackup?: boolean;
   latestRollbackVersion?: string;
@@ -206,6 +212,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     riskSignals: riskSignalsProp,
     repoRule,
     isUpdatable = false,
+    versionRelation,
     isDesktopApp = false,
     hasRollbackBackup = false,
     latestRollbackVersion,
@@ -328,6 +335,14 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
     );
 
     const HeadingTag = headingLevel;
+    const resolvedVersionRelation = useMemo(
+      () =>
+        versionRelation ??
+        classifyReleaseVersionRelation(release.tag_name, repoRule?.installed_version),
+      [versionRelation, release.tag_name, repoRule?.installed_version],
+    );
+    const isLocalVersionAhead =
+      Boolean(repoRule?.installed_version) && resolvedVersionRelation === 'downgrade';
     const riskSignals = useMemo(
       () => riskSignalsProp ?? extractReleaseRiskSignals(release),
       [riskSignalsProp, release],
@@ -416,7 +431,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                       {release.name}
                     </span>
                   )}
-                  {isUpdatable && repoRule?.installed_version && (
+                  {isUpdatable && !isLocalVersionAhead && repoRule?.installed_version && (
                     <span
                       className="inline-flex shrink-0 items-center gap-1 rounded-xs border border-warning/40 bg-warning-tint/70 px-1.5 py-0.5 font-mono text-caption font-medium text-warning-text tabular-nums"
                       data-testid="release-installed-vs-latest-badge"
@@ -425,6 +440,19 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                         installed: repoRule.installed_version,
                         latest: release.tag_name,
                       })}
+                    </span>
+                  )}
+                  {isLocalVersionAhead && repoRule?.installed_version && (
+                    <span
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xs border border-accent/35 bg-accent-tint/60 px-1.5 py-0.5 font-mono text-caption font-medium text-accent-text tabular-nums"
+                      data-testid="release-local-ahead-badge"
+                    >
+                      <Shield className="size-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {t('localUpdater.local-version-ahead-badge', {
+                          installed: repoRule.installed_version,
+                        })}
+                      </span>
                     </span>
                   )}
                   {onMarkInstalled && (isUpdatable || repoRule?.installed_version) && (
@@ -1069,7 +1097,13 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                   }
                                   onRedownload={triggerDesktopDownload}
                                   onInstallUpdate={
-                                    isDesktopApp && desktopTask && onInstallAsset
+                                    isDesktopApp &&
+                                    desktopTask &&
+                                    onInstallAsset &&
+                                    !(
+                                      isLocalVersionAhead &&
+                                      installActionMode === 'replace_local_app'
+                                    )
                                       ? () =>
                                           // Only a real replacement may receive the bound
                                           // local target; "open" actions must never let the
@@ -1086,6 +1120,9 @@ const ReleaseCard: React.FC<ReleaseCardProps> = memo(
                                     desktopTask && applyingTaskId === desktopTask.id,
                                   )}
                                   installActionMode={installActionMode}
+                                  isDowngradeBlocked={
+                                    isLocalVersionAhead && installActionMode === 'replace_local_app'
+                                  }
                                   installButtonLabel={
                                     installActionMode === 'replace_local_app'
                                       ? t('localUpdater.update-local-app')

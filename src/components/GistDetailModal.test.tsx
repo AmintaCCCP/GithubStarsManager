@@ -6,6 +6,7 @@ import type { Gist } from '../types';
 const mocks = vi.hoisted(() => ({
   fetchGistFileRaw: vi.fn(),
   fetchGistCommits: vi.fn(),
+  fetchGistCommitsPage: vi.fn(),
   fetchGistRevision: vi.fn(),
   updateGist: vi.fn(),
   toast: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock('../features/gists/hooks/useGistActions', () => ({
   useGistActions: () => ({
     fetchGistFileRaw: mocks.fetchGistFileRaw,
     fetchGistCommits: mocks.fetchGistCommits,
+    fetchGistCommitsPage: mocks.fetchGistCommitsPage,
     fetchGistRevision: mocks.fetchGistRevision,
   }),
 }));
@@ -112,6 +114,12 @@ const rawGist: Gist = {
 describe('GistDetailModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.fetchGistCommitsPage.mockImplementation(
+      async (gistId: string, page?: number, signal?: AbortSignal, forceRefresh?: boolean) => ({
+        commits: (await mocks.fetchGistCommits(gistId, page, signal, forceRefresh)) ?? [],
+        hasMore: false,
+      }),
+    );
   });
 
   it('renders DocumentSkeleton while loading raw gist file content', async () => {
@@ -623,5 +631,145 @@ describe('GistDetailModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     const iframe = screen.getByTitle('Sandboxed SVG preview for badge.svg');
     expect(iframe).toHaveAttribute('sandbox', '');
+  });
+
+  it('paginates revision history, guards page boundaries against fake diffs, and hydrates truncated revision files before copy/preview', async () => {
+    const page1Commits = [
+      {
+        version: 'sha-newest',
+        committed_at: '2026-05-03T00:00:00Z',
+        change_status: { total: 2, additions: 2, deletions: 0 },
+        user: { login: 'octocat' },
+      },
+      {
+        version: 'sha-boundary',
+        committed_at: '2026-05-02T00:00:00Z',
+        change_status: { total: 3, additions: 2, deletions: 1 },
+        user: { login: 'octocat' },
+      },
+    ];
+    const page2Commits = [
+      {
+        version: 'sha-oldest',
+        committed_at: '2026-05-01T00:00:00Z',
+        change_status: { total: 1, additions: 1, deletions: 0 },
+        user: { login: 'octocat' },
+      },
+    ];
+
+    mocks.fetchGistCommitsPage
+      .mockResolvedValueOnce({ commits: page1Commits, hasMore: true })
+      .mockResolvedValueOnce({ commits: page2Commits, hasMore: false });
+
+    mocks.fetchGistRevision.mockImplementation(async (_gistId: string, sha: string) => {
+      if (sha === 'sha-newest') {
+        return {
+          id: 'gist-raw-1',
+          version: sha,
+          files: {
+            'big.txt': {
+              filename: 'big.txt',
+              type: 'text/plain',
+              language: 'Text',
+              raw_url: 'https://gist.githubusercontent.com/raw/sha-newest/big.txt',
+              size: 1_500_000,
+              content: 'truncated-partial',
+              truncated: true,
+            },
+          },
+        };
+      }
+      return {
+        id: 'gist-raw-1',
+        version: sha,
+        files: {
+          'big.txt': {
+            filename: 'big.txt',
+            type: 'text/plain',
+            language: 'Text',
+            size: 20,
+            content: `content-${sha}`,
+            truncated: false,
+          },
+        },
+      };
+    });
+
+    const gistWithContent: Gist = {
+      ...rawGist,
+      files: {
+        'notes.ts': {
+          ...rawGist.files['notes.ts'],
+          content: 'export const x = 1;',
+        },
+      },
+    };
+
+    render(<GistDetailModal gist={gistWithContent} isOpen onClose={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+
+    // Page 1 loaded with hasMore: true -> no false "Initial revision" badge, Load earlier visible
+    await screen.findByText('sha-new');
+    expect(screen.queryByText(/Initial revision/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load earlier revisions' })).toBeInTheDocument();
+
+    // Truncated revision file shows actionable card with Read-only preview + GitHub link
+    const truncatedCard = await screen.findByTestId('gist-history-truncated-card');
+    expect(truncatedCard).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View on GitHub' })).toHaveAttribute(
+      'href',
+      `${gistWithContent.html_url}/sha-newest`,
+    );
+
+    // Failed raw hydration on copy must NOT copy truncated content
+    mocks.fetchGistFileRaw.mockRejectedValueOnce(new Error('network error'));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy revision' }));
+    await waitFor(() => {
+      expect(mocks.toast).toHaveBeenCalledWith(expect.any(String), 'error');
+    });
+    expect(clipboardMocks.safeWriteText).not.toHaveBeenCalled();
+
+    // Successful raw hydration on Read-only preview displays full text, and subsequent copy uses full text
+    mocks.fetchGistFileRaw.mockResolvedValueOnce('FULL_UNTRUNCATED_CONTENT');
+    fireEvent.click(screen.getByRole('button', { name: 'Read-only preview' }));
+    await screen.findByText('FULL_UNTRUNCATED_CONTENT');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy revision' }));
+    await waitFor(() => {
+      expect(clipboardMocks.safeWriteText).toHaveBeenCalledWith('FULL_UNTRUNCATED_CONTENT');
+    });
+
+    // Selecting last commit on page 1 while hasMore is true shows boundary card instead of fake diff
+    fireEvent.click(screen.getByText('sha-bou'));
+    expect(await screen.findByTestId('gist-history-boundary-card')).toBeInTheDocument();
+
+    // Loading page 2 resolves boundary and shows real Initial revision badge on sha-oldest
+    fireEvent.click(screen.getByRole('button', { name: 'Load earlier revisions to compare diff' }));
+    await screen.findByText('sha-old');
+    expect(screen.queryByTestId('gist-history-boundary-card')).not.toBeInTheDocument();
+    expect(screen.getByText(/Initial revision/)).toBeInTheDocument();
+  });
+
+  it('opens collapsible AI Assistant drawer on Files tab', () => {
+    const gistWithContent: Gist = {
+      ...rawGist,
+      files: {
+        'notes.ts': {
+          ...rawGist.files['notes.ts'],
+          content: 'export const x = 1;',
+        },
+      },
+    };
+
+    render(<GistDetailModal gist={gistWithContent} isOpen onClose={vi.fn()} />);
+
+    expect(screen.queryByTestId('gist-inline-ai-drawer')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'AI Assistant' }));
+    expect(screen.getByTestId('gist-inline-ai-drawer')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Explain code' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refactor' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Convert language' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Usage examples' })).toBeInTheDocument();
   });
 });

@@ -336,4 +336,92 @@ describe('DataBackupSubPanel knowledge-base plugin export', () => {
       );
     });
   });
+
+  it('guides binding a Vault directory before enabling auto-sync and uses design system Select for unstarred policy', async () => {
+    mocks.exporters = [
+      {
+        pluginId: 'com.githubstarsmanager.obsidian-exporter',
+        pluginName: 'Obsidian 知识库导出器',
+        id: 'obsidian-by-category',
+        title: 'Obsidian Vault Notes (by Category)',
+        format: 'multi-file',
+        permissions: ['repositories:read', 'repositories:personal-read'],
+      },
+    ];
+    mocks.getRememberedExportDirectory.mockResolvedValue(null);
+
+    const { container } = render(<DataBackupSubPanel {...makeProps()} />);
+
+    // No native <select> remains
+    expect(container.querySelector('select')).toBeNull();
+    expect(
+      screen.getByRole('combobox', {
+        name: t('plugins:knowledgeBaseExport.unstarred-policy-label'),
+      }),
+    ).toBeInTheDocument();
+
+    // Auto-sync switch is disabled when no directory is bound, and guidance + quick bind button appear
+    const autoSyncSwitch = screen.getByRole('switch', {
+      name: t('plugins:knowledgeBaseExport.auto-sync-after-stars'),
+    });
+    expect(autoSyncSwitch).toBeDisabled();
+    expect(screen.getByTestId('obsidian-auto-sync-dir-guide')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: t('plugins:knowledgeBaseExport.bind-directory-now') }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders recoverable last sync error banner when sync fails and clears it after retry succeeds', async () => {
+    mocks.exporters = [
+      {
+        pluginId: 'com.githubstarsmanager.obsidian-exporter',
+        pluginName: 'Obsidian 知识库导出器',
+        id: 'obsidian-by-category',
+        title: 'Obsidian Vault Notes (by Category)',
+        format: 'multi-file',
+        permissions: ['repositories:read', 'repositories:personal-read'],
+      },
+    ];
+    mocks.getRememberedExportDirectory.mockResolvedValue('/Users/dev/MissingVault');
+    mocks.runExporter.mockResolvedValue({
+      success: true,
+      result: {
+        content: '# Index',
+        fileName: 'obsidian-vault.zip',
+        mimeType: 'application/zip',
+        files: [{ relativePath: 'README.md', content: '# Index' }],
+      },
+    });
+    mocks.deliverPluginExporterResult
+      .mockResolvedValueOnce({
+        status: 'error',
+        errorCode: 'PLUGIN_EXPORT_INVALID_DIRECTORY',
+        error: 'Directory not found',
+      })
+      .mockResolvedValueOnce({
+        status: 'saved-directory',
+        targetDir: '/Users/dev/MissingVault',
+        fileCount: 1,
+        createdCount: 0,
+        updatedCount: 1,
+        movedCount: 1,
+        skippedCount: 0,
+        archivedCount: 0,
+      });
+
+    render(<DataBackupSubPanel {...makeProps()} />);
+    await screen.findByText('/Users/dev/MissingVault');
+
+    fireEvent.click(screen.getByTestId('obsidian-sync-now-btn'));
+    const errorBanner = await screen.findByTestId('obsidian-last-sync-error');
+    expect(errorBanner).toBeInTheDocument();
+
+    // Retry from the error banner clears the error on success
+    fireEvent.click(
+      screen.getByRole('button', { name: t('plugins:knowledgeBaseExport.retry-sync-now') }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByTestId('obsidian-last-sync-error')).toBeNull();
+    });
+  });
 });

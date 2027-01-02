@@ -520,7 +520,10 @@
     "error-unknown": "Error de envío. Despliega los detalles para ver el error original.",
     "show-error-details": "Ver detalles",
     "hide-error-details": "Ocultar detalles",
-    "action-required": "Requiere atención"
+    "action-required": "Requiere atención",
+    "partial-check-failed-title_one": "Error al comprobar algunas fuentes ({{count}} repositorio)",
+    "partial-check-failed-title_other": "Error al comprobar algunas fuentes ({{count}} repositorios)",
+    "partial-check-failed-empty-desc": "No se pudieron comprobar algunos repositorios suscritos. Esta lista vacía no significa que todo esté actualizado o leído; reintenta primero las fuentes fallidas."
   },
   "forkSyncPr": {
     "create-sync-pr": "Crear PR de sincronización",
@@ -852,6 +855,20 @@
     "error-operation-in-progress": "Ya hay una actualización o reversión en curso",
     "error-operation-in-progress-hint": "Espera a que termine la operación actual antes de iniciar otra para este repositorio.",
     "error-unknown": "Error en la actualización o reversión local",
-    "error-unknown-hint": "Despliega los detalles técnicos abajo para revisar la causa."
+    "error-unknown-hint": "Despliega los detalles técnicos abajo para revisar la causa.",
+    "local-version-ahead-badge": "Versión local más reciente · {{installed}}",
+    "install-blocked-downgrade": "Degradación bloqueada",
+    "error-downgrade-blocked": "Instalación de versión anterior bloqueada",
+    "error-downgrade-blocked-hint": "Ya hay una versión más reciente instalada localmente. Se bloqueó el reemplazo por seguridad; usa Revertir a versión anterior para restaurar una copia.",
+    "rescan-failed-toast": "Error al escanear aplicaciones locales: {{error}}",
+    "rescan-success-changes-toast": "{{scanned}} aplicaciones locales escaneadas: {{updated}} vinculadas o actualizadas, {{candidates}} pendientes de confirmar",
+    "rescan-no-changes-toast": "{{scanned}} aplicaciones locales escaneadas sin nuevos vínculos ni cambios de versión ({{candidates}} pendientes)",
+    "scan-error-banner-title": "Error al escanear aplicaciones locales",
+    "candidates-count-badge_one": "{{count}} elemento",
+    "candidates-count-badge_other": "{{count}} elementos",
+    "expand-candidates-strip": "Expandir",
+    "collapse-candidates-strip": "Contraer",
+    "show-all-candidates": "Mostrar todos ({{count}} en total)",
+    "collapse-candidates": "Mostrar menos"
   }
 }

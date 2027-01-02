@@ -9,13 +9,24 @@ import type {
 
 const LOCAL_VECTOR_DB_BASE = 'github-stars-local-vectors';
 const LOCAL_VECTOR_STORE_NAME = 'vectors';
-const LOCAL_VECTOR_DB_VERSION = 1;
+const LOCAL_VECTOR_DB_VERSION = 2;
+
+export interface LocalVectorModelBreakdownItem {
+  modelId: string;
+  vectorCount: number;
+  dimensions: number;
+}
+
+export interface LocalVectorStoreStatus extends VectorizeStatus {
+  totalVectorCount?: number;
+  modelBreakdown?: LocalVectorModelBreakdownItem[];
+}
 
 interface IndexedDbVectorRecord {
   id: string;
   vector: Float32Array;
   dimensions: number;
-  modelId?: string;
+  modelId: string;
   metadata: VectorizeVector['metadata'];
   updatedAt: string;
 }
@@ -41,8 +52,10 @@ interface ModelScopedVectorStoreBridge {
   }>;
   getStatus: (payload: { profileId: string; modelId?: string }) => Promise<{
     vectorCount: number;
+    totalVectorCount?: number;
     dimensions: number;
     modelId?: string;
+    modelBreakdown?: LocalVectorModelBreakdownItem[];
     storageBytes: number;
     dbPath: string;
     engine: 'sqlite';
@@ -50,11 +63,63 @@ interface ModelScopedVectorStoreBridge {
   clear: (payload: { profileId: string; modelId?: string }) => Promise<{ deleted: number }>;
 }
 
+function normalizeRecordModelId(modelId: unknown): string {
+  return typeof modelId === 'string' ? modelId : '';
+}
+
 function recordMatchesModel(record: IndexedDbVectorRecord, modelId: string): boolean {
   if (!modelId) return true;
-  const recordModelId = typeof record.modelId === 'string' ? record.modelId : '';
+  const recordModelId = normalizeRecordModelId(record.modelId);
   // Legacy records predating modelId remain visible to the active model.
   return !recordModelId || recordModelId === modelId;
+}
+
+function deduplicateModelRecords(
+  records: IndexedDbVectorRecord[],
+  modelId: string,
+): IndexedDbVectorRecord[] {
+  if (!modelId) return records;
+  const byId = new Map<string, IndexedDbVectorRecord>();
+  for (const record of records) {
+    const existing = byId.get(record.id);
+    if (!existing) {
+      byId.set(record.id, record);
+      continue;
+    }
+    const existingExact = normalizeRecordModelId(existing.modelId) === modelId;
+    const candidateExact = normalizeRecordModelId(record.modelId) === modelId;
+    if (
+      (candidateExact && !existingExact) ||
+      (candidateExact === existingExact &&
+        String(record.updatedAt || '') > String(existing.updatedAt || ''))
+    ) {
+      byId.set(record.id, record);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+function buildModelBreakdown(records: IndexedDbVectorRecord[]): LocalVectorModelBreakdownItem[] {
+  const byModel = new Map<string, { vectorCount: number; dimensions: number }>();
+  for (const rec of records) {
+    const key = normalizeRecordModelId(rec.modelId);
+    const current = byModel.get(key);
+    if (!current) {
+      byModel.set(key, { vectorCount: 1, dimensions: rec.dimensions });
+    } else {
+      current.vectorCount += 1;
+      if (rec.dimensions > current.dimensions) {
+        current.dimensions = rec.dimensions;
+      }
+    }
+  }
+  return Array.from(byModel.entries())
+    .map(([modelId, info]) => ({
+      modelId,
+      vectorCount: info.vectorCount,
+      dimensions: info.dimensions,
+    }))
+    .sort((a, b) => b.vectorCount - a.vectorCount || a.modelId.localeCompare(b.modelId));
 }
 
 function normalizeInto(
@@ -82,10 +147,35 @@ function openLocalVectorDb(profileId: string): Promise<IDBDatabase> {
   const dbName = scopedKey(LOCAL_VECTOR_DB_BASE, profileId);
   return new Promise((resolve, reject) => {
     const request = window.indexedDB.open(dbName, LOCAL_VECTOR_DB_VERSION);
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = (event) => {
       const db = request.result;
+      const oldVersion = event.oldVersion;
       if (!db.objectStoreNames.contains(LOCAL_VECTOR_STORE_NAME)) {
-        db.createObjectStore(LOCAL_VECTOR_STORE_NAME, { keyPath: 'id' });
+        const store = db.createObjectStore(LOCAL_VECTOR_STORE_NAME, {
+          keyPath: ['id', 'modelId'],
+        });
+        store.createIndex('by_model', 'modelId', { unique: false });
+        return;
+      }
+
+      if (oldVersion < 2 && request.transaction) {
+        const oldStore = request.transaction.objectStore(LOCAL_VECTOR_STORE_NAME);
+        const getAllReq = oldStore.getAll();
+        getAllReq.onsuccess = () => {
+          const legacyRecords = (getAllReq.result as Array<Partial<IndexedDbVectorRecord>>) || [];
+          db.deleteObjectStore(LOCAL_VECTOR_STORE_NAME);
+          const nextStore = db.createObjectStore(LOCAL_VECTOR_STORE_NAME, {
+            keyPath: ['id', 'modelId'],
+          });
+          nextStore.createIndex('by_model', 'modelId', { unique: false });
+          for (const rec of legacyRecords) {
+            if (!rec || typeof rec.id !== 'string' || !rec.id) continue;
+            nextStore.put({
+              ...rec,
+              modelId: normalizeRecordModelId(rec.modelId),
+            });
+          }
+        };
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -217,8 +307,9 @@ export class LocalVectorStore implements VectorStore {
     if (records.length === 0) return [];
 
     const dims = vector.length;
-    const matchingRecords = records.filter(
-      (rec) => rec.dimensions === dims && recordMatchesModel(rec, this.modelId),
+    const matchingRecords = deduplicateModelRecords(
+      records.filter((rec) => rec.dimensions === dims && recordMatchesModel(rec, this.modelId)),
+      this.modelId,
     );
     if (matchingRecords.length === 0) return [];
 
@@ -251,33 +342,16 @@ export class LocalVectorStore implements VectorStore {
     }));
   }
 
-  async delete(ids: string[], signal?: AbortSignal): Promise<{ deleted: number }> {
-    if (signal?.aborted) throw new Error('Aborted');
-    if (!ids.length) return { deleted: 0 };
-
-    const bridge = this.getElectronBridge();
-    if (bridge) {
-      return bridge.delete({ profileId: this.profileId, ids, modelId: this.modelId });
-    }
-
-    if (!canUseIndexedDB()) return { deleted: 0 };
-    let targetIds = ids;
-    if (this.modelId) {
-      const records = await idbReadAll(this.profileId);
-      const allowedIds = new Set(
-        records.filter((rec) => recordMatchesModel(rec, this.modelId)).map((rec) => rec.id),
-      );
-      targetIds = ids.filter((id) => allowedIds.has(id));
-      if (targetIds.length === 0) return { deleted: 0 };
-    }
+  private async deleteCompositeKeys(keys: Array<[string, string]>): Promise<number> {
+    if (keys.length === 0 || !canUseIndexedDB()) return 0;
     await trackIdbWrite(
       (async () => {
         const db = await openLocalVectorDb(this.profileId);
         return new Promise<void>((resolve, reject) => {
           const tx = db.transaction(LOCAL_VECTOR_STORE_NAME, 'readwrite');
           const store = tx.objectStore(LOCAL_VECTOR_STORE_NAME);
-          for (const id of targetIds) {
-            store.delete(id);
+          for (const key of keys) {
+            store.delete(key);
           }
           tx.oncomplete = () => {
             db.close();
@@ -294,7 +368,27 @@ export class LocalVectorStore implements VectorStore {
         });
       })(),
     );
-    return { deleted: targetIds.length };
+    return keys.length;
+  }
+
+  async delete(ids: string[], signal?: AbortSignal): Promise<{ deleted: number }> {
+    if (signal?.aborted) throw new Error('Aborted');
+    if (!ids.length) return { deleted: 0 };
+
+    const bridge = this.getElectronBridge();
+    if (bridge) {
+      return bridge.delete({ profileId: this.profileId, ids, modelId: this.modelId });
+    }
+
+    if (!canUseIndexedDB()) return { deleted: 0 };
+    const idSet = new Set(ids);
+    const records = await idbReadAll(this.profileId);
+    const keysToDelete: Array<[string, string]> = records
+      .filter((rec) => idSet.has(rec.id) && recordMatchesModel(rec, this.modelId))
+      .map((rec) => [rec.id, normalizeRecordModelId(rec.modelId)]);
+    if (keysToDelete.length === 0) return { deleted: 0 };
+    const deleted = await this.deleteCompositeKeys(keysToDelete);
+    return { deleted };
   }
 
   async cleanup(keepIds: string[], signal?: AbortSignal): Promise<{ deleted: number }> {
@@ -306,12 +400,12 @@ export class LocalVectorStore implements VectorStore {
 
     const keepSet = new Set(keepIds);
     const records = await idbReadAll(this.profileId);
-    const toDelete = records
-      .filter((rec) => recordMatchesModel(rec, this.modelId))
-      .map((r) => r.id)
-      .filter((id) => !keepSet.has(id));
-    if (toDelete.length === 0) return { deleted: 0 };
-    return this.delete(toDelete, signal);
+    const keysToDelete: Array<[string, string]> = records
+      .filter((rec) => recordMatchesModel(rec, this.modelId) && !keepSet.has(rec.id))
+      .map((rec) => [rec.id, normalizeRecordModelId(rec.modelId)]);
+    if (keysToDelete.length === 0) return { deleted: 0 };
+    const deleted = await this.deleteCompositeKeys(keysToDelete);
+    return { deleted };
   }
 
   async clear(signal?: AbortSignal): Promise<{ deleted: number }> {
@@ -324,11 +418,12 @@ export class LocalVectorStore implements VectorStore {
     if (!canUseIndexedDB()) return { deleted: 0 };
     const existing = await idbReadAll(this.profileId);
     if (this.modelId) {
-      const toDelete = existing
+      const keysToDelete: Array<[string, string]> = existing
         .filter((rec) => recordMatchesModel(rec, this.modelId))
-        .map((rec) => rec.id);
-      if (toDelete.length === 0) return { deleted: 0 };
-      return this.delete(toDelete, signal);
+        .map((rec) => [rec.id, normalizeRecordModelId(rec.modelId)]);
+      if (keysToDelete.length === 0) return { deleted: 0 };
+      const deleted = await this.deleteCompositeKeys(keysToDelete);
+      return { deleted };
     }
     await trackIdbWrite(
       (async () => {
@@ -354,22 +449,26 @@ export class LocalVectorStore implements VectorStore {
     return { deleted: existing.length };
   }
 
-  async getStatus(): Promise<VectorizeStatus> {
+  async getStatus(): Promise<LocalVectorStoreStatus> {
     const bridge = this.getElectronBridge();
     if (bridge) {
       const status = await bridge.getStatus({ profileId: this.profileId, modelId: this.modelId });
       return {
         vectorCount: status.vectorCount,
+        totalVectorCount: status.totalVectorCount ?? status.vectorCount,
         dimensions: status.dimensions,
-        modelId: status.modelId,
+        modelId: status.modelId || this.modelId || '',
+        modelBreakdown: status.modelBreakdown,
         storageBytes: status.storageBytes,
         dbPath: status.dbPath,
         engine: 'sqlite',
       };
     }
 
-    const records = (await idbReadAll(this.profileId)).filter((rec) =>
-      recordMatchesModel(rec, this.modelId),
+    const allRecords = await idbReadAll(this.profileId);
+    const records = deduplicateModelRecords(
+      allRecords.filter((rec) => recordMatchesModel(rec, this.modelId)),
+      this.modelId,
     );
     let latest: IndexedDbVectorRecord | undefined;
     for (const rec of records) {
@@ -378,13 +477,15 @@ export class LocalVectorStore implements VectorStore {
       }
     }
     let approxBytes = 0;
-    for (const rec of records) {
+    for (const rec of allRecords) {
       approxBytes += rec.dimensions * 4 + JSON.stringify(rec.metadata).length;
     }
     return {
       vectorCount: records.length,
+      totalVectorCount: allRecords.length,
       dimensions: latest?.dimensions ?? 0,
       modelId: latest?.modelId || this.modelId || '',
+      modelBreakdown: buildModelBreakdown(allRecords),
       storageBytes: approxBytes,
       engine: 'indexeddb',
     };

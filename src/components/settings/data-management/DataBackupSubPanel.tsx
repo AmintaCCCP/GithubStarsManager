@@ -30,6 +30,7 @@ import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { Input } from '../../ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { Switch } from '../../ui/switch';
 import {
   Dialog,
@@ -819,62 +820,184 @@ export const DataBackupSubPanel: React.FC<DataBackupSubPanelProps> = ({
                           {t('plugins:knowledgeBaseExport.sync-strategy-heading')}
                         </p>
                         {kbSync.canWriteDirectory && (
-                          <label className="flex items-center justify-between gap-2 text-caption text-secondary">
-                            <span>{t('plugins:knowledgeBaseExport.auto-sync-after-stars')}</span>
-                            <Switch
-                              checked={kbSync.prefs.autoSyncAfterStars}
-                              onCheckedChange={(checked) =>
-                                kbSync.updatePrefs({ autoSyncAfterStars: checked })
-                              }
-                              aria-label={t('plugins:knowledgeBaseExport.auto-sync-after-stars')}
-                            />
-                          </label>
+                          <div className="space-y-1.5">
+                            <label className="flex items-center justify-between gap-2 text-caption text-secondary">
+                              <span>{t('plugins:knowledgeBaseExport.auto-sync-after-stars')}</span>
+                              <Switch
+                                checked={kbSync.prefs.autoSyncAfterStars}
+                                disabled={!kbSync.rememberedDir && !kbSync.prefs.autoSyncAfterStars}
+                                onCheckedChange={(checked) => {
+                                  if (checked && !kbSync.rememberedDir) return;
+                                  kbSync.updatePrefs({ autoSyncAfterStars: checked });
+                                }}
+                                aria-label={t('plugins:knowledgeBaseExport.auto-sync-after-stars')}
+                              />
+                            </label>
+                            {!kbSync.rememberedDir && (
+                              <div
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-subtle bg-sunken/70 px-2.5 py-1.5 text-caption text-secondary"
+                                data-testid="obsidian-auto-sync-dir-guide"
+                              >
+                                <span className="min-w-0 flex-1">
+                                  {kbSync.prefs.autoSyncAfterStars
+                                    ? t('plugins:knowledgeBaseExport.auto-sync-enabled-without-dir')
+                                    : t('plugins:knowledgeBaseExport.auto-sync-requires-dir')}
+                                </span>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={kbSync.isSelectingDir || kbSync.isSyncingObsidian}
+                                  onClick={() => void kbSync.changeObsidianDirectory()}
+                                  className="h-6 shrink-0 gap-1 px-2 text-caption"
+                                  data-testid="obsidian-bind-dir-guide-btn"
+                                >
+                                  <FolderOutput className="size-3" aria-hidden="true" />
+                                  <span>{t('plugins:knowledgeBaseExport.bind-directory-now')}</span>
+                                </Button>
+                              </div>
+                            )}
+                          </div>
                         )}
                         <div className="flex items-center justify-between gap-2 text-caption text-secondary">
                           <label htmlFor="obsidian-unstarred-policy">
                             {t('plugins:knowledgeBaseExport.unstarred-policy-label')}
                           </label>
-                          <select
-                            id="obsidian-unstarred-policy"
+                          <Select
                             value={kbSync.prefs.unstarredPolicy}
-                            onChange={(event) =>
+                            onValueChange={(value) =>
                               kbSync.updatePrefs({
-                                unstarredPolicy: event.target.value as KnowledgeBaseUnstarredPolicy,
+                                unstarredPolicy: value as KnowledgeBaseUnstarredPolicy,
                               })
                             }
-                            className="h-7 rounded-sm border border-default bg-raised px-2 text-caption text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            <option value="mark-unstarred">
-                              {t('plugins:knowledgeBaseExport.unstarred-policy-mark')}
-                            </option>
-                            <option value="move-archived">
-                              {t('plugins:knowledgeBaseExport.unstarred-policy-archive')}
-                            </option>
-                            <option value="none">
-                              {t('plugins:knowledgeBaseExport.unstarred-policy-keep')}
-                            </option>
-                          </select>
+                            <SelectTrigger
+                              id="obsidian-unstarred-policy"
+                              aria-label={t('plugins:knowledgeBaseExport.unstarred-policy-label')}
+                              className="h-7 w-auto min-w-[170px] rounded-sm bg-raised px-2 text-caption"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="mark-unstarred" className="text-caption">
+                                {t('plugins:knowledgeBaseExport.unstarred-policy-mark')}
+                              </SelectItem>
+                              <SelectItem value="move-archived" className="text-caption">
+                                {t('plugins:knowledgeBaseExport.unstarred-policy-archive')}
+                              </SelectItem>
+                              <SelectItem value="none" className="text-caption">
+                                {t('plugins:knowledgeBaseExport.unstarred-policy-keep')}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       </div>
                     </div>
 
+                    {kbSync.lastSyncError && (
+                      <div
+                        role="alert"
+                        className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-destructive/30 bg-destructive-tint px-3 py-2.5 text-caption"
+                        data-testid="obsidian-last-sync-error"
+                      >
+                        <div className="flex min-w-0 flex-1 items-start gap-2">
+                          <TriangleAlert
+                            className="mt-0.5 size-4 shrink-0 text-destructive"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5 font-medium text-foreground">
+                              <span>
+                                {kbSync.lastSyncError.trigger === 'auto'
+                                  ? t('plugins:knowledgeBaseExport.auto-sync-failed-title')
+                                  : t('plugins:knowledgeBaseExport.manual-sync-failed-title')}
+                              </span>
+                              <span className="font-normal text-tertiary">
+                                ·{' '}
+                                {formatDate(
+                                  parseValidDate(kbSync.lastSyncError.failedAt) ??
+                                    new Date(kbSync.lastSyncError.failedAt),
+                                  language,
+                                )}
+                              </span>
+                            </div>
+                            <p className="text-secondary">
+                              {t(
+                                kbSync.lastSyncErrorKey ??
+                                  'plugins:knowledgeBaseExport.export-failed',
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {kbSync.canWriteDirectory && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={kbSync.isSelectingDir || kbSync.isSyncingObsidian}
+                              onClick={() => void kbSync.changeObsidianDirectory()}
+                              className="h-7 gap-1 px-2 text-caption"
+                              data-testid="obsidian-error-change-dir-btn"
+                            >
+                              <FolderOutput className="size-3" aria-hidden="true" />
+                              <span>{t('plugins:knowledgeBaseExport.change-directory')}</span>
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            disabled={kbSync.isSyncingObsidian || kbSync.isExportingObsidianZip}
+                            onClick={() => void kbSync.syncObsidianNow(false)}
+                            className="h-7 gap-1 px-2 text-caption"
+                            data-testid="obsidian-error-retry-btn"
+                          >
+                            {kbSync.isSyncingObsidian ? (
+                              <LoaderCircle className="size-3 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <RefreshCw className="size-3" aria-hidden="true" />
+                            )}
+                            <span>{t('plugins:knowledgeBaseExport.retry-sync-now')}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
                     {kbSync.lastSyncSummary && (
                       <div
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle bg-raised px-3 py-2 text-caption text-secondary"
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-subtle px-3 py-2 text-caption ${
+                          kbSync.lastSyncError
+                            ? 'bg-sunken/50 text-tertiary'
+                            : 'bg-raised text-secondary'
+                        }`}
                         data-testid="obsidian-last-sync-summary"
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                          <CheckCircle2
-                            className="size-3.5 shrink-0 text-success"
-                            aria-hidden="true"
-                          />
+                          {!kbSync.lastSyncError && (
+                            <CheckCircle2
+                              className="size-3.5 shrink-0 text-success"
+                              aria-hidden="true"
+                            />
+                          )}
                           <span>
-                            {t('plugins:knowledgeBaseExport.obsidian-last-sync-stats', {
-                              created: kbSync.lastSyncSummary.createdCount,
-                              updated: kbSync.lastSyncSummary.updatedCount,
-                              skipped: kbSync.lastSyncSummary.skippedCount,
-                              archived: kbSync.lastSyncSummary.archivedCount,
-                            })}
+                            {(kbSync.lastSyncSummary.movedCount ?? 0) > 0
+                              ? t(
+                                  'plugins:knowledgeBaseExport.obsidian-last-sync-stats-with-moved',
+                                  {
+                                    created: kbSync.lastSyncSummary.createdCount,
+                                    updated: kbSync.lastSyncSummary.updatedCount,
+                                    moved: kbSync.lastSyncSummary.movedCount ?? 0,
+                                    skipped: kbSync.lastSyncSummary.skippedCount,
+                                    archived: kbSync.lastSyncSummary.archivedCount,
+                                  },
+                                )
+                              : t('plugins:knowledgeBaseExport.obsidian-last-sync-stats', {
+                                  created: kbSync.lastSyncSummary.createdCount,
+                                  updated: kbSync.lastSyncSummary.updatedCount,
+                                  skipped: kbSync.lastSyncSummary.skippedCount,
+                                  archived: kbSync.lastSyncSummary.archivedCount,
+                                })}
                           </span>
                         </div>
                         <span className="shrink-0 text-tertiary">

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  convertTemplateToRaycastSnippet,
+  convertTemplateToVSCodeSnippet,
   extractTemplateVariables,
   MAX_TEMPLATE_CONTENT_LENGTH,
   renderTemplate,
@@ -63,5 +65,27 @@ describe('gistTemplate', () => {
     const huge = `{{host:localhost}}` + 'x'.repeat(MAX_TEMPLATE_CONTENT_LENGTH);
     expect(extractTemplateVariables(huge)).toEqual([]);
     expect(renderTemplate(huge, { host: '10.0.0.1' })).toBe(huge);
+    expect(convertTemplateToVSCodeSnippet(huge)).toBe(huge);
+    expect(convertTemplateToRaycastSnippet(huge)).toBe(huge);
+  });
+
+  it('converts template placeholders to VS Code snippet tabstops with escaping and reuse', () => {
+    const content =
+      'echo "$HOME" && curl https://{{host:localhost}}:{{port}}/{{host}} \\{{literal}} {ok}';
+    expect(convertTemplateToVSCodeSnippet(content)).toBe(
+      'echo "\\$HOME" && curl https://${1:localhost}:${2:port}/${1} {{literal}} {ok\\}',
+    );
+  });
+
+  it('escapes backslashes and dollars inside VS Code default values', () => {
+    const content = 'val={{expr:$foo\\bar}}';
+    expect(convertTemplateToVSCodeSnippet(content)).toBe('val=${1:\\$foo\\\\bar}');
+  });
+
+  it('converts template placeholders to Raycast argument syntax and preserves escaped braces', () => {
+    const content = 'psql -h {{host:127.0.0.1}} -U {{user}} --raw \\{{keep}}';
+    expect(convertTemplateToRaycastSnippet(content)).toBe(
+      'psql -h {argument name="host"} -U {argument name="user"} --raw {{keep}}',
+    );
   });
 });

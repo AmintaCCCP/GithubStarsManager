@@ -544,4 +544,142 @@ describe('StarHygieneCleanupModal', () => {
     fireEvent.click(link201);
     expect(checkbox201).not.toBeChecked();
   });
+
+  it('shows summary retry button for failed/cancelled items, hides when all succeed, and wraps/expands long errors', () => {
+    const onStartCleanup = vi.fn();
+    const longError =
+      'GitHub REST API 403 Forbidden: Resource not accessible by integration token. Please check your PAT scopes before retrying this unstar operation.';
+
+    const { rerender } = render(
+      <StarHygieneCleanupModal
+        isOpen
+        onClose={vi.fn()}
+        candidates={[]}
+        runState={{
+          isRunning: false,
+          totalCount: 3,
+          completedCount: 3,
+          preserveLocalNotes: false,
+          items: [
+            { repoId: 1, fullName: 'org/ok', status: 'success', preservedLocally: false },
+            {
+              repoId: 2,
+              fullName: 'org/fail',
+              status: 'failed',
+              errorReason: longError,
+              preservedLocally: false,
+            },
+            { repoId: 3, fullName: 'org/cancel', status: 'cancelled', preservedLocally: false },
+          ],
+        }}
+        onStartCleanup={onStartCleanup}
+        onCancelCleanup={vi.fn()}
+      />,
+    );
+
+    const retryBtn = screen.getByTestId('star-hygiene-retry-btn');
+    expect(retryBtn).toBeInTheDocument();
+    expect(retryBtn.textContent).toContain('2');
+    fireEvent.click(retryBtn);
+    expect(onStartCleanup).toHaveBeenCalledWith([2, 3], false);
+
+    const errorEl = screen.getByTestId('star-hygiene-error-2');
+    expect(errorEl).toHaveAttribute('title', longError);
+    expect(errorEl.className).toContain('break-words');
+    expect(errorEl.className).toContain('whitespace-pre-wrap');
+    expect(errorEl.className).not.toContain('truncate');
+    expect(errorEl.className).toContain('line-clamp-2');
+
+    const toggleBtn = screen.getByTestId('star-hygiene-error-toggle-2');
+    fireEvent.click(toggleBtn);
+    expect(errorEl.className).not.toContain('line-clamp-2');
+
+    rerender(
+      <StarHygieneCleanupModal
+        isOpen
+        onClose={vi.fn()}
+        candidates={[]}
+        runState={{
+          isRunning: false,
+          totalCount: 1,
+          completedCount: 1,
+          preserveLocalNotes: true,
+          items: [{ repoId: 1, fullName: 'org/ok', status: 'success', preservedLocally: true }],
+        }}
+        onStartCleanup={onStartCleanup}
+        onCancelCleanup={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('star-hygiene-retry-btn')).not.toBeInTheDocument();
+  });
+
+  it('shows non-blocking truncation banner when initialSelectedIds exceeds 100', () => {
+    const candidates = Array.from({ length: 105 }, (_, i) => ({
+      repo: makeRepo({ id: i + 1, full_name: `org/repo-${i + 1}`, archived: true }),
+      reason: 'archived' as const,
+      monthsSincePush: 12,
+      hasLocalAssets: false,
+      preselected: true,
+    }));
+
+    render(
+      <StarHygieneCleanupModal
+        isOpen
+        onClose={vi.fn()}
+        candidates={candidates}
+        initialSelectedIds={candidates.map((c) => c.repo.id)}
+        runState={{
+          isRunning: false,
+          totalCount: 0,
+          completedCount: 0,
+          preserveLocalNotes: true,
+          items: [],
+        }}
+        onStartCleanup={vi.fn()}
+        onCancelCleanup={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('hygiene-initial-truncated-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('hygiene-batch-limit-banner')).toBeInTheDocument();
+  });
+
+  it('enforces 100-item selection guardrail and shows N / 100 count in StarAnalyticsOverviewSheet drawer', () => {
+    const repos = Array.from({ length: 102 }, (_, i) =>
+      makeRepo({ id: i + 1, full_name: `org/stale-${i + 1}`, archived: true }),
+    );
+    const onOpenCleanupModal = vi.fn();
+
+    render(
+      <StarAnalyticsOverviewSheet
+        isOpen
+        onOpenChange={vi.fn()}
+        repositories={repos}
+        allCategories={[]}
+        initialTab="hygiene"
+        onFilterByLanguage={vi.fn()}
+        onFilterByLicense={vi.fn()}
+        onFilterByCategory={vi.fn()}
+        onFilterUnanalyzed={vi.fn()}
+        onOpenCleanupModal={onOpenCleanupModal}
+        onExportTombstones={vi.fn()}
+        onDeleteTombstone={vi.fn()}
+      />,
+    );
+
+    // Load all 102 items (40 -> 80 -> 102)
+    fireEvent.click(screen.getByRole('button', { name: /加载更多|Load more/i }));
+    fireEvent.click(screen.getByRole('button', { name: /加载更多|Load more/i }));
+
+    // Select first 100
+    const checkboxes = screen.getAllByRole('checkbox');
+    expect(checkboxes.length).toBe(102);
+    for (let i = 0; i < 100; i += 1) {
+      fireEvent.click(checkboxes[i]);
+    }
+
+    expect(screen.getByTestId('drawer-hygiene-batch-limit-banner')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /100 \/ 100/ })).toBeInTheDocument();
+    expect(checkboxes[100]).toBeDisabled();
+  }, 15000);
 });

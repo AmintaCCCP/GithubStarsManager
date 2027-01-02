@@ -395,6 +395,7 @@ export type PluginExporterBundleSaveResult =
       updatedCount?: number;
       skippedCount?: number;
       archivedCount?: number;
+      movedCount?: number;
       totalBytes: number;
     }
   | {
@@ -886,6 +887,7 @@ export type PluginExportDeliveryOutcome =
       updatedCount: number;
       skippedCount: number;
       archivedCount: number;
+      movedCount: number;
       totalBytes: number;
     }
   | {
@@ -1026,6 +1028,7 @@ export async function deliverPluginExporterResult(
           updatedCount: saved.updatedCount ?? 0,
           skippedCount: saved.skippedCount ?? 0,
           archivedCount: saved.archivedCount ?? 0,
+          movedCount: saved.movedCount ?? 0,
           totalBytes: saved.totalBytes,
         };
       }

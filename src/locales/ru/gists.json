@@ -200,7 +200,21 @@
     "col-left-line": "Левая строка",
     "col-left-content": "Левое содержимое",
     "col-right-line": "Правая строка",
-    "col-right-content": "Правое содержимое"
+    "col-right-content": "Правое содержимое",
+    "load-earlier": "Загрузить более ранние версии",
+    "load-earlier-to-diff": "Загрузить более ранние версии для сравнения",
+    "load-more-failed": "Не удалось загрузить более ранние версии",
+    "boundary-title": "Родительская версия еще не загружена",
+    "boundary-desc": "Эта версия находится в конце загруженной страницы. Загрузите более ранние версии для точного сравнения.",
+    "raw-unavailable": "URL исходного файла недоступен для этой версии",
+    "hydrate-failed": "Не удалось загрузить полное содержимое версии",
+    "truncated-reason-api": "GitHub API усекла этот файл версии из-за большого размера",
+    "truncated-reason-size": "Размер файла превышает лимит встроенного сравнения (256 КБ)",
+    "truncated-reason-lines": "Число строк превышает лимит встроенного сравнения (2 500 строк)",
+    "view-readonly-preview": "Просмотр только для чтения",
+    "hide-readonly-preview": "Скрыть просмотр",
+    "view-on-github": "Открыть на GitHub",
+    "readonly-preview-region": "Просмотр версии {{name}} только для чтения"
   },
   "gistTags": {
     "sidebar-title": "Теги",
@@ -245,7 +259,9 @@
     "export-progress-label": "Загрузка содержимого {{completed}}/{{total}}",
     "export-cancelled": "Массовый экспорт отменён",
     "exported-partial-toast": "Экспортировано {{count}} ({{format}}), не удалось загрузить {{failed}} (сохранены Raw-ссылки)",
-    "export-content-missing-notice": "// Не удалось загрузить содержимое. Исходный файл: {{rawUrl}}"
+    "export-content-missing-notice": "// Не удалось загрузить содержимое. Исходный файл: {{rawUrl}}",
+    "export-vscode-snippets": "Экспорт в VS Code / Cursor (.code-snippets)",
+    "export-raycast-snippets": "Экспорт в Raycast Snippets (.json)"
   },
   "gistTemplate": {
     "variables-heading": "Переменные шаблона ({{count}})",
@@ -310,5 +326,44 @@
     "not-found": "Gist не найден (404). Возможно, он удалён или является приватным без прав чтения.",
     "rate-limit": "Превышен лимит запросов GitHub API (429). Попробуйте позже.",
     "network": "Не удалось подключиться к GitHub. Проверьте сеть или настройки прокси."
+  },
+  "gistExport": {
+    "export-ide-snippet": "Экспорт сниппета IDE",
+    "vscode-snippets": "Сниппеты VS Code / Cursor (.code-snippets)",
+    "raycast-snippets": "Сниппеты Raycast (.json)",
+    "exported-file": "Экспортировано: {{filename}}"
+  },
+  "gistInlineAI": {
+    "assistant-button": "AI-помощник",
+    "drawer-title": "AI-помощник",
+    "close-drawer": "Закрыть AI-помощник",
+    "close-assistant": "Закрыть панель AI-помощи",
+    "clear-chat": "Очистить диалог",
+    "preset-explain": "Объяснить код",
+    "preset-refactor": "Рефакторинг",
+    "preset-convert": "Конвертировать язык",
+    "preset-examples": "Примеры использования",
+    "convert-lang-placeholder": "Целевой язык (напр. Python, Rust, Go)",
+    "target-language-label": "Целевой язык",
+    "convert-confirm": "Конвертировать",
+    "messages-region": "Диалог с AI-помощником",
+    "empty-hint": "Выберите быстрое действие выше или задайте вопрос об этом файле.",
+    "file-too-large": "Этот файл превышает лимит 512 КБ для встроенной обработки AI.",
+    "ai-not-configured": "Сначала настройте активного AI-провайдера в настройках.",
+    "request-failed": "Запрос к AI завершился ошибкой. Повторите попытку.",
+    "generating": "Генерация...",
+    "stop-generating": "Остановить генерацию",
+    "stopped-badge": "Генерация остановлена",
+    "copy-code": "Копировать код",
+    "code-copied": "Код скопирован в буфер обмена",
+    "apply-in-editor": "Применить в редакторе",
+    "input-placeholder": "Задайте уточняющий вопрос об этом файле...",
+    "send": "Отправить",
+    "editor-assist-button": "AI-помощь",
+    "editor-prompt-placeholder": "Опишите, как переписать файл (напр. добавить обработку ошибок)...",
+    "generate-rewrite": "Сгенерировать",
+    "diff-preview-title": "Предпросмотр изменений AI",
+    "apply-changes": "Применить изменения",
+    "discard-changes": "Отменить"
   }
 }

@@ -153,7 +153,15 @@
     "unstarred-policy-archive": "_archived/ フォルダへ移動",
     "unstarred-policy-keep": "そのまま残す",
     "obsidian-incremental-sync-success": "Obsidian 増分同期完了：新規 {{created}}、更新 {{updated}}、変更なしスキップ {{skipped}}、アーカイブ {{archived}}",
-    "obsidian-last-sync-stats": "前回同期：新規 {{created}} · 更新 {{updated}} · スキップ {{skipped}} · アーカイブ {{archived}}"
+    "obsidian-last-sync-stats": "前回同期：新規 {{created}} · 更新 {{updated}} · スキップ {{skipped}} · アーカイブ {{archived}}",
+    "auto-sync-requires-dir": "自動差分エクスポートを有効にするには、先に Vault ディレクトリを連携してください。",
+    "auto-sync-enabled-without-dir": "自動同期が有効ですが Vault ディレクトリが未設定です。ディレクトリを連携して再開してください。",
+    "bind-directory-now": "今すぐディレクトリを連携",
+    "auto-sync-failed-title": "前回の自動同期に失敗しました",
+    "manual-sync-failed-title": "前回の同期に失敗しました",
+    "retry-sync-now": "今すぐ再試行",
+    "obsidian-incremental-sync-success-with-moved": "Obsidian 差分同期が完了しました：新規 {{created}}、更新 {{updated}}、移動 {{moved}}、スキップ {{skipped}}、アーカイブ {{archived}}",
+    "obsidian-last-sync-stats-with-moved": "前回の同期：新規 {{created}} · 更新 {{updated}} · 移動 {{moved}} · スキップ {{skipped}} · アーカイブ {{archived}}"
   },
   "pluginPermissions": {
     "risk-high": "高リスク",

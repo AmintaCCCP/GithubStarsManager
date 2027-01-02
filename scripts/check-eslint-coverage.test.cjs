@@ -8,6 +8,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 const EXPECTED_COVERED_FILES = [
   'electron/mcpStdioBridge.cjs',
+  'electron/onnxWorker.mjs',
   'examples/plugins/markdown-exporter/worker.js',
   'examples/plugins/obsidian-exporter/worker.js',
   'examples/plugins/smart-release-recommender/worker.js',
@@ -18,6 +19,26 @@ const EXPECTED_COVERED_FILES = [
 ];
 
 const EXPECTED_IGNORED_FILES = ['examples/plugins/repo-insights/ui/chart.umd.js'];
+
+function normalizeRuleSeverity(ruleEntry) {
+  const raw = Array.isArray(ruleEntry) ? ruleEntry[0] : ruleEntry;
+  if (raw === 1 || raw === 'warn') return 1;
+  if (raw === 2 || raw === 'error') return 2;
+  return 0;
+}
+
+function countActiveRules(computed) {
+  if (!computed || !computed.rules || typeof computed.rules !== 'object') {
+    return 0;
+  }
+  let count = 0;
+  for (const ruleEntry of Object.values(computed.rules)) {
+    if (normalizeRuleSeverity(ruleEntry) > 0) {
+      count += 1;
+    }
+  }
+  return count;
+}
 
 function listTrackedJsTsFiles() {
   const output = execFileSync(
@@ -48,7 +69,39 @@ function matchesGlobalIgnore(filePath, globalIgnorePatterns) {
   });
 }
 
-test('all tracked JS/TS/CJS/MJS files are matched by eslint.config.js or explicitly listed in globalIgnores', async () => {
+test('countActiveRules ignores off/0 rules (such as prettier-only configs) and counts active warn/error rules', () => {
+  assert.equal(countActiveRules(null), 0);
+  assert.equal(countActiveRules(undefined), 0);
+  assert.equal(countActiveRules({}), 0);
+  assert.equal(
+    countActiveRules({
+      rules: {
+        curly: [0],
+        semi: 'off',
+        'arrow-body-style': 0,
+        'no-tabs': ['off', { allowIndentationTabs: true }],
+      },
+    }),
+    0,
+    'Config with only off/0 rules must report 0 active rules',
+  );
+  assert.equal(
+    countActiveRules({
+      rules: {
+        curly: [0],
+        'no-unused-vars': [2, { argsIgnorePattern: '^_' }],
+        'no-console': 'warn',
+        eqeqeq: 1,
+        'no-undef': 'error',
+        semi: 'off',
+      },
+    }),
+    4,
+    'Config with warn/error rules (scalar or array) must count only active rules',
+  );
+});
+
+test('all tracked JS/TS/CJS/MJS files have active rules in eslint.config.js or are explicitly listed in globalIgnores', async () => {
   const { ESLint } = await import('eslint');
   const configMod = await import(pathToFileURL(path.join(ROOT, 'eslint.config.js')).href);
   const flatConfig = configMod.default;
@@ -74,7 +127,7 @@ test('all tracked JS/TS/CJS/MJS files are matched by eslint.config.js or explici
     }
 
     const computed = await eslint.calculateConfigForFile(relPath);
-    if (!computed || !computed.rules || Object.keys(computed.rules).length === 0) {
+    if (countActiveRules(computed) === 0) {
       unlintedFiles.push(relPath);
     }
   }
@@ -82,11 +135,11 @@ test('all tracked JS/TS/CJS/MJS files are matched by eslint.config.js or explici
   assert.deepEqual(
     unlintedFiles,
     [],
-    `The following tracked JS/TS files are neither linted by eslint.config.js nor explicitly listed in globalIgnores:\n${unlintedFiles.join('\n')}`,
+    `The following tracked JS/TS files have no active ESLint rules (severity > 0) and are not explicitly listed in globalIgnores:\n${unlintedFiles.join('\n')}`,
   );
 });
 
-test('electron/mcpStdioBridge.cjs and all 7 built-in plugin scripts are actively linted, while chart.umd.js is ignored', async () => {
+test('electron/mcpStdioBridge.cjs, electron/onnxWorker.mjs, and all 7 built-in plugin scripts are actively linted, while chart.umd.js is ignored', async () => {
   const { ESLint } = await import('eslint');
   const eslint = new ESLint({ cwd: ROOT });
 
@@ -96,8 +149,8 @@ test('electron/mcpStdioBridge.cjs and all 7 built-in plugin scripts are actively
 
     const computed = await eslint.calculateConfigForFile(relPath);
     assert.ok(
-      computed && computed.rules && Object.keys(computed.rules).length > 0,
-      `${relPath} must resolve an active ESLint configuration with rules`,
+      countActiveRules(computed) > 0,
+      `${relPath} must resolve at least one active ESLint rule (severity > 0)`,
     );
   }
 

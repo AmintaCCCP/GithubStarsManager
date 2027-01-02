@@ -1065,4 +1065,106 @@ describe('useLocalAppUpdater', () => {
         ?.installed_version,
     ).toBe('2.58.0');
   });
+
+  it('exposes scanError when localApps.scan returns an error or throws and clears it on next success', async () => {
+    const scanMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        apps: [] as ElectronLocalAppInfo[],
+        error: 'Applications directory unreadable',
+      })
+      .mockRejectedValueOnce(new Error('IPC scan channel timed out'))
+      .mockResolvedValueOnce({
+        ok: true,
+        apps: [
+          {
+            type: 'macos_app',
+            display_name: 'DemoApp',
+            version: '1.2.0',
+            install_path: '/Applications/DemoApp.app',
+          },
+        ] as ElectronLocalAppInfo[],
+      });
+
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      writable: true,
+      value: {
+        isElectron: true,
+        localApps: {
+          scan: scanMock,
+          probeVersion: vi.fn(),
+          selectPath: vi.fn(),
+          applyUpdate: vi.fn(),
+          rollback: vi.fn(),
+          listBackups: vi.fn(),
+          runHook: vi.fn(),
+        },
+      },
+    });
+
+    const repos = [{ full_name: 'owner/demo', name: 'demo' }];
+    const { result } = renderHook(() => useLocalAppUpdater('acct-scan-err'));
+
+    type SyncResult = Awaited<ReturnType<typeof result.current.syncLocalAppsInBackground>>;
+    const results: SyncResult[] = [];
+    await act(async () => {
+      results.push(await result.current.syncLocalAppsInBackground(repos, {}, { force: true }));
+    });
+    expect(results[0]?.scanError).toBe('Applications directory unreadable');
+    expect(result.current.scanError).toBe('Applications directory unreadable');
+
+    await act(async () => {
+      results.push(await result.current.syncLocalAppsInBackground(repos, {}, { force: true }));
+    });
+    expect(results[1]?.scanError).toBe('IPC scan channel timed out');
+    expect(result.current.scanError).toBe('IPC scan channel timed out');
+
+    await act(async () => {
+      results.push(await result.current.syncLocalAppsInBackground(repos, {}, { force: true }));
+    });
+    expect(results[2]?.scanError).toBeNull();
+    expect(result.current.scanError).toBeNull();
+    expect(result.current.scannedApps).toHaveLength(1);
+  });
+
+  it('keeps the latest scanError when a non-forced sync reuses cached apps', async () => {
+    const scanMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, apps: mockApps })
+      .mockResolvedValueOnce({
+        ok: false,
+        apps: [] as ElectronLocalAppInfo[],
+        error: 'Applications directory unreadable',
+      })
+      .mockResolvedValueOnce({ ok: true, apps: mockApps });
+    installDesktopLocalAppsMock(scanMock);
+
+    const repos = [{ full_name: 'sindresorhus/caprine', name: 'caprine' }];
+    const { result } = renderHook(() => useLocalAppUpdater('acct-scan-cache-error'));
+
+    await act(async () => {
+      await result.current.syncLocalAppsInBackground(repos, {}, { force: true });
+    });
+    expect(result.current.scanError).toBeNull();
+
+    await act(async () => {
+      await result.current.syncLocalAppsInBackground(repos, {}, { force: true });
+    });
+    expect(result.current.scanError).toBe('Applications directory unreadable');
+    expect(result.current.scannedApps).toHaveLength(2);
+
+    await act(async () => {
+      await result.current.syncLocalAppsInBackground(repos, {});
+    });
+    expect(scanMock).toHaveBeenCalledTimes(2);
+    expect(result.current.scanError).toBe('Applications directory unreadable');
+    expect(result.current.scannedApps).toHaveLength(2);
+
+    await act(async () => {
+      await result.current.syncLocalAppsInBackground(repos, {}, { force: true });
+    });
+    expect(result.current.scanError).toBeNull();
+  });
 });

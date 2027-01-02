@@ -200,7 +200,21 @@
     "col-left-line": "왼쪽 줄 번호",
     "col-left-content": "왼쪽 내용",
     "col-right-line": "오른쪽 줄 번호",
-    "col-right-content": "오른쪽 내용"
+    "col-right-content": "오른쪽 내용",
+    "load-earlier": "이전 리비전 불러오기",
+    "load-earlier-to-diff": "차이를 비교하려면 이전 리비전 불러오기",
+    "load-more-failed": "이전 리비전을 불러오지 못했습니다",
+    "boundary-title": "상위 리비전이 아직 로드되지 않았습니다",
+    "boundary-desc": "이 리비전은 현재 로드된 페이지의 마지막 항목입니다. 이전 리비전을 불러오면 정확한 차이를 확인할 수 있습니다.",
+    "raw-unavailable": "이 리비전의 원본 파일 URL을 사용할 수 없습니다",
+    "hydrate-failed": "리비전의 전체 내용을 불러오지 못했습니다",
+    "truncated-reason-api": "파일 크기로 인해 GitHub API에서 이 리비전 파일이 잘렸습니다",
+    "truncated-reason-size": "파일 크기가 인라인 차이 비교 한도(256 KB)를 초과합니다",
+    "truncated-reason-lines": "줄 수가 인라인 차이 비교 한도(2,500줄)를 초과합니다",
+    "view-readonly-preview": "읽기 전용 미리보기",
+    "hide-readonly-preview": "읽기 전용 미리보기 닫기",
+    "view-on-github": "GitHub에서 보기",
+    "readonly-preview-region": "{{name}} 리비전 읽기 전용 미리보기"
   },
   "gistTags": {
     "sidebar-title": "태그",
@@ -245,7 +259,9 @@
     "export-progress-label": "본문 불러오는 중 {{completed}}/{{total}}",
     "export-cancelled": "일괄 내보내기가 취소되었습니다",
     "exported-partial-toast": "{{count}}개 내보냄({{format}}), {{failed}}개 본문 불러오기 실패(Raw URL 유지)",
-    "export-content-missing-notice": "// 본문 불러오기에 실패했습니다. 원본 URL에서 확인하세요: {{rawUrl}}"
+    "export-content-missing-notice": "// 본문 불러오기에 실패했습니다. 원본 URL에서 확인하세요: {{rawUrl}}",
+    "export-vscode-snippets": "VS Code / Cursor 형식으로 내보내기 (.code-snippets)",
+    "export-raycast-snippets": "Raycast Snippets 형식으로 내보내기 (.json)"
   },
   "gistTemplate": {
     "variables-heading": "템플릿 변수 ({{count}})",
@@ -310,5 +326,44 @@
     "not-found": "Gist를 찾을 수 없습니다(404). 삭제되었거나 비공개 Gist에 대한 읽기 권한이 없을 수 있습니다.",
     "rate-limit": "GitHub API 요청 한도를 초과했습니다(429). 잠시 후 다시 시도하세요.",
     "network": "GitHub에 연결할 수 없습니다. 네트워크 또는 프록시 설정을 확인하고 다시 시도하세요."
+  },
+  "gistExport": {
+    "export-ide-snippet": "IDE 스니펫 내보내기",
+    "vscode-snippets": "VS Code / Cursor 스니펫 (.code-snippets)",
+    "raycast-snippets": "Raycast 스니펫 (.json)",
+    "exported-file": "{{filename}} 파일을 내보냈습니다"
+  },
+  "gistInlineAI": {
+    "assistant-button": "AI 어시스턴트",
+    "drawer-title": "AI 어시스턴트",
+    "close-drawer": "AI 어시스턴트 닫기",
+    "close-assistant": "AI 도우미 패널 닫기",
+    "clear-chat": "대화 지우기",
+    "preset-explain": "코드 설명",
+    "preset-refactor": "리팩터링",
+    "preset-convert": "언어 변환",
+    "preset-examples": "사용 예제 생성",
+    "convert-lang-placeholder": "대상 언어 (예: Python, Rust, Go)",
+    "target-language-label": "대상 언어",
+    "convert-confirm": "변환",
+    "messages-region": "AI 어시스턴트 대화",
+    "empty-hint": "위 빠른 작업을 선택하거나 아래에 이 파일에 대한 질문을 입력하세요.",
+    "file-too-large": "이 파일은 인라인 AI 처리 한도(512 KB)를 초과합니다.",
+    "ai-not-configured": "먼저 설정에서 활성 AI 공급자를 구성하세요.",
+    "request-failed": "AI 요청에 실패했습니다. 다시 시도해 주세요.",
+    "generating": "생성 중...",
+    "stop-generating": "생성 중지",
+    "stopped-badge": "생성이 중지됨",
+    "copy-code": "코드 복사",
+    "code-copied": "코드를 클립보드에 복사했습니다",
+    "apply-in-editor": "편집기에 적용",
+    "input-placeholder": "이 파일에 대해 추가 질문하기...",
+    "send": "전송",
+    "editor-assist-button": "AI 도우미",
+    "editor-prompt-placeholder": "이 파일을 어떻게 수정할지 입력하세요 (예: 오류 처리 추가, TypeScript로 변환)...",
+    "generate-rewrite": "다시 쓰기 생성",
+    "diff-preview-title": "AI 수정 차이 미리보기",
+    "apply-changes": "변경 사항 적용",
+    "discard-changes": "취소"
   }
 }

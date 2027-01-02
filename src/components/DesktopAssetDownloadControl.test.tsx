@@ -381,4 +381,46 @@ describe('DesktopAssetDownloadControl', () => {
     );
     expect(screen.getByText('localUpdater.installer-launched-notice')).toBeTruthy();
   });
+
+  it('hides Update Local App and shows downgrade-blocked badge with Show in folder when isDowngradeBlocked is true for replace_local_app', () => {
+    const onInstallUpdate = vi.fn();
+    const onReveal = vi.fn();
+    const { rerender } = render(
+      <DesktopAssetDownloadControl
+        task={makeTask({ status: 'completed', checksumStatus: 'verified' })}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={onReveal}
+        onRedownload={vi.fn()}
+        onInstallUpdate={onInstallUpdate}
+        installActionMode="replace_local_app"
+        isDowngradeBlocked
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+
+    expect(screen.queryByTestId('desktop-download-install-btn')).toBeNull();
+    expect(screen.getByTestId('desktop-download-downgrade-blocked')).toHaveTextContent(
+      'localUpdater.install-blocked-downgrade',
+    );
+    fireEvent.click(screen.getByTestId('desktop-download-reveal-btn'));
+    expect(onReveal).toHaveBeenCalledWith('task-1');
+
+    // Non-replacement modes (e.g. open_file) remain accessible
+    rerender(
+      <DesktopAssetDownloadControl
+        task={makeTask({ status: 'completed', checksumStatus: 'verified' })}
+        onCancel={vi.fn()}
+        onRetry={vi.fn()}
+        onReveal={onReveal}
+        onRedownload={vi.fn()}
+        onInstallUpdate={onInstallUpdate}
+        installActionMode="open_file"
+        isDowngradeBlocked
+        idleSlot={<button type="button">Download</button>}
+      />,
+    );
+    expect(screen.getByTestId('desktop-download-install-btn')).toBeTruthy();
+    expect(screen.queryByTestId('desktop-download-downgrade-blocked')).toBeNull();
+  });
 });

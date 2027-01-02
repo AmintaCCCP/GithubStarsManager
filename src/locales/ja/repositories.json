@@ -26,7 +26,7 @@
     "duplicates_other": "重複リンク {{count}} 件を除外",
     "sign-in": "先に GitHub にログインしてください。",
     "no-repositories": "GitHub リポジトリが見つかりません。",
-    "too-many-repositories": "一度に取り込めるのは 50 件までです。",
+    "too-many-repositories": "一度にインポートできるリポジトリは最大 500 件です。",
     "input-too-large": "貼り付けた文章が長すぎます。",
     "sync-failed": "GitHub のスターは保存されましたが、バックエンド同期に失敗しました",
     "translate-descriptions": "説明を翻訳",
@@ -43,7 +43,30 @@
     "failed": "スター追加失敗",
     "starred": "スターを追加しました",
     "check-name": "名前を確認してください",
-    "no-description": "説明なし"
+    "no-description": "説明なし",
+    "mode-tabs-label": "インポート元のモード",
+    "tab-online-url": "オンラインリスト / Awesome URL",
+    "tab-paste-text": "テキスト / リンクを貼り付け",
+    "url-hint": "GitHub Star リスト、公開 Stars、Awesome リポジトリの README、Markdown ファイル、Raw Markdown URL に対応しています。",
+    "url-input-label": "オンラインリストまたは Markdown URL",
+    "url-placeholder": "https://github.com/stars/user/lists/my-list または Awesome URL…",
+    "parse-url": "リストを解析",
+    "cancel-parse": "解析をキャンセル",
+    "resolving-progress": "リポジトリを確認中 ({{resolved}} / {{total}})…",
+    "parsed-source-summary": "ソース: {{title}} ({{count}} 件)",
+    "filter-placeholder": "リポジトリ名、説明、グループで絞り込み…",
+    "only-unstarred": "未 Star のみ表示",
+    "no-filtered-results": "条件に一致するリポジトリがありません。",
+    "ungrouped-section": "未分類",
+    "select-group": "グループ {{name}} を選択",
+    "group-starable-count": "{{selected}} / {{total}} 件選択可能",
+    "target-category-label": "保存先カテゴリ",
+    "category-none": "カテゴリを割り当てない",
+    "category-by-group": "グループごとに自動分類（不足カテゴリを自動作成）",
+    "unsupported-url": "この URL は未対応です。GitHub Star リスト、ユーザーの Stars、リポジトリ、または Markdown URL を入力してください。",
+    "list-not-found": "リストまたはドキュメントが見つかりません。URL にアクセスできるか確認してください。",
+    "empty-list": "インポート可能な GitHub リポジトリが見つかりませんでした。",
+    "fetch-failed": "リストの取得に失敗しました。ネットワーク接続や権限を確認して再試行してください。"
   },
   "repositoryCard": {
     "failed-to-apply-plugin-result": "プラグインの結果を適用できません",
@@ -668,7 +691,12 @@
     "find-similar-repos": "類似リポジトリを検索",
     "view-on-github": "GitHub で表示",
     "view-on-github-repo": "GitHub で {{repo}} を表示",
-    "no-description": "説明なし"
+    "no-description": "説明なし",
+    "hygiene-retry-failed-cancelled": "失敗・中止項目を再試行 ({{count}})",
+    "hygiene-initial-truncated": "{{initial}} 件が指定されたため、1 回の上限に従い先頭 {{limit}} 件に切り詰めました。",
+    "expand-error": "詳細を表示",
+    "collapse-error": "詳細を隠す",
+    "open-safe-cleanup-selected": "安全なクリーンアップを開始 ({{selected}} / {{limit}})"
   },
   "starGraph": {
     "loading": "スター関係グラフを読み込み中…",
@@ -1063,5 +1091,14 @@
   "sidebar": {
     "adoption-status-heading": "採用ステータス",
     "dedicated-workbench-heading": "専用ワークベンチ"
+  },
+  "forkHygiene": {
+    "retry-failed-cancelled": "失敗・中止項目を再試行 ({{count}})",
+    "expand-error": "詳細を表示",
+    "collapse-error": "詳細を隠す"
+  },
+  "forkCloudSync": {
+    "copy-yaml-failed": "YAML のコピーに失敗しました。クリップボード権限を確認するか手動でコピーしてください。",
+    "preview-tabs-label": "ワークフロープレビュー表示"
   }
 }

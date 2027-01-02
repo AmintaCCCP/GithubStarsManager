@@ -244,4 +244,98 @@ describe('LocalVectorStore', () => {
     expect(status.dimensions).toBe(3);
     expect(status.modelId).toBe('new-model');
   });
+
+  it('isolates same repo IDs across multiple models in IndexedDB v2 and reports totalVectorCount & modelBreakdown', async () => {
+    const profileId = `test-same-repo-multi-${Date.now()}`;
+    const storeA = new LocalVectorStore({ profileId, modelId: 'builtin:bge-small-zh-v1.5' });
+    const storeB = new LocalVectorStore({ profileId, modelId: 'builtin:bge-small-en-v1.5' });
+    const storeC = new LocalVectorStore({ profileId, modelId: 'builtin:multilingual-e5-small' });
+
+    await storeA.upsert([
+      { id: 'repo-1', values: [1, 0, 0, 0], metadata: metadata('repo-1') },
+      { id: 'repo-2', values: [0, 1, 0, 0], metadata: metadata('repo-2') },
+    ]);
+    await storeB.upsert([
+      { id: 'repo-1', values: [0, 1, 0], metadata: metadata('repo-1') },
+      { id: 'repo-2', values: [1, 0, 0], metadata: metadata('repo-2') },
+    ]);
+
+    const statusA = await storeA.getStatus();
+    expect(statusA.vectorCount).toBe(2);
+    expect(statusA.totalVectorCount).toBe(4);
+    expect(statusA.dimensions).toBe(4);
+    expect(statusA.modelBreakdown).toHaveLength(2);
+
+    const statusC = await storeC.getStatus();
+    expect(statusC.vectorCount).toBe(0);
+    expect(statusC.totalVectorCount).toBe(4);
+    expect(statusC.modelId).toBe('builtin:multilingual-e5-small');
+
+    const matchesA = await storeA.query([1, 0, 0, 0], { topK: 5, threshold: 0.9 });
+    expect(matchesA.map((m) => m.id)).toEqual(['repo-1']);
+
+    const matchesB = await storeB.query([1, 0, 0], { topK: 5, threshold: 0.9 });
+    expect(matchesB.map((m) => m.id)).toEqual(['repo-2']);
+
+    // Clearing model A leaves model B intact
+    await storeA.clear();
+    expect((await storeA.getStatus()).vectorCount).toBe(0);
+    expect((await storeB.getStatus()).vectorCount).toBe(2);
+    expect((await storeB.getStatus()).totalVectorCount).toBe(2);
+  });
+
+  it('migrates v1 IndexedDB single-key records to v2 composite key without losing data', async () => {
+    const profileId = `test-v1-upgrade-${Date.now()}`;
+    await seedRawRecord(profileId, {
+      id: 'repo-1',
+      vector: new Float32Array([1, 0, 0]),
+      dimensions: 3,
+      modelId: 'model-a',
+      metadata: metadata('repo-1'),
+      updatedAt: '2025-06-01T00:00:00.000Z',
+    });
+
+    const storeA = new LocalVectorStore({ profileId, modelId: 'model-a' });
+    const storeB = new LocalVectorStore({ profileId, modelId: 'model-b' });
+
+    expect((await storeA.getStatus()).vectorCount).toBe(1);
+
+    // Upserting same repo-1 under model-b does not overwrite migrated model-a record
+    await storeB.upsert([{ id: 'repo-1', values: [0, 1, 0, 0], metadata: metadata('repo-1') }]);
+    expect((await storeA.getStatus()).vectorCount).toBe(1);
+    expect((await storeB.getStatus()).vectorCount).toBe(1);
+    expect((await storeA.getStatus()).totalVectorCount).toBe(2);
+  });
+
+  it('maps v1 IndexedDB records without modelId to the legacy scope and preserves model-tagged rows', async () => {
+    const profileId = `test-v1-upgrade-mixed-${Date.now()}`;
+    await seedRawRecord(profileId, {
+      id: 'legacy-1',
+      vector: new Float32Array([1, 0, 0]),
+      dimensions: 3,
+      metadata: metadata('legacy-1'),
+      updatedAt: '2025-01-01T00:00:00.000Z',
+    });
+    await seedRawRecord(profileId, {
+      id: 'a-1',
+      vector: new Float32Array([0, 1, 0]),
+      dimensions: 3,
+      modelId: 'model-a',
+      metadata: metadata('a-1'),
+      updatedAt: '2025-06-01T00:00:00.000Z',
+    });
+
+    const storeA = new LocalVectorStore({ profileId, modelId: 'model-a' });
+    const storeB = new LocalVectorStore({ profileId, modelId: 'model-b' });
+
+    expect((await storeA.getStatus()).vectorCount).toBe(2);
+    expect((await storeB.getStatus()).vectorCount).toBe(1);
+    expect((await storeB.getStatus()).totalVectorCount).toBe(2);
+    expect(
+      (await storeA.query([1, 0, 0], { topK: 10, threshold: 0 })).map((m) => m.id).sort(),
+    ).toEqual(['a-1', 'legacy-1']);
+    expect((await storeB.query([1, 0, 0], { topK: 10, threshold: 0 })).map((m) => m.id)).toEqual([
+      'legacy-1',
+    ]);
+  });
 });

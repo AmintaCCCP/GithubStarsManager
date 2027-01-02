@@ -200,7 +200,21 @@
     "col-left-line": "Ligne gauche",
     "col-left-content": "Contenu gauche",
     "col-right-line": "Ligne droite",
-    "col-right-content": "Contenu droite"
+    "col-right-content": "Contenu droite",
+    "load-earlier": "Charger les révisions antérieures",
+    "load-earlier-to-diff": "Charger les révisions antérieures pour comparer le diff",
+    "load-more-failed": "Échec du chargement des révisions antérieures",
+    "boundary-title": "La révision parente n’est pas encore chargée",
+    "boundary-desc": "Cette révision se trouve en fin de page chargée. Chargez les révisions antérieures pour afficher le diff exact.",
+    "raw-unavailable": "L’URL du fichier brut est indisponible pour cette révision",
+    "hydrate-failed": "Échec du chargement du contenu complet de la révision",
+    "truncated-reason-api": "L’API GitHub a tronqué ce fichier de révision en raison de sa taille",
+    "truncated-reason-size": "La taille du fichier dépasse la limite du diff intégré (256 Ko)",
+    "truncated-reason-lines": "Le nombre de lignes dépasse la limite du diff intégré (2 500 lignes)",
+    "view-readonly-preview": "Aperçu en lecture seule",
+    "hide-readonly-preview": "Masquer l’aperçu",
+    "view-on-github": "Voir sur GitHub",
+    "readonly-preview-region": "Aperçu en lecture seule de la révision pour {{name}}"
   },
   "gistTags": {
     "sidebar-title": "Étiquettes",
@@ -245,7 +259,9 @@
     "export-progress-label": "Chargement du contenu {{completed}}/{{total}}",
     "export-cancelled": "Exportation groupée annulée",
     "exported-partial-toast": "{{count}} exportés ({{format}}), {{failed}} échecs de chargement (liens Raw conservés)",
-    "export-content-missing-notice": "// Échec du chargement du contenu. Voir le fichier brut : {{rawUrl}}"
+    "export-content-missing-notice": "// Échec du chargement du contenu. Voir le fichier brut : {{rawUrl}}",
+    "export-vscode-snippets": "Exporter en VS Code / Cursor (.code-snippets)",
+    "export-raycast-snippets": "Exporter en Raycast Snippets (.json)"
   },
   "gistTemplate": {
     "variables-heading": "Variables du modèle ({{count}})",
@@ -310,5 +326,44 @@
     "not-found": "Gist introuvable (404). Il a peut-être été supprimé ou est privé sans accès en lecture.",
     "rate-limit": "Limite de requêtes de l’API GitHub atteinte (429). Veuillez réessayer plus tard.",
     "network": "Impossible de joindre GitHub. Vérifiez votre connexion réseau ou proxy."
+  },
+  "gistExport": {
+    "export-ide-snippet": "Exporter en snippet IDE",
+    "vscode-snippets": "Snippets VS Code / Cursor (.code-snippets)",
+    "raycast-snippets": "Snippets Raycast (.json)",
+    "exported-file": "{{filename}} exporté"
+  },
+  "gistInlineAI": {
+    "assistant-button": "Assistant IA",
+    "drawer-title": "Assistant IA",
+    "close-drawer": "Fermer l’assistant IA",
+    "close-assistant": "Fermer le panneau d’assistance IA",
+    "clear-chat": "Effacer la conversation",
+    "preset-explain": "Expliquer le code",
+    "preset-refactor": "Refactoriser",
+    "preset-convert": "Convertir le langage",
+    "preset-examples": "Exemples d’utilisation",
+    "convert-lang-placeholder": "Langage cible (ex. Python, Rust, Go)",
+    "target-language-label": "Langage cible",
+    "convert-confirm": "Convertir",
+    "messages-region": "Conversation de l’assistant IA",
+    "empty-hint": "Choisissez une action rapide ci-dessus ou posez une question sur ce fichier.",
+    "file-too-large": "Ce fichier dépasse la limite de 512 Ko pour le traitement IA intégré.",
+    "ai-not-configured": "Veuillez d’abord configurer un fournisseur d’IA actif dans les paramètres.",
+    "request-failed": "La requête IA a échoué. Veuillez réessayer.",
+    "generating": "Génération en cours...",
+    "stop-generating": "Arrêter la génération",
+    "stopped-badge": "Génération arrêtée",
+    "copy-code": "Copier le code",
+    "code-copied": "Code copié dans le presse-papiers",
+    "apply-in-editor": "Appliquer dans l’éditeur",
+    "input-placeholder": "Poser une question complémentaire sur ce fichier...",
+    "send": "Envoyer",
+    "editor-assist-button": "Aide IA",
+    "editor-prompt-placeholder": "Décrivez comment réécrire ce fichier (ex. ajouter la gestion des erreurs)...",
+    "generate-rewrite": "Générer",
+    "diff-preview-title": "Aperçu du diff généré par l’IA",
+    "apply-changes": "Appliquer les modifications",
+    "discard-changes": "Ignorer"
   }
 }

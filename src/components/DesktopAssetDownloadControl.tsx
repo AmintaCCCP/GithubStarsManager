@@ -14,6 +14,7 @@ import {
   PackageCheck,
   RefreshCw,
   RotateCcw,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Terminal,
@@ -299,6 +300,8 @@ export interface DesktopAssetDownloadControlProps {
   isInstallingUpdate?: boolean;
   installButtonLabel?: string;
   installActionMode?: LocalAppUpdateActionMode;
+  /** 目标 Release 低于本机已装版本时禁止自动替换覆盖 */
+  isDowngradeBlocked?: boolean;
   /** 可选下载后命令钩子（仅桌面端） */
   onRunHook?: () => void;
   isRunningHook?: boolean;
@@ -330,6 +333,7 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
   isInstallingUpdate = false,
   installButtonLabel,
   installActionMode = 'replace_local_app',
+  isDowngradeBlocked = false,
   onRunHook,
   isRunningHook = false,
   onRollback,
@@ -467,7 +471,10 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
 
   if (task?.status === 'completed') {
     const isChecksumMismatch = task.checksumStatus === 'mismatch';
-    const canInstall = !isChecksumMismatch && Boolean(onInstallUpdate);
+    const isDowngradeProtected = Boolean(
+      isDowngradeBlocked && installActionMode === 'replace_local_app',
+    );
+    const canInstall = !isChecksumMismatch && !isDowngradeProtected && Boolean(onInstallUpdate);
     const canRunHook = !isChecksumMismatch && Boolean(onRunHook);
     const canMarkInstalled = Boolean(onMarkInstalled);
     const canRollback = Boolean(onRollback);
@@ -671,6 +678,15 @@ export const DesktopAssetDownloadControl: React.FC<DesktopAssetDownloadControlPr
             >
               <ShieldAlert className="size-3 shrink-0" aria-hidden="true" />
               <span>{t('localUpdater.install-blocked-checksum')}</span>
+            </span>
+          )}
+          {!isChecksumMismatch && isDowngradeProtected && (
+            <span
+              className="mr-1 inline-flex items-center gap-1 rounded-xs border border-subtle bg-sunken px-2 py-0.5 text-caption font-medium text-secondary"
+              data-testid="desktop-download-downgrade-blocked"
+            >
+              <Shield className="size-3 shrink-0" aria-hidden="true" />
+              <span>{t('localUpdater.install-blocked-downgrade')}</span>
             </span>
           )}
           {canInstall && (

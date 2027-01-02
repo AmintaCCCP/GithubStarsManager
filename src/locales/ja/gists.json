@@ -200,7 +200,21 @@
     "col-left-line": "左側の行番号",
     "col-left-content": "左側の内容",
     "col-right-line": "右側の行番号",
-    "col-right-content": "右側の内容"
+    "col-right-content": "右側の内容",
+    "load-earlier": "以前のリビジョンを読み込む",
+    "load-earlier-to-diff": "差分を比較するため以前のリビジョンを読み込む",
+    "load-more-failed": "以前のリビジョンの読み込みに失敗しました",
+    "boundary-title": "親リビジョンがまだ読み込まれていません",
+    "boundary-desc": "このリビジョンは読み込み済みページの末尾にあります。以前のリビジョンを読み込むと親との正確な差分を確認できます。",
+    "raw-unavailable": "このリビジョンの Raw ファイル URL を取得できません",
+    "hydrate-failed": "リビジョンの完全な内容の取得に失敗しました",
+    "truncated-reason-api": "サイズ制限により GitHub API でこのリビジョンファイルが省略されました",
+    "truncated-reason-size": "ファイルサイズがインライン差分の上限（256 KB）を超えています",
+    "truncated-reason-lines": "行数がインライン差分の上限（2,500 行）を超えています",
+    "view-readonly-preview": "読み取り専用で表示",
+    "hide-readonly-preview": "読み取り専用プレビューを閉じる",
+    "view-on-github": "GitHub で表示",
+    "readonly-preview-region": "{{name}} のリビジョン読み取り専用プレビュー"
   },
   "gistTags": {
     "sidebar-title": "タグ",
@@ -245,7 +259,9 @@
     "export-progress-label": "本文を取得中 {{completed}}/{{total}}",
     "export-cancelled": "一括エクスポートをキャンセルしました",
     "exported-partial-toast": "{{count}} 件をエクスポートしました（{{format}}）。{{failed}} 件は本文取得に失敗し、Raw URL を保持しました",
-    "export-content-missing-notice": "// 本文の取得に失敗しました。Raw URL を参照してください: {{rawUrl}}"
+    "export-content-missing-notice": "// 本文の取得に失敗しました。Raw URL を参照してください: {{rawUrl}}",
+    "export-vscode-snippets": "VS Code / Cursor 形式でエクスポート (.code-snippets)",
+    "export-raycast-snippets": "Raycast Snippets 形式でエクスポート (.json)"
   },
   "gistTemplate": {
     "variables-heading": "テンプレート変数 ({{count}})",
@@ -310,5 +326,44 @@
     "not-found": "Gist が見つかりません（404）。削除されたか、非公開でアクセス権限がない可能性があります。",
     "rate-limit": "GitHub API のレート制限に達しました（429）。しばらくしてから再試行してください。",
     "network": "GitHub に接続できません。ネットワークまたはプロキシ設定を確認してください。"
+  },
+  "gistExport": {
+    "export-ide-snippet": "IDE スニペットをエクスポート",
+    "vscode-snippets": "VS Code / Cursor スニペット (.code-snippets)",
+    "raycast-snippets": "Raycast スニペット (.json)",
+    "exported-file": "{{filename}} をエクスポートしました"
+  },
+  "gistInlineAI": {
+    "assistant-button": "AI アシスタント",
+    "drawer-title": "AI アシスタント",
+    "close-drawer": "AI アシスタントを閉じる",
+    "close-assistant": "AI 書き換えパネルを閉じる",
+    "clear-chat": "会話をクリア",
+    "preset-explain": "コードを説明",
+    "preset-refactor": "リファクタリング",
+    "preset-convert": "言語を変換",
+    "preset-examples": "使用例を生成",
+    "convert-lang-placeholder": "変換先の言語（例: Python, Rust, Go）",
+    "target-language-label": "変換先の言語",
+    "convert-confirm": "変換",
+    "messages-region": "AI アシスタントの会話",
+    "empty-hint": "上のクイックアクションを選ぶか、このファイルについて質問を入力してください。",
+    "file-too-large": "このファイルはインライン AI 処理の上限（512 KB）を超えています。",
+    "ai-not-configured": "先に設定で有効な AI プロバイダーを構成してください。",
+    "request-failed": "AI リクエストに失敗しました。もう一度お試しください。",
+    "generating": "生成中...",
+    "stop-generating": "生成を停止",
+    "stopped-badge": "生成を停止しました",
+    "copy-code": "コードをコピー",
+    "code-copied": "コードをクリップボードにコピーしました",
+    "apply-in-editor": "エディターに適用",
+    "input-placeholder": "このファイルについて追加で質問...",
+    "send": "送信",
+    "editor-assist-button": "AI アシスト",
+    "editor-prompt-placeholder": "このファイルの書き換え内容を入力（例: エラー処理を追加、TypeScript に変換）...",
+    "generate-rewrite": "書き換えを生成",
+    "diff-preview-title": "AI 書き換え差分プレビュー",
+    "apply-changes": "変更を適用",
+    "discard-changes": "破棄"
   }
 }

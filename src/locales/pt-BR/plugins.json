@@ -153,7 +153,15 @@
     "unstarred-policy-archive": "Mover para a pasta _archived/",
     "unstarred-policy-keep": "Manter sem alterações",
     "obsidian-incremental-sync-success": "Sincronização Obsidian concluída: {{created}} criadas, {{updated}} atualizadas, {{skipped}} ignoradas, {{archived}} arquivadas",
-    "obsidian-last-sync-stats": "Última sincronização: {{created}} criadas · {{updated}} atualizadas · {{skipped}} ignoradas · {{archived}} arquivadas"
+    "obsidian-last-sync-stats": "Última sincronização: {{created}} criadas · {{updated}} atualizadas · {{skipped}} ignoradas · {{archived}} arquivadas",
+    "auto-sync-requires-dir": "Vincule primeiro uma pasta do Vault antes de ativar a sincronização incremental automática.",
+    "auto-sync-enabled-without-dir": "A sincronização automática está ativada, mas nenhuma pasta do Vault está vinculada.",
+    "bind-directory-now": "Vincular pasta",
+    "auto-sync-failed-title": "A última sincronização automática falhou",
+    "manual-sync-failed-title": "A última sincronização falhou",
+    "retry-sync-now": "Tentar novamente",
+    "obsidian-incremental-sync-success-with-moved": "Sincronização incremental do Obsidian concluída: {{created}} criados, {{updated}} atualizados, {{moved}} movidos, {{skipped}} ignorados, {{archived}} arquivados",
+    "obsidian-last-sync-stats-with-moved": "Última sincronização: {{created}} criados · {{updated}} atualizados · {{moved}} movidos · {{skipped}} ignorados · {{archived}} arquivados"
   },
   "pluginPermissions": {
     "risk-high": "Alto risco",

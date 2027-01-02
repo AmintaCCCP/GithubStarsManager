@@ -200,7 +200,21 @@
     "col-left-line": "السطر السابق",
     "col-left-content": "المحتوى السابق",
     "col-right-line": "السطر الحالي",
-    "col-right-content": "المحتوى الحالي"
+    "col-right-content": "المحتوى الحالي",
+    "load-earlier": "تحميل المراجعات الأقدم",
+    "load-earlier-to-diff": "تحميل المراجعات الأقدم لمقارنة الفروقات",
+    "load-more-failed": "فشل تحميل المراجعات الأقدم",
+    "boundary-title": "لم يتم تحميل المراجعة السابقة بعد",
+    "boundary-desc": "تقع هذه المراجعة في نهاية الصفحة المحملة حالياً. قم بتحميل المراجعات الأقدم لعرض الفروقات بدقة.",
+    "raw-unavailable": "رابط الملف الخام غير متوفر لهذه المراجعة",
+    "hydrate-failed": "فشل تحميل المحتوى الكامل للمراجعة",
+    "truncated-reason-api": "تم اقتطاع ملف هذه المراجعة من واجهة GitHub بسبب حجمه",
+    "truncated-reason-size": "يتجاوز حجم الملف الحد الأقصى للمقارنة المضمنة (256 كيلوبايت)",
+    "truncated-reason-lines": "يتجاوز عدد الأسطر الحد الأقصى للمقارنة المضمنة (2,500 سطر)",
+    "view-readonly-preview": "معاينة للقراءة فقط",
+    "hide-readonly-preview": "إخفاء المعاينة",
+    "view-on-github": "عرض على GitHub",
+    "readonly-preview-region": "معاينة المراجعة للقراءة فقط للملف {{name}}"
   },
   "gistTags": {
     "sidebar-title": "الوسوم",
@@ -245,7 +259,9 @@
     "export-progress-label": "جاري جلب المحتوى {{completed}}/{{total}}",
     "export-cancelled": "تم إلغاء التصدير الجماعي",
     "exported-partial-toast": "تم تصدير {{count}} ({{format}})، فشل جلب {{failed}} (تم الاحتفاظ بروابط Raw)",
-    "export-content-missing-notice": "// فشل جلب المحتوى. اعرض الملف الخام عبر: {{rawUrl}}"
+    "export-content-missing-notice": "// فشل جلب المحتوى. اعرض الملف الخام عبر: {{rawUrl}}",
+    "export-vscode-snippets": "تصدير بصيغة VS Code / Cursor (.code-snippets)",
+    "export-raycast-snippets": "تصدير بصيغة Raycast Snippets (.json)"
   },
   "gistTemplate": {
     "variables-heading": "متغيرات القالب ({{count}})",
@@ -310,5 +326,44 @@
     "not-found": "لم يتم العثور على Gist (404). ربما حُذف أو أنه سري ولا يملك الرمز صلاحية قراءته.",
     "rate-limit": "تم تجاوز حد طلبات واجهة GitHub (429). يرجى المحاولة لاحقاً.",
     "network": "تعذّر الاتصال بـ GitHub. تحقق من الشبكة أو إعدادات الوكيل ثم أعد المحاولة."
+  },
+  "gistExport": {
+    "export-ide-snippet": "تصدير مقتطف IDE",
+    "vscode-snippets": "مقتطفات VS Code / Cursor (.code-snippets)",
+    "raycast-snippets": "مقتطفات Raycast (.json)",
+    "exported-file": "تم تصدير {{filename}}"
+  },
+  "gistInlineAI": {
+    "assistant-button": "مساعد الذكاء الاصطناعي",
+    "drawer-title": "مساعد الذكاء الاصطناعي",
+    "close-drawer": "إغلاق مساعد الذكاء الاصطناعي",
+    "close-assistant": "إغلاق لوحة مساعدة الذكاء الاصطناعي",
+    "clear-chat": "مسح المحادثة",
+    "preset-explain": "شرح الكود",
+    "preset-refactor": "إعادة الهيكلة والتحسين",
+    "preset-convert": "تحويل اللغة",
+    "preset-examples": "أمثلة الاستخدام",
+    "convert-lang-placeholder": "اللغة المستهدفة (مثل Python أو Rust أو Go)",
+    "target-language-label": "اللغة المستهدفة",
+    "convert-confirm": "تحويل",
+    "messages-region": "محادثة مساعد الذكاء الاصطناعي",
+    "empty-hint": "اختر إجراءً سريعاً أعلاه أو اطرح سؤالاً حول هذا الملف.",
+    "file-too-large": "يتجاوز هذا الملف حد 512 كيلوبايت للمعالجة بالذكاء الاصطناعي.",
+    "ai-not-configured": "يرجى إعداد مزود ذكاء اصطناعي نشط في الإعدادات أولاً.",
+    "request-failed": "فشل طلب الذكاء الاصطناعي. يرجى المحاولة مرة أخرى.",
+    "generating": "جارٍ التوليد...",
+    "stop-generating": "إيقاف التوليد",
+    "stopped-badge": "تم إيقاف التوليد",
+    "copy-code": "نسخ الكود",
+    "code-copied": "تم نسخ الكود إلى الحافظة",
+    "apply-in-editor": "تطبيق في المحرر",
+    "input-placeholder": "اطرح سؤالاً إضافياً حول هذا الملف...",
+    "send": "إرسال",
+    "editor-assist-button": "مساعدة الذكاء الاصطناعي",
+    "editor-prompt-placeholder": "صف كيفية إعادة كتابة هذا الملف (مثل إضافة معالجة الأخطاء)...",
+    "generate-rewrite": "توليد",
+    "diff-preview-title": "معاينة فروقات إعادة الكتابة",
+    "apply-changes": "تطبيق التغييرات",
+    "discard-changes": "تجاهل"
   }
 }

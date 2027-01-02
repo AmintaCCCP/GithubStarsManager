@@ -188,11 +188,23 @@ describe('useBatchStarImport', () => {
     expect(result.current.inputError).toBe('no-repositories');
     await act(() =>
       result.current.preview(
-        Array.from({ length: 51 }, (_, i) => `https://github.com/owner/repo${i}`).join('\n'),
+        Array.from({ length: 501 }, (_, i) => `https://github.com/owner/repo${i}`).join('\n'),
       ),
     );
     expect(result.current.inputError).toBe('too-many-repositories');
     expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
+  });
+
+  it('resets stale duplicateCount when a later preview fails validation', async () => {
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() =>
+      result.current.preview('https://github.com/owner/repo https://github.com/owner/repo'),
+    );
+    expect(result.current.duplicateCount).toBe(1);
+
+    await act(() => result.current.preview('no repositories here'));
+    expect(result.current.inputError).toBe('no-repositories');
+    expect(result.current.duplicateCount).toBe(0);
   });
 
   it('selects and inverts only repositories that can still be starred', async () => {
@@ -625,5 +637,59 @@ describe('useBatchStarImport GraphQL batch preview', () => {
       await unmountPromise;
     });
     expect(mocks.getRepositoryDetails).not.toHaveBeenCalled();
+  });
+
+  it('resolves 75 repositories across two 50-item GraphQL batches and updates progress', async () => {
+    const names = Array.from({ length: 75 }, (_, i) => `owner/repo-${i + 1}`);
+    graphqlFetchRepositories.mockImplementation(async (batch: string[]) => {
+      const map = new Map<string, ReturnType<typeof detail> & { viewer_has_starred: boolean }>();
+      for (const fullName of batch) {
+        const [owner, repo] = fullName.split('/');
+        map.set(fullName.toLowerCase(), {
+          ...detail(owner, repo),
+          viewer_has_starred: false,
+        });
+      }
+      return map;
+    });
+
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() => result.current.preview(names.map((n) => `https://github.com/${n}`).join('\n')));
+
+    expect(graphqlFetchRepositories).toHaveBeenCalledTimes(2);
+    expect((graphqlFetchRepositories.mock.calls[0][0] as string[]).length).toBe(50);
+    expect((graphqlFetchRepositories.mock.calls[1][0] as string[]).length).toBe(25);
+    expect(result.current.rows).toHaveLength(75);
+    expect(result.current.resolveProgress).toBeNull();
+  });
+
+  it('supports toggleGroupSelection and single category assignment on starSelected', async () => {
+    graphqlFetchRepositories.mockResolvedValueOnce(
+      new Map([
+        ['owner/a', { ...detail('owner', 'a'), viewer_has_starred: false }],
+        ['owner/b', { ...detail('owner', 'b'), viewer_has_starred: false }],
+      ]),
+    );
+
+    const { result } = renderHook(() => useBatchStarImport());
+    await act(() =>
+      result.current.preview(
+        '## Group A\n- [A](https://github.com/owner/a)\n## Group B\n- [B](https://github.com/owner/b)',
+      ),
+    );
+
+    expect(result.current.rows.map((r) => [r.detail?.full_name, r.groupName])).toEqual([
+      ['owner/a', 'Group A'],
+      ['owner/b', 'Group B'],
+    ]);
+
+    act(() => result.current.toggleGroupSelection('Group A'));
+    expect(result.current.rows.map((r) => r.selected)).toEqual([false, true]);
+
+    await act(() => result.current.starSelected({ mode: 'single', categoryName: 'Custom Cat' }));
+    expect(mocks.starRepository).toHaveBeenCalledTimes(1);
+    expect(mocks.addRepositories).toHaveBeenCalledWith([
+      expect.objectContaining({ full_name: 'owner/b', custom_category: 'Custom Cat' }),
+    ]);
   });
 });
