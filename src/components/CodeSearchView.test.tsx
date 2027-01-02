@@ -442,4 +442,101 @@ describe('CodeSearchView', () => {
       expect.anything(),
     );
   });
+
+  it('advances page across consecutive load-more clicks (page 1 -> page 2 -> page 3) and accumulates hits', async () => {
+    const page1Result: GrepSearchResult = {
+      ...mockResult,
+      total: 6,
+    };
+    const page2Result: GrepSearchResult = {
+      ...mockResult,
+      total: 6,
+      hits: [
+        {
+          repo: 'vercel/next.js',
+          branch: 'canary',
+          path: 'packages/next/index.ts',
+          language: 'TypeScript',
+          totalMatches: '2',
+          snippetHtml: '<pre><mark>hello</mark> next</pre>',
+        },
+        {
+          repo: 'vitejs/vite',
+          branch: 'main',
+          path: 'packages/vite/src/index.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> vite</pre>',
+        },
+      ],
+    };
+    const page3Result: GrepSearchResult = {
+      ...mockResult,
+      total: 6,
+      hits: [
+        {
+          repo: 'tailwindlabs/tailwindcss',
+          branch: 'main',
+          path: 'packages/tailwindcss/src/index.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> tailwind</pre>',
+        },
+        {
+          repo: 'pmndrs/zustand',
+          branch: 'main',
+          path: 'src/react.ts',
+          language: 'TypeScript',
+          totalMatches: '1',
+          snippetHtml: '<pre><mark>hello</mark> zustand</pre>',
+        },
+      ],
+    };
+
+    mockedSearch
+      .mockResolvedValueOnce(page1Result)
+      .mockResolvedValueOnce(page2Result)
+      .mockResolvedValueOnce(page3Result);
+
+    render(<CodeSearchView />);
+    fireEvent.change(screen.getByLabelText('代码搜索关键词'), { target: { value: 'hello' } });
+
+    // Page 1 loaded
+    expect(await screen.findByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'other/repo' })).toBeInTheDocument();
+    expect(mockedSearch).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ q: 'hello', page: 1 }),
+      expect.anything(),
+    );
+
+    // Click Load More -> Page 2 loaded
+    fireEvent.click(screen.getByRole('button', { name: /加载更多/ }));
+    expect(await screen.findByRole('link', { name: 'vercel/next.js' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'vitejs/vite' })).toBeInTheDocument();
+    expect(mockedSearch).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ q: 'hello', page: 2 }),
+      expect.anything(),
+    );
+
+    // Click Load More again -> Page 3 requested and accumulated with pages 1 & 2
+    fireEvent.click(screen.getByRole('button', { name: /加载更多/ }));
+    expect(
+      await screen.findByRole('link', { name: 'tailwindlabs/tailwindcss' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'pmndrs/zustand' })).toBeInTheDocument();
+    expect(mockedSearch).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ q: 'hello', page: 3 }),
+      expect.anything(),
+    );
+
+    // All 6 hits across 3 pages are present and Load More is hidden once all hits are loaded
+    expect(screen.getByRole('link', { name: 'facebook/react' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'other/repo' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'vercel/next.js' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'vitejs/vite' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /加载更多/ })).not.toBeInTheDocument();
+  });
 });

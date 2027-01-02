@@ -212,12 +212,12 @@ export const CodeSearchView: React.FC = () => {
   const [resultState, setResultState] = useState<{
     signature: string;
     data: GrepSearchResult;
+    page: number;
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
 
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
@@ -240,6 +240,7 @@ export const CodeSearchView: React.FC = () => {
     [query, mode, caseSensitive, selectedLangs, selectedRepos, selectedPaths],
   );
   const result = error ? null : (resultState?.data ?? null);
+  const page = resultState?.page ?? 1;
 
   const starredSet = useMemo(() => {
     const set = new Set<string>();
@@ -259,7 +260,6 @@ export const CodeSearchView: React.FC = () => {
         setError(null);
         setLoadMoreError(null);
         setLoading(false);
-        setPage(1);
         return;
       }
       const requestSignature = buildCodeSearchSignature({
@@ -307,23 +307,18 @@ export const CodeSearchView: React.FC = () => {
         );
         if (requestIdRef.current !== requestId) return;
         if (append) {
-          let merged = false;
           setResultState((prev) => {
             if (!prev || prev.signature !== requestSignature) {
               return prev;
             }
-            merged = true;
             return {
               signature: requestSignature,
               data: { ...data, hits: [...prev.data.hits, ...data.hits] },
+              page: nextPage,
             };
           });
-          if (merged) {
-            setPage(nextPage);
-          }
         } else {
-          setResultState({ signature: requestSignature, data });
-          setPage(nextPage);
+          setResultState({ signature: requestSignature, data, page: nextPage });
         }
       } catch (err) {
         if (controller.signal.aborted || requestIdRef.current !== requestId) return;
@@ -337,7 +332,6 @@ export const CodeSearchView: React.FC = () => {
           setLoadMoreError(errorMessage);
         } else {
           setResultState(null);
-          setPage(1);
           setError(errorMessage);
         }
       } finally {
@@ -359,7 +353,6 @@ export const CodeSearchView: React.FC = () => {
       setError(null);
       setLoadMoreError(null);
       setLoading(false);
-      setPage(1);
       return;
     }
     setLoading(true);
