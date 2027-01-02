@@ -51,7 +51,7 @@ describe('MCP tool registration', () => {
     mocks.getVectorAvailability.mockReturnValue({ available: true });
   });
 
-  it('lists ten tools when vector search is available and eight otherwise', () => {
+  it('lists fourteen tools when vector search is available and twelve otherwise', () => {
     expect(captureRegistrations(true).map((tool) => tool.name)).toEqual([
       'gsm_status',
       'gsm_search_repos',
@@ -63,6 +63,10 @@ describe('MCP tool registration', () => {
       'gsm_stats',
       'gsm_find_similar_repos',
       'gsm_vector_search',
+      'gsm_list_releases',
+      'gsm_get_release_notes',
+      'gsm_search_snippets',
+      'gsm_get_snippet',
     ]);
     expect(captureRegistrations(false).map((tool) => tool.name)).toEqual([
       'gsm_status',
@@ -73,6 +77,10 @@ describe('MCP tool registration', () => {
       'gsm_list_categories',
       'gsm_list_repos_by_category',
       'gsm_stats',
+      'gsm_list_releases',
+      'gsm_get_release_notes',
+      'gsm_search_snippets',
+      'gsm_get_snippet',
     ]);
   });
 
@@ -162,7 +170,7 @@ describe('MCP tool registration', () => {
     expect(MCP_SERVER_VERSION).toBe(rootPackage.version);
     expect(payload.version).toBe(rootPackage.version);
     expect(payload.toolsNote).toBe(
-      'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled',
+      'gsm_find_similar_repos and gsm_vector_search are not listed until vector search is configured and enabled; localWorkspace domain is desktop Electron-only',
     );
     expect(payload.availableTools).toEqual([
       'gsm_status',
@@ -173,6 +181,10 @@ describe('MCP tool registration', () => {
       'gsm_list_categories',
       'gsm_list_repos_by_category',
       'gsm_stats',
+      'gsm_list_releases',
+      'gsm_get_release_notes',
+      'gsm_search_snippets',
+      'gsm_get_snippet',
     ]);
     expect(payload.conditionalTools).toEqual(['gsm_find_similar_repos', 'gsm_vector_search']);
   });
@@ -186,7 +198,9 @@ describe('MCP tool registration', () => {
 
     expect(payload.availableTools).toEqual(captureRegistrations(true).map((tool) => tool.name));
     expect(payload.conditionalTools).toEqual(['gsm_find_similar_repos', 'gsm_vector_search']);
-    expect(payload.toolsNote).toBe('gsm_vector_search is available');
+    expect(payload.toolsNote).toBe(
+      'gsm_vector_search is available; localWorkspace domain is desktop Electron-only',
+    );
   });
 
   it('reports repositoryCount via getRepositoryCount without calling loadAllRepositories', async () => {

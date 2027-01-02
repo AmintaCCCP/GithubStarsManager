@@ -1,10 +1,18 @@
 import { Router, type Request } from 'express';
 import {
   ensureMcpToken,
+  getMcpDomains,
   getMcpTokenPlain,
+  getMcpWritePolicy,
   isMcpEnabled,
+  isMcpRedactSensitive,
   resetMcpToken,
+  setMcpDomains,
   setMcpEnabled,
+  setMcpRedactSensitive,
+  setMcpWritePolicy,
+  type McpToolDomainConfig,
+  type McpWriteApprovalPolicy,
 } from '../mcp/settings.js';
 import { isValidProfileId } from '../db/connection.js';
 import { getVectorAvailability } from '../mcp/provider.js';
@@ -47,6 +55,9 @@ router.get('/api/mcp/status', (req, res) => {
     res.json({
       enabled,
       token,
+      redactSensitive: isMcpRedactSensitive(),
+      domains: getMcpDomains(),
+      writePolicy: getMcpWritePolicy(),
       endpoints: buildMcpEndpoints(req),
       vectorAvailable: vector.available,
       vectorReason: vector.reason ?? null,
@@ -59,13 +70,16 @@ router.get('/api/mcp/status', (req, res) => {
 
 /**
  * PUT /api/mcp/config
- * body: { enabled?: boolean, resetToken?: boolean }
+ * body: { enabled?: boolean, resetToken?: boolean, redactSensitive?: boolean, domains?: Partial<McpToolDomainConfig>, writePolicy?: McpWriteApprovalPolicy }
  */
 router.put('/api/mcp/config', (req, res) => {
   try {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
       enabled?: boolean;
       resetToken?: boolean;
+      redactSensitive?: boolean;
+      domains?: Partial<McpToolDomainConfig>;
+      writePolicy?: McpWriteApprovalPolicy;
     };
 
     if (typeof body.enabled === 'boolean') {
@@ -73,6 +87,22 @@ router.put('/api/mcp/config', (req, res) => {
       if (body.enabled) {
         ensureMcpToken();
       }
+    }
+
+    if (typeof body.redactSensitive === 'boolean') {
+      setMcpRedactSensitive(body.redactSensitive);
+    }
+
+    if (body.domains && typeof body.domains === 'object' && !Array.isArray(body.domains)) {
+      setMcpDomains(body.domains);
+    }
+
+    if (
+      body.writePolicy === 'disabled' ||
+      body.writePolicy === 'confirm' ||
+      body.writePolicy === 'safe_auto'
+    ) {
+      setMcpWritePolicy(body.writePolicy);
     }
 
     let token = getMcpTokenPlain();
@@ -93,6 +123,9 @@ router.put('/api/mcp/config', (req, res) => {
     res.json({
       enabled: isMcpEnabled(),
       token: token || '',
+      redactSensitive: isMcpRedactSensitive(),
+      domains: getMcpDomains(),
+      writePolicy: getMcpWritePolicy(),
       endpoints: buildMcpEndpoints(req),
     });
   } catch (err) {

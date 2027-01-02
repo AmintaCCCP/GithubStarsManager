@@ -10,14 +10,23 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   Cable,
+  Check,
   CircleCheckBig,
+  Code2,
   Copy,
+  Database,
+  FolderGit2,
   FolderOpen,
+  History,
   LoaderCircle,
+  PenLine,
   RefreshCw,
   CircleAlert,
   ShieldCheck,
+  Tag,
+  Undo2,
   Wand2,
+  X,
 } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -26,6 +35,7 @@ import { useDialog } from '../../hooks/useDialog';
 import { resolveMcpBaseUrl, useMcpActions } from '../../features/settings/hooks/useMcpActions';
 import { MCP_DEFAULT_HOST, MCP_DEFAULT_PORT, normalizeMcpHost } from '../../utils/mcpHost';
 import type { ElectronMcpOutdatedReason } from '../../types/electron-desktop-extensions';
+import type { McpToolDomain, McpToolDomainConfig, McpWriteApprovalPolicy } from '../../types';
 import {
   SettingsCard,
   SettingsDisclosure,
@@ -58,6 +68,10 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     vectorAvailable,
     endpoints,
     runtimeState,
+    domains: activeDomains,
+    writePolicy = 'disabled',
+    pendingApprovals = [],
+    curationHistory = [],
     clients = [],
     clientsLoading = false,
     clientsError = null,
@@ -71,11 +85,17 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     tokenJustReset = false,
     lastSyncFailedClients = [],
     clearPreview,
+    invalidateBridgeTestResult,
     refresh: refreshFromBackend,
     toggle: handleToggle,
     retryLocalStart: handleRetryStart,
     resetToken: handleResetToken,
     setRedactSensitive: handleRedactSensitive,
+    setDomainEnabled: handleDomainEnabled,
+    setWritePolicy: handleWritePolicy,
+    approvePendingRequest: handleApprovePending,
+    rejectPendingRequest: handleRejectPending,
+    undoCurationHistory: handleUndoHistory,
     detectClients: handleDetectClients,
     scheduleDetectClients: handleScheduleDetectClients,
     previewClient: handlePreviewClient,
@@ -84,7 +104,15 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     testBridgeConnection: handleTestBridgeConnection,
     openClientConfigDir: handleOpenClientConfigDir,
   } = useMcpActions();
+  const domains: McpToolDomainConfig = activeDomains ?? {
+    repos: true,
+    releases: true,
+    snippets: true,
+    localWorkspace: true,
+    curationWrite: false,
+  };
   const [showToken, setShowToken] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hostInput, setHostInput] = useState(mcpConfig.host || MCP_DEFAULT_HOST);
@@ -102,6 +130,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
 
   const isElectronApp = isElectron();
   const isLocalElectronMode = isElectronApp && !backendMode;
+  const canPersistMcpSettings = isLocalElectronMode || backendMode;
 
   useEffect(() => {
     setHostInput(mcpConfig.host || MCP_DEFAULT_HOST);
@@ -115,16 +144,26 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
     const normalized = normalizeMcpHost(hostInput);
     setHostInput(normalized);
     if (normalized !== mcpConfig.host) {
+      invalidateBridgeTestResult?.();
       setMcpConfig({ host: normalized });
       handleScheduleDetectClients?.();
     }
-  }, [handleScheduleDetectClients, hostInput, mcpConfig.host, setMcpConfig]);
+  }, [
+    handleScheduleDetectClients,
+    hostInput,
+    invalidateBridgeTestResult,
+    mcpConfig.host,
+    setMcpConfig,
+  ]);
 
   const isAnyApplying = (applyingClientIds?.size ?? 0) > 0 || applyingClientId !== null;
   const isClientApplying = useCallback(
     (clientId: string) =>
       Boolean(applyingClientIds?.has(clientId) || applyingClientId === clientId),
     [applyingClientId, applyingClientIds],
+  );
+  const isApplyingPreview = Boolean(
+    previewData?.clientId && isClientApplying(previewData.clientId),
   );
 
   const formatOutdatedReasons = useCallback(
@@ -154,6 +193,14 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
   const outdatedClients = useMemo(
     () => clients.filter((c) => c.status === 'token_outdated'),
     [clients],
+  );
+  const outdatedClientsHaveTokenReason = useMemo(
+    () =>
+      outdatedClients.some(
+        (client) =>
+          !Array.isArray(client.outdatedReasons) || client.outdatedReasons.includes('token'),
+      ),
+    [outdatedClients],
   );
   const outdatedSummaryReasons = useMemo(() => {
     const allReasons: ElectronMcpOutdatedReason[] = [];
@@ -350,11 +397,17 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
           <SettingsRow
             icon={<ShieldCheck />}
             title={t('settings:mcpSettingsPanel.redact-sensitive-title')}
-            description={t('settings:mcpSettingsPanel.redact-sensitive-desc')}
+            description={
+              !canPersistMcpSettings
+                ? t('settings:mcpSettingsPanel.redact-sensitive-unavailable-hint')
+                : backendMode
+                  ? t('settings:mcpSettingsPanel.redact-sensitive-backend-desc')
+                  : t('settings:mcpSettingsPanel.redact-sensitive-desc')
+            }
           >
             <Switch
               checked={mcpConfig.redactSensitive !== false}
-              disabled={saving || loading}
+              disabled={saving || loading || !canPersistMcpSettings}
               onCheckedChange={(checked) => void handleRedactSensitive?.(checked)}
               aria-label={t('settings:mcpSettingsPanel.redact-sensitive-title')}
             />
@@ -373,6 +426,277 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
         )}
       </SettingsSection>
 
+      <SettingsSection
+        title={t('settings:mcpSettingsPanel.tool-domains-title')}
+        description={t('settings:mcpSettingsPanel.tool-domains-desc')}
+      >
+        <SettingsCard data-testid="mcp-domain-matrix-card">
+          {(
+            [
+              {
+                id: 'repos' as McpToolDomain,
+                icon: <Database />,
+                title: t('settings:mcpSettingsPanel.domain-repos-title'),
+                description: t('settings:mcpSettingsPanel.domain-repos-desc'),
+                badge: t('settings:mcpSettingsPanel.permission-read-only'),
+                isWrite: false,
+                desktopOnly: false,
+              },
+              {
+                id: 'releases' as McpToolDomain,
+                icon: <Tag />,
+                title: t('settings:mcpSettingsPanel.domain-releases-title'),
+                description: t('settings:mcpSettingsPanel.domain-releases-desc'),
+                badge: t('settings:mcpSettingsPanel.permission-read-only'),
+                isWrite: false,
+                desktopOnly: false,
+              },
+              {
+                id: 'snippets' as McpToolDomain,
+                icon: <Code2 />,
+                title: t('settings:mcpSettingsPanel.domain-snippets-title'),
+                description: t('settings:mcpSettingsPanel.domain-snippets-desc'),
+                badge: t('settings:mcpSettingsPanel.permission-read-only'),
+                isWrite: false,
+                desktopOnly: false,
+              },
+              {
+                id: 'localWorkspace' as McpToolDomain,
+                icon: <FolderGit2 />,
+                title: t('settings:mcpSettingsPanel.domain-local-workspace-title'),
+                description: t('settings:mcpSettingsPanel.domain-local-workspace-desc'),
+                badge: backendMode
+                  ? t('settings:mcpSettingsPanel.domain-desktop-only-badge')
+                  : t('settings:mcpSettingsPanel.permission-read-only'),
+                isWrite: false,
+                desktopOnly: true,
+              },
+              {
+                id: 'curationWrite' as McpToolDomain,
+                icon: <PenLine />,
+                title: t('settings:mcpSettingsPanel.domain-curation-write-title'),
+                description: t('settings:mcpSettingsPanel.domain-curation-write-desc'),
+                badge: t('settings:mcpSettingsPanel.permission-controlled-write'),
+                isWrite: true,
+                desktopOnly: false,
+              },
+            ] as const
+          ).map((domain, index) => {
+            const disabledForMode =
+              saving || loading || !canPersistMcpSettings || (domain.desktopOnly && backendMode);
+            return (
+              <React.Fragment key={domain.id}>
+                {index > 0 && <SettingsDivider />}
+                <SettingsRow
+                  icon={domain.icon}
+                  title={
+                    <span className="inline-flex items-center gap-2">
+                      <span>{domain.title}</span>
+                      <Badge
+                        variant={domain.isWrite ? 'secondary' : 'outline'}
+                        className={
+                          domain.isWrite
+                            ? 'bg-warning-tint text-caption text-warning'
+                            : 'text-caption text-secondary'
+                        }
+                      >
+                        {domain.badge}
+                      </Badge>
+                    </span>
+                  }
+                  description={domain.description}
+                >
+                  <Switch
+                    checked={domain.desktopOnly && backendMode ? false : domains[domain.id]}
+                    disabled={disabledForMode}
+                    onCheckedChange={(checked) => void handleDomainEnabled?.(domain.id, checked)}
+                    aria-label={domain.title}
+                    data-testid={`mcp-domain-switch-${domain.id}`}
+                  />
+                </SettingsRow>
+              </React.Fragment>
+            );
+          })}
+          <SettingsDivider />
+          <div className="space-y-2.5 px-3.5 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-label font-medium text-foreground">
+                  {t('settings:mcpSettingsPanel.write-policy-title')}
+                </p>
+                <p className="text-caption text-secondary">
+                  {t('settings:mcpSettingsPanel.write-policy-desc')}
+                </p>
+              </div>
+              {curationHistory.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowHistory((prev) => !prev)}
+                  data-testid="mcp-curation-history-toggle"
+                >
+                  <History className="size-3.5" />
+                  <span>
+                    {t('settings:mcpSettingsPanel.curation-history-count', {
+                      count: curationHistory.length,
+                    })}
+                  </span>
+                </Button>
+              )}
+            </div>
+            <div
+              role="radiogroup"
+              aria-label={t('settings:mcpSettingsPanel.write-policy-title')}
+              className="grid grid-cols-3 gap-2"
+              data-testid="mcp-write-policy-group"
+            >
+              {(
+                [
+                  {
+                    value: 'disabled' as McpWriteApprovalPolicy,
+                    label: t('settings:mcpSettingsPanel.write-policy-disabled'),
+                    hint: t('settings:mcpSettingsPanel.write-policy-disabled-hint'),
+                  },
+                  {
+                    value: 'confirm' as McpWriteApprovalPolicy,
+                    label: t('settings:mcpSettingsPanel.write-policy-confirm'),
+                    hint: t('settings:mcpSettingsPanel.write-policy-confirm-hint'),
+                  },
+                  {
+                    value: 'safe_auto' as McpWriteApprovalPolicy,
+                    label: t('settings:mcpSettingsPanel.write-policy-safe-auto'),
+                    hint: t('settings:mcpSettingsPanel.write-policy-safe-auto-hint'),
+                  },
+                ] as const
+              ).map((option) => {
+                const selected = writePolicy === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={saving || loading || !canPersistMcpSettings}
+                    onClick={() => void handleWritePolicy?.(option.value)}
+                    data-testid={`mcp-write-policy-${option.value}`}
+                    className={`flex flex-col items-start rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
+                      selected
+                        ? 'border-accent-text/40 bg-accent-tint text-accent-text'
+                        : 'border-subtle bg-paper text-foreground hover:bg-fill-hover'
+                    }`}
+                  >
+                    <span className="text-label-sm font-medium">{option.label}</span>
+                    <span className="mt-0.5 text-caption text-secondary">{option.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </SettingsCard>
+
+        {pendingApprovals.length > 0 && (
+          <div
+            data-testid="mcp-pending-approvals-card"
+            className="space-y-2.5 rounded-lg border border-warning/40 bg-warning-tint/30 p-3.5"
+          >
+            <div className="flex items-center gap-2 text-label font-semibold text-warning">
+              <CircleAlert className="size-4 shrink-0" />
+              <span>
+                {t('settings:mcpSettingsPanel.pending-approvals-title', {
+                  count: pendingApprovals.length,
+                })}
+              </span>
+            </div>
+            <div className="space-y-2">
+              {pendingApprovals.map((item) => (
+                <div
+                  key={item.id}
+                  className="space-y-2 rounded-md border border-subtle bg-paper p-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-label-sm font-semibold text-foreground">
+                        {item.targetLabel}
+                      </p>
+                      <p className="text-caption text-secondary">{item.summary}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleRejectPending?.(item.id)}
+                        data-testid={`mcp-reject-btn-${item.id}`}
+                      >
+                        <X className="size-3.5" />
+                        <span>{t('settings:mcpSettingsPanel.approval-reject')}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => void handleApprovePending?.(item.id)}
+                        data-testid={`mcp-approve-btn-${item.id}`}
+                      >
+                        <Check className="size-3.5" />
+                        <span>{t('settings:mcpSettingsPanel.approval-approve')}</span>
+                      </Button>
+                    </div>
+                  </div>
+                  {item.diff.length > 0 && (
+                    <div className="space-y-1 rounded bg-sunken p-2 font-mono text-caption">
+                      {item.diff.map((d) => (
+                        <div key={d.field} className="flex flex-wrap gap-1.5">
+                          <span className="font-semibold text-foreground">{d.field}:</span>
+                          <span className="text-destructive line-through">
+                            {JSON.stringify(d.before)}
+                          </span>
+                          <span className="text-tertiary">→</span>
+                          <span className="text-success">{JSON.stringify(d.after)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {showHistory && curationHistory.length > 0 && (
+          <SettingsCard className="divide-y divide-subtle" data-testid="mcp-curation-history">
+            {curationHistory.map((record) => (
+              <div
+                key={record.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-caption"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-foreground">{record.summary}</p>
+                  <p className="text-tertiary">{record.targetLabel}</p>
+                </div>
+                {record.undone ? (
+                  <Badge variant="outline" className="text-caption text-tertiary">
+                    {t('settings:mcpSettingsPanel.history-undone-badge')}
+                  </Badge>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleUndoHistory?.(record.id)}
+                    data-testid={`mcp-undo-btn-${record.id}`}
+                  >
+                    <Undo2 className="size-3.5" />
+                    <span>{t('settings:mcpSettingsPanel.history-undo')}</span>
+                  </Button>
+                )}
+              </div>
+            ))}
+          </SettingsCard>
+        )}
+      </SettingsSection>
+
       {isLocalElectronMode && (
         <SettingsSection
           title={t('mcpSettingsPanel.local-listen')}
@@ -388,7 +712,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                   onChange={(e) => setHostInput(e.target.value)}
                   onBlur={commitHostInput}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                       e.preventDefault();
                       commitHostInput();
                     }
@@ -409,6 +733,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
                     const port = parsed ?? MCP_DEFAULT_PORT;
                     setPortInput(String(port));
                     if (port !== mcpConfig.port) {
+                      invalidateBridgeTestResult?.();
                       setMcpConfig({ port });
                       handleScheduleDetectClients?.();
                     }
@@ -552,7 +877,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
             >
               <div className="space-y-1">
                 <p>
-                  {tokenJustReset
+                  {tokenJustReset && outdatedClientsHaveTokenReason
                     ? t('settings:mcpSettingsPanel.token-reset-sync-prompt')
                     : outdatedSummaryReasons
                       ? t('settings:mcpSettingsPanel.outdated-clients-detected-with-reasons', {
@@ -813,7 +1138,7 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
       </SettingsSection>
 
       <SettingsSection title={t('mcpSettingsPanel.connection')}>
-        {readinessHint && (
+        {!isLocalElectronMode && readinessHint && (
           <SettingsNotice tone="warning" live={false} icon={<CircleAlert />}>
             {readinessHint}
           </SettingsNotice>
@@ -936,7 +1261,10 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
 
       <Modal
         isOpen={Boolean(previewData)}
-        onClose={() => clearPreview?.()}
+        onClose={() => {
+          if (!isApplyingPreview) clearPreview?.();
+        }}
+        closeDisabled={isApplyingPreview}
         title={t('settings:mcpSettingsPanel.diff-preview-title', {
           client: previewData?.clientName ?? '',
         })}
@@ -946,7 +1274,15 @@ export const McpSettingsPanel: React.FC<McpSettingsPanelProps> = ({ t }) => {
         footer={
           previewData ? (
             <div className="flex items-center justify-end gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => clearPreview?.()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isApplyingPreview}
+                onClick={() => {
+                  if (!isApplyingPreview) clearPreview?.();
+                }}
+              >
                 {t('common:githubStatus.cancel')}
               </Button>
               {previewData.ok && previewData.clientId && (

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   applyClientConfig: vi.fn(),
   testBridgeConnection: vi.fn(),
   openClientConfigDir: vi.fn(),
-  runtimeState: { status: 'stopped', error: null, url: null },
+  runtimeState: { status: 'stopped', error: null as string | null, url: null as string | null },
   unsubscribe: () => {},
 }));
 
@@ -395,5 +395,149 @@ describe('useMcpActions', () => {
       await Promise.all([firstRun, secondRun]);
     });
     expect(mocks.applyClientConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists redactSensitive to backend in backend mode and rolls back on failure', async () => {
+    const { backend } = await import('../../../services/backendAdapter');
+    const mutableBackend = backend as unknown as {
+      isAvailable: boolean;
+      getMcpStatus: ReturnType<typeof vi.fn>;
+      updateMcpConfig: ReturnType<typeof vi.fn>;
+    };
+    mutableBackend.isAvailable = true;
+    mutableBackend.getMcpStatus.mockResolvedValue({
+      enabled: true,
+      token: 'gsm_mcp_backend',
+      redactSensitive: true,
+      endpoints: { streamableHttp: '/mcp', sse: '/sse', messages: '/messages' },
+    });
+    mutableBackend.updateMcpConfig
+      .mockResolvedValueOnce({ enabled: true, redactSensitive: false })
+      .mockRejectedValueOnce(new Error('backend-save-failed'));
+
+    try {
+      const { result } = renderHook(() => useMcpActions());
+      await waitFor(() => expect(result.current.backendMode).toBe(true));
+
+      await act(async () => {
+        await result.current.setRedactSensitive?.(false);
+      });
+      expect(mutableBackend.updateMcpConfig).toHaveBeenCalledWith({ redactSensitive: false });
+      expect(mocks.setMcpConfig).toHaveBeenCalledWith({ redactSensitive: false });
+
+      // Failure rolls back to previous value and toasts error
+      mocks.setMcpConfig.mockClear();
+      mocks.toast.mockClear();
+      await act(async () => {
+        await result.current.setRedactSensitive?.(false);
+      });
+      expect(mocks.setMcpConfig).toHaveBeenCalledWith({ redactSensitive: false });
+      expect(mocks.setMcpConfig).toHaveBeenLastCalledWith({ redactSensitive: true });
+      expect(mocks.toast).toHaveBeenCalledWith('useMcpActions.operation-failed', 'error');
+    } finally {
+      mutableBackend.isAvailable = false;
+    }
+  });
+
+  it('invalidates bridgeTestResult on toggle(false) and resetToken()', async () => {
+    mocks.runtimeState = { status: 'running', error: null, url: 'http://127.0.0.1:3927' };
+    mocks.testBridgeConnection.mockResolvedValue({ ok: true, latencyMs: 12, toolCount: 9 });
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.testBridgeConnection?.();
+    });
+    expect(result.current.bridgeTestResult?.ok).toBe(true);
+
+    await act(async () => {
+      await result.current.resetToken();
+    });
+    expect(result.current.bridgeTestResult).toBeNull();
+
+    await act(async () => {
+      await result.current.testBridgeConnection?.();
+    });
+    expect(result.current.bridgeTestResult?.ok).toBe(true);
+
+    await act(async () => {
+      await result.current.toggle(false);
+    });
+    expect(result.current.bridgeTestResult).toBeNull();
+  });
+
+  it('auto-clears tokenJustReset when detectClients reports only url outdated reason', async () => {
+    mocks.detectClients
+      .mockResolvedValueOnce({ ok: true, clients: [] })
+      .mockResolvedValueOnce({
+        ok: true,
+        clients: [
+          {
+            ...createClient('cursor'),
+            status: 'token_outdated',
+            outdatedReasons: ['token'],
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        clients: [
+          {
+            ...createClient('cursor'),
+            status: 'token_outdated',
+            outdatedReasons: ['url'],
+          },
+        ],
+      });
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.resetToken();
+    });
+    expect(result.current.tokenJustReset).toBe(true);
+
+    await act(async () => {
+      await result.current.detectClients?.();
+    });
+    expect(result.current.tokenJustReset).toBe(false);
+  });
+
+  it('blocks clearPreview while preview client is actively applying', async () => {
+    const applyDeferred = createDeferred<{ ok: boolean }>();
+    mocks.previewClientConfig.mockResolvedValue({
+      ok: true,
+      clientId: 'cursor',
+      clientName: 'Cursor',
+      configPath: '/tmp/cursor.json',
+      diffLines: [{ type: 'added', text: '"mcpServers": {}' }],
+    });
+    mocks.applyClientConfig.mockImplementation(() => applyDeferred.promise);
+
+    const { result } = renderHook(() => useMcpActions());
+    await waitFor(() => expect(mocks.detectClients).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      await result.current.previewClient?.('cursor');
+    });
+    expect(result.current.previewData?.clientId).toBe('cursor');
+
+    let applyPromise!: Promise<boolean>;
+    act(() => {
+      applyPromise = result.current.applyClient!('cursor');
+    });
+    expect(result.current.applyingClientIds?.has('cursor')).toBe(true);
+
+    act(() => {
+      result.current.clearPreview?.();
+    });
+    // Still open while applying
+    expect(result.current.previewData?.clientId).toBe('cursor');
+
+    await act(async () => {
+      applyDeferred.resolve({ ok: true });
+      await applyPromise;
+    });
+    expect(result.current.applyingClientIds?.has('cursor')).toBe(false);
   });
 });

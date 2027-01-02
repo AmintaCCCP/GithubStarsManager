@@ -25,10 +25,21 @@ const { buildRepoEvidence: buildBackendRepoEvidence } = await import('../../src/
 const { searchRepositories: backendSearch } = await import('../../src/mcp/repoSearch.js');
 const electronModule = await import('../../../electron/mcpLocalServer.js');
 const electronDiscovery = await import('../../../electron/mcpDiscovery.js');
-const getElectronTools =
-  electronModule.getMcpToolDefinitions || electronModule.default.getMcpToolDefinitions;
-const getElectronToolAvailability =
-  electronModule.getMcpToolAvailability || electronModule.default.getMcpToolAvailability;
+const getElectronTools = (electronModule.getMcpToolDefinitions ||
+  electronModule.default.getMcpToolDefinitions) as (
+  vectorAvailable: boolean,
+  options?: { domains?: Record<string, boolean>; writePolicy?: string },
+) => Array<{ name: string; inputSchema?: { properties?: Record<string, unknown> } }>;
+const getElectronToolAvailability = (electronModule.getMcpToolAvailability ||
+  electronModule.default.getMcpToolAvailability) as (
+  vectorAvailable: boolean,
+  options?: { domains?: Record<string, boolean>; writePolicy?: string },
+) => {
+  availableTools: string[];
+  conditionalTools: string[];
+  enabledDomains: string[];
+  unavailableDomains: string[];
+};
 
 function getBackendTools() {
   const registrations: Array<{ name: string; inputSchema?: Record<string, unknown> }> = [];
@@ -54,9 +65,9 @@ describe('backend/Electron MCP parity', () => {
     providerMocks.getVectorAvailability.mockReturnValue({ available: true });
   });
 
-  it('keeps the same names and input property sets for vector-enabled MCP', () => {
+  it('keeps the same names and input property sets for vector-enabled MCP across shared domains', () => {
     const backend = getBackendTools().map(contract);
-    const electron = getElectronTools(true).map(
+    const electron = getElectronTools(true, { domains: { localWorkspace: false } }).map(
       (tool: { name: string; inputSchema?: { properties?: Record<string, unknown> } }) => ({
         name: tool.name,
         properties: Object.keys(tool.inputSchema?.properties || {}),
@@ -66,17 +77,31 @@ describe('backend/Electron MCP parity', () => {
     expect(electron).toEqual(backend);
   });
 
-  it('keeps the same non-vector inventory when vector search is unavailable', () => {
+  it('keeps the same non-vector inventory when vector search is unavailable across shared domains', () => {
     providerMocks.getVectorAvailability.mockReturnValue({ available: false, reason: 'disabled' });
     const backend = getBackendTools().map((tool) => tool.name);
-    expect(getElectronTools(false).map((tool: { name: string }) => tool.name)).toEqual(backend);
+    expect(
+      getElectronTools(false, { domains: { localWorkspace: false } }).map(
+        (tool: { name: string }) => tool.name,
+      ),
+    ).toEqual(backend);
   });
 
-  it('keeps structured availability metadata identical in both runtimes', () => {
+  it('keeps structured availability metadata aligned and marks localWorkspace as Electron-only', () => {
     for (const vectorAvailable of [true, false]) {
-      expect(getElectronToolAvailability(vectorAvailable)).toEqual(
-        getBackendToolAvailability(vectorAvailable),
-      );
+      const electronShared = getElectronToolAvailability(vectorAvailable, {
+        domains: { localWorkspace: false },
+      });
+      const backendMeta = getBackendToolAvailability(vectorAvailable);
+      expect(electronShared.availableTools).toEqual(backendMeta.availableTools);
+      expect(electronShared.conditionalTools).toEqual(backendMeta.conditionalTools);
+      expect(electronShared.enabledDomains).toEqual(backendMeta.enabledDomains);
+      expect(backendMeta.unavailableDomains).toEqual(['localWorkspace']);
+
+      const electronFull = getElectronToolAvailability(vectorAvailable);
+      expect(electronFull.availableTools).toContain('gsm_list_local_workspaces');
+      expect(electronFull.availableTools).toContain('gsm_get_local_workspace');
+      expect(electronFull.enabledDomains).toContain('localWorkspace');
     }
   });
 

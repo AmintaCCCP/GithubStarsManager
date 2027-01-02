@@ -1461,6 +1461,9 @@ class BackendAdapter {
   async getMcpStatus(): Promise<{
     enabled: boolean;
     token: string;
+    redactSensitive?: boolean;
+    domains?: import('../types').McpToolDomainConfig;
+    writePolicy?: import('../types').McpWriteApprovalPolicy;
     endpoints: { streamableHttp: string; sse: string; messages: string };
     vectorAvailable: boolean;
     vectorReason: string | null;
@@ -1473,9 +1476,18 @@ class BackendAdapter {
     return res.json();
   }
 
-  async updateMcpConfig(body: { enabled?: boolean; resetToken?: boolean }): Promise<{
+  async updateMcpConfig(body: {
+    enabled?: boolean;
+    resetToken?: boolean;
+    redactSensitive?: boolean;
+    domains?: Partial<import('../types').McpToolDomainConfig>;
+    writePolicy?: import('../types').McpWriteApprovalPolicy;
+  }): Promise<{
     enabled: boolean;
     token: string;
+    redactSensitive?: boolean;
+    domains?: import('../types').McpToolDomainConfig;
+    writePolicy?: import('../types').McpWriteApprovalPolicy;
     endpoints: { streamableHttp: string; sse: string; messages: string };
   }> {
     if (!this._backendUrl) throw new Error('Backend not available');

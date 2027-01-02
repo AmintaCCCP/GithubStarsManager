@@ -233,10 +233,11 @@ describe('mcpElectronBridge', () => {
     expect(mcpApi.pushSnapshot).toHaveBeenCalledTimes(1);
     expect(mcpApi.start).toHaveBeenCalledTimes(1);
 
-    // Verify slimmed release payload (no body/assets/is_read).
+    // Verify slimmed release payload (bounded body, no is_read/updated_asset_ids).
     const pushedSnapshot = mcpApi.pushSnapshot.mock.calls[0][0];
-    expect('body' in pushedSnapshot.releases[0]).toBe(false);
+    expect((pushedSnapshot.releases[0].body ?? '').length).toBeLessThanOrEqual(8001);
     expect('is_read' in pushedSnapshot.releases[0]).toBe(false);
+    expect('updated_asset_ids' in pushedSnapshot.releases[0]).toBe(false);
     expect(pushedSnapshot.releases[0].repo_id).toBe(1);
 
     // Toggling is_read and updated_asset_ids should skip setConfig, pushSnapshot, and start.
